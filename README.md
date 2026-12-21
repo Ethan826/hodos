@@ -1,8 +1,8 @@
 # Hodos
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/artwork/the-roadmaker-dark.svg">
-  <img src="docs/artwork/the-roadmaker.svg" width="100%" alt="The Roadmaker: a small roadmaker in a red cap sets a stone in a winding path while a crow waits on a milestone.">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/artwork/the-roadmaker-dark.png">
+  <img src="docs/artwork/the-roadmaker.png" width="100%" alt="The Roadmaker: a small roadmaker in a red cap sets a stone in a winding path while a crow waits on a milestone.">
 </picture>
 
 Lawful path construction for TypeScript.
@@ -21,6 +21,7 @@ design and tested in the Skills repository's fixture path workflow.
 - [Decision-core architecture](docs/architecture.md)
 - [Research, algebraic laws and accepted decisions](docs/research.md)
 - [Original research brief](docs/brief.md)
+- [The Roadmaker artwork and how to export it](docs/artwork/README.md)
 
 ## Development
 
@@ -33,3 +34,7 @@ bun run check
 
 The package is private during development. Its public exports will be defined
 alongside the implemented and verified API.
+
+## License
+
+[MIT](LICENSE)

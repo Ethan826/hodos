@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "description": "Lawful path construction for TypeScript.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethan826/hodos.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"
