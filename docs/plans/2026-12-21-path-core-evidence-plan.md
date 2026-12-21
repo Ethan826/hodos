@@ -36,6 +36,24 @@ the parameter with a conditional type that is `never` for a union. It was
 tried on a direct call only. The slice must also show that the library's
 own generic functions can call the constructor without a cast.
 
+## Owner decision: append can be piped
+
+On 2026-12-21 the owner approved both call styles for `append`:
+
+```ts
+append(root, tenant)
+pipe(root, append(tenant), append(filename))
+```
+
+The core exports no `pipe` and paths have no `.pipe()` method. A prototype
+with Effect 4.2.1's `pipe` gave the same result type for both styles. The
+piped form refused another target, an append after a file, and an absolute
+child. The direct form refused another target.
+
+The prototype covered POSIX and Windows only. The slice must check the URL
+types, whose endpoints have other names, in both styles. It must also show
+that both styles refuse an undecided target.
+
 ## What was broken, and what must catch it
 
 Two wrong versions of append passed associativity, identity, the action
@@ -121,13 +139,16 @@ the rendered result changes nothing.
    lists.
 4. Check every string up to a stated length over a small alphabet of risky
    characters, against an independent acceptance rule.
-5. Put compile-time misuse cases in separate files that the ordinary
+5. Both styles of `append` agree on every generated pair:
+   `append(child)(base)` equals `append(base, child)`. Run each misuse case
+   in both styles.
+6. Put compile-time misuse cases in separate files that the ordinary
    compilation excludes. A test runs the compiler on them and compares the
    exact error codes and lines. Research section 6 proposes
    `@ts-expect-error`, which the T01b lint profile bans.
-6. Add `fast-check`, and the import rules for tests, to the T01a gate in
+7. Add `fast-check`, and the import rules for tests, to the T01a gate in
    this slice. Until then the gate refuses every file under `test`.
-7. The written proofs are the universal argument for the monoid and the
+8. The written proofs are the universal argument for the monoid and the
    action. Machine-checked proofs are not planned. If one is wanted later,
    the parse and render round trip is the first candidate.
 
