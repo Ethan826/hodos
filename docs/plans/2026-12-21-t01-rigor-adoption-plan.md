@@ -136,7 +136,8 @@ rule for Domain and Features:
 - `_tag` is allowed only as the discriminant of a `switch`, and
   `switch-exhaustiveness-check` requires every case.
 
-Both bans stay everywhere else.
+Both bans stay in the other layers. In tests the bundle itself allows
+`.length` and bans `_tag`, and T01b keeps that.
 
 ## After T01
 

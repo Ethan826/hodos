@@ -56,7 +56,12 @@ eslint-plugin-functional 10.0.1.
    triple-slash reference (`lib`, `path` and `types`), `declare global`,
    `declare module`, namespaces, and ambient functions, classes, enums and
    variables. One exception: `declare const x: unique symbol`, which a type
-   brand needs.
+   brand needs. It holds for that declarator only, not for others in the
+   same statement. A type-only `import("...").T` stays legal.
+   `@typescript-eslint/triple-slash-reference` misses a reference with an
+   attribute before it, such as `preserve="true"` or `resolution-mode`
+   (confirmed with 8.74.0). The TypeScript parser lists all three kinds, so
+   extend the T01a syntax check, which already refuses `path` (F2).
 6. Coordinator: in Domain and Features, refuse `globalThis`, `eval`,
    `Function`, `Date`, `Math.random`, and the mutable collections `Set`,
    `Map`, `WeakSet` and `WeakMap`.
@@ -66,23 +71,36 @@ eslint-plugin-functional 10.0.1.
    law as passing (observed 2026-12-21).
 8. Coordinator: the bundle bans `await`, `async` and `Promise` in tests,
    because Effect replaces them. Drop those bans for `test` only, by exact
-   match as in ruling 3. Every other test rule stays.
-9. Coordinator: the size limits apply to `src`, all six of them. The
-   recursion audit runs with no approvals. It refuses an approvals file
-   inside the project, so the gate writes an empty one to a temporary
-   directory. Add `no-import-type-side-effects`, which overlaps with the
+   match as in ruling 3. Every other test rule stays as the bundle ships
+   it. The bundle allows `.length` in tests, and that stays (F3).
+9. Coordinator: the six size limits apply to `src`. File length and line
+   width also apply to `test`, as in Tarlatan. The four limits on a
+   declaration do not (F3). The recursion audit runs with no approvals. It
+   refuses an approvals file inside the project, so the gate writes an
+   empty one to a temporary directory. Add `no-import-type-side-effects`, which overlaps with the
    layer gate on purpose.
 10. Coordinator: the T01a gate code breaks 344 of these rules, about a
     quarter of them line width. T01c brings `tools` under them. State this
     in `docs/architecture.md`.
 11. Coordinator: verify the lock before importing any vendored file, the
     bundle's own verifier included. The verified directory listing must
-    equal the lock's: a missing, altered, extra or linked file fails.
-12. Coordinator: any warning fails, and so does a run that lints no file.
-    `src/facade/index.ts` must be among the linted and audited files.
+    equal the lock's: a missing, altered or extra file fails, and so does a
+    symbolic link in place of a file or a directory. Hard links need no
+    check, since the bytes are verified. Validate the whole lock before
+    using a path from it (F7).
+    In `check`, the lock check runs before every gate test, because the
+    test glob picks up the new tests. The lint gate also verifies the lock
+    itself, so running it alone is safe (F1).
+12. Coordinator: any warning fails. The files ESLint reports on must equal
+    the T01a inventory, and so must the files the audit scanned. An empty
+    run, or one without `src/facade/index.ts`, fails (F8).
 13. Coordinator: `eslint.config.js` and the fixture tests build their
     configuration with one shared function that takes the project root, so
-    the fixtures prove the configuration that `src` gets.
+    the fixtures prove the configuration that `src` gets. That function is
+    JavaScript, because the vendored files have no type declarations and a
+    static import of one fails the tools compilation. A fixture project
+    has its own `tsconfig.json` and an `eslint.config.js` that calls the
+    function, since the audit looks the configuration up from each file.
 14. Coordinator: new gate code and tests go in `tools/gates/`, in
     TypeScript where they do not have to be JavaScript, run by `node` and
     `node --test` with no build step.
@@ -92,26 +110,33 @@ versions, on `src/facade/index.ts` and on small samples.
 
 ## Tests
 
-Fixtures are linted with the shared configuration in projects of their own.
-Each failing row asserts the exact file, line, rule and message, and that
-nothing else is reported. Each has a corrected twin that reports nothing.
+Fixtures are linted with the shared configuration in temporary projects,
+never under `test`, which the layer gate refuses. Each failing row asserts
+every diagnostic: file, line, rule, message and severity, and that there is
+no other. One construct may report twice, as a loop does, and an ignored
+inline comment reports a warning whose rule is null (F9). Each has a
+corrected twin that reports nothing.
 
 | Fact | Counterexample the test must catch |
 | --- | --- |
-| Each bundle rule family still reports in Domain: loops, `let`, mutation, `throw`, `try`, `instanceof`, casts, `!`, `async`, `JSON`, magic numbers, a type-checker suppression, an inline disable comment | A configuration that drops more than the one object |
-| The same families report in the Facade | A configuration that lints only the core |
-| Ordinary dependency-free code passes in Domain: `map`, `join`, `??`, `=== undefined`, `.length`, a branded string, an exhaustive `switch` on `_tag` | A configuration that keeps the Effect-only bans |
-| In Domain, `t._tag === "A"`, a destructured `_tag` and `t["_tag"]` fail. In Runtime, `switch (t._tag)` and `.length` fail | A rule that allows every read, or allows it in every layer |
-| A `switch` missing a case fails, with and without `default` | A rule that accepts `default` |
-| Each item in ruling 5 fails in Domain and in Runtime; the `unique symbol` brand passes; `declare const x: string` fails | A rule that refuses every `declare`, or only `declare global` |
-| Each global in ruling 6 fails in Domain; `Date` and `Map` pass in Runtime | A rule applied to every layer, or only to `globalThis` |
-| In a test file, a dropped promise and `void promise` fail, and an awaited one passes; `throw` still fails | A configuration that turns off all test rules, or accepts `void` |
-| Each of the six size limits passes at its limit and fails one past it | A limit that is off by one, or not wired |
-| Direct and mutual recursion in Domain fail the audit; the approvals list is empty | A gate that runs only ESLint |
-| Changing one byte, removing a file, adding a file, and replacing a file with a link each fail in both vendored directories, before any vendored code runs | A gate that trusts the bundle's own verifier, or checks only listed files |
-| A malformed lock fails: invalid JSON, an unknown directory, a missing directory, a duplicate path, a path that leaves the directory | A gate that skips what it cannot read |
-| `buildConfig` output with no matching object, or two, throws; so does a list without a selector named in rulings 3 and 8 | A filter that silently matches nothing after an upgrade |
-| An empty `src`, a warning, and a missing `src/facade/index.ts` fail | A run that passes on nothing |
+| Each bundle rule family still reports in Domain: loops, `let`, mutation, `throw`, `try`, `instanceof`, `x[0]`, casts, `!`, `async`, `JSON`, `Effect.runSync`, `Schema.decodeSync`, inline `Schema.Literals`, magic numbers, one type-aware rule from the strict set, a type-checker suppression, an inline disable comment | A configuration that drops more than the one object |
+| One fixture holding a loop, a cast and a `throw` reports them in each of the six layers | A configuration that lints only some layers |
+| Ordinary dependency-free code passes in Domain and in Features: `map`, `join`, `??`, `=== undefined`, `.length`, a branded string, an exhaustive `switch` on `_tag`, a type-only `import("...").T` from an allowed layer | A configuration that keeps the Effect-only bans, or relaxes only Domain |
+| In Domain and in Features, these fail: `t._tag === "A"`, `switch (t._tag === "A")`, `t?._tag`, a destructured `_tag`, `t["_tag"]` and the same with a template literal | An exemption for anything inside a `switch` head |
+| In each other layer, `switch (t._tag)` and `.length` fail | An exemption for every layer |
+| A `switch` missing a case fails, with and without `default`, in Domain, in Runtime and in a test file | A rule that accepts `default`, or covers only the core |
+| Each item in ruling 5 fails in Domain and in Runtime, references with an attribute first included; the `unique symbol` brand passes; `declare const x: string` fails, alone and beside a brand in one statement | The lint rule alone; a rule that refuses every `declare`; an exception for the whole statement |
+| Each global in ruling 6 fails in Domain and in Features, and so do `Math["random"]` and `random` destructured from `Math`; `Date`, `Map` and `Math.random` pass in Runtime | A rule applied to every layer, or only to one spelling |
+| `import { type T } from` fails, and `import type { T } from` passes | A configuration without `no-import-type-side-effects` |
+| In a source file and in a test file, a dropped promise and `void promise` fail | A configuration that accepts `void`, or covers only tests |
+| In a test file, each of the seven constructs that ruling 8 frees passes; `throw` and a cast still fail; `.length` passes | A configuration that turns off all test rules, or frees only `await` |
+| Each of the six size limits passes at its limit in `src` and fails one past it. In a test file the two file limits do the same and a 31-line declaration passes. Width counts code points | A limit that is off by one, not wired, or applied to the wrong files |
+| The audit, run directly, reports direct and mutual recursion in Domain, and reports an empty approvals list | A gate whose recursion failure comes only from ESLint |
+| Changing one byte, removing a file, adding a file, and replacing a file or a directory with a symbolic link each fail in both vendored directories | A check of listed files only, or one that trusts the bundle's own verifier |
+| With a vendored file changed to write a marker file when loaded, the lock check, the lint gate and the audit each fail and the marker does not appear | A gate that verifies after importing |
+| A malformed lock fails: invalid JSON, a duplicate JSON key, another schema version, a malformed digest, an unknown, missing or duplicate directory, a duplicate path, a path that leaves the directory | A gate that skips what it cannot read |
+| The configuration function throws when the object in ruling 2 matches zero or two times, and when a selector named in rulings 3 and 8 does | A filter that silently matches nothing, or too much, after an upgrade |
+| A result list missing one inventoried file fails and names it; likewise an extra file, an empty list, a warning, and a missing `src/facade/index.ts` | A run that passes because it linted only the facade |
 
 ## Rules
 
@@ -119,8 +144,8 @@ nothing else is reported. Each has a corrected twin that reports nothing.
   `architecture.layers.json`, `vision.md`, `docs/research.md`,
   `tsconfig.json`, `bun.lock`, or the dependencies in `package.json`.
   Scripts in `package.json` are in scope.
-- Keep every T01a test and check. Change T01a code only where a shared
-  function needs exporting.
+- Keep every T01a test and check. Change T01a code only to export a shared
+  function and to extend the syntax check for ruling 5.
 - No casts, non-null assertions, suppression comments, or skipped tests,
   outside fixtures that exist to fail.
 - Install nothing and make no commit.
@@ -131,11 +156,17 @@ nothing else is reported. Each has a corrected twin that reports nothing.
   lint gate, the audit and the new tests, and stays under one minute.
 - Each gate prints what it scanned.
 - `docs/architecture.md` says what the lint gate enforces, what it leaves
-  to T01c and what it misses. `README.md` names the command.
+  to T01c and what it misses: platform APIs not named here, access through
+  a value passed in, a mutable tuple type, a class assigning its own
+  fields, and recursion outside the audit's local graph. It does not claim
+  that the gate proves purity or termination (F4). `README.md` names the
+  command.
 - The handoff lists each command run with its exit code, and each one that
   could not be run.
 
 The coordinator then runs the check in the worktree and in a fresh export,
 and sees the full command fail on each of four plants: a cast in Domain, a
 `declare global` in Domain, a recursive function in Domain, and one changed
-byte in a vendored file.
+byte in a vendored file. Each must fail at the gate meant to catch it.
+
+F-numbers are findings of task review mxxuwlnh-1918sb.
