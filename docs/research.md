@@ -566,6 +566,9 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-21 | Undecided targets | A public constructor or parser refuses, at compile time, a target whose type is a union, so the caller branches on the platform first. The candidate API in section 4 allowed two values of the same union type to be appended although their targets differ at runtime. Evidence and test requirements are in the [path core evidence plan](plans/2026-12-21-path-core-evidence-plan.md). |
 | 2026-12-21 | Pipeable append | `append` works directly, `append(base, child)`, and in a pipe, `append(child)(base)`. In the first release the core exports no `pipe` function and paths have no `.pipe()` method ([considered later](future-directions.md)), so it stays dependency-free and works with any pipe. |
 | 2026-12-21 | Named constructors | Each target has its own constructors, such as `posix.segment(text)` and `url.segment(text)`, in place of a target argument. This meets the rule on undecided targets with no extra types. |
+| 2026-12-21 | Files | `file(name)` takes one segment, and longer files come from `append(directory, file)`. The candidate's nonempty list could be emptied before the call. |
+| 2026-12-21 | Inspection | A path exposes `target`, `anchor`, `endpoint` and `segments`; a segment exposes `target` and `text`; an error exposes `_tag` with `text` or `index`. All are readonly. |
+| 2026-12-21 | Equality | `equals` takes any two paths of one target. Different anchors or endpoints compare unequal. Two targets do not type-check. |
 
 ### First acceptance workflow in the Skills repository
 
