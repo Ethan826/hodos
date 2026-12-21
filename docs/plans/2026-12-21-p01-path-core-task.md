@@ -1,5 +1,12 @@
 # P01: path core
 
+> Superseded on 2026-12-21. The owner rejected the first implementation's
+> style, and its session was stopped and closed as interrupted. The library
+> code is being rewritten for the owner to read first. A new task will cover
+> only the tests and the gate changes. Rulings 6 and 7 and the table of
+> readable properties no longer hold; see "Opaque values" in
+> `docs/research.md`.
+
 Read `AGENTS.md`, `docs/architecture.md`, sections 2, 3 and 4 of
 `docs/research.md` with its "Later decisions", and
 `docs/plans/2026-12-21-path-core-evidence-plan.md` first. The skills that

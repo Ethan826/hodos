@@ -569,6 +569,7 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-21 | Files | `file(name)` takes one segment, and longer files come from `append(directory, file)`. The candidate's nonempty list could be emptied before the call. |
 | 2026-12-21 | Inspection | A path exposes `target`, `anchor`, `endpoint` and `segments`; a segment exposes `target` and `text`; an error exposes `_tag` with `text` or `index`. All are readonly. |
 | 2026-12-21 | Equality | `equals` takes any two paths of one target. Different anchors or endpoints compare unequal. Two targets do not type-check. |
+| 2026-12-21 | Opaque values | Replaces "Inspection" above. A path's or a segment's data sits behind a unique symbol that its module does not export, with no class. Consumers read it with functions: `textOf`, `segmentsOf`, `targetOf`, `anchorOf` and `endpointOf`. A spread or an `Object.assign` copy cannot change what these return. |
 
 ### First acceptance workflow in the Skills repository
 
