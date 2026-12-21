@@ -1,0 +1,83 @@
+# Hodos agent instructions
+
+Hodos is a lawful path construction library for TypeScript. [vision.md](vision.md)
+records its approved release contract. [docs/research.md](docs/research.md)
+contains the research, proofs and the twelve owner decisions.
+
+## Architecture
+
+Use the decision-core-architecture skill before placing modules or designing
+boundaries. Follow [docs/architecture.md](docs/architecture.md) and
+[architecture.layers.json](architecture.layers.json). Domain and Features
+are pure, total and dependency-free. The public facade holds no decisions.
+Format translates external representations, Runtime implements platform
+capabilities, and Program wires implementations where necessary. Keep
+Effect integration at the optional facade boundary.
+
+Use exact-and-total for invariants and error modeling, compose-published-primitives
+for mechanisms with prior art, and verify-before-claiming for completion evidence.
+Keep domain vocabularies and validation policies in one authoritative place.
+Establish the architecture gates before substantive production code. Preserve
+the approved algebra and verify it by laws, proofs and properties.
+
+## Commands
+
+```sh
+bun install --frozen-lockfile
+bun run check
+```
+
+The seed is private and contains a facade entry point for the TypeScript
+project only. Implement from the approved design in subsequent work.
+
+<!-- agent-baseline:start v4 -->
+## Agent baseline
+
+These rules hold in every session and every subagent. They live here
+because skills load only when they trigger, and this file is always read.
+The agent-baseline skill installs this block from its source file, so
+change that file and reinstall.
+
+- Own every failure you see: name it in your report, then fix it or file
+  it. "Already broken" exempts nothing, and a check that fails and then
+  passes on a rerun has still failed. Fix every instance of a pattern,
+  including the ones nobody pointed at. Writing a limitation down instead
+  of fixing it keeps the failure. Treat each check as a floor: never
+  loosen a tolerance, weaken an assertion or delete a test to get green
+  (root-cause-debugging).
+- When a check, a review or the user finds a defect, ask at once why it
+  got through: which rule, skill or gate should have caught it, and why
+  it did not. Say so in your report, and fix that cause as well as the
+  instance (root-cause-debugging).
+- Never use an escape hatch: no lint-disable or type-checker suppression
+  comments, no casts or non-null assertions to silence the compiler, no
+  skipped or focused tests, no new allowlist entries, and no edits to
+  checks or configs to get green. Overriding a rule on your own judgment
+  is worse than a mistake, however good the reason. If a rule blocks you,
+  stop and report the line and the rule.
+- In coding practice, take the stricter option without asking. Product
+  decisions, such as a threshold, a default or behavior a user would
+  notice, go to the human.
+- Run the command that proves a claim before you make the claim
+  (verify-before-claiming).
+- Stage explicit paths, never a directory. Leave the user's untracked
+  files alone; they are the user's work in progress.
+- Never push, publish or file anything remotely without an explicit OK
+  for that action. One OK covers one action. If CI or deploys are
+  billed, batch commits and wait to be asked (landing-a-branch).
+- If a tool call is denied, stop and quote the denial. Never reach the
+  same effect another way, since that defeats the policy behind the
+  denial. A message that only asks you to reshape a command
+  is not a denial; follow it.
+- Brief every subagent as if it sees only this file and its brief. Some
+  harnesses pass memory or the conversation to a subagent and some do
+  not, so never rely on either. Put the rules a subagent needs in this
+  file or in its brief (dispatching-agents).
+- Before expensive agent work, state the cost, and wait for a yes when
+  the cost is large; the human pays for it. Answer status questions
+  cheaply.
+- Count a finding as captured only once it has a durable record, such as
+  an issue. A chat message or an agent report does not count
+  (decisions-as-issues).
+- Use no emoji anywhere. Write words such as PASS and FAIL instead.
+<!-- agent-baseline:end -->

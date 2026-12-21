@@ -1,0 +1,17 @@
+{
+  "name": "hodos",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Lawful path construction for TypeScript.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "baseline": "bash tools/agent-baseline/scripts/baseline.sh check AGENTS.md",
+    "check": "bun run baseline && tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}
