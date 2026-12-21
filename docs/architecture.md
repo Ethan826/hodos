@@ -57,3 +57,25 @@ cases, algebraic proofs and fast-check properties in the normal check suite.
 The seed contains no substantive library modules yet. Introduce layers as
 their first responsibilities are implemented; the declared dependency
 directions apply from their first use.
+
+### Layer gate
+
+`bun run check` type-checks the tooling and runs the layer gate and its
+tests. The gate inventories regular TypeScript implementation files in
+declared source layers, refuses hidden entries, symbolic links and other
+file kinds, and requires the facade entry point. A regular `.DS_Store`
+file is ignored. It compares the inventory with the dependency-cruiser
+source graph and checks every import edge against the layer table,
+including type imports. Runtime may import Node built-ins and Facade may
+import Effect and its subpaths. Other external targets, unresolved imports
+and cycles fail. Format may import Features through type-only imports and
+exports. All-inline type specifiers in a value declaration with a module
+specifier and triple-slash path references fail.
+
+The gate does not distinguish Features result types from other Features
+types. Computed dynamic imports escape dependency-cruiser's analysis.
+Platform access without imports, including triple-slash `lib` references,
+`declare global` and `globalThis`, also escapes the layer gate. T01b
+addresses these platform-access gaps and bans dynamic imports through lint.
+Until rules for layer-local tests are established with the first tests,
+the gate rejects files under `test` other than regular `.DS_Store` files.

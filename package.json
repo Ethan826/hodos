@@ -14,7 +14,7 @@
   },
   "scripts": {
     "baseline": "bash tools/agent-baseline/scripts/baseline.sh check AGENTS.md",
-    "check": "bun run baseline && tsc --noEmit"
+    "check": "bun run baseline && tsc --noEmit && tsc -p tools/gates/tsconfig.json && node --test tools/gates/*.test.ts && node tools/gates/check-layers.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
