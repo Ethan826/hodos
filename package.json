@@ -17,9 +17,13 @@
     "check": "bun run baseline && tsc --noEmit && tsc -p tools/gates/tsconfig.json && node --test tools/gates/*.test.ts && node tools/gates/check-layers.ts"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "24.19.5",
     "dependency-cruiser": "18.9.1",
     "effect": "4.2.1",
-    "typescript": "6.0.3"
+    "eslint": "10.16.0",
+    "eslint-plugin-functional": "10.0.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
   }
 }
