@@ -1,8 +1,8 @@
 # T01: engineering gates for Hodos
 
 Status: approved by the owner on 2026-12-21. T01a is done
-([record](2026-12-21-t01a-session-record.md)). T01b has its task file. It
-is under way.
+([record](2026-12-21-t01a-session-record.md)). T01b is done
+([record](2026-12-21-t01b-session-record.md)).
 
 **Owner decisions (2026-12-21).**
 
@@ -84,7 +84,7 @@ the tree it starts from.
 | --- | --- |
 | T01a | Layer and dependency graph gate, source inventory, type-checked tooling. [Task](2026-12-21-t01a-layer-gate-task.md). |
 | T01b | Vendored Skills bundle and Tarlatan limits with a digest lock, the dependency-free lint profile for `src` and `test`, the recursion audit, and must-fail fixtures for each. [Task](2026-12-21-t01b-lint-profile-task.md). |
-| T01c | The gate code under `tools` meets the same rules. A prototype on 2026-12-21 reported 344 breaches in the T01a code. |
+| T01c | The gate code under `tools` meets the same rules; it had about 750 breaches when T01b landed. The core also refuses `WeakRef`, `FinalizationRegistry`, `SharedArrayBuffer`, `Atomics` and typed arrays. |
 
 T01a comes first because it closes the observed gap and needs nothing from
 Skills. Substantive Domain code waits for T01a and T01b.

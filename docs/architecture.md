@@ -108,6 +108,9 @@ Files under `tools` are currently outside the lint gate. The gate code under
 in the coordinator's measurement on 2026-12-21.
 T01c corrects these violations and brings the tooling under the rules.
 
+`WeakRef`, `FinalizationRegistry`, `SharedArrayBuffer`, `Atomics` and
+typed arrays are not refused in the core yet. T01c adds them.
+
 Platform APIs beyond the named bans, access through a value passed in,
 computed member names whose strings are determined at runtime,
 mutable tuple types and classes assigning their own fields can escape
