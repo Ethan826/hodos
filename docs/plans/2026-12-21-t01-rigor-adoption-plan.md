@@ -1,6 +1,7 @@
 # T01: engineering gates for Hodos
 
-Status: approved by the owner on 2026-12-21. T01a is under way.
+Status: approved by the owner on 2026-12-21. T01a is done
+([record](2026-12-21-t01a-session-record.md)). T01b needs its task file.
 
 **Owner decisions (2026-12-21).**
 
@@ -66,7 +67,7 @@ adapter tranche decides the optional peer range.
    replacements are Effect modules. Removing that object alone leaves the
    seed clean and the other rules active.
 8. Two rules that remain have Effect-only replacements: the bans on
-   reading `_tag` and on `.length`. See "Owner question".
+   reading `_tag` and on `.length`. See "Owner decision".
 9. The lint, the recursion audit, the limits and dependency-cruiser all
    run under Node, without Bun.
 10. Effect's declarations fail `tsc` under this project's `ES2022`-only
@@ -141,16 +142,17 @@ T01a implementation launch does that. Its task review uses
 `--client claude`. If the owner adds Hodos, the first enrolled task is the
 next one frozen after the change is in place.
 
-## Owner question (needed before T01b)
+## Owner decision: `_tag` and `.length`
 
 The bundle bans reading `_tag` and `.length` everywhere, and its suggested
-replacements are Effect functions. A dependency-free core has to
-discriminate its own unions.
+replacements are Effect functions. On 2026-12-21 the owner approved this
+rule for Domain and Features:
 
-Recommendation: in Domain and Features, allow `_tag` only as a `switch`
-discriminant, checked for exhaustiveness, and allow `.length`. Both bans
-stay elsewhere. The alternative is a discriminant with another name, which
-would make the Effect adapter translate every error.
+- `.length` is allowed.
+- `_tag` is allowed only as the discriminant of a `switch`, and
+  `switch-exhaustiveness-check` requires every case.
+
+Both bans stay everywhere else.
 
 ## After T01
 
