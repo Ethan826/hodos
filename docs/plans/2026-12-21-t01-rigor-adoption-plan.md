@@ -138,10 +138,25 @@ rule for Domain and Features:
 Both bans stay in the other layers. In tests the bundle itself allows
 `.length` and bans `_tag`, and T01b keeps that.
 
-## After T01
+## After T01b
 
-The first path-code slice follows the
-[path core evidence plan](2026-12-21-path-core-evidence-plan.md).
+On 2026-12-21 the owner agreed to add no more guardrails after T01b, and to
+do T01c alongside or after the path core, so that it does not delay the
+library. The rules a path slice needs for its own tests, such as the import
+rules for `test`, are part of that slice.
+
+The order from there, with line estimates from [research](../research.md),
+section 7:
+
+| Slice | Adds | Library lines |
+| --- | --- | ---: |
+| 1. Path core | Segment and path types, `append`, the law tests, following the [path core evidence plan](2026-12-21-path-core-evidence-plan.md) | 100-170 |
+| 2. POSIX and Windows | Admission, roots, parsing, rendering, portable names | 180-300 |
+| 3. URL paths | Codec and origin binding | 100-180 |
+| 4. Effect adapters | Combiner, Reducer, Schema | 40-100 |
+| 5. First consumer | The Skills fixture workflow, then release | none |
+
+Slices 2 and 3 can swap.
 
 ## Moving to the shared profile
 
@@ -152,6 +167,7 @@ requires them to pass unchanged before any gate here is removed.
 ## Done when
 
 - T01a, T01b and T01c have closed with a standing gate review.
+  T01c does not hold up the path slices.
 - `bun run check` passes in the worktree and in a fresh export after
   `bun install --frozen-lockfile --offline --ignore-scripts`.
 - The same command fails on each planted violation in the two tasks.
