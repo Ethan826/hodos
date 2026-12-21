@@ -216,6 +216,22 @@ test("triple-slash path references are forbidden even within a layer", async con
   await checkProject(context, { [domain]: 'import type { T } from "./target.js"', "src/domain/target.ts": targetCode }, [])
 })
 
+for (const layer of ["domain", "runtime"]) {
+  for (const [kind, target] of [["lib", "es2022"], ["types", "node"]] satisfies Array<[string, string]>) {
+    for (const prefix of ["", 'preserve="true" ', 'resolution-mode="import" ']) {
+      test(`${layer} refuses triple-slash ${prefix}${kind} references`, async context => {
+        const path = `src/${layer}/reference.ts`
+        const expected = [edge("triple-slash-" + kind, path, target)]
+        if (kind === "types") expected.push(edge("unresolved-import", path, target))
+        await checkProject(context, {
+          [path]: `/// <reference ${prefix}${kind}="${target}" />\nexport {}`,
+        }, expected)
+        await checkProject(context, { [path]: "export {}" }, [])
+      })
+    }
+  }
+}
+
 for (const statement of [
   'import "../facade/index.js"',
   'import type { T } from "../facade/index.js"',

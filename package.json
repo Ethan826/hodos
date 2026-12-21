@@ -14,7 +14,7 @@
   },
   "scripts": {
     "baseline": "bash tools/agent-baseline/scripts/baseline.sh check AGENTS.md",
-    "check": "bun run baseline && tsc --noEmit && tsc -p tools/gates/tsconfig.json && node --test tools/gates/*.test.ts && node tools/gates/check-layers.ts"
+    "check": "bun run baseline && tsc --noEmit && tsc -p tools/gates/tsconfig.json && node tools/gates/check-vendor.ts && node tools/gates/check-layers.ts && node tools/gates/check-lint.ts && node tools/gates/check-recursion.ts && node --test tools/gates/*.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

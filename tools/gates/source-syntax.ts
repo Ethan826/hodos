@@ -6,6 +6,14 @@ export function inspectSyntax(path: string, text: string) {
   const findings: Finding[] = source.referencedFiles.map(reference => ({
     rule: "triple-slash-path", path, target: reference.fileName,
   }))
+  for (const [kind, references] of [
+    ["lib", source.libReferenceDirectives],
+    ["types", source.typeReferenceDirectives],
+  ] satisfies Array<[string, readonly ts.FileReference[]]>) {
+    for (const reference of references) {
+      findings.push({ rule: "triple-slash-" + kind, path, target: reference.fileName })
+    }
+  }
   const runtimeSpecifiers = new Set<string>()
 
   function visit(node: ts.Node): void {

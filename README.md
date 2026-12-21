@@ -34,7 +34,8 @@ bun run check
 ```
 
 `bun run check` runs the agent baseline, both TypeScript compilations,
-the layer gate tests and the layer gate against the source tree.
+the vendor lock check, the layer gate, ESLint, the recursion audit and
+their fixture tests.
 
 The npm name is `hodos-path`. The package is private during development. Its
 public exports will be defined alongside the implemented and verified API.

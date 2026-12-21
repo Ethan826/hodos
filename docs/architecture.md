@@ -74,8 +74,44 @@ specifier and triple-slash path references fail.
 
 The gate does not distinguish Features result types from other Features
 types. Computed dynamic imports escape dependency-cruiser's analysis.
-Platform access without imports, including triple-slash `lib` references,
-`declare global` and `globalThis`, also escapes the layer gate. T01b
-addresses these platform-access gaps and bans dynamic imports through lint.
+The syntax check also refuses triple-slash `lib` and `types` references.
 Until rules for layer-local tests are established with the first tests,
 the gate rejects files under `test` other than regular `.DS_Store` files.
+
+### Lint and recursion gates
+
+`bun run check` verifies the complete SHA-256 lock inventory of the two
+vendored bundles before loading them. ESLint applies the Skills strict
+typed, functional, syntax and recursion rules to TypeScript under
+`src` and `test`, with the dependency-free core adjustments. Domain and
+Features may use native methods, null checks and length, and may read
+`_tag` directly as a switch discriminant. Switches over unions must cover
+every case even when they have a default. Core code may not access
+`globalThis`, `eval`, `Function`, `Date`, `Math`, `Reflect`, `Intl` or mutable
+native collections. Core code also prohibits access to `localeCompare`,
+`toLocaleUpperCase`, `toLocaleLowerCase` and `toLocaleString` on any receiver
+through dotted access, static computed names or destructuring. Source code
+prohibits dynamic imports, namespaces
+and ambient declarations except unique symbol brand declarations.
+Inline-only type imports, floating promises including voided promises,
+type assertions and suppression comments fail. Test files retain the
+bundle's test rules with native promises and async functions permitted.
+
+The Tarlatan limits cap files at 250 lines and line width at 80 Unicode
+code points. Source declarations have budgets of 30 lines, three nested
+decisions, eight counting branches and eight local bindings.
+The independent recursion audit runs with an empty approvals manifest.
+Both gates compare their scanned paths with the layer inventory and
+require the facade entry point. Any ESLint diagnostic fails.
+Files under `tools` are currently outside the lint gate. The gate code under
+`tools/gates` had about 750 breaches, about a third of them line width,
+in the coordinator's measurement on 2026-12-21.
+T01c corrects these violations and brings the tooling under the rules.
+
+Platform APIs beyond the named bans, access through a value passed in,
+computed member names whose strings are determined at runtime,
+mutable tuple types and classes assigning their own fields can escape
+the lint gate. The recursion audit covers its supported local call
+graph, with recursion outside that graph potentially escaping review.
+These checks provide evidence toward purity and termination, which
+remain properties to establish through the design and its proofs.
