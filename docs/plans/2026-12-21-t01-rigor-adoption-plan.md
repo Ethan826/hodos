@@ -1,6 +1,6 @@
 # T01: engineering gates for Hodos
 
-Status: approved by the owner on 2026-12-21. No session has been opened.
+Status: approved by the owner on 2026-12-21. T01a is under way.
 
 **Owner decisions (2026-12-21).**
 
@@ -53,10 +53,13 @@ adapter tranche decides the optional peer range.
    Effect resolves only with `exportsFields` and `conditionNames` set.
 5. Its exit code is the error count and wraps: 260 errors exited 4, so 256
    would exit 0. With TypeScript missing it scanned 0 modules and exited 0.
-   The gate must read the JSON report and compare the files scanned with
+   The gate must judge the graph itself and compare the files scanned with
    an independent inventory.
-6. It misses a dynamic import with a computed argument, and a file in an
-   undeclared directory that imports nothing.
+6. It marks `import { type X } from` as type-only, though the compiler
+   keeps a runtime import under `verbatimModuleSyntax`. It reports a
+   relative import that leaves `src` as an ordinary local one. It misses a
+   dynamic import with a computed argument, and a file in an undeclared
+   directory that imports nothing.
 7. The Skills bundle runs without importing Effect. `buildConfig` refuses
    an empty `coreLayers`. With Domain and Features as core layers, one
    configuration object holds the native-method and null-check bans whose
@@ -163,8 +166,16 @@ requires them to pass unchanged before any gate here is removed.
 On 2026-12-21 the owner approved these steps: commit and push this plan
 and the T01a task, commit the pinned dev dependencies locally, update the
 supervisor worktree, and launch one Claude review of the T01a task. The
-coordinator stops before opening a session. There is no standing grant for
-sessions, further launches, closes or pushes.
+coordinator stops before opening a session. That review was
+mxxtf2e6-wovyec, with 12 findings, all settled in the task.
+
+Later that day the owner approved running T01a: commit the revised task
+locally, open the session outside the trial with Codex implementing and
+correcting and Claude doing every review, and run checks and reviews with
+at most two corrections and at most seven more paid launches. `--waive`
+and `--attest` are covered for those launches only. Product decisions,
+closing the session, landing the code and every push come back to the
+owner.
 
 ## Cost
 
