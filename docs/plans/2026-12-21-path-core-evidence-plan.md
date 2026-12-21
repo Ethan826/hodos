@@ -54,13 +54,67 @@ law and the round trip, at 2,000 runs each (fast-check 5.0.1, Node
 | A union-typed target | Compiled | The decision above, with a compile-time test |
 | `fc.assert` without `await` | Its test was reported `ok`. The run failed only through an unhandled rejection | Await every property. A must-fail lint fixture shows a dropped promise is reported |
 
+## One structure for every append
+
+The owner approved these additions on 2026-12-21.
+
+For each target, treat paths as the arrows of a small category with three
+objects: Start, Directory and File.
+
+| Path | Arrow |
+| --- | --- |
+| Relative directory | Directory to Directory |
+| Relative file | Directory to File |
+| Absolute directory | Start to Directory |
+| Absolute file | Start to File |
+
+Append is composition, and the empty relative directory is the identity at
+Directory. No arrow leaves File and none enters Start, apart from their
+identities, which the library does not expose. This is the free category on
+a graph: one edge from Start for each root, and for each segment one edge
+from Directory to itself and one from Directory to File. The monoid of
+relative directories is the arrows from Directory to itself.
+
+One associativity law over every composable triple, and one identity law,
+then replace the separate laws for the monoid, the action and the file
+append. The category shapes the tests and the explanation. It is not part
+of the public API.
+
+## Laws that identify the right append
+
+| Law | Statement | Swapped operands | Drops the second path |
+| --- | --- | --- | --- |
+| Associativity and identity | as usual | Missed | Missed |
+| Fold | `fold(f, a . b) = fold(f, a) * fold(f, b)` for a monoid that does not commute, such as strings | Caught | Caught |
+| Strip prefix | `strip(a, a . b) = b`, and if `strip(a, p) = b` then `a . b = p` | Caught | Caught |
+
+The first statement of each law was run on every pair of words up to three
+segments long over two names. Folding with length alone misses the swapped
+version, so the fold must use a monoid that does not commute.
+
+Portable names convert to POSIX and Windows by such a fold. Test that
+converting then appending equals appending then converting, and that the
+empty path converts to the empty path.
+
+`strip` lives in the tests only. Making it public is a product decision.
+
+## Both directions of the round trip
+
+- `parse(render(x)) = x` for every path `x`.
+- `render(parse(s)) = s` for every string `s` the strict parser accepts.
+
+A parser that accepts `a//b/` passes the first and fails the second. The
+tolerant importer satisfies only the first; for it, test that importing
+the rendered result changes nothing.
+
 ## Rules for the slice
 
 1. Write each law once, as a function that takes an implementation. Run it
    on POSIX, Windows and URL paths, and later on the Effect `Combiner` and
    `Reducer` adapters, which must also agree with the core.
-2. Every law suite includes the comparison with list concatenation. No
-   suite rests on algebraic laws alone.
+2. Every law suite includes the comparison with list concatenation, the
+   fold law and the strip law. No suite rests on associativity and identity
+   alone.
 3. Keep the wrong implementations in the test suite as controls. Each must
    fail by an assertion, and the test names the property that caught it.
    Include both append mutants above and the faults that research section 6

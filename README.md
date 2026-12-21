@@ -21,6 +21,7 @@ design and tested in the Skills repository's fixture path workflow.
 - [Decision-core architecture](docs/architecture.md)
 - [Research, algebraic laws and accepted decisions](docs/research.md)
 - [Original research brief](docs/brief.md)
+- [Directions after 1.0](docs/future-directions.md)
 - [The Roadmaker artwork and how to export it](docs/artwork/README.md)
 
 ## Development

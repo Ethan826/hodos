@@ -97,6 +97,9 @@ none, so the gate would have nothing to check.
   Effect-only object, and throw unless exactly one matches.
 - Add bans the removal or the bundle leaves open: `Set`, `Map`, `WeakSet`
   and `WeakMap` in the core, and every dynamic import in `src`.
+- Ban platform access that uses no import. In Domain, a triple-slash `lib`
+  reference, `declare global` and `globalThis` all pass the T01a gate and
+  `tsc` (observed 2026-12-21).
 - Run ESLint with `--max-warnings 0`, and the recursion audit with an
   empty approvals file.
 - Add `@typescript-eslint/switch-exhaustiveness-check`.
