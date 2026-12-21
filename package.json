@@ -17,6 +17,9 @@
     "check": "bun run baseline && tsc --noEmit"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
+    "dependency-cruiser": "18.9.1",
+    "effect": "4.2.1",
     "typescript": "6.0.3"
   }
 }
