@@ -1,7 +1,9 @@
 # T01: engineering gates for Hodos
 
 Status: approved by the owner on 2026-12-21. T01a is done
-([record](2026-12-21-t01a-session-record.md)). T01b needs its task file.
+([record](2026-12-21-t01a-session-record.md)). T01b has its task file. On
+2026-12-21 the owner approved preparing it and one Codex task review;
+opening its session needs a separate approval.
 
 **Owner decisions (2026-12-21).**
 
@@ -82,32 +84,14 @@ the tree it starts from.
 | Slice | Content |
 | --- | --- |
 | T01a | Layer and dependency graph gate, source inventory, type-checked tooling. [Task](2026-12-21-t01a-layer-gate-task.md). |
-| T01b | Vendored Skills bundle and Tarlatan limits with a digest lock, the dependency-free lint profile, the recursion audit, and must-fail fixtures for each. |
+| T01b | Vendored Skills bundle and Tarlatan limits with a digest lock, the dependency-free lint profile for `src` and `test`, the recursion audit, and must-fail fixtures for each. [Task](2026-12-21-t01b-lint-profile-task.md). |
+| T01c | The gate code under `tools` meets the same rules. A prototype on 2026-12-21 reported 344 breaches in the T01a code. |
 
 T01a comes first because it closes the observed gap and needs nothing from
-Skills. Substantive Domain code waits for both.
+Skills. Substantive Domain code waits for T01a and T01b.
 
 The TSDoc gate waits for the first exported declaration. The seed has
 none, so the gate would have nothing to check.
-
-### T01b outline
-
-- Copy the bundle byte for byte. Record the commit and every SHA-256 in a
-  lock outside the bundle directory, and verify before importing.
-- Pass Domain and Features as `coreLayers`. Remove exactly the one
-  Effect-only object, and throw unless exactly one matches.
-- Add bans the removal or the bundle leaves open: `Set`, `Map`, `WeakSet`
-  and `WeakMap` in the core, and every dynamic import in `src`.
-- Ban platform access that uses no import. In Domain, a triple-slash `lib`
-  reference, `declare global` and `globalThis` all pass the T01a gate and
-  `tsc` (observed 2026-12-21).
-- Run ESLint with `--max-warnings 0`, and the recursion audit with an
-  empty approvals file.
-- Add `@typescript-eslint/switch-exhaustiveness-check`.
-- Prove with a must-fail fixture that a dropped promise is reported in a
-  test file. `fc.assert` in fast-check 5 returns one.
-- Prove each rule family with a must-fail fixture and a corrected twin.
-  Prove the lock with an altered, a missing and an extra file.
 
 ## Division of work
 
@@ -167,7 +151,7 @@ requires them to pass unchanged before any gate here is removed.
 
 ## Done when
 
-- T01a and T01b have closed with a standing gate review.
+- T01a, T01b and T01c have closed with a standing gate review.
 - `bun run check` passes in the worktree and in a fresh export after
   `bun install --frozen-lockfile --offline --ignore-scripts`.
 - The same command fails on each planted violation in the two tasks.
