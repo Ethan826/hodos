@@ -151,12 +151,12 @@ section 7:
 | Slice | Adds | Library lines |
 | --- | --- | ---: |
 | 1. Path core | Segment and path types, `append`, the law tests, following the [path core evidence plan](2026-12-21-path-core-evidence-plan.md) | 100-170 |
-| 2. POSIX and Windows | Admission, roots, parsing, rendering, portable names | 180-300 |
+| 2. Windows, rendering and parsing | Windows admission and roots, native parsing and rendering, portable names | 180-300 |
 | 3. URL paths | Codec and origin binding | 100-180 |
 | 4. Effect adapters | Combiner, Reducer, Schema | 40-100 |
 | 5. First consumer | The Skills fixture workflow, then release | none |
 
-Slices 2 and 3 can swap.
+Slice 1 covers POSIX and URL. Slices 2 and 3 can swap.
 
 ## Moving to the shared profile
 
@@ -194,6 +194,14 @@ the trial, Codex implementing and correcting, Claude reviewing, at most two
 corrections and at most seven paid launches. The owner also confirmed how
 T01b treats test files (its rulings 8 and 9). Closing, landing and every
 push come back to the owner.
+
+On 2026-12-21 the owner approved the path core slice
+([P01](2026-12-21-p01-path-core-task.md)): pin fast-check, run one Codex
+task review, revise the task, then open the session without asking again,
+on the same terms as T01b. The owner also chose named constructors,
+`posix.segment(text)`, and POSIX with URL first, leaving Windows to the
+next slice. Closing, landing, every push and any product decision come
+back to the owner.
 
 ## Cost
 
