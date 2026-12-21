@@ -559,6 +559,12 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 11 | Runtime | Node-compatible first, Unicode scalar names, platform-independent core. Use Effect Platform as prior art for the runtime boundary; support Bun for the Skills integration. |
 | 12 | Acceptance consumer | Skills repository. |
 
+### Later decisions
+
+| Date | Decision | Choice |
+| --- | --- | --- |
+| 2026-12-21 | Undecided targets | A public constructor or parser refuses, at compile time, a target whose type is a union, so the caller branches on the platform first. The candidate API in section 4 allowed two values of the same union type to be appended although their targets differ at runtime. Evidence and test requirements are in the [path core evidence plan](plans/2026-12-21-path-core-evidence-plan.md). |
+
 ### First acceptance workflow in the Skills repository
 
 Use the real recursion fixture manifest and preparation workflow in `checks/effect-v4-lint/recursion-case-inputs.ts` in the Skills repository and its caller `checks/effect-v4-lint/recursion-cases.ts`. The existing package manifest pins Effect 4.2.1 and TypeScript 6.0.3, and the runner uses Bun and Node-compatible APIs. This is an observed consumption opportunity, not a proposed rewrite of the whole checker.

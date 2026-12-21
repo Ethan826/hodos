@@ -100,6 +100,8 @@ none, so the gate would have nothing to check.
 - Run ESLint with `--max-warnings 0`, and the recursion audit with an
   empty approvals file.
 - Add `@typescript-eslint/switch-exhaustiveness-check`.
+- Prove with a must-fail fixture that a dropped promise is reported in a
+  test file. `fc.assert` in fast-check 5 returns one.
 - Prove each rule family with a must-fail fixture and a corrected twin.
   Prove the lock with an altered, a missing and an extra file.
 
@@ -146,6 +148,11 @@ Recommendation: in Domain and Features, allow `_tag` only as a `switch`
 discriminant, checked for exhaustiveness, and allow `.length`. Both bans
 stay elsewhere. The alternative is a discriminant with another name, which
 would make the Effect adapter translate every error.
+
+## After T01
+
+The first path-code slice follows the
+[path core evidence plan](2026-12-21-path-core-evidence-plan.md).
 
 ## Moving to the shared profile
 
