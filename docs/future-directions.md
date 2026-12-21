@@ -91,6 +91,12 @@ since it performs effects.
 ## Smaller candidates
 
 - `stripPrefix` and `relativeTo`, the partial inverse of append.
+- A `.pipe()` method on paths, as in
+  `root.pipe(append(tenant), append(filename))`. The owner asked on
+  2026-12-21 to consider it later. It needs no dependency and no import of
+  a `pipe` function. It would be the first public method on a path value,
+  so settle what it means for opaque values, equality and the Effect
+  adapter, where Effect's `Pipeable` is the interface to match.
 - A total order that agrees with equality, for deterministic listings.
 - "Is inside", by name only, and the longest common directory of two paths
   under one root.

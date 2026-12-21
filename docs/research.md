@@ -564,7 +564,7 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | Date | Decision | Choice |
 | --- | --- | --- |
 | 2026-12-21 | Undecided targets | A public constructor or parser refuses, at compile time, a target whose type is a union, so the caller branches on the platform first. The candidate API in section 4 allowed two values of the same union type to be appended although their targets differ at runtime. Evidence and test requirements are in the [path core evidence plan](plans/2026-12-21-path-core-evidence-plan.md). |
-| 2026-12-21 | Pipeable append | `append` works directly, `append(base, child)`, and in a pipe, `append(child)(base)`. The core exports no `pipe` function and paths have no `.pipe()` method, so it stays dependency-free and works with any pipe. |
+| 2026-12-21 | Pipeable append | `append` works directly, `append(base, child)`, and in a pipe, `append(child)(base)`. In the first release the core exports no `pipe` function and paths have no `.pipe()` method ([considered later](future-directions.md)), so it stays dependency-free and works with any pipe. |
 
 ### First acceptance workflow in the Skills repository
 
