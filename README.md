@@ -32,8 +32,8 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-The package is private during development. Its public exports will be defined
-alongside the implemented and verified API.
+The npm name is `hodos-path`. The package is private during development. Its
+public exports will be defined alongside the implemented and verified API.
 
 ## License
 
