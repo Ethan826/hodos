@@ -1,9 +1,8 @@
 # T01: engineering gates for Hodos
 
 Status: approved by the owner on 2026-12-21. T01a is done
-([record](2026-12-21-t01a-session-record.md)). T01b has its task file. On
-2026-12-21 the owner approved preparing it and one Codex task review;
-opening its session needs a separate approval.
+([record](2026-12-21-t01a-session-record.md)). T01b has its task file. It
+is under way.
 
 **Owner decisions (2026-12-21).**
 
@@ -173,6 +172,12 @@ at most two corrections and at most seven more paid launches. `--waive`
 and `--attest` are covered for those launches only. Product decisions,
 closing the session, landing the code and every push come back to the
 owner.
+
+On 2026-12-21 the owner approved running T01b on the same terms: outside
+the trial, Codex implementing and correcting, Claude reviewing, at most two
+corrections and at most seven paid launches. The owner also confirmed how
+T01b treats test files (its rulings 8 and 9). Closing, landing and every
+push come back to the owner.
 
 ## Cost
 
