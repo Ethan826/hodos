@@ -1,5 +1,10 @@
 # Hodos
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/artwork/the-roadmaker-dark.svg">
+  <img src="docs/artwork/the-roadmaker.svg" width="100%" alt="The Roadmaker: a small roadmaker in a red cap sets a stone in a winding path while a crow waits on a milestone.">
+</picture>
+
 Lawful path construction for TypeScript.
 
 Hodos models native filesystem paths and HTTP(S) URL pathnames as immutable
