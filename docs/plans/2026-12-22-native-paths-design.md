@@ -101,7 +101,9 @@ device names, with or without an extension: `CON`, `PRN`, `AUX`, `NUL`,
 different names here, though most Windows disks treat them as one.
 
 A server name is ASCII letters, digits, `.`, `-` and `_`. A share name
-follows the rules for Windows names.
+follows the rules for Windows names. The shares `pipe` and `mailslot` are
+refused, by the owner's decision of 2026-12-22, because they are channels
+between programs and hold no files.
 
 ## Errors
 
@@ -138,7 +140,8 @@ A spike on 2026-12-22, with Bun's bundler and Node 26.6.0:
 | Plain joining against `path.posix.join` | The same text in all 196 cases |
 | `path.posix.join` with 200,000 names | Throws `RangeError`. Plain joining takes 4 ms |
 
-Windows joining has not been compared yet.
+Windows was compared later. What `win32.parseLenient` accepts, `path.win32`
+normalizes to the same text.
 
 ## Questions for the owner
 
@@ -169,7 +172,7 @@ Each step lands alone and leaves the library usable.
 | Step | Adds |
 | --- | --- |
 | 1 | `posix` as a namespace, `render`, `parse` and `parseLenient` for POSIX. Done on 2026-12-22 |
-| 2 | `win32`: names, drives, shares, rendering and reading |
+| 2 | `win32`: names, drives, shares, rendering and reading. Done on 2026-12-22 |
 | 3 | Portable names |
 
 ## How it will be tested

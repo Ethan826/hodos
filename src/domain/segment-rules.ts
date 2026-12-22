@@ -1,11 +1,10 @@
+import { flow } from "./flow.ts"
 import type { DotName, InvalidSegment } from "./invalid-segment.ts"
 import {
   dotSegment,
   emptySegment,
-  forbiddenCharacter,
   unpairedSurrogate,
 } from "./invalid-segment.ts"
-import { flow } from "./flow.ts"
 import type { Option } from "./option.ts"
 import {
   firstSomeOf,
@@ -16,7 +15,15 @@ import {
 import type { Target } from "./target.ts"
 
 /** Looks for one kind of fault in a text. */
-type Rule = (text: string) => Option<InvalidSegment>
+export type Rule<T extends Target> = (
+  text: string,
+) => Option<InvalidSegment<T>>
+
+/** A target with its rules, in the order their faults are reported. */
+export interface Names<T extends Target> {
+  readonly target: T
+  readonly rules: ReadonlyArray<Rule<T>>
+}
 
 /** The text with no characters. */
 const emptyText = ""
@@ -33,40 +40,19 @@ const parentDirectory: DotName = ".."
  */
 const loneSurrogate = /\p{Surrogate}/u
 
-/**
- * The characters that each target refuses in a name.
- *
- * - POSIX refuses its separator and NUL, which ends a path in C.
- * - A URL also refuses the backslash, which URL parsers read as a
- *   separator, and the ASCII control characters. It accepts U+0080 to
- *   U+009F, so `\p{Cc}` alone would refuse too much.
- */
-const refusedCharacter: Readonly<Record<Target, RegExp>> = {
-  posix: /[/\0]/u,
-  url: /[/\\]|(?=\p{ASCII})\p{Cc}/u,
-}
-
 /** The fault of the first rule of a target that a text breaks. */
 export const firstFault =
-  (target: Target) =>
-  (text: string): Option<InvalidSegment> => {
-    const faultIn = (rule: Rule) => rule(text)
-    return firstSomeOf(rulesOf(target).map(faultIn))
+  <T extends Target>({ rules }: Names<T>) =>
+  (text: string): Option<InvalidSegment<T>> => {
+    const faultIn = (rule: Rule<T>) => rule(text)
+    return firstSomeOf(rules.map(faultIn))
   }
 
-/** A target's rules, in the order their faults are reported. */
-const rulesOf = (target: Target): ReadonlyArray<Rule> => [
-  refuseEmpty,
-  refuseDots,
-  refuseMatch(loneSurrogate, unpairedSurrogate),
-  refuseMatch(refusedCharacter[target], forbiddenCharacter),
-]
-
 /** Refuses a pattern and reports where it first matches. */
-const refuseMatch = (
+export const refuseMatch = <T extends Target>(
   pattern: RegExp,
-  faultAt: (index: number) => InvalidSegment,
-): Rule => flow(firstMatch(pattern), map(flow(indexOf, faultAt)))
+  faultAt: (index: number) => InvalidSegment<T>,
+): Rule<T> => flow(firstMatch(pattern), map(flow(indexOf, faultAt)))
 
 /** The first match of a pattern in a text, if there is one. */
 const firstMatch =
@@ -84,12 +70,19 @@ const isDotName = (text: string): text is DotName =>
   text === thisDirectory || text === parentDirectory
 
 /** The fault of every text that has no characters. */
-const emptyFault = (): InvalidSegment => emptySegment
+const emptyFault = (): InvalidSegment<never> => emptySegment
 
 /** Refuses a text with no characters. */
-const refuseEmpty: Rule =
+const refuseEmpty: Rule<never> =
   /* @__PURE__ */ flow(liftPredicate(isEmpty), map(emptyFault))
 
 /** Refuses the names of a directory itself and of its parent. */
-const refuseDots: Rule =
+const refuseDots: Rule<never> =
   /* @__PURE__ */ flow(liftPredicate(isDotName), map(dotSegment))
+
+/** The rules that every target begins with. */
+export const commonRules: ReadonlyArray<Rule<never>> = [
+  refuseEmpty,
+  refuseDots,
+  /* @__PURE__ */ refuseMatch(loneSurrogate, unpairedSurrogate),
+]

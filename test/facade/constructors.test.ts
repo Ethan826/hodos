@@ -5,24 +5,25 @@ import {
   append, posix, url, segmentsOf,
 } from "../../src/facade/index.ts"
 import type {
-  Constructors, Path, Target, DirectoryEndpoint, Segment,
+  RootedConstructors, Path, Target, DirectoryEndpoint, Segment,
 } from "../../src/facade/index.ts"
 import type { Vocabulary } from "./fixtures.ts"
-import { name, names, partsOf } from "./fixtures.ts"
+import { name, names, onDrive, onShare, partsOf } from "./fixtures.ts"
 
 const suite = async <T extends Target>(
-  constructors: Constructors<T>, vocabulary: Vocabulary<T>,
+  constructors: RootedConstructors<T>, vocabulary: Vocabulary<T>,
+  root: ReadonlyArray<string>,
 ) => {
   const { target, directory, file } = vocabulary
   await test(target + " empty, root and file have specified parts", () => {
     assert.deepEqual(partsOf(constructors.empty), {
-      target, anchor: "rel", endpoint: directory, texts: [],
+      target, root: [], anchor: "rel", endpoint: directory, texts: [],
     })
     assert.deepEqual(partsOf(constructors.root), {
-      target, anchor: "abs", endpoint: directory, texts: [],
+      target, root, anchor: "abs", endpoint: directory, texts: [],
     })
     assert.deepEqual(partsOf(constructors.file(name(constructors, "a"))), {
-      target, anchor: "rel", endpoint: file, texts: ["a"],
+      target, root: [], anchor: "rel", endpoint: file, texts: ["a"],
     })
   })
 
@@ -37,12 +38,12 @@ const suite = async <T extends Target>(
         ) => append(base, constructors.directory([name(constructors, text)]))
         const folded = texts.reduce(add, constructors.empty)
         assert.deepEqual(partsOf(path), {
-          target, anchor: "rel", endpoint: directory, texts,
+          target, root: [], anchor: "rel", endpoint: directory, texts,
         })
         assert.deepEqual(partsOf(path), partsOf(folded))
       }
       check(["b", "a", "b", "c"])
-      const word = fc.array(fc.constantFrom("a", "b", "é", "e\u0301", " "))
+      const word = fc.array(fc.constantFrom("a", "b", "é", "e\u0301", " a"))
       await fc.assert(fc.property(word, check))
     })
 
@@ -53,7 +54,7 @@ const suite = async <T extends Target>(
     assert.equal(Object.isFrozen(admitted), false)
     admitted.splice(0, 2, name(constructors, "c"))
     assert.deepEqual(partsOf(path), {
-      target, anchor: "rel", endpoint: directory, texts: ["a", "b"],
+      target, root: [], anchor: "rel", endpoint: directory, texts: ["a", "b"],
     })
     assert.notEqual(segmentsOf(path), admitted)
   })
@@ -71,12 +72,18 @@ const suite = async <T extends Target>(
       assert.ok(segment)
     }
     assert.deepEqual(partsOf(path), {
-      target, anchor: "rel", endpoint: directory, texts: ["a", "c"],
+      target, root: [], anchor: "rel", endpoint: directory, texts: ["a", "c"],
     })
   })
 }
 
-await suite(posix, { target: "posix", directory: "dir", file: "file" })
+const windows: Vocabulary<"win32"> = {
+  target: "win32", directory: "dir", file: "file",
+}
+
+await suite(posix, { target: "posix", directory: "dir", file: "file" }, [""])
+await suite(onDrive, windows, ["C:"])
+await suite(onShare, windows, ["", "", "server", "docs"])
 await suite(url, {
   target: "url", directory: "trailingSlash", file: "noTrailingSlash",
-})
+}, [""])

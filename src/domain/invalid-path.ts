@@ -10,7 +10,7 @@ export type InvalidPath<T extends Target> = TaggedUnion<{
   InvalidRoot: object
   WrongAnchor: { expected: Anchor }
   WrongEndpoint: { expected: Endpoint<T> }
-  InvalidName: InvalidText
+  InvalidName: InvalidText<T>
 }>
 
 /** The failure of a text whose root the target does not allow. */
@@ -28,7 +28,6 @@ export const wrongEndpoint = <T extends Target>(
 ): InvalidPath<T> => ({ _tag: "WrongEndpoint", expected })
 
 /** The failure of one name in the path. */
-export const invalidName = (name: InvalidText): InvalidPath<never> => ({
-  _tag: "InvalidName",
-  ...name,
-})
+export const invalidName = <T extends Target>(
+  name: InvalidText<T>,
+): InvalidPath<T> => ({ _tag: "InvalidName", ...name })

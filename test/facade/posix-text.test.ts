@@ -4,7 +4,9 @@ import type {
   Anchor, AnyPath, Endpoint, InvalidPath, Path, Result,
 } from "../../src/facade/index.ts"
 import { append, posix, segmentsOf } from "../../src/facade/index.ts"
-import { name, names, partsOf, sameTexts, textsOf } from "./fixtures.ts"
+import {
+  name, names, partsOf, sameTexts, shortTexts, textsOf,
+} from "./fixtures.ts"
 
 type PosixPath = AnyPath<"posix">
 type Reading = Result<PosixPath, InvalidPath<"posix">>
@@ -42,21 +44,6 @@ await test("render writes each kind of POSIX path", () => {
   for (const [path, text] of cases) assert.equal(posix.render(path), text)
 })
 
-/** Every text of up to `length` characters over an alphabet. */
-const shortTexts = (alphabet: ReadonlyArray<string>, length: number) => {
-  const texts = [""]
-  let level = [""]
-  for (let size = 1; size <= length; size += 1) {
-    const extend = (start: string) => {
-      const add = (character: string) => start + character
-      return alphabet.map(add)
-    }
-    level = level.flatMap(extend)
-    texts.push(...level)
-  }
-  return texts
-}
-
 /** The strict grammar, written apart from the parser as four expressions. */
 const word = String.raw`(?!\.{1,2}(?:/|$))[^/]+`
 const grammar = {
@@ -82,7 +69,9 @@ await test("parse accepts exactly the texts of the grammar, unchanged", () => {
         if ("success" in reading) {
           accepted += 1
           const { texts, ...ends } = partsOf(reading.success)
-          assert.deepEqual(ends, { target: "posix", anchor, endpoint }, label)
+          const root = anchor === "abs" ? [""] : []
+          assert.deepEqual(ends, { target: "posix", root, anchor, endpoint },
+            label)
           assert.equal(texts.includes(""), false, label)
           assert.equal(posix.render(reading.success), text, label)
           assert.deepEqual(posix.parseLenient(anchor, endpoint, text), reading,

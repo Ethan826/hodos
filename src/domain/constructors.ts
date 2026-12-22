@@ -5,6 +5,7 @@ import type { Path } from "./path.ts"
 import { makePath } from "./path.ts"
 import type { Result } from "./result.ts"
 import { map } from "./result.ts"
+import type { Names } from "./segment-rules.ts"
 import type { Segment } from "./segment.ts"
 import { admitAll } from "./segments.ts"
 import type { DirectoryEndpoint, FileEndpoint, Target } from "./target.ts"
@@ -16,11 +17,9 @@ export interface Constructors<T extends Target> {
    * against symbolic links, file systems that ignore letter case or
    * Unicode form, or servers that decode a URL more than once.
    */
-  readonly segment: (text: string) => Result<Segment<T>, InvalidSegment>
+  readonly segment: (text: string) => Result<Segment<T>, InvalidSegment<T>>
   /** The relative directory with no names. Appending it changes nothing. */
   readonly empty: Path<T, "rel", DirectoryEndpoint<T>>
-  /** The absolute directory with no names. */
-  readonly root: Path<T, "abs", DirectoryEndpoint<T>>
   /** The relative directory reached through the names, in order. */
   readonly directory: (
     names: ReadonlyArray<Segment<T>>,
@@ -32,9 +31,15 @@ export interface Constructors<T extends Target> {
    */
   readonly directoryFrom: (
     texts: ReadonlyArray<string>,
-  ) => Result<Path<T, "rel", DirectoryEndpoint<T>>, InvalidText>
+  ) => Result<Path<T, "rel", DirectoryEndpoint<T>>, InvalidText<T>>
   /** The relative file with one name. Append it to a directory. */
   readonly file: (name: Segment<T>) => Path<T, "rel", FileEndpoint<T>>
+}
+
+/** The constructors of a target that has a single root. */
+export interface RootedConstructors<T extends Target> extends Constructors<T> {
+  /** The absolute directory with no names. */
+  readonly root: Path<T, "abs", DirectoryEndpoint<T>>
 }
 
 /** A target with its own words for the two ends of a path. */
@@ -48,23 +53,35 @@ export interface Vocabulary<T extends Target> {
 export const directoryIn =
   <T extends Target>({ target, directory }: Vocabulary<T>) =>
   (segments: ReadonlyArray<Segment<T>>): Path<T, "rel", DirectoryEndpoint<T>> =>
-    makePath({ target, anchor: "rel", endpoint: directory, segments })
+    makePath({
+      target,
+      root: [],
+      anchor: "rel",
+      endpoint: directory,
+      segments,
+    })
 
-/** Makes the `root` of a target. */
-export const rootIn = <T extends Target>({
-  target,
-  directory,
-}: Vocabulary<T>): Path<T, "abs", DirectoryEndpoint<T>> =>
-  makePath({ target, anchor: "abs", endpoint: directory, segments: [] })
+/** Makes the absolute directory with no names that starts at a root. */
+export const rootIn =
+  <T extends Target>({ target, directory }: Vocabulary<T>) =>
+  (root: ReadonlyArray<string>): Path<T, "abs", DirectoryEndpoint<T>> =>
+    makePath({ target, root, anchor: "abs", endpoint: directory, segments: [] })
 
 /** Makes the `directoryFrom` of a target. */
 export const directoryFromIn = <T extends Target>(
   vocabulary: Vocabulary<T>,
+  names: Names<T>,
 ): Constructors<T>["directoryFrom"] =>
-  flow(admitAll(vocabulary.target), map(directoryIn(vocabulary)))
+  flow(admitAll(names), map(directoryIn(vocabulary)))
 
 /** Makes the `file` of a target. */
 export const fileIn =
   <T extends Target>({ target, file }: Vocabulary<T>) =>
   (name: Segment<T>): Path<T, "rel", FileEndpoint<T>> =>
-    makePath({ target, anchor: "rel", endpoint: file, segments: [name] })
+    makePath({
+      target,
+      root: [],
+      anchor: "rel",
+      endpoint: file,
+      segments: [name],
+    })

@@ -70,6 +70,15 @@ export const mapError =
   <A>(result: Result<A, E>): Result<A, F> =>
     match({ onSuccess: succeed<A>, onFailure: flow(change, fail) })(result)
 
+/** Fails a success that does not pass a test, with what `orFailWith` makes. */
+export const filterOrFail =
+  <A, E>(predicate: (success: A) => boolean, orFailWith: () => E) =>
+  (result: Result<A, E>): Result<A, E> => {
+    const check = (success: A) =>
+      predicate(success) ? succeed(success) : fail(orFailWith())
+    return flatMap(check)(result)
+  }
+
 /** Swaps success and failure. */
 export const flip = <A, E>(result: Result<A, E>): Result<E, A> =>
   match({ onSuccess: fail<A>, onFailure: succeed<E> })(result)

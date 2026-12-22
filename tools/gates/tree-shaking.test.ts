@@ -45,15 +45,22 @@ const cases = [
 ]
 
 const readerFaults = ["InvalidRoot", "WrongAnchor", "WrongEndpoint"]
+const windowsOnly = ["CONOUT", "TrailingDotOrSpace", "mailslot"]
 const members = [
   { name: "posix.render", keeps: paths,
-    drops: [...faults, ...readerFaults, '"trailingSlash"'] },
+    drops: [...faults, ...readerFaults, ...windowsOnly, '"trailingSlash"'] },
+  { name: "win32.render", keeps: paths,
+    drops: [...faults, ...readerFaults, ...windowsOnly, '"trailingSlash"'] },
+  { name: "win32.drive", keeps: paths,
+    drops: [...faults, ...readerFaults, ...windowsOnly] },
+  { name: "win32.segment", keeps: ["CONOUT", "TrailingDotOrSpace"],
+    drops: [...paths, ...readerFaults, "mailslot"] },
   { name: "posix.segment", keeps: faults,
-    drops: [...paths, ...readerFaults, ...endpoints] },
+    drops: [...paths, ...readerFaults, ...windowsOnly, ...endpoints] },
   { name: "posix.parse", keeps: [...faults, ...readerFaults, ...paths],
-    drops: ['"trailingSlash"', "{2,}"] },
+    drops: [...windowsOnly, '"trailingSlash"', "{2,}"] },
   { name: "posix.parseLenient", keeps: [...readerFaults, "{2,}"],
-    drops: ['"trailingSlash"'] },
+    drops: [...windowsOnly, '"trailingSlash"'] },
   { name: "url.segment", keeps: faults,
     drops: [...paths, ...readerFaults, ...endpoints] },
 ]

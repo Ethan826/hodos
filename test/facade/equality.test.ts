@@ -3,8 +3,12 @@ import { test } from "node:test"
 import {
   append, equals, posix, url, segmentsOf,
 } from "../../src/facade/index.ts"
-import type { AnyPath, Constructors, Target } from "../../src/facade/index.ts"
-import { name, names, partsOf, sameTexts, textsOf } from "./fixtures.ts"
+import type {
+  AnyPath, RootedConstructors, Target,
+} from "../../src/facade/index.ts"
+import {
+  name, names, onDrive, onShare, partsOf, sameTexts, textsOf,
+} from "./fixtures.ts"
 
 /** Compares the observable parts independently of the library's equality. */
 const expectedEquality = <T extends Target>(
@@ -15,13 +19,14 @@ const expectedEquality = <T extends Target>(
   const matches = (text: string, index: number) => text === second.texts[index]
   return first.target === second.target
     && first.anchor === second.anchor
+    && first.root.join("|") === second.root.join("|")
     && first.endpoint === second.endpoint
     && first.texts.length === second.texts.length
     && first.texts.every(matches)
 }
 
 const suite = async <T extends Target>(
-  label: string, constructors: Constructors<T>,
+  label: string, constructors: RootedConstructors<T>,
 ) => {
   const directory = (texts: ReadonlyArray<string>) =>
     constructors.directory(names(constructors, texts))
@@ -70,4 +75,6 @@ const suite = async <T extends Target>(
 }
 
 await suite("POSIX", posix)
+await suite("Windows drive", onDrive)
+await suite("Windows share", onShare)
 await suite("URL", url)

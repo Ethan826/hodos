@@ -1,10 +1,8 @@
 import { flow } from "../domain/flow.ts"
-import type { InvalidPath } from "../domain/invalid-path.ts"
-import type { Path } from "../domain/path.ts"
-import type { Result } from "../domain/result.ts"
-import type { Anchor, Endpoint } from "../domain/target.ts"
+import type { Reader } from "./parse.ts"
 import { parse } from "./posix-parse.ts"
-import { separator } from "./posix-syntax.ts"
+import { spelling } from "./posix-render.ts"
+import { closeDirectory } from "./respell.ts"
 
 /** Separators beyond the first after a name. Two at the start do not match. */
 const repeatedSeparators = /(?<=[^/])\/{2,}/gu
@@ -21,26 +19,18 @@ const openEnd = /(?<=[^/])$/u
  * separator at the end. It still refuses `..`, a dot between names, a
  * separator after a file, two separators at the start, and an empty text.
  */
-export const parseLenient = <A extends Anchor, E extends Endpoint<"posix">>(
-  anchor: A,
-  endpoint: E,
-  text: string,
-): Result<Path<"posix", A, E>, InvalidPath<"posix">> =>
-  parse(anchor, endpoint, respell(endpoint)(text))
-
-/** Rewrites the accepted spellings as `render` would write them. */
-const respell = (endpoint: Endpoint<"posix">): ((text: string) => string) =>
-  flow(flow(joinSeparators, dropLeadingDot), closeEnd(endpoint))
+export const parseLenient: Reader<"posix"> = (anchor, endpoint, text) =>
+  parse(anchor, endpoint, close(endpoint)(respell(text)))
 
 /** Leaves one separator where there were more. */
 const joinSeparators = (text: string): string =>
-  text.replace(repeatedSeparators, separator)
+  text.replace(repeatedSeparators, spelling.separator)
 
 /** Removes one `./` from the start. */
 const dropLeadingDot = (text: string): string => text.replace(leadingDot, "")
 
+/** Rewrites the accepted spellings, but for the end, as `render` does. */
+const respell = /* @__PURE__ */ flow(joinSeparators, dropLeadingDot)
+
 /** Ends a directory in a separator, and leaves a file alone. */
-const closeEnd =
-  (endpoint: Endpoint<"posix">) =>
-  (text: string): string =>
-    endpoint === "dir" ? text.replace(openEnd, separator) : text
+const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator)

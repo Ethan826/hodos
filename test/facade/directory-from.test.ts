@@ -4,14 +4,16 @@ import * as fc from "fast-check"
 import type {
   Constructors, InvalidText, Target,
 } from "../../src/facade/index.ts"
-import { equals, posix, segmentsOf, url } from "../../src/facade/index.ts"
+import {
+  equals, posix, segmentsOf, url, win32,
+} from "../../src/facade/index.ts"
 import type { Vocabulary } from "./fixtures.ts"
 import { partsOf, sameTexts, textsOf } from "./fixtures.ts"
 
 /** Finds the first text that `segment` refuses, one text at a time. */
 const expectedFailure = <T extends Target>(
   constructors: Constructors<T>, texts: ReadonlyArray<string>,
-): InvalidText | undefined => {
+): InvalidText<T> | undefined => {
   for (const [position, text] of texts.entries()) {
     const result = constructors.segment(text)
     if ("failure" in result) return { position, reason: result.failure }
@@ -24,7 +26,7 @@ const suite = async <T extends Target>(
 ) => {
   const { target, directory } = vocabulary
   const partsWith = (texts: ReadonlyArray<string>) => ({
-    target, anchor: "rel", endpoint: directory, texts,
+    target, root: [], anchor: "rel", endpoint: directory, texts,
   })
   const madeFrom = (texts: ReadonlyArray<string>) => {
     const result = constructors.directoryFrom(texts)
@@ -33,7 +35,7 @@ const suite = async <T extends Target>(
   }
 
   await test(target + " directoryFrom keeps valid texts in order", () => {
-    const texts = ["b", "a", "b", "é", "e\u0301", " "]
+    const texts = ["b", "a", "b", "é", "e\u0301", " a"]
     assert.deepEqual(partsOf(madeFrom(texts)), partsWith(texts))
   })
 
@@ -69,6 +71,7 @@ const suite = async <T extends Target>(
       }
       const text = fc.constantFrom(
         "a", "b", "a\\b", "\u0001", "/", "a/b", "", ".", "..", "x\ud800",
+        "NUL", "a.",
       )
       await fc.assert(fc.property(fc.array(text, { maxLength: 4 }), check))
     })
@@ -111,6 +114,7 @@ const suite = async <T extends Target>(
 }
 
 await suite(posix, { target: "posix", directory: "dir", file: "file" })
+await suite(win32, { target: "win32", directory: "dir", file: "file" })
 await suite(url, {
   target: "url", directory: "trailingSlash", file: "noTrailingSlash",
 })
