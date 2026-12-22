@@ -84,7 +84,8 @@ the tree it starts from.
 | --- | --- |
 | T01a | Layer and dependency graph gate, source inventory, type-checked tooling. [Task](2026-12-21-t01a-layer-gate-task.md). |
 | T01b | Vendored Skills bundle and Tarlatan limits with a digest lock, the dependency-free lint profile for `src` and `test`, the recursion audit, and must-fail fixtures for each. [Task](2026-12-21-t01b-lint-profile-task.md). |
-| T01c | The gate code under `tools` meets the same rules; it had about 750 breaches when T01b landed. The core also refuses `WeakRef`, `FinalizationRegistry`, `SharedArrayBuffer`, `Atomics` and typed arrays. A fixture row pins that the core refuses a destructured computed key that is a variable named `_tag` (P02 final review, F1). |
+| T01c1 | The gate tests meet the rules of `test`, the core refuses mutable and shared memory, and a fixture row pins how the core treats a computed `_tag` key. Done on 2026-12-22. [Task](2026-12-22-t01c1-gate-tests-task.md). |
+| T01c2 | The rest of the gate code meets the same rules, written with Effect; it had 329 breaches on 2026-12-22. |
 
 T01a comes first because it closes the observed gap and needs nothing from
 Skills. Substantive Domain code waits for T01a and T01b.
@@ -232,6 +233,9 @@ written and tested by the coordinator with no paid launches. Its first long
 test fell into the same trap: a missed failure made `deepEqual` print a
 200,001-name path. The memory limit stopped it. A test on a long value first
 asserts the shape of the result, then compares only short parts.
+
+On 2026-12-22 the owner approved splitting T01c in two and the coordinator
+doing T01c1 directly, with no paid launches and so no independent review.
 
 ## Cost
 

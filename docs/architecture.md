@@ -144,13 +144,16 @@ The lint gate compares its scan with the whole layer inventory. The
 recursion audit compares its scan with the source portion. Both require
 the facade entry point. Any ESLint diagnostic fails. Dynamic imports and
 dropped promises, including fast-check assertions, also fail in tests.
-Files under `tools` are currently outside the lint gate. The gate code under
-`tools/gates` had about 750 breaches, about a third of them line width,
-in the coordinator's measurement on 2026-12-21.
-T01c corrects these violations and brings the tooling under the rules.
+The gate tests and their fixtures, `*.test.ts` and `*.fixtures.ts` under
+`tools/gates`, follow the rules of the files under `test`. Their lint
+compares its scan with a listing of the directory, and fails when it finds no
+gate test. The other gate code is still outside the lint. It had 329 breaches
+in the coordinator's measurement on 2026-12-22, and T01c2 corrects them.
 
-`WeakRef`, `FinalizationRegistry`, `SharedArrayBuffer`, `Atomics` and
-typed arrays are not refused in the core yet. T01c adds them.
+The core also refuses `WeakRef`, `FinalizationRegistry`,
+`SharedArrayBuffer`, `Atomics`, `ArrayBuffer`, `DataView` and the typed
+arrays. These bans see a use as a value. They do not see a type, such as a
+parameter of type `Map` or `Uint8Array`.
 
 Platform APIs beyond the named bans, access through a value passed in,
 computed member names whose strings are determined at runtime,

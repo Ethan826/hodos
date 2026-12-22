@@ -4,6 +4,12 @@ import { pathToFileURL } from "node:url"
 import { parseLayerTable, tablePath } from "./layer-policy.ts"
 import { verifyLock } from "./vendor-lock.ts"
 
+/** The gate tests and their fixtures, which follow the rules of `test`. */
+export const gateTestFiles = [
+  "tools/gates/**/*.test.ts", "tools/gates/**/*.fixtures.ts",
+]
+const testFiles = ["test/**/*.ts", ...gateTestFiles]
+
 const core = ["domain", "features"]
 const coreFiles = core.map(layer => `src/${layer}/**/*.ts`)
 const tag = "MemberExpression[property.name='_tag']"
@@ -16,6 +22,16 @@ const asyncSelectors = [
   "FunctionDeclaration[async=true]",
   "FunctionExpression[async=true]",
   "ArrowFunctionExpression[async=true]",
+]
+
+/** The platform state, mutable collections and memory the core refuses. */
+const restrictedGlobals = [
+  "globalThis", "eval", "Function", "Date", "Math", "Reflect", "Intl",
+  "Set", "Map", "WeakSet", "WeakMap", "WeakRef", "FinalizationRegistry",
+  "SharedArrayBuffer", "Atomics", "ArrayBuffer", "DataView",
+  "Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array",
+  "Uint16Array", "Int32Array", "Uint32Array", "Float16Array",
+  "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
 ]
 
 function exactlyOne(items, predicate, label) {
@@ -77,7 +93,7 @@ export function adaptConfig(config, limits) {
         ...testSyntax, dynamicImportBan, ...guardTagBans(guardMessage),
       ] } }
       : item),
-    { files: ["src/**/*.ts", "test/**/*.ts"], rules: {
+    { files: ["src/**/*.ts", ...testFiles], rules: {
       "@typescript-eslint/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: false }],
       "@typescript-eslint/no-floating-promises": ["error", { ignoreVoid: false }],
       "@typescript-eslint/no-import-type-side-effects": "error",
@@ -99,14 +115,15 @@ export function adaptConfig(config, limits) {
     } },
     { files: coreFiles, rules: {
       "no-restricted-syntax": [...coreSyntax, ...sourceBans, ...coreBans],
-      "no-restricted-globals": ["error", "globalThis", "eval", "Function", "Date", "Math", "Reflect", "Intl", "Set", "Map", "WeakSet", "WeakMap"],
+      "no-restricted-globals": ["error", ...restrictedGlobals],
       "no-restricted-properties": ["error", ...[
         "localeCompare", "toLocaleUpperCase", "toLocaleLowerCase", "toLocaleString",
       ].map(property => ({ property }))],
     } },
     ...limits.filter(item => item.files).map(item => ({
       ...item,
-      files: item.files.filter(file => file.startsWith("src/") || file.startsWith("test/")),
+      files: item.files.flatMap(file => file.startsWith("test/")
+        ? [file, ...gateTestFiles] : file.startsWith("src/") ? [file] : []),
     })),
   ]
 }
@@ -122,6 +139,9 @@ export async function buildLintConfig(projectRoot, vendorRoot = projectRoot) {
     tsconfigRootDir: realpathSync(projectRoot),
     layers: Object.fromEntries(layers),
     coreLayers: core,
-    project: ["./tsconfig.json", "./test/tsconfig.json"],
+    testFiles,
+    project: [
+      "./tsconfig.json", "./test/tsconfig.json", "./tools/gates/tsconfig.json",
+    ],
   }), buildLimitsConfig())
 }

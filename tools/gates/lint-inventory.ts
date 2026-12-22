@@ -17,6 +17,14 @@ export function checkResults(expected: readonly string[], scanned: readonly stri
   if (!expected.includes(facadePath) || !scanned.includes(facadePath)) {
     errors.push("missing facade: " + facadePath)
   }
+  return [...errors, ...reconcile(expected, scanned)]
+}
+
+/** Names every file that is in one list and not in the other. */
+export const reconcile = (
+  expected: ReadonlyArray<string>, scanned: ReadonlyArray<string>,
+) => {
+  const errors: Array<string> = []
   const remaining = new Set(expected)
   for (const path of scanned) {
     if (!remaining.delete(path)) errors.push("extra or duplicate result: " + path)
@@ -25,13 +33,24 @@ export function checkResults(expected: readonly string[], scanned: readonly stri
   return errors
 }
 
-export function checkLintResults(expected: readonly string[], results: readonly {
-  file: string
-  messages: readonly { severity: number; line?: number; ruleId: string | null; message: string }[]
-}[]) {
+/** What ESLint reported for one file. */
+export interface LintResult {
+  readonly file: string
+  readonly messages: ReadonlyArray<{
+    readonly severity: number
+    readonly line?: number
+    readonly ruleId: string | null
+    readonly message: string
+  }>
+}
+
+export function checkLintResults(expected: readonly string[], results: readonly LintResult[]) {
   return [
     ...checkResults(expected, results.map(result => result.file)),
-    ...results.flatMap(result => result.messages.map(message =>
-      `${result.file}:${message.line} ${message.ruleId} (${message.severity}): ${message.message}`)),
+    ...results.flatMap(describeMessages),
   ]
 }
+
+/** One line for each message about a file. Any message fails the lint. */
+export const describeMessages = (result: LintResult) => result.messages.map(message =>
+  `${result.file}:${message.line} ${message.ruleId} (${message.severity}): ${message.message}`)

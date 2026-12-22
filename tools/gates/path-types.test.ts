@@ -108,7 +108,8 @@ const misuses = [
     code: 2345 },
 ]
 
-test("misuses fail on their exact lines and corrected twins compile", () => {
+await test("misuses fail on their exact lines and "
+  + "corrected twins compile", () => {
   const badLine = (misuse: Misuse) => misuse.bad
   const goodLine = (misuse: Misuse) => misuse.good
   const diagnostics = (misuse: Misuse, index: number) => {
@@ -139,11 +140,13 @@ const exactCases = (target: string, file: string, directory: string) => {
     `const check_${target}_from: Exact<typeof ${target}_from, `
       + `Result<Path<"${target}", "rel", "${directory}">, InvalidText>> = true`,
   ]
-  for (const [anchor, base] of [["rel", "empty"], ["abs", "root"]]) {
+  for (const [anchor, base] of [
+    ["rel", "empty"], ["abs", "root"],
+  ] satisfies Array<[string, string]>) {
     for (const [endpoint, child] of [
       [directory, `${target}.empty`],
       [file, `${target}.file(${target}Name)`],
-    ]) {
+    ] satisfies Array<[string, string]>) {
       const start = `${target}.${base}`
       const expected = `Path<"${target}", "${anchor}", "${endpoint}">`
       const forms = [
@@ -162,7 +165,7 @@ const exactCases = (target: string, file: string, directory: string) => {
   return lines
 }
 
-test("all composition results have exactly the specified type", () => {
+await test("all composition results have exactly the specified type", () => {
   const lines = [
     ...exactPrelude,
     ...exactCases("posix", "file", "dir"),

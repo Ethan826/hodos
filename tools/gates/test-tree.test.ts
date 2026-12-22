@@ -18,9 +18,14 @@ const permitted = {
 }
 const testPath = "test/domain/example.ts"
 
-test("test imports obey the approved layer matrix", async context => {
+const sorted = (findings: ReadonlyArray<Finding>) => {
+  const key = (finding: Finding) => JSON.stringify(finding)
+  return findings.map(key).sort()
+}
+
+await test("test imports obey the approved layer matrix", async context => {
   const files: Record<string, string> = {}
-  const expected: Finding[] = []
+  const expected: Array<Finding> = []
   for (const [from, allowed] of Object.entries(permitted)) {
     for (const to of Object.keys(permitted)) {
       for (const tree of ["src", "test"]) {
@@ -46,11 +51,6 @@ test("test imports obey the approved layer matrix", async context => {
   assert.deepEqual(sorted(result.findings), sorted(expected))
 })
 
-const sorted = (findings: readonly Finding[]) => {
-  const key = (finding: Finding) => JSON.stringify(finding)
-  return findings.map(key).sort()
-}
-
 const packages = {
   "node_modules/fast-check/package.json": '{"main":"index.js"}',
   "node_modules/fast-check/index.js": "export {}",
@@ -61,9 +61,9 @@ const packages = {
   "node_modules/other/index.js": "export {}",
 }
 
-test("test-only external imports are exact", async context => {
+await test("test-only external imports are exact", async context => {
   const files: Record<string, string> = { ...packages }
-  const expected: Finding[] = []
+  const expected: Array<Finding> = []
   const targets = [
     { specifier: "node:test", target: "node:test", scope: "all" },
     { specifier: "node:assert/strict", target: "node:assert/strict",
@@ -93,7 +93,7 @@ test("test-only external imports are exact", async context => {
   assert.deepEqual(sorted(result.findings), sorted(expected))
 })
 
-test("source cannot import tests or test packages", async context => {
+await test("source cannot import tests or test packages", async context => {
   const path = "src/domain/example.ts"
   const root = fixtureProject(context, {
     ...packages,
@@ -117,7 +117,7 @@ const invalidEntries: ReadonlyArray<Finding> = [
   { path: "test/domain/tsconfig.json", rule: "invalid-source-extension" },
 ]
 for (const { path, rule } of invalidEntries) {
-  test(`test inventory rejects ${path}`, async context => {
+  await test(`test inventory rejects ${path}`, async context => {
     const root = fixtureProject(context, { [path]: "" })
     const result = await runGate(root)
     const findingPath = rule === "undeclared-layer" ? "test/unknown" : path
@@ -133,12 +133,12 @@ const checkLink = async (context: TestContext, path: string) => {
   ])
 }
 
-test("test links are refused", async context => {
+await test("test links are refused", async context => {
   await checkLink(context, "test/domain/link.ts")
   await checkLink(context, "test/tsconfig.json")
 })
 
-test("empty undeclared test layer is refused", async context => {
+await test("empty undeclared test layer is refused", async context => {
   const root = fixtureProject(context, { [testPath]: "export {}" })
   mkdirSync(join(root, "test/unknown"))
   assert.deepEqual((await runGate(root)).findings, [
@@ -146,7 +146,7 @@ test("empty undeclared test layer is refused", async context => {
   ])
 })
 
-test("unresolved test imports and cycles are refused", async context => {
+await test("unresolved test imports and cycles are refused", async context => {
   const missing = fixtureProject(context, {
     [testPath]: 'import "./missing.ts"',
   })
@@ -164,7 +164,7 @@ test("unresolved test imports and cycles are refused", async context => {
   ]))
 })
 
-test("unreferenced tests are inventoried for the graph and lint",
+await test("unreferenced tests are inventoried for the graph and lint",
   async context => {
     const root = fixtureProject(context, { [testPath]: "export {}" })
     assert.deepEqual(await runGate(root), { findings: [], files: 2, edges: 0 })

@@ -25,7 +25,7 @@ const manifest = readFileSync(
 
 const skillsProject = (context: TestContext) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "hodos-skills-")))
-  context.after(() => rmSync(root, { recursive: true, force: true }))
+  context.after(() => { rmSync(root, { recursive: true, force: true }) })
   cpSync(join(repository, ".claude/skills"), join(root, ".claude/skills"), {
     recursive: true,
   })
@@ -36,12 +36,15 @@ const skillsProject = (context: TestContext) => {
 
 const nested = ".claude/skills/exact-and-total/references"
 const plants: Record<string, [RegExp, (root: string) => void]> = {
-  "an altered file": [/digest mismatch/, (root) =>
-    writeFileSync(join(root, nested, "sources.md"), "changed")],
-  "a missing file": [/missing skill files/, (root) =>
-    unlinkSync(join(root, nested, "sources.md"))],
-  "an extra nested file": [/extra skill file/, (root) =>
-    writeFileSync(join(root, nested, "extra.md"), "")],
+  "an altered file": [/digest mismatch/, (root) => {
+    writeFileSync(join(root, nested, "sources.md"), "changed")
+  }],
+  "a missing file": [/missing skill files/, (root) => {
+    unlinkSync(join(root, nested, "sources.md"))
+  }],
+  "an extra nested file": [/extra skill file/, (root) => {
+    writeFileSync(join(root, nested, "extra.md"), "")
+  }],
   "an extra skill": [/extra skill file/, (root) => {
     mkdirSync(join(root, ".claude/skills/other"))
     writeFileSync(join(root, ".claude/skills/other/SKILL.md"), "")
@@ -68,20 +71,20 @@ const plants: Record<string, [RegExp, (root: string) => void]> = {
   }],
 }
 
-test("the vendored skills match their manifest", (context) => {
+await test("the vendored skills match their manifest", (context) => {
   assert.equal(verifySkills(skillsProject(context)), 14)
   assert.equal(verifySkills(repository), 14)
 })
 
 for (const [name, [message, plant]] of Object.entries(plants)) {
-  test(`skills lock rejects ${name}`, (context) => {
+  await test(`skills lock rejects ${name}`, (context) => {
     const root = skillsProject(context)
     plant(root)
     assert.throws(() => verifySkills(root), message)
   })
 }
 
-test("skills manifest structure is strict", () => {
+await test("skills manifest structure is strict", () => {
   assert.equal(parseManifest(manifest).size, 14)
   const swaps: Array<[string | RegExp, string]> = [
     ["{", ""],

@@ -8,7 +8,7 @@ import { fixtureProject, repository } from "./lint-fixtures.ts"
 import { auditInventory } from "./recursion-audit.ts"
 import { checkResults } from "./lint-inventory.ts"
 
-test("the source and test compiler projects have different Node globals",
+await test("the source and test compiler projects have different Node globals",
   () => {
     const source = projectConfig("tsconfig.json")
     const tests = projectConfig("test/tsconfig.json")
@@ -23,7 +23,8 @@ test("the source and test compiler projects have different Node globals",
     assert.deepEqual(compileText(code, "test/domain/virtual.ts"), [])
   })
 
-test("lint rejects a dropped fast-check assertion and accepts its awaited twin",
+await test("lint rejects a dropped fast-check assertion and "
+  + "accepts its awaited twin",
   async context => {
     const property = 'fc.assert(fc.property(fc.nat(), positive))'
     const prelude = 'import * as fc from "fast-check"\n'
@@ -51,7 +52,8 @@ test("lint rejects a dropped fast-check assertion and accepts its awaited twin",
     ])
   })
 
-test("recursion scan reconciliation names an omitted source file", context => {
+await test("recursion scan reconciliation names an "
+  + "omitted source file", context => {
   const source = "src/domain/omitted.ts"
   const facade = "src/facade/index.ts"
   const root = fixtureProject(context, {
