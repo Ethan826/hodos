@@ -12,8 +12,9 @@ words of validated segments. Relative directories form a free monoid, and
 absolute directories admit its right action. Path types preserve target,
 rootedness and endpoint intent across composition.
 
-This is the project seed. The library will be built against the accepted
-design and tested in the Skills repository's fixture path workflow.
+The path core for POSIX paths and URL pathnames is in `src`. Its test suite,
+Windows paths, portable names, rendering and parsing are still to come. The
+library will also be tried in the Skills repository's fixture path workflow.
 
 ## Design
 
@@ -26,7 +27,7 @@ design and tested in the Skills repository's fixture path workflow.
 
 ## Development
 
-Use Bun to install the pinned development dependencies and check the seed.
+Use Bun to install the pinned development dependencies and run the checks.
 
 ```sh
 bun install --frozen-lockfile
@@ -37,8 +38,8 @@ bun run check
 the vendor lock check, the layer gate, ESLint, the recursion audit and
 their fixture tests.
 
-The npm name is `hodos-path`. The package is private during development. Its
-public exports will be defined alongside the implemented and verified API.
+The npm name is `hodos-path`. The package is private during development, and
+its entry points are not defined yet.
 
 ## License
 

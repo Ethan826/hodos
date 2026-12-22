@@ -54,9 +54,10 @@ the same dependency directions for layer-local tests. Keep the facade
 contract checks, target vocabulary, typed error ownership, static misuse
 cases, algebraic proofs and fast-check properties in the normal check suite.
 
-The seed contains no substantive library modules yet. Introduce layers as
-their first responsibilities are implemented; the declared dependency
-directions apply from their first use.
+Domain holds targets, name admission, the path value and composition.
+Features holds the two call styles of `append`. The Facade re-exports the
+public API. Introduce the other layers as their first responsibilities are
+implemented; the declared dependency directions apply from their first use.
 
 ### Layer gate
 

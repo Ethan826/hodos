@@ -27,8 +27,8 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-The seed is private and contains a facade entry point for the TypeScript
-project only. Implement from the approved design in subsequent work.
+The package is private. `src` holds the path core for POSIX and URL paths;
+its tests are the next slice. Implement from the approved design.
 
 <!-- agent-baseline:start v4 -->
 ## Agent baseline
