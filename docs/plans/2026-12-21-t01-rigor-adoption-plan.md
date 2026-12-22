@@ -254,6 +254,13 @@ P03b closed as finished on 2026-12-22, after five of the seven launches and one
 correction. The owner overruled three minor findings and approved landing it on
 local `main` ([record](2026-12-22-p03-session-record.md)).
 
+On 2026-12-22 the owner approved the Windows session
+([P04](2026-12-22-p04-windows-task.md)): one Codex task review, then the
+session, with Codex implementing and correcting and Claude reviewing, at most
+two corrections and at most seven paid launches after the task review. The
+coordinator runs the mutants that Codex proposes. Closing, landing, every push
+and any product decision come back to the owner.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
