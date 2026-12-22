@@ -85,7 +85,7 @@ the tree it starts from.
 | T01a | Layer and dependency graph gate, source inventory, type-checked tooling. [Task](2026-12-21-t01a-layer-gate-task.md). |
 | T01b | Vendored Skills bundle and Tarlatan limits with a digest lock, the dependency-free lint profile for `src` and `test`, the recursion audit, and must-fail fixtures for each. [Task](2026-12-21-t01b-lint-profile-task.md). |
 | T01c1 | The gate tests meet the rules of `test`, the core refuses mutable and shared memory, and a fixture row pins how the core treats a computed `_tag` key. Done on 2026-12-22. [Task](2026-12-22-t01c1-gate-tests-task.md). |
-| T01c2 | The rest of the gate code meets the same rules, written with Effect; it had 329 breaches on 2026-12-22. |
+| T01c2 | The rest of the gate code meets the same rules; it had 329 breaches on 2026-12-22. The owner has yet to decide whether it uses Effect. |
 
 T01a comes first because it closes the observed gap and needs nothing from
 Skills. Substantive Domain code waits for T01a and T01b.
