@@ -4,18 +4,7 @@ import {
   append, equals, posix, url, segmentsOf,
 } from "../../src/facade/index.ts"
 import type { AnyPath, Constructors, Target } from "../../src/facade/index.ts"
-import { name, names, partsOf, textsOf } from "./fixtures.ts"
-
-/**
- * Compares length and every expected text in order. A boolean comparison
- * avoids the quadratic memory cost of Node's array diff on long paths.
- */
-const sameTexts = (
-  actual: ReadonlyArray<string>, expected: ReadonlyArray<string>,
-) => {
-  const matches = (text: string, index: number) => text === actual[index]
-  return actual.length === expected.length && expected.every(matches)
-}
+import { name, names, partsOf, sameTexts, textsOf } from "./fixtures.ts"
 
 /** Compares the observable parts independently of the library's equality. */
 const expectedEquality = <T extends Target>(

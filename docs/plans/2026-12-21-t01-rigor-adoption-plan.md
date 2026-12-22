@@ -227,6 +227,12 @@ the code is right. Tests now compare long lists to a boolean. Run mutants one
 at a time, under a time limit and a memory limit, and count a run stopped by
 either limit as a failure.
 
+On 2026-12-22 the owner read and approved the `directoryFrom` draft, to be
+written and tested by the coordinator with no paid launches. Its first long
+test fell into the same trap: a missed failure made `deepEqual` print a
+200,001-name path. The memory limit stopped it. A test on a long value first
+asserts the shape of the result, then compares only short parts.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,

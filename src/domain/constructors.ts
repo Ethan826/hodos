@@ -1,9 +1,12 @@
 import type { InvalidSegment } from "./invalid-segment.ts"
+import type { InvalidText } from "./invalid-text.ts"
 import type { Path } from "./path.ts"
 import { makePath } from "./path.ts"
 import type { Result } from "./result.ts"
+import { map } from "./result.ts"
 import type { Segment } from "./segment.ts"
 import { admit } from "./segment.ts"
+import { admitAll } from "./segments.ts"
 import type { DirectoryEndpoint, FileEndpoint, Target } from "./target.ts"
 
 /** The ways to make names and paths of one target. */
@@ -22,6 +25,14 @@ export interface Constructors<T extends Target> {
   readonly directory: (
     names: ReadonlyArray<Segment<T>>,
   ) => Path<T, "rel", DirectoryEndpoint<T>>
+  /**
+   * Checks each text as `segment` does and makes the relative directory
+   * reached through them, in order. It fails at the first invalid text. An
+   * empty list makes `empty`.
+   */
+  readonly directoryFrom: (
+    texts: ReadonlyArray<string>,
+  ) => Result<Path<T, "rel", DirectoryEndpoint<T>>, InvalidText>
   /** The relative file with one name. Append it to a directory. */
   readonly file: (name: Segment<T>) => Path<T, "rel", FileEndpoint<T>>
 }
@@ -38,12 +49,15 @@ const constructorsFor = <T extends Target>(
 ): Constructors<T> => {
   const directory = { target, endpoint: endpoints.directory }
   const file = { target, endpoint: endpoints.file }
+  const directoryThrough = (segments: ReadonlyArray<Segment<T>>) =>
+    makePath({ ...directory, anchor: "rel", segments })
   return Object.freeze<Constructors<T>>({
     segment: (text) => admit(target, text),
     empty: makePath({ ...directory, anchor: "rel", segments: [] }),
     root: makePath({ ...directory, anchor: "abs", segments: [] }),
-    directory: (segments) =>
-      makePath({ ...directory, anchor: "rel", segments }),
+    directory: directoryThrough,
+    directoryFrom: (texts) =>
+      map(admitAll(target, texts), directoryThrough),
     file: (name) => makePath({ ...file, anchor: "rel", segments: [name] }),
   })
 }

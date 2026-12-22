@@ -68,7 +68,7 @@ await test("the public runtime surface is exact", () => {
   ])
   for (const constructors of [posix, url]) {
     assert.deepEqual(Object.getOwnPropertyNames(constructors).sort(), [
-      "directory", "empty", "file", "root", "segment",
+      "directory", "directoryFrom", "empty", "file", "root", "segment",
     ])
     assert.deepEqual(Object.getOwnPropertySymbols(constructors), [])
   }

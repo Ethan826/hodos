@@ -51,3 +51,14 @@ export const partsOf = <T extends Target>(path: AnyPath<T>) => ({
   endpoint: endpointOf(path),
   texts: textsOf(path),
 })
+
+/**
+ * Compares length and every expected text in order. A boolean comparison
+ * avoids the quadratic memory cost of Node's array diff on long paths.
+ */
+export const sameTexts = (
+  actual: ReadonlyArray<string>, expected: ReadonlyArray<string>,
+) => {
+  const matches = (text: string, index: number) => text === actual[index]
+  return actual.length === expected.length && expected.every(matches)
+}

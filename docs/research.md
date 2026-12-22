@@ -573,7 +573,8 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-21 | Result shape | `Result` is a `Success` with a `success` field or a `Failure` with a `failure` field, told apart by `_tag`, as in Effect 4. This replaces the `ok` form of the candidate API in section 4. |
 | 2026-12-21 | Reading a target | `targetOf` reads paths only. A segment's target is in its type, and nothing needs to read it at runtime. A reader for segments can be added later without breaking anyone. |
 | 2026-12-21 | Limit of totality | `segment` is where text can fail. `directory`, `file` and `append` are total for ordinary typed values and return a path, not a `Result`. Values built to get around the type system are outside the promise: casts, `any`, and arrays altered with `Object.assign`, which TypeScript accepts. |
-| 2026-12-22 | Directory from raw texts | Each target gets `directoryFrom(texts)`, which checks each text as `segment` does and returns a `Result`. It stops at the first failure and gives `{ position, reason }`: the index of the text in the list, and the same `InvalidSegment` that `segment` returns. The text itself is left out, because the caller holds it and errors reach logs. |
+| 2026-12-22 | Directory from raw texts | Each target gets `directoryFrom(texts)`, which checks each text as `segment` does and returns a `Result`. It gives only the first failure, as `{ position, reason }`: the index of the text in the list, and the same `InvalidSegment` that `segment` returns. The text itself is left out, because the caller holds it and errors reach logs. |
+| 2026-12-22 | Names for helpers | An internal helper that does what an Effect function does takes that function's name and behavior, as `all`, `map`, `mapError`, `flip` and `fromNullishOr` do, and a test compares it with Effect's. The core stays free of dependencies. |
 
 ### First acceptance workflow in the Skills repository
 

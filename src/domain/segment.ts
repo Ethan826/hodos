@@ -1,6 +1,6 @@
 import type { InvalidSegment } from "./invalid-segment.ts"
 import type { Result } from "./result.ts"
-import { fail, succeed } from "./result.ts"
+import { flip, fromNullishOr } from "./result.ts"
 import { firstFault } from "./segment-rules.ts"
 import type { Target } from "./target.ts"
 
@@ -26,8 +26,8 @@ export const admit = <T extends Target>(
   target: T,
   text: string,
 ): Result<Segment<T>, InvalidSegment> => {
-  const fault = firstFault(target, text)
-  return fault === undefined ? succeed(seal(target, text)) : fail(fault)
+  const name = () => seal(target, text)
+  return flip(fromNullishOr(firstFault(target, text), name))
 }
 
 /** The exact text of a name. */

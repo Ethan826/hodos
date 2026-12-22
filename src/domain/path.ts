@@ -1,3 +1,4 @@
+import { withoutHoles } from "./holes.ts"
 import type { Segment } from "./segment.ts"
 import { textOf } from "./segment.ts"
 import type { Anchor, DirectoryEndpoint, Endpoint, Target } from "./target.ts"
@@ -101,12 +102,3 @@ const sameTexts = (
   const matchesRight = (text: string, index: number) => text === right[index]
   return left.length === right.length && left.every(matchesRight)
 }
-
-/**
- * Copies a list without its holes. A sparse array passes the type checker,
- * and `filter` visits only the elements that exist.
- */
-const withoutHoles = <Item>(items: ReadonlyArray<Item>): ReadonlyArray<Item> =>
-  items.filter(isPresent)
-
-const isPresent = (): boolean => true

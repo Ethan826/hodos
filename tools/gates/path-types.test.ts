@@ -6,7 +6,8 @@ const path = "test/facade/virtual.ts"
 const prelude = [
   'import { append, equals, posix, url, targetOf, textOf }',
   '  from "../../src/facade/index.ts"',
-  'import type { Path, Segment } from "../../src/facade/index.ts"',
+  'import type { InvalidText, Path, Result, Segment }',
+  '  from "../../src/facade/index.ts"',
   'import { pipe } from "effect"',
   'declare const posixName: Segment<"posix">',
   'declare const urlName: Segment<"url">',
@@ -62,6 +63,10 @@ const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
     { bad: `${target}.file("raw")`, good: file, code: 2345 },
     { bad: `${target}.directory(["raw"])`,
       good: `${target}.directory([${target}Name])`, code: 2322 },
+    { bad: `${target}.directoryFrom([${target}Name])`,
+      good: `${target}.directoryFrom(["raw"])`, code: 2322 },
+    { bad: `append(${base}, ${target}.directoryFrom(["raw"]))`,
+      good: `append(${base}, ${target}.directory([]))`, code: 2345 },
     { bad: `${target}.file([${target}Name])`, good: file, code: 2345 },
     { bad: `${target}.file(${other}Name)`, good: file, code: 2345 },
     {
@@ -129,7 +134,11 @@ const exactPrelude = [
 ]
 
 const exactCases = (target: string, file: string, directory: string) => {
-  const lines: Array<string> = []
+  const lines = [
+    `const ${target}_from = ${target}.directoryFrom(["raw"])`,
+    `const check_${target}_from: Exact<typeof ${target}_from, `
+      + `Result<Path<"${target}", "rel", "${directory}">, InvalidText>> = true`,
+  ]
   for (const [anchor, base] of [["rel", "empty"], ["abs", "root"]]) {
     for (const [endpoint, child] of [
       [directory, `${target}.empty`],

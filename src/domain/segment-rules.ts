@@ -6,6 +6,7 @@ import {
   unpairedSurrogate,
 } from "./invalid-segment.ts"
 import type { Target } from "./target.ts"
+import { map } from "./undefined-or.ts"
 
 /** Finds one kind of fault in a text, or `undefined` if it has none. */
 type Rule = (text: string) => InvalidSegment | undefined
@@ -59,10 +60,8 @@ const refuseDots: Rule = (text) =>
 /** A rule that refuses a pattern and reports where it first matches. */
 const refuseMatch =
   (pattern: RegExp, faultAt: (index: number) => InvalidSegment): Rule =>
-  (text) => {
-    const index = pattern.exec(text)?.index
-    return index === undefined ? undefined : faultAt(index)
-  }
+  (text) =>
+    map(pattern.exec(text)?.index, faultAt)
 
 const isDotName = (text: string): text is DotName =>
   text === thisDirectory || text === parentDirectory

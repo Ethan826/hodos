@@ -1,6 +1,7 @@
 export type { Constructors } from "../domain/constructors.ts"
 export { posix, url } from "../domain/constructors.ts"
 export type { DotName, InvalidSegment } from "../domain/invalid-segment.ts"
+export type { InvalidText } from "../domain/invalid-text.ts"
 export type { AnyPath, Path } from "../domain/path.ts"
 export {
   anchorOf,

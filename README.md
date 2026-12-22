@@ -34,6 +34,10 @@ const path = append(base, posix.file(admit("data.txt")))
 console.log(JSON.stringify(segmentsOf(path).map(textOf)))
 ```
 
+When the names start as plain text, `posix.directoryFrom(["srv", "data"])`
+checks them all. It returns the directory, or the position of the first
+text that is not a valid name and the reason.
+
 A valid path gives no protection against
 
 - symbolic links that leave a directory
