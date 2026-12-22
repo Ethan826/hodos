@@ -210,6 +210,11 @@ two corrections and at most seven paid launches after the task review.
 Closing, landing, every push and any product decision come back to the
 owner.
 
+On 2026-12-21 the owner also approved adding a constructor that builds a
+directory from raw texts and returns a `Result` naming the text that
+failed. It is its own slice after P02, and its name and error shape are
+still to be decided.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,

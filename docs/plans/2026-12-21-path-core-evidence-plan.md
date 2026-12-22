@@ -161,4 +161,5 @@ against:
 - file systems that ignore case or Unicode normalization, where two
   different paths name one file;
 - a server or proxy that decodes a URL more than once;
-- values forged with a cast, `any` or untyped JavaScript.
+- values forged with a cast, `any` or untyped JavaScript, and arrays altered
+  to get around their type.
