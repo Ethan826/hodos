@@ -203,6 +203,13 @@ on the same terms as T01b. The owner also chose named constructors,
 next slice. Closing, landing, every push and any product decision come
 back to the owner.
 
+On 2026-12-21 the owner approved running the path core tests
+([P02](2026-12-21-p02-path-core-tests-task.md)): a paid Codex task review,
+then the session without asking again, on the same terms as T01b: at most
+two corrections and at most seven paid launches after the task review.
+Closing, landing, every push and any product decision come back to the
+owner.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
