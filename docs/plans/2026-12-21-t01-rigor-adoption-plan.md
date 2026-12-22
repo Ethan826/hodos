@@ -237,6 +237,13 @@ asserts the shape of the result, then compares only short parts.
 On 2026-12-22 the owner approved splitting T01c in two and the coordinator
 doing T01c1 directly, with no paid launches and so no independent review.
 
+On 2026-12-22 the owner had the work that the coordinator did outside
+Tarlatan taken out, back to 9c55dac, and approved auditing it as implemented
+([P03](2026-12-22-p03-posix-as-implemented-task.md)): one Codex task review,
+then the session, with Codex implementing and correcting and Claude reviewing,
+at most two corrections and at most seven paid launches after the task review.
+Closing, landing, every push and any product decision come back to the owner.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
