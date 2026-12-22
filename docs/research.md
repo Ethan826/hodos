@@ -571,6 +571,7 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-21 | Equality | `equals` takes any two paths of one target. Different anchors or endpoints compare unequal. Two targets do not type-check. |
 | 2026-12-21 | Opaque values | Replaces "Inspection" above. A path's or a segment's data sits behind a unique symbol that its module does not export, with no class. Consumers read it with functions: `textOf`, `segmentsOf`, `targetOf`, `anchorOf` and `endpointOf`. A spread or an `Object.assign` copy cannot change what these return. |
 | 2026-12-21 | Result shape | `Result` is a `Success` with a `success` field or a `Failure` with a `failure` field, told apart by `_tag`, as in Effect 4. This replaces the `ok` form of the candidate API in section 4. |
+| 2026-12-21 | Reading a target | `targetOf` reads paths only. A segment's target is in its type, and nothing needs to read it at runtime. A reader for segments can be added later without breaking anyone. |
 
 ### First acceptance workflow in the Skills repository
 

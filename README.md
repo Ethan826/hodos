@@ -34,9 +34,9 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-`bun run check` runs the agent baseline, both TypeScript compilations,
-the vendor and skills lock checks, the layer gate, ESLint, the recursion audit and
-their fixture tests.
+`bun run check` runs the agent baseline, both TypeScript compilations, the
+vendor and skills lock checks, the layer gate, ESLint, the recursion audit
+and their fixture tests.
 
 The npm name is `hodos-path`. The package is private during development, and
 its entry points are not defined yet.

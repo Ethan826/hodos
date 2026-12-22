@@ -2,8 +2,8 @@
 
 > Superseded on 2026-12-21. The owner rejected the first implementation's
 > style, and its session was stopped and closed as interrupted. The library
-> code is being rewritten for the owner to read first. A new task will cover
-> only the tests and the gate changes. Rulings 6 and 7 and the table of
+> code was rewritten, and the owner read it first. [P02](2026-12-21-p02-path-core-tests-task.md)
+> covers only the tests and the gate changes. Rulings 6 and 7 and the table of
 > readable properties no longer hold; see "Opaque values" in
 > `docs/research.md`.
 
