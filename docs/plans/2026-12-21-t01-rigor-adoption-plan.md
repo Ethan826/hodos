@@ -84,7 +84,7 @@ the tree it starts from.
 | --- | --- |
 | T01a | Layer and dependency graph gate, source inventory, type-checked tooling. [Task](2026-12-21-t01a-layer-gate-task.md). |
 | T01b | Vendored Skills bundle and Tarlatan limits with a digest lock, the dependency-free lint profile for `src` and `test`, the recursion audit, and must-fail fixtures for each. [Task](2026-12-21-t01b-lint-profile-task.md). |
-| T01c | The gate code under `tools` meets the same rules; it had about 750 breaches when T01b landed. The core also refuses `WeakRef`, `FinalizationRegistry`, `SharedArrayBuffer`, `Atomics` and typed arrays. |
+| T01c | The gate code under `tools` meets the same rules; it had about 750 breaches when T01b landed. The core also refuses `WeakRef`, `FinalizationRegistry`, `SharedArrayBuffer`, `Atomics` and typed arrays. A fixture row pins that the core refuses a destructured computed key that is a variable named `_tag` (P02 final review, F1). |
 
 T01a comes first because it closes the observed gap and needs nothing from
 Skills. Substantive Domain code waits for T01a and T01b.
@@ -214,6 +214,18 @@ On 2026-12-21 the owner also approved adding a constructor that builds a
 directory from raw texts and returns a `Result` naming the text that
 failed. It is its own slice after P02, and its name and error shape are
 still to be decided.
+
+On 2026-12-22 the owner accepted the one minor finding of P02's final
+review, moved its fixture row to T01c, and approved closing P02 and landing
+it on local `main`. P02 used six of its seven launches and both corrections.
+
+Mutants of `append` made a `deepEqual` on 400,000 texts build a diff that
+took tens of gigabytes for each process, and running four at once crashed the
+owner's computer on 2026-12-22, and very probably on 2026-12-21. Both reviews
+before the crash was traced missed it, because the tests pass quickly when
+the code is right. Tests now compare long lists to a boolean. Run mutants one
+at a time, under a time limit and a memory limit, and count a run stopped by
+either limit as a failure.
 
 ## Cost
 

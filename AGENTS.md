@@ -34,7 +34,7 @@ bun run check
 ```
 
 The package is private. `src` holds the path core for POSIX and URL paths;
-its tests are the next slice. Implement from the approved design.
+its tests are in `test`. Implement from the approved design.
 
 <!-- agent-baseline:start v4 -->
 ## Agent baseline
