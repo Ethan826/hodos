@@ -570,6 +570,7 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-21 | Inspection | A path exposes `target`, `anchor`, `endpoint` and `segments`; a segment exposes `target` and `text`; an error exposes `_tag` with `text` or `index`. All are readonly. |
 | 2026-12-21 | Equality | `equals` takes any two paths of one target. Different anchors or endpoints compare unequal. Two targets do not type-check. |
 | 2026-12-21 | Opaque values | Replaces "Inspection" above. A path's or a segment's data sits behind a unique symbol that its module does not export, with no class. Consumers read it with functions: `textOf`, `segmentsOf`, `targetOf`, `anchorOf` and `endpointOf`. A spread or an `Object.assign` copy cannot change what these return. |
+| 2026-12-21 | Result shape | `Result` is a `Success` with a `success` field or a `Failure` with a `failure` field, told apart by `_tag`, as in Effect 4. This replaces the `ok` form of the candidate API in section 4. |
 
 ### First acceptance workflow in the Skills repository
 
