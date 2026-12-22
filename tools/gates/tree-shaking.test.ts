@@ -44,40 +44,6 @@ const cases = [
     drops: ['"dir"', '"file"'] },
 ]
 
-const readerFaults = ["InvalidRoot", "WrongAnchor", "WrongEndpoint"]
-const windowsOnly = ["CONOUT", "TrailingDotOrSpace", "mailslot"]
-const members = [
-  { name: "posix.render", keeps: paths,
-    drops: [...faults, ...readerFaults, ...windowsOnly, '"trailingSlash"'] },
-  { name: "posix.fromWin32", keeps: paths,
-    drops: [...faults, ...readerFaults, ...windowsOnly, '"trailingSlash"'] },
-  { name: "win32.render", keeps: paths,
-    drops: [...faults, ...readerFaults, ...windowsOnly, '"trailingSlash"'] },
-  { name: "win32.drive", keeps: paths,
-    drops: [...faults, ...readerFaults, ...windowsOnly] },
-  { name: "win32.segment", keeps: ["CONOUT", "TrailingDotOrSpace"],
-    drops: [...paths, ...readerFaults, "mailslot"] },
-  { name: "posix.segment", keeps: faults,
-    drops: [...paths, ...readerFaults, ...windowsOnly, ...endpoints] },
-  { name: "posix.parse", keeps: [...faults, ...readerFaults, ...paths],
-    drops: [...windowsOnly, '"trailingSlash"', "{2,}"] },
-  { name: "posix.parseLenient", keeps: [...readerFaults, "{2,}"],
-    drops: [...windowsOnly, '"trailingSlash"'] },
-  { name: "url.segment", keeps: faults,
-    drops: [...paths, ...readerFaults, ...endpoints] },
-]
-
-for (const { name, keeps, drops } of members) {
-  await test("a bundle of " + name + " alone leaves out the rest", context => {
-    const [target = ""] = name.split(".")
-    const code = bundle(context, `import { ${target} } from ${facadeModule}\n`
-      + `console.log(${name})`)
-    const isHeld = (text: string) => code.includes(text)
-    assert.deepEqual(keeps.filter(isHeld), keeps, "holds what it needs")
-    assert.deepEqual(drops.filter(isHeld), [], "holds nothing else")
-  })
-}
-
 for (const { name, keeps, drops } of cases) {
   await test("a bundle of " + name + " leaves out the rest", context => {
     const code = bundle(context, importing(name))

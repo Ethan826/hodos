@@ -579,14 +579,6 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-22 | Higher-kinded types | The core uses a type lambda, after Effect 4's encoding, and not module augmentation, which needs a global registry that would ship in the type declarations. `Option` and `Result` have functor, applicative and monad instances. Relative directories are a monoid that acts on absolute directories, and the paths of a target are a category. A path holds no value to map, so it is not a functor. The instances are internal, and tests run each law on every instance. |
 | 2026-12-22 | Composition | Internal helpers take their data last and join with `flow`. The core exports neither. |
 | 2026-12-22 | Tree-shaking | A bundle holds only what it imports. `package.json` declares no side effects, and `posix` and `url` are marked pure. A test bundles single exports and checks what each one leaves out. |
-| 2026-12-22 | Targets as namespaces | `posix`, `win32` and `url` are module namespaces, so a bundle holds only the functions it uses. Calls look the same. |
-| 2026-12-22 | Rendering without Node | Renderers join text themselves, and tests compare them with `node:path`. This replaces the use of `path.posix.join` and `path.win32.join` in section 3. |
-| 2026-12-22 | Reading paths | `parse(anchor, endpoint, text)` is strict and `parseLenient` is tolerant. The caller states what it expects and gets that type. The lenient one also accepts one `./` at the start. |
-| 2026-12-22 | Windows target | It is named `win32`, as in Node. `win32.drive` takes a capital letter as a type and cannot fail. |
-| 2026-12-22 | Errors by target | Error types take the target, so code for POSIX names does not handle reasons that only Windows has. |
-| 2026-12-22 | Portable names | Replaces decision 6. There is no `PortableSegment`. Every valid Windows name is a valid POSIX name, so a path that must work on both is built with `win32`, and `posix.fromWin32` converts a relative path and cannot fail. A test compares the two sets of rules. |
-| 2026-12-22 | Servers | Hodos has no origin type and makes no full URL, which replaces item 3 of section 7 and `toUrl` in section 4. The caller assigns `url.render(path)` to the `pathname` of a standard `URL`, which keeps the text as it is. |
-| 2026-12-22 | Reading URL text | `url.parse` accepts what `url.render` writes. `url.parseLenient` also accepts other escapes of the same name, characters that a URL allows in a path, and one `./` at the start. It adds no slash, joins none, and refuses unescaped spaces and non-ASCII letters. Every encoding fault is `InvalidEncoding` with a position. |
 
 ### First acceptance workflow in the Skills repository
 

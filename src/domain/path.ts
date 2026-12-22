@@ -6,17 +6,9 @@ import type { Anchor, DirectoryEndpoint, Endpoint, Target } from "./target.ts"
 /** The key that a path's data sits behind, private as in `Segment`. */
 const contents: unique symbol = Symbol("hodos/Path")
 
-/** A list of words, in order. */
-type Words = ReadonlyArray<string>
-
 /** What a path is made of. */
 interface Parts<T extends Target, A extends Anchor, E extends Endpoint<T>> {
   readonly target: T
-  /**
-   * The words before the names, as separators divide them. A relative path
-   * has none, `/` has one empty word, and `C:\` has the word `C:`.
-   */
-  readonly root: Words
   readonly anchor: A
   readonly endpoint: E
   readonly segments: ReadonlyArray<Segment<T>>
@@ -45,10 +37,8 @@ export const makePath = <
 >(
   parts: Parts<T, A, E>,
 ): Path<T, A, E> => {
-  const root = Object.freeze(withoutHoles(parts.root))
   const segments = Object.freeze(withoutHoles(parts.segments))
-  const copy = Object.freeze({ ...parts, root, segments })
-  return Object.freeze({ [contents]: copy })
+  return Object.freeze({ [contents]: Object.freeze({ ...parts, segments }) })
 }
 
 /**
@@ -66,21 +56,20 @@ export const compose = <
 ): Path<T, A, E> =>
   makePath({
     target: targetOf(base),
-    root: rootOf(base),
     anchor: anchorOf(base),
     endpoint: endpointOf(child),
     segments: segmentsOf(base).concat(segmentsOf(child)),
   })
 
 /**
- * Whether two paths of one target have the same root, the same endpoint
+ * Whether two paths of one target have the same anchor, the same endpoint
  * and the same names in the same order.
  */
 export const equals = <T extends Target>(
   left: AnyPath<T>,
   right: AnyPath<NoInfer<T>>,
 ): boolean =>
-  sameTexts(rootOf(left), rootOf(right)) &&
+  anchorOf(left) === anchorOf(right) &&
   endpointOf(left) === endpointOf(right) &&
   sameTexts(textsOf(left), textsOf(right))
 
@@ -88,11 +77,6 @@ export const equals = <T extends Target>(
 export const targetOf = <T extends Target>({
   [contents]: { target },
 }: AnyPath<T>): T => target
-
-/** The words before the names. The renderers join them to the names. */
-export const rootOf = <T extends Target>({
-  [contents]: { root },
-}: AnyPath<T>): Words => root
 
 /** Where a path starts. */
 export const anchorOf = <T extends Target, A extends Anchor>({

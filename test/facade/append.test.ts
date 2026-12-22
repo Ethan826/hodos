@@ -2,19 +2,19 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as fc from "fast-check"
 import type {
-  RootedConstructors, Target, Anchor, DirectoryEndpoint, Endpoint, Path,
+  Constructors, Target, Anchor, DirectoryEndpoint, Endpoint, Path,
 } from "../../src/facade/index.ts"
 import {
   append, posix, url, anchorOf, endpointOf, segmentsOf, targetOf,
 } from "../../src/facade/index.ts"
-import { makePath, rootOf } from "../../src/domain/path.ts"
+import { makePath } from "../../src/domain/path.ts"
 import type { AppendFor } from "./fixtures.ts"
-import { name, names, onDrive, onShare, partsOf } from "./fixtures.ts"
+import { name, names, partsOf } from "./fixtures.ts"
 import {
   associative, concatenation, fold, identity, stripRoundTrip, stripReassembly,
 } from "./append-laws.ts"
 
-const word = fc.array(fc.constantFrom("a", "b", "é", "e\u0301", "%2F", " a"))
+const word = fc.array(fc.constantFrom("a", "b", "é", "e\u0301", "%2F", " "))
 
 const curried = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
   base: Path<T, A, DirectoryEndpoint<T>>, child: Path<T, "rel", E>,
@@ -28,7 +28,7 @@ interface Composable<T extends Target> {
 
 /** Generates each shape of composable triple for every generated word. */
 const checkTriples = async <T extends Target>(
-  constructors: RootedConstructors<T>,
+  constructors: Constructors<T>,
   verify: (triple: Composable<T>) => void,
 ) => {
   const check = (
@@ -41,14 +41,12 @@ const checkTriples = async <T extends Target>(
     const singleFile = constructors.file(name(constructors, "file"))
     const file = makePath({
       target: targetOf(singleFile),
-      root: [],
       anchor: "rel",
       endpoint: endpointOf(singleFile),
       segments: segmentsOf(directory).concat(segmentsOf(singleFile)),
     })
     const absolute = makePath({
       target: targetOf(constructors.root),
-      root: rootOf(constructors.root),
       anchor: "abs",
       endpoint: endpointOf(constructors.root),
       segments: segmentsOf(start),
@@ -68,7 +66,7 @@ const checkTriples = async <T extends Target>(
 }
 
 const lawSuite = async <T extends Target>(
-  label: string, constructors: RootedConstructors<T>, join: AppendFor<T>,
+  label: string, constructors: Constructors<T>, join: AppendFor<T>,
 ) => {
   const checkAssociation = ({ base, middle, child }: Composable<T>) => {
     associative(join, base, middle, child)
@@ -122,18 +120,17 @@ const lawSuite = async <T extends Target>(
       unmatched += 1
       const singleFile = constructors.file(name(constructors, "f"))
       const file = makePath({
-        target: targetOf(singleFile), root: [], anchor: "rel",
+        target: targetOf(singleFile), anchor: "rel",
         endpoint: endpointOf(singleFile),
         segments: segmentsOf(matching).concat(segmentsOf(singleFile)),
       })
       stripReassembly(join, constructors, base, file, true)
-      const root = rootOf(constructors.root)
       const absolute = makePath({
-        target: targetOf(matching), root, anchor: "abs",
+        target: targetOf(matching), anchor: "abs",
         endpoint: endpointOf(matching), segments: segmentsOf(matching),
       })
       const absoluteBase = makePath({
-        target: targetOf(base), root, anchor: "abs",
+        target: targetOf(base), anchor: "abs",
         endpoint: endpointOf(base), segments: segmentsOf(base),
       })
       stripReassembly(join, constructors, absoluteBase, absolute, true)
@@ -151,9 +148,6 @@ const lawSuite = async <T extends Target>(
 
 await lawSuite<"posix">("POSIX direct", posix, append)
 await lawSuite<"posix">("POSIX curried", posix, curried)
-await lawSuite<"win32">("Windows drive direct", onDrive, append)
-await lawSuite<"win32">("Windows drive curried", onDrive, curried)
-await lawSuite<"win32">("Windows share direct", onShare, append)
 await lawSuite<"url">("URL direct", url, append)
 await lawSuite<"url">("URL curried", url, curried)
 
@@ -163,7 +157,6 @@ const swapped = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
   child: Path<T, "rel", E>,
 ) => makePath({
   target: targetOf(base),
-  root: rootOf(base),
   anchor: anchorOf(base),
   endpoint: endpointOf(child),
   segments: segmentsOf(child).concat(segmentsOf(base)),
@@ -177,7 +170,6 @@ const firstNonempty = <
   child: Path<T, "rel", E>,
 ) => makePath({
   target: targetOf(base),
-  root: rootOf(base),
   anchor: anchorOf(base),
   endpoint: endpointOf(child),
   segments: segmentsOf(base).length === 0
@@ -186,7 +178,7 @@ const firstNonempty = <
 })
 
 const controlSuite = async <T extends Target>(
-  label: string, constructors: RootedConstructors<T>, join: AppendFor<T>,
+  label: string, constructors: Constructors<T>, join: AppendFor<T>,
 ) => {
   await test(label + " is a lawful relative-directory monoid", async () => {
     const check = (first: Array<string>, second: Array<string>,
@@ -221,6 +213,5 @@ const controlSuite = async <T extends Target>(
 
 await controlSuite<"posix">("POSIX swapped", posix, swapped)
 await controlSuite<"posix">("POSIX first nonempty", posix, firstNonempty)
-await controlSuite<"win32">("Windows swapped", onDrive, swapped)
 await controlSuite<"url">("URL swapped", url, swapped)
 await controlSuite<"url">("URL first nonempty", url, firstNonempty)

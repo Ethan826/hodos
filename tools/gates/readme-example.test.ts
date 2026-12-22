@@ -100,7 +100,7 @@ await test("README TypeScript example compiles and runs", () => {
   ], { cwd: repository, encoding: "utf8" })
   assert.equal(result.error, undefined)
   assert.equal(result.status, 0, result.stderr)
-  assert.equal(result.stdout.trim(), "/srv/data.txt")
+  assert.equal(result.stdout.trim(), '["srv","data.txt"]')
 })
 
 const tagReadControls = [

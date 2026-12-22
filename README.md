@@ -12,14 +12,14 @@ words of validated segments. Relative directories form a free monoid, and
 absolute directories admit its right action. Path types preserve target,
 rootedness and endpoint intent across composition.
 
-`src` makes, writes and reads POSIX and Windows paths, on any machine, and
-makes URL pathnames. URL text is still to come. The
+The path core for POSIX paths and URL pathnames is in `src`. Windows
+paths, portable names, rendering and parsing are still to come. The
 library will also be tried in the Skills repository's fixture path workflow.
 
 ## Example
 
 ```ts
-import { append, posix } from "./src/facade/index.ts"
+import { append, posix, segmentsOf, textOf } from "./src/facade/index.ts"
 
 const admit = (text: string) => {
   const result = posix.segment(text)
@@ -31,30 +31,12 @@ const admit = (text: string) => {
 
 const base = append(posix.root, posix.directory([admit("srv")]))
 const path = append(base, posix.file(admit("data.txt")))
-console.log(posix.render(path))
+console.log(JSON.stringify(segmentsOf(path).map(textOf)))
 ```
 
 When the names start as plain text, `posix.directoryFrom(["srv", "data"])`
 checks them all. It returns the directory, or the position of the first
 text that is not a valid name and the reason.
-
-`posix.parse("abs", "file", text)` reads the text of a path. You say where the
-path starts and what it ends at, and get a path of that type or the reason for
-refusing it. It accepts only what `posix.render` writes. `posix.parseLenient`
-also accepts `src//lib`, `./src` and a directory with no `/` at the end.
-
-`win32` does the same for Windows paths. A path there starts at a drive,
-`win32.drive("C")`, or a share, `win32.share("server", "docs")`. It refuses the
-names that Windows keeps for devices, such as `nul.txt`, and paths that depend
-on the current directory, such as `C:docs`. `win32.parseLenient` also accepts
-`c:/docs`.
-
-Every valid Windows name is also valid on POSIX. To use one relative path on
-both, build it with `win32` and convert it with `posix.fromWin32(path)`, which
-cannot fail.
-
-A relative path can start with a dash, as in `-rf`. Pass paths to a command
-after `--`, so that it does not read them as options.
 
 A valid path gives no protection against
 

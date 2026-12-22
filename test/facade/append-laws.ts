@@ -5,7 +5,7 @@ import type {
 import {
   anchorOf, endpointOf, segmentsOf, targetOf,
 } from "../../src/facade/index.ts"
-import { makePath, rootOf } from "../../src/domain/path.ts"
+import { makePath } from "../../src/domain/path.ts"
 import type { AppendFor } from "./fixtures.ts"
 import { partsOf, textsOf } from "./fixtures.ts"
 
@@ -42,7 +42,6 @@ export const concatenation = <T extends Target, E extends Endpoint<T>>(
 ) => {
   assert.deepEqual(partsOf(join(base, child)), {
     target: targetOf(base),
-    root: rootOf(base),
     anchor: anchorOf(base),
     endpoint: endpointOf(child),
     texts: [...textsOf(base), ...textsOf(child)],
@@ -83,7 +82,6 @@ export const strip = <T extends Target, E extends Endpoint<T>>(
   }
   return makePath({
     target: targetOf(path),
-    root: [],
     anchor: "rel",
     endpoint: endpointOf(path),
     segments: remaining,

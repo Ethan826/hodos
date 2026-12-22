@@ -11,12 +11,10 @@ import type { Result } from "../../src/domain/result.ts"
 import { all, fail, succeed } from "../../src/domain/result.ts"
 import { resultMonad } from "../../src/domain/result-instances.ts"
 import type {
-  AnyPath, DirectoryEndpoint, FileEndpoint, RootedConstructors, Target,
+  AnyPath, Constructors, DirectoryEndpoint, FileEndpoint, Target,
 } from "../../src/facade/index.ts"
 import { append, posix, url } from "../../src/facade/index.ts"
-import {
-  name, names, onDrive, onShare, partsOf, textsOf,
-} from "./fixtures.ts"
+import { name, names, partsOf, textsOf } from "./fixtures.ts"
 import {
   checkAction, checkCategory, checkMonad, checkMonoid,
 } from "./laws.ts"
@@ -63,7 +61,7 @@ await test("all agrees with a traverse by the applicative of Result", () => {
 })
 
 const suite = async <T extends Target>(
-  label: string, constructors: RootedConstructors<T>,
+  target: T, constructors: Constructors<T>,
 ) => {
   const words = [[], ["a"], ["b"], ["a", "b"], ["b", "a", "a"]]
   const directoryOf = (texts: ReadonlyArray<string>) =>
@@ -79,12 +77,12 @@ const suite = async <T extends Target>(
     [...first, ...second]
   const readParts = (path: AnyPath<T>) => partsOf(path)
 
-  await test(label + " relative directories are a monoid", () => {
+  await test(target + " relative directories are a monoid", () => {
     checkMonoid(directoryMonoid(constructors.empty), relative, textsOf,
       joinTexts)
   })
 
-  await test(label + " relative directories act on absolute ones", () => {
+  await test(target + " relative directories act on absolute ones", () => {
     const join = (
       parts: ReturnType<typeof readParts>, texts: Array<string>,
     ) => ({ ...parts, texts: [...parts.texts, ...texts] })
@@ -94,7 +92,7 @@ const suite = async <T extends Target>(
 
   type Paths = PathLambda<T>
   type End = DirectoryEndpoint<T>
-  await test(label + " paths are a category", () => {
+  await test(target + " paths are a category", () => {
     const category = pathCategory(constructors.empty)
     checkCategory<Paths, "rel", End, "abs", FileEndpoint<T>>(
       category, { before: absolute, between: relative, after: files },
@@ -106,6 +104,4 @@ const suite = async <T extends Target>(
 }
 
 await suite("posix", posix)
-await suite("win32 drive", onDrive)
-await suite("win32 share", onShare)
 await suite("url", url)

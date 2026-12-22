@@ -4,16 +4,13 @@ import { compileText } from "./compiler-fixture.ts"
 
 const path = "test/facade/virtual.ts"
 const prelude = [
-  'import { append, equals, posix, url, targetOf, textOf, win32 }',
+  'import { append, equals, posix, url, targetOf, textOf }',
   '  from "../../src/facade/index.ts"',
-  'import type { InvalidPath, InvalidSegment, InvalidText }',
-  '  from "../../src/facade/index.ts"',
-  'import type { Path, Result, Segment }',
+  'import type { InvalidText, Path, Result, Segment }',
   '  from "../../src/facade/index.ts"',
   'import { pipe } from "effect"',
   'declare const posixName: Segment<"posix">',
   'declare const urlName: Segment<"url">',
-  'declare const win32Name: Segment<"win32">',
   'declare const first: typeof posix | typeof url',
   'declare const second: typeof posix | typeof url',
   'const firstPath = first.directory([])',
@@ -49,21 +46,18 @@ const appendCases = (
   },
 ]
 
-const rootOf = (target: string) =>
-  target === "win32" ? 'win32.drive("C")' : target + ".root"
-
 const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
   const base = target + ".empty"
   const file = `${target}.file(${target}Name)`
   const cross = other + ".empty"
-  const endpoint = target === "url" ? "trailingSlash" : "dir"
+  const endpoint = target === "posix" ? "dir" : "trailingSlash"
   const fakePath = `{ target: "${target}", anchor: "rel", `
     + `endpoint: "${endpoint}", segments: [] }`
   const fakeName = `{ target: "${target}", text: "a" }`
   return [
     ...appendCases(base, cross, base, base),
     ...appendCases(file, base, base, file),
-    ...appendCases(base, rootOf(target), base, base),
+    ...appendCases(base, target + ".root", base, base),
     ...appendCases(base, '"raw"', base, file, ["curried"]),
     ...appendCases('"raw"', base, base, base),
     { bad: `${target}.file("raw")`, good: file, code: 2345 },
@@ -105,35 +99,9 @@ const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
   ]
 }
 
-/** Misuses of the POSIX text functions. */
-const textCases: ReadonlyArray<Misuse> = [
-  { bad: "posix.render(url.empty)", good: "posix.render(posix.empty)",
-    code: 2345 },
-  { bad: 'posix.render("/a")', good: "posix.render(posix.root)", code: 2345 },
-  { bad: 'posix.parse("abs", "trailingSlash", "/")',
-    good: 'posix.parse("abs", "dir", "/")', code: 2345 },
-  { bad: "win32.render(posix.empty)", good: "win32.render(win32.empty)",
-    code: 2345 },
-  { bad: 'posix.fromWin32(win32.drive("C"))',
-    good: "posix.fromWin32(win32.empty)", code: 2345 },
-  { bad: "posix.fromWin32(posix.empty)",
-    good: "posix.fromWin32(win32.empty)", code: 2345 },
-  { bad: 'win32.drive("c")', good: 'win32.drive("C")', code: 2345 },
-  { bad: 'win32.drive("CD")', good: 'win32.drive("D")', code: 2345 },
-  { bad: "win32.root", good: "win32.empty", code: 2339 },
-  { bad: 'append(win32.empty, win32.drive("C"))',
-    good: 'append(win32.drive("C"), win32.empty)', code: 2345 },
-  { bad: 'posix.parse("root", "dir", "/")',
-    good: 'posix.parse("abs", "dir", "/")', code: 2345 },
-  { bad: 'append(posix.root, posix.parse("rel", "dir", "a/"))',
-    good: "append(posix.root, posix.empty)", code: 2345 },
-]
-
 const misuses = [
-  ...textCases,
   ...targetCases("posix", "url"),
-  ...targetCases("win32", "posix"),
-  ...targetCases("url", "win32"),
+  ...targetCases("url", "posix"),
   ...appendCases("firstPath", "secondPath", "posix.empty", "posix.empty",
     ["curried", "piped"]),
   { bad: "equals(firstPath, secondPath)", good: "equals(url.empty, url.empty)",
@@ -166,43 +134,20 @@ const exactPrelude = [
   'const unionControl: Exact<"a" | "b", "a"> = false',
 ]
 
-/** Each reader gives exactly the kind of path that it was asked for. */
-const textTypes = (target: string) => {
-  const lines: Array<string> = []
-  for (const reader of ["parse", "parseLenient"]) {
-    for (const anchor of ["rel", "abs"]) {
-      for (const endpoint of ["file", "dir"]) {
-        const variable = [target, reader, anchor, endpoint].join("_")
-        const call = `${target}.${reader}("${anchor}", "${endpoint}", "a")`
-        const path = `Path<"${target}", "${anchor}", "${endpoint}">`
-        lines.push(`const ${variable} = ${call}`,
-          `const check_${variable}: Exact<typeof ${variable}, `
-            + `Result<${path}, InvalidPath<"${target}">>> = true`)
-      }
-    }
-  }
-  return lines
-}
-
-/** Whether the faults of each target include one that only Windows has. */
-const faultTypes = ["posix", "url", "win32"].map(target =>
-  `const reserved_${target}: Exact<Extract<InvalidSegment<"${target}">, `
-    + '{ _tag: "ReservedName" }>, never> = ' + String(target !== "win32"))
-
 const exactCases = (target: string, file: string, directory: string) => {
   const lines = [
     `const ${target}_from = ${target}.directoryFrom(["raw"])`,
     `const check_${target}_from: Exact<typeof ${target}_from, `
-      + `Result<Path<"${target}", "rel", "${directory}">, `
-        + `InvalidText<"${target}">>> = true`,
+      + `Result<Path<"${target}", "rel", "${directory}">, InvalidText>> = true`,
   ]
-  for (const [anchor, start] of [
-    ["rel", target + ".empty"], ["abs", rootOf(target)],
+  for (const [anchor, base] of [
+    ["rel", "empty"], ["abs", "root"],
   ] satisfies Array<[string, string]>) {
     for (const [endpoint, child] of [
       [directory, `${target}.empty`],
       [file, `${target}.file(${target}Name)`],
     ] satisfies Array<[string, string]>) {
+      const start = `${target}.${base}`
       const expected = `Path<"${target}", "${anchor}", "${endpoint}">`
       const forms = [
         `append(${start}, ${child})`,
@@ -223,13 +168,6 @@ const exactCases = (target: string, file: string, directory: string) => {
 await test("all composition results have exactly the specified type", () => {
   const lines = [
     ...exactPrelude,
-    ...textTypes("posix"),
-    ...textTypes("win32"),
-    ...faultTypes,
-    "const converted = posix.fromWin32(win32.file(win32Name))",
-    'const check_converted: Exact<typeof converted, '
-      + 'Path<"posix", "rel", "file">> = true',
-    ...exactCases("win32", "file", "dir"),
     ...exactCases("posix", "file", "dir"),
     ...exactCases("url", "noTrailingSlash", "trailingSlash"),
   ]

@@ -1,8 +1,5 @@
 /** A kind of path, with its own rules for names. */
-export type Target = "posix" | "win32" | "url"
-
-/** A kind of path that names files on a computer. */
-export type NativeTarget = Exclude<Target, "url">
+export type Target = "posix" | "url"
 
 /** Whether a path starts at the root or at some other directory. */
 export type Anchor = "abs" | "rel"

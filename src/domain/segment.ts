@@ -1,7 +1,6 @@
 import type { InvalidSegment } from "./invalid-segment.ts"
 import type { Result } from "./result.ts"
 import { flip, fromOption } from "./result.ts"
-import type { Names } from "./segment-rules.ts"
 import { firstFault } from "./segment-rules.ts"
 import type { Target } from "./target.ts"
 
@@ -24,18 +23,11 @@ export interface Segment<in out T extends Target> {
  * exactly: nothing is trimmed, decoded or normalized.
  */
 export const admit =
-  <T extends Target>(names: Names<T>) =>
-  (text: string): Result<Segment<T>, InvalidSegment<T>> => {
-    const name = () => seal(names.target, text)
-    return flip(fromOption(name)(firstFault(names)(text)))
+  <T extends Target>(target: T) =>
+  (text: string): Result<Segment<T>, InvalidSegment> => {
+    const name = () => seal(target, text)
+    return flip(fromOption(name)(firstFault(target)(text)))
   }
-
-/**
- * The same name on POSIX. It cannot fail, because the rules for Windows
- * names refuse every text that the rules for POSIX names refuse.
- */
-export const toPosix = (name: Segment<"win32">): Segment<"posix"> =>
-  seal("posix", textOf(name))
 
 /** The exact text of a name. */
 export const textOf = <T extends Target>({
