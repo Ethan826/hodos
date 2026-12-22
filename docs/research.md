@@ -585,6 +585,8 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-22 | Windows target | It is named `win32`, as in Node. `win32.drive` takes a capital letter as a type and cannot fail. |
 | 2026-12-22 | Errors by target | Error types take the target, so code for POSIX names does not handle reasons that only Windows has. |
 | 2026-12-22 | Portable names | Replaces decision 6. There is no `PortableSegment`. Every valid Windows name is a valid POSIX name, so a path that must work on both is built with `win32`, and `posix.fromWin32` converts a relative path and cannot fail. A test compares the two sets of rules. |
+| 2026-12-22 | Servers | Hodos has no origin type and makes no full URL, which replaces item 3 of section 7 and `toUrl` in section 4. The caller assigns `url.render(path)` to the `pathname` of a standard `URL`, which keeps the text as it is. |
+| 2026-12-22 | Reading URL text | `url.parse` accepts what `url.render` writes. `url.parseLenient` also accepts other escapes of the same name, characters that a URL allows in a path, and one `./` at the start. It adds no slash, joins none, and refuses unescaped spaces and non-ASCII letters. Every encoding fault is `InvalidEncoding` with a position. |
 
 ### First acceptance workflow in the Skills repository
 
