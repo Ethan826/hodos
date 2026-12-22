@@ -575,6 +575,10 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-21 | Limit of totality | `segment` is where text can fail. `directory`, `file` and `append` are total for ordinary typed values and return a path, not a `Result`. Values built to get around the type system are outside the promise: casts, `any`, and arrays altered with `Object.assign`, which TypeScript accepts. |
 | 2026-12-22 | Directory from raw texts | Each target gets `directoryFrom(texts)`, which checks each text as `segment` does and returns a `Result`. It gives only the first failure, as `{ position, reason }`: the index of the text in the list, and the same `InvalidSegment` that `segment` returns. The text itself is left out, because the caller holds it and errors reach logs. |
 | 2026-12-22 | Names for helpers | An internal helper that does what an Effect function does takes that function's name and behavior, as `all`, `map`, `mapError`, `flip` and `fromNullishOr` do, and a test compares it with Effect's. The core stays free of dependencies. |
+| 2026-12-22 | Absent values | Absence inside the core is an `Option`. `undefined` appears only in `fromNullishOr`, which reads what a native method returns. |
+| 2026-12-22 | Higher-kinded types | The core uses a type lambda, after Effect 4's encoding, and not module augmentation, which needs a global registry that would ship in the type declarations. `Option` and `Result` have functor, applicative and monad instances. Relative directories are a monoid that acts on absolute directories, and the paths of a target are a category. A path holds no value to map, so it is not a functor. The instances are internal, and tests run each law on every instance. |
+| 2026-12-22 | Composition | Internal helpers take their data last and join with `flow`. The core exports neither. |
+| 2026-12-22 | Tree-shaking | A bundle holds only what it imports. `package.json` declares no side effects, and `posix` and `url` are marked pure. A test bundles single exports and checks what each one leaves out. |
 
 ### First acceptance workflow in the Skills repository
 

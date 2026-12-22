@@ -1,3 +1,4 @@
+import { flow } from "./flow.ts"
 import type { InvalidSegment } from "./invalid-segment.ts"
 import type { InvalidText } from "./invalid-text.ts"
 import type { Path } from "./path.ts"
@@ -43,6 +44,7 @@ interface Endpoints<T extends Target> {
   readonly file: FileEndpoint<T>
 }
 
+/** Makes the frozen constructors of one target. */
 const constructorsFor = <T extends Target>(
   target: T,
   endpoints: Endpoints<T>,
@@ -52,24 +54,23 @@ const constructorsFor = <T extends Target>(
   const directoryThrough = (segments: ReadonlyArray<Segment<T>>) =>
     makePath({ ...directory, anchor: "rel", segments })
   return Object.freeze<Constructors<T>>({
-    segment: (text) => admit(target, text),
+    segment: admit(target),
     empty: makePath({ ...directory, anchor: "rel", segments: [] }),
     root: makePath({ ...directory, anchor: "abs", segments: [] }),
     directory: directoryThrough,
-    directoryFrom: (texts) =>
-      map(admitAll(target, texts), directoryThrough),
+    directoryFrom: flow(admitAll(target), map(directoryThrough)),
     file: (name) => makePath({ ...file, anchor: "rel", segments: [name] }),
   })
 }
 
 /** Makes POSIX paths, such as `/srv/data/`. */
-export const posix = constructorsFor("posix", {
+export const posix = /* @__PURE__ */ constructorsFor("posix", {
   directory: "dir",
   file: "file",
 })
 
 /** Makes the path part of HTTP and HTTPS URLs, from decoded names. */
-export const url = constructorsFor("url", {
+export const url = /* @__PURE__ */ constructorsFor("url", {
   directory: "trailingSlash",
   file: "noTrailingSlash",
 })

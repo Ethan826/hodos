@@ -1,6 +1,6 @@
 import type { InvalidSegment } from "./invalid-segment.ts"
 import type { Result } from "./result.ts"
-import { flip, fromNullishOr } from "./result.ts"
+import { flip, fromOption } from "./result.ts"
 import { firstFault } from "./segment-rules.ts"
 import type { Target } from "./target.ts"
 
@@ -22,17 +22,18 @@ export interface Segment<in out T extends Target> {
  * Checks a text against a target's rules. A valid name keeps its text
  * exactly: nothing is trimmed, decoded or normalized.
  */
-export const admit = <T extends Target>(
-  target: T,
-  text: string,
-): Result<Segment<T>, InvalidSegment> => {
-  const name = () => seal(target, text)
-  return flip(fromNullishOr(firstFault(target, text), name))
-}
+export const admit =
+  <T extends Target>(target: T) =>
+  (text: string): Result<Segment<T>, InvalidSegment> => {
+    const name = () => seal(target, text)
+    return flip(fromOption(name)(firstFault(target)(text)))
+  }
 
 /** The exact text of a name. */
-export const textOf = <T extends Target>(segment: Segment<T>): string =>
-  segment[contents].text
+export const textOf = <T extends Target>({
+  [contents]: { text },
+}: Segment<T>): string => text
 
+/** Makes a name from a text that has passed the rules, and freezes it. */
 const seal = <T extends Target>(target: T, text: string): Segment<T> =>
   Object.freeze({ [contents]: Object.freeze({ target, text }) })

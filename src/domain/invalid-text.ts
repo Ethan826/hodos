@@ -7,8 +7,7 @@ export interface InvalidText {
   readonly reason: InvalidSegment
 }
 
-/** The failure of the text at `position` in a list. */
-export const invalidText = (
-  position: number,
-  reason: InvalidSegment,
-): InvalidText => ({ position, reason })
+/** Adds to a reason the position of the text that it is about. */
+export const invalidTextAt =
+  (position: number) =>
+  (reason: InvalidSegment): InvalidText => ({ position, reason })

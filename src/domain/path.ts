@@ -74,27 +74,30 @@ export const equals = <T extends Target>(
   sameTexts(textsOf(left), textsOf(right))
 
 /** The target whose rules a path follows. */
-export const targetOf = <T extends Target>(path: AnyPath<T>): T =>
-  path[contents].target
+export const targetOf = <T extends Target>({
+  [contents]: { target },
+}: AnyPath<T>): T => target
 
 /** Where a path starts. */
-export const anchorOf = <T extends Target, A extends Anchor>(
-  path: Path<T, A, Endpoint<T>>,
-): A => path[contents].anchor
+export const anchorOf = <T extends Target, A extends Anchor>({
+  [contents]: { anchor },
+}: Path<T, A, Endpoint<T>>): A => anchor
 
 /** Whether a path ends at a directory or a file, in its target's terms. */
-export const endpointOf = <T extends Target, E extends Endpoint<T>>(
-  path: Path<T, Anchor, E>,
-): E => path[contents].endpoint
+export const endpointOf = <T extends Target, E extends Endpoint<T>>({
+  [contents]: { endpoint },
+}: Path<T, Anchor, E>): E => endpoint
 
 /** The names along a path, in order. */
-export const segmentsOf = <T extends Target>(
-  path: AnyPath<T>,
-): ReadonlyArray<Segment<T>> => path[contents].segments
+export const segmentsOf = <T extends Target>({
+  [contents]: { segments },
+}: AnyPath<T>): ReadonlyArray<Segment<T>> => segments
 
+/** The texts of the names along a path, in order. */
 const textsOf = <T extends Target>(path: AnyPath<T>): ReadonlyArray<string> =>
   segmentsOf(path).map(textOf)
 
+/** Whether two lists hold the same texts in the same order. */
 const sameTexts = (
   left: ReadonlyArray<string>,
   right: ReadonlyArray<string>,

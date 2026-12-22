@@ -44,7 +44,20 @@ facade modules and may depend on Effect without introducing it into Domain
 or Features. Any runtime-varying capabilities are ordinary records of
 functions. Higher-kinded abstractions belong where a real, lawful
 type-constructor interface requires them; an independent type-lambda
-encoding can be used there.
+encoding can be used there. `type-lambda.ts` holds that encoding and
+`type-classes.ts` the interfaces with their laws. The `*-instances.ts`
+modules hold the instances. They are not exported, and the tests run every
+law on them.
+
+### Tree-shaking
+
+A bundle must hold only what an application imports. `package.json` declares
+that no module has side effects. A call that runs when a module loads, such
+as the one that makes `posix`, carries a `@__PURE__` mark.
+`tools/gates/tree-shaking.test.ts` bundles single exports with Bun and checks
+what each keeps and leaves out. It tests no other bundler, and it does not
+notice a missing mark on the rules in `segment-rules.ts`, because Bun drops
+that whole module when nothing uses it.
 
 ## Verification before library implementation
 

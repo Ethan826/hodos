@@ -1,7 +1,7 @@
+import { flow } from "./flow.ts"
 import { withoutHoles } from "./holes.ts"
-import type { InvalidSegment } from "./invalid-segment.ts"
 import type { InvalidText } from "./invalid-text.ts"
-import { invalidText } from "./invalid-text.ts"
+import { invalidTextAt } from "./invalid-text.ts"
 import type { Result } from "./result.ts"
 import { all, mapError } from "./result.ts"
 import type { Segment } from "./segment.ts"
@@ -14,13 +14,20 @@ import type { Target } from "./target.ts"
  * `directory` skips them, and still count towards the position of a later
  * text.
  */
-export const admitAll = <T extends Target>(
-  target: T,
-  texts: ReadonlyArray<string>,
-): Result<ReadonlyArray<Segment<T>>, InvalidText> => {
-  const admitAt = (text: string, position: number) => {
-    const locate = (reason: InvalidSegment) => invalidText(position, reason)
-    return mapError(admit(target, text), locate)
+export const admitAll =
+  <T extends Target>(target: T) =>
+  (
+    texts: ReadonlyArray<string>,
+  ): Result<ReadonlyArray<Segment<T>>, InvalidText> => {
+    const admitEach = (text: string, position: number) =>
+      admitAt(target)(position)(text)
+    return all(withoutHoles(texts.map(admitEach)))
   }
-  return all(withoutHoles(texts.map(admitAt)))
-}
+
+/** Checks the text at a position. A failure says where in the list it was. */
+const admitAt =
+  <T extends Target>(target: T) =>
+  (
+    position: number,
+  ): ((text: string) => Result<Segment<T>, InvalidText>) =>
+    flow(admit(target), mapError(invalidTextAt(position)))

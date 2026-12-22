@@ -9,6 +9,7 @@
     "url": "git+https://github.com/Ethan826/hodos.git"
   },
   "type": "module",
+  "sideEffects": false,
   "engines": {
     "node": ">=24"
   },
