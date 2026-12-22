@@ -584,6 +584,7 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-22 | Reading paths | `parse(anchor, endpoint, text)` is strict and `parseLenient` is tolerant. The caller states what it expects and gets that type. The lenient one also accepts one `./` at the start. |
 | 2026-12-22 | Windows target | It is named `win32`, as in Node. `win32.drive` takes a capital letter as a type and cannot fail. |
 | 2026-12-22 | Errors by target | Error types take the target, so code for POSIX names does not handle reasons that only Windows has. |
+| 2026-12-22 | Portable names | Replaces decision 6. There is no `PortableSegment`. Every valid Windows name is a valid POSIX name, so a path that must work on both is built with `win32`, and `posix.fromWin32` converts a relative path and cannot fail. A test compares the two sets of rules. |
 
 ### First acceptance workflow in the Skills repository
 

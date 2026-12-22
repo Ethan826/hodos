@@ -13,7 +13,7 @@ absolute directories admit its right action. Path types preserve target,
 rootedness and endpoint intent across composition.
 
 `src` makes, writes and reads POSIX and Windows paths, on any machine, and
-makes URL pathnames. Portable names and URL text are still to come. The
+makes URL pathnames. URL text is still to come. The
 library will also be tried in the Skills repository's fixture path workflow.
 
 ## Example
@@ -48,6 +48,10 @@ also accepts `src//lib`, `./src` and a directory with no `/` at the end.
 names that Windows keeps for devices, such as `nul.txt`, and paths that depend
 on the current directory, such as `C:docs`. `win32.parseLenient` also accepts
 `c:/docs`.
+
+Every valid Windows name is also valid on POSIX. To use one relative path on
+both, build it with `win32` and convert it with `posix.fromWin32(path)`, which
+cannot fail.
 
 A relative path can start with a dash, as in `-rf`. Pass paths to a command
 after `--`, so that it does not read them as options.

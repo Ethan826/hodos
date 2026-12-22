@@ -10,8 +10,8 @@ paths safely from validated parts and rendering them at the platform boundary.
 - Provide POSIX, ordinary Win32 and HTTP(S) pathname domains, with distinct
   target, root and endpoint types.
 - Support fully qualified Windows drive and ordinary UNC roots.
-- Provide a portable segment refinement and explicit conversions to native
-  targets.
+- Convert relative Windows paths to POSIX. Windows names are valid on both, so
+  they serve as the portable names.
 - Keep strict canonical parsing separate from a tolerant importer. Preserve
   native directory intent using a trailing separator. Use trailing-slash and
   terminal URL endpoint types with a distinct URL encoding boundary.

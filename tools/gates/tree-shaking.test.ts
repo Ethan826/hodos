@@ -49,6 +49,8 @@ const windowsOnly = ["CONOUT", "TrailingDotOrSpace", "mailslot"]
 const members = [
   { name: "posix.render", keeps: paths,
     drops: [...faults, ...readerFaults, ...windowsOnly, '"trailingSlash"'] },
+  { name: "posix.fromWin32", keeps: paths,
+    drops: [...faults, ...readerFaults, ...windowsOnly, '"trailingSlash"'] },
   { name: "win32.render", keeps: paths,
     drops: [...faults, ...readerFaults, ...windowsOnly, '"trailingSlash"'] },
   { name: "win32.drive", keeps: paths,

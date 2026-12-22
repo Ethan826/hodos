@@ -25,7 +25,8 @@ These come from the twelve owner decisions and section 3 of
   `\foo`, `\\server` and `\\?\` paths are refused.
 - `..` is refused everywhere. Nothing reads the file system or the current
   directory.
-- A portable name is valid on both systems and converts to either.
+- A portable name is valid on both systems and converts to either. (Replaced
+  on 2026-12-22 by `posix.fromWin32`; see step 3.)
 
 ## The API
 
@@ -173,7 +174,7 @@ Each step lands alone and leaves the library usable.
 | --- | --- |
 | 1 | `posix` as a namespace, `render`, `parse` and `parseLenient` for POSIX. Done on 2026-12-22 |
 | 2 | `win32`: names, drives, shares, rendering and reading. Done on 2026-12-22 |
-| 3 | Portable names |
+| 3 | `posix.fromWin32`, in place of portable names. Done on 2026-12-22 |
 
 ## How it will be tested
 

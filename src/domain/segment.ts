@@ -30,6 +30,13 @@ export const admit =
     return flip(fromOption(name)(firstFault(names)(text)))
   }
 
+/**
+ * The same name on POSIX. It cannot fail, because the rules for Windows
+ * names refuse every text that the rules for POSIX names refuse.
+ */
+export const toPosix = (name: Segment<"win32">): Segment<"posix"> =>
+  seal("posix", textOf(name))
+
 /** The exact text of a name. */
 export const textOf = <T extends Target>({
   [contents]: { text },
