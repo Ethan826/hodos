@@ -215,6 +215,16 @@ await test("only parseLenient accepts the listed Windows spellings", () => {
   }
 })
 
+await test("win32.parseLenient drops one leading dot and no more", () => {
+  for (const [text, failure] of [
+    [".\\.\\a", dotAt(0, ".")], ["././a", dotAt(0, ".")],
+    [".\\..\\a", dotAt(0, "..")], ["a\\\\.\\b", dotAt(1, ".")],
+  ] satisfies Array<[string, Fault]>) {
+    assert.deepEqual(outcomeOf(win32.parseLenient("rel", "file", text)),
+      { failure }, text)
+  }
+})
+
 await test("a Windows path of 200,000 names is written and read back", () => {
   const texts = Array<string>(200_000).fill("a").concat("b")
   const text = win32.render(append(drive, directory(texts)))
