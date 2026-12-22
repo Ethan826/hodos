@@ -19,6 +19,12 @@ checks that only narrowed a type gave way to exact types. Ten mutants of the
 new rules and two planted breaches each failed at the gate meant to catch
 them.
 
+A review on 2026-12-22 found three gaps, all confirmed and fixed: the test
+command skipped gate tests in nested folders, fixtures alone satisfied the
+rule that a gate test must exist (ruling 2), and a link to a clean file
+passed. The mutants had missed them because each one broke a rule the tests
+already covered. None asked what the runner itself would run.
+
 Read `AGENTS.md` and the section "Lint and recursion gates" of
 `docs/architecture.md` first. Load the skills `readable-functional-code`
 (with its `typescript.md`) and `test-first` from `.claude/skills`.

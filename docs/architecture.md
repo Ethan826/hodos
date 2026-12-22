@@ -146,8 +146,9 @@ the facade entry point. Any ESLint diagnostic fails. Dynamic imports and
 dropped promises, including fast-check assertions, also fail in tests.
 The gate tests and their fixtures, `*.test.ts` and `*.fixtures.ts` under
 `tools/gates`, follow the rules of the files under `test`. Their lint
-compares its scan with a listing of the directory, and fails when it finds no
-gate test. The other gate code is still outside the lint. It had 329 breaches
+compares its scan with a listing of the directory. It fails when it finds no
+gate test, fixtures alone included, and when it finds a link or a special file.
+The check runs gate tests in nested folders too. The other gate code is still outside the lint. It had 329 breaches
 in the coordinator's measurement on 2026-12-22, and T01c2 corrects them.
 
 The core also refuses `WeakRef`, `FinalizationRegistry`,

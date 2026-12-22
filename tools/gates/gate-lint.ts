@@ -5,34 +5,52 @@ import type { LintResult } from "./lint-inventory.ts"
 import { describeMessages, reconcile } from "./lint-inventory.ts"
 
 const gates = "tools/gates"
-const suffixes = [".test.ts", ".fixtures.ts"]
+const testSuffix = ".test.ts"
+const fixtureSuffix = ".fixtures.ts"
+
+/** What the gate directory holds, read without ESLint. */
+export interface GateInventory {
+  /** The gate tests and their fixtures, as paths from the project. */
+  readonly files: ReadonlyArray<string>
+  /** Links and special files, and folders named like a gate test. */
+  readonly nonregular: ReadonlyArray<string>
+}
+
+const isTest = (path: string) => path.endsWith(testSuffix)
+const isLinted = (path: string) => isTest(path) || path.endsWith(fixtureSuffix)
 
 /**
- * Lists the gate tests and their fixtures under a project, read from the
- * directory and not from ESLint. An entry of any kind counts, so a link or
- * a folder with such a name shows up as a missing result.
+ * Lists the gate directory of a project, nested folders included. ESLint and
+ * the listing both read through a link, so a linked file looks like any other
+ * by its results. Every link is therefore reported, whatever its name.
  */
-export const gateTestInventory = (root: string): ReadonlyArray<string> => {
+export const gateTestInventory = (root: string): GateInventory => {
   const pathOf = (entry: Dirent) =>
     relative(root, join(entry.parentPath, entry.name))
-  const isGateTest = (path: string) => {
-    const endsPath = (suffix: string) => path.endsWith(suffix)
-    return suffixes.some(endsPath)
-  }
+  const isNonregular = (entry: Dirent) =>
+    !entry.isFile() && (!entry.isDirectory() || isLinted(entry.name))
+  const isRegular = (entry: Dirent) => entry.isFile()
   const entries = readdirSync(join(root, gates), {
     recursive: true, withFileTypes: true,
   })
-  return entries.map(pathOf).filter(isGateTest).sort()
+  return {
+    files: entries.filter(isRegular).map(pathOf).filter(isLinted).sort(),
+    nonregular: entries.filter(isNonregular).map(pathOf).sort(),
+  }
 }
 
-/** Every reason to fail the lint of the gate tests. */
+/**
+ * Every reason to fail the lint of the gate tests. Fixtures alone are not
+ * enough: at least one file must be a test.
+ */
 export const checkGateLint = (
-  expected: ReadonlyArray<string>, results: ReadonlyArray<LintResult>,
+  { files, nonregular }: GateInventory, results: ReadonlyArray<LintResult>,
 ): ReadonlyArray<string> => {
   const fileOf = (result: LintResult) => result.file
-  const empty = expected.length === 0 ? ["no gate tests found"] : []
+  const refuse = (path: string) => "nonregular gate test: " + path
   return [
-    ...empty, ...reconcile(expected, results.map(fileOf)),
+    ...files.some(isTest) ? [] : ["no gate tests found"],
+    ...nonregular.map(refuse), ...reconcile(files, results.map(fileOf)),
     ...results.flatMap(describeMessages),
   ]
 }
