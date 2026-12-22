@@ -19,6 +19,15 @@ export const checkMonad = <F extends TypeLambda, X>(
   const steps = [plain, ...values.map(constant)]
   const next = (step: (value: number) => Kind<F, X, number>) =>
     flatMap<X, number, number>(step)
+  const constantFunction = (change: (value: number) => number) =>
+    () => change
+  const wrapFunction = (change: (value: number) => number) =>
+    of<X, (value: number) => number>(change)
+  const wrappedFunctions = (change: (value: number) => number) => {
+    const wrap = map(constantFunction(change))
+    return [wrapFunction(change), ...values.map(wrap)]
+  }
+  const functionValues = functions.flatMap(wrappedFunctions)
   for (const value of values) {
     assert.deepEqual(map(same)(value), value, "map identity")
     assert.deepEqual(next(plain)(value), value, "right identity")
@@ -47,6 +56,27 @@ export const checkMonad = <F extends TypeLambda, X>(
         flatMap<X, number, Array<number>>(withOther)(value),
         "ap runs the function first")
     }
+  }
+  const composition = (first: (value: number) => number) =>
+    (second: (value: number) => number) =>
+      (value: number) => first(second(value))
+  for (const value of values) {
+    assert.deepEqual(ap(value)(wrapFunction(same)), value, "ap identity")
+    for (const first of functionValues) {
+      const applyToThree = (change: (value: number) => number) => change(3)
+      assert.deepEqual(ap(plain(3))(first),
+        ap(first)(of<X, typeof applyToThree>(applyToThree)), "interchange")
+      for (const second of functionValues) {
+        const composed = ap(second)(ap(first)(of<X, typeof composition>(
+          composition)))
+        assert.deepEqual(ap(value)(composed), ap(ap(value)(second))(first),
+          "ap composition")
+      }
+    }
+  }
+  for (const change of functions) {
+    assert.deepEqual(ap(plain(3))(wrapFunction(change)), plain(change(3)),
+      "homomorphism")
   }
 }
 
@@ -113,17 +143,20 @@ interface Arrows<F extends TypeLambda, Start, End, A, B> {
 
 /** Checks a category on arrows into, at and out of its object. */
 export const checkCategory = <
-  F extends TypeLambda, Start, End, A, B,
+  F extends TypeLambda, Start, End, A, B, R,
 >(
   { identity, compose }: Category<F, Start, End>,
   { before, between, after }: Arrows<F, Start, End, A, B>,
-  read: (arrow: Kind<F, A, End> | Kind<F, Start, B> | Kind<F, A, B>) => unknown,
+  read: (arrow: Kind<F, A, End> | Kind<F, Start, B> | Kind<F, A, B>) => R,
+  join: (first: R, second: R) => R,
 ) => {
   for (const first of before) {
     assert.deepEqual(read(compose<A, End>(first, identity)), read(first),
       "right identity")
     for (const second of between) {
       for (const third of after) {
+        assert.deepEqual(read(compose<A, B>(first, third)),
+          join(read(first), read(third)), "agreement with join")
         const left = compose<A, B>(compose<A, End>(first, second), third)
         const right = compose<A, B>(first, compose<Start, B>(second, third))
         assert.deepEqual(read(left), read(right), "associativity")

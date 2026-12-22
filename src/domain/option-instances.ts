@@ -12,7 +12,7 @@ export interface OptionLambda extends TypeLambda {
 export const optionMonad: Monad<OptionLambda> = {
   map,
   of: some,
-  ap: (option) => flatMap((change) => map(change)(option)),
+  ap: (option) => applyOption(option),
   flatMap,
 }
 
@@ -21,3 +21,11 @@ export const firstSome = <A>(): Monoid<Option<A>> => ({
   combine: (first, second) => firstSomeOf([first, second]),
   initialValue: none(),
 })
+
+/** Applies a present function to a present argument. */
+const applyOption =
+  <A>(option: Option<A>) =>
+  <B>(change: Option<(value: A) => B>): Option<B> => {
+    const apply = (transform: (value: A) => B) => map(transform)(option)
+    return flatMap(apply)(change)
+  }

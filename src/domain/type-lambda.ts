@@ -1,6 +1,3 @@
-/** The key that ties an instance to its type for inference. It has no value. */
-declare const URI: unique symbol
-
 /**
  * A type constructor written as an interface, after Effect 4's `TypeLambda`.
  * An instance adds a `type` field that reads the two slots through `this`.
@@ -24,3 +21,6 @@ export type Kind<F extends TypeLambda, Fixed, Value> = F extends {
 }
   ? (F & { readonly Fixed: Fixed; readonly Value: Value })["type"]
   : never
+
+/** The key that ties an instance to its type for inference. It has no value. */
+declare const URI: unique symbol

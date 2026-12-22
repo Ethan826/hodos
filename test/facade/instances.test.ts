@@ -34,6 +34,27 @@ await test("Result obeys the functor, applicative and monad laws", () => {
   checkMonad(resultMonad, results)
 })
 
+await test("Option and Result instances act on the specified values", () => {
+  const increment = (value: number) => value + 1
+  const nextOption = (value: number) => some(increment(value))
+  const nextResult = (value: number) => succeed(increment(value))
+  assert.deepEqual(optionMonad.of(2), { _tag: "Some", value: 2 })
+  assert.deepEqual(optionMonad.map(increment)(some(2)), nextOption(2))
+  assert.deepEqual(optionMonad.flatMap(nextOption)(some(2)), nextOption(2))
+  assert.deepEqual(optionMonad.ap(some(2))(some(increment)), nextOption(2))
+  assert.deepEqual(optionMonad.ap(some(2))(none()), { _tag: "None" })
+  assert.deepEqual(resultMonad.of(2), { _tag: "Success", success: 2 })
+  assert.deepEqual(resultMonad.map(increment)(succeed(2)), nextResult(2))
+  assert.deepEqual(resultMonad.flatMap(nextResult)(succeed(2)), nextResult(2))
+  assert.deepEqual(resultMonad.ap(succeed(2))(succeed(increment)),
+    nextResult(2))
+  const failedArgument: Result<number, string> = fail("argument")
+  const failedFunction: Result<typeof increment, string> = fail("function")
+  const applied = resultMonad.ap<string, number>(failedArgument)(failedFunction)
+  assert.deepEqual(applied,
+    { _tag: "Failure", failure: "function" })
+})
+
 await test("the first present value is a monoid", () => {
   const read = (option: Option<number>) =>
     "value" in option ? [option.value] : []
@@ -92,14 +113,25 @@ const suite = async <T extends Target>(
 
   type Paths = PathLambda<T>
   type End = DirectoryEndpoint<T>
+  type Parts = ReturnType<typeof readParts>
+  const joinParts = (first: Parts, second: Parts): Parts => ({
+    ...first, endpoint: second.endpoint,
+    texts: [...first.texts, ...second.texts],
+  })
   await test(target + " paths are a category", () => {
     const category = pathCategory(constructors.empty)
-    checkCategory<Paths, "rel", End, "abs", FileEndpoint<T>>(
+    checkCategory<Paths, "rel", End, "abs", FileEndpoint<T>, Parts>(
       category, { before: absolute, between: relative, after: files },
-      readParts)
-    checkCategory<Paths, "rel", End, "rel", End>(
+      readParts, joinParts)
+    checkCategory<Paths, "rel", End, "rel", End, Parts>(
       category, { before: relative, between: relative, after: relative },
-      readParts)
+      readParts, joinParts)
+    checkCategory<Paths, "rel", End, "abs", End, Parts>(
+      category, { before: absolute, between: relative, after: relative },
+      readParts, joinParts)
+    checkCategory<Paths, "rel", End, "rel", FileEndpoint<T>, Parts>(
+      category, { before: relative, between: relative, after: files },
+      readParts, joinParts)
   })
 }
 

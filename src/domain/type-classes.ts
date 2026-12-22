@@ -1,8 +1,8 @@
 import type { Kind, TypeClass, TypeLambda } from "./type-lambda.ts"
 
 /**
- * A type whose values can be changed in place. Laws: `map` keeps identity
- * and composition.
+ * A type constructor whose held values can be transformed by `map`.
+ * The laws are identity and composition.
  */
 export interface Functor<F extends TypeLambda> extends TypeClass<F> {
   readonly map: <A, B>(

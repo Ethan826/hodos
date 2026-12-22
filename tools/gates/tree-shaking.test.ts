@@ -35,6 +35,9 @@ const cases = [
   { name: "textOf", keeps: ["textOf"],
     drops: [...faults, ...endpoints, ...paths] },
   { name: "segmentsOf", keeps: paths, drops: [...faults, ...endpoints] },
+  { name: "anchorOf", keeps: paths, drops: [...faults, ...endpoints] },
+  { name: "endpointOf", keeps: paths, drops: [...faults, ...endpoints] },
+  { name: "targetOf", keeps: paths, drops: [...faults, ...endpoints] },
   { name: "equals", keeps: paths, drops: [...faults, ...endpoints] },
   { name: "append", keeps: paths, drops: [...faults, ...endpoints] },
   { name: "posix", keeps: [...faults, ...paths, '"dir"', '"file"'],
@@ -43,6 +46,43 @@ const cases = [
     keeps: [...faults, ...paths, '"trailingSlash"', '"noTrailingSlash"'],
     drops: ['"dir"', '"file"'] },
 ]
+
+const readerFaults = ["InvalidRoot", "WrongAnchor", "WrongEndpoint"]
+const posixRule = "[/\\0]"
+const urlRule = "\\p{ASCII}"
+const admissionRules = [...faults, posixRule, urlRule]
+const constructors = ["posix.directory", "posix.file", "url.directory",
+  "url.file", "posix.empty", "posix.root", "url.empty", "url.root"]
+const constructorCase = (name: string) => ({ name, keeps: paths,
+  drops: [...admissionRules, ...readerFaults] })
+const members = [
+  ...constructors.map(constructorCase),
+  { name: "posix.render", keeps: paths,
+    drops: [...admissionRules, ...readerFaults, '"trailingSlash"'] },
+  { name: "posix.segment", keeps: [...faults, posixRule],
+    drops: [...paths, ...readerFaults, ...endpoints, urlRule] },
+  { name: "posix.parse", keeps: [...faults, ...readerFaults, ...paths],
+    drops: ['"trailingSlash"', "{2,}", urlRule] },
+  { name: "posix.parseLenient", keeps: [...readerFaults, "{2,}"],
+    drops: ['"trailingSlash"', urlRule] },
+  { name: "url.segment", keeps: [...faults, urlRule],
+    drops: [...paths, ...readerFaults, ...endpoints, posixRule] },
+  { name: "posix.directoryFrom", keeps: [...faults, ...paths, posixRule],
+    drops: [...readerFaults, urlRule] },
+  { name: "url.directoryFrom", keeps: [...faults, ...paths, urlRule],
+    drops: [...readerFaults, posixRule] },
+]
+
+for (const { name, keeps, drops } of members) {
+  await test("a bundle of " + name + " alone leaves out the rest", context => {
+    const [target = ""] = name.split(".")
+    const code = bundle(context, `import { ${target} } from ${facadeModule}\n`
+      + `console.log(${name})`)
+    const isHeld = (text: string) => code.includes(text)
+    assert.deepEqual(keeps.filter(isHeld), keeps, "holds what it needs")
+    assert.deepEqual(drops.filter(isHeld), [], "holds nothing else")
+  })
+}
 
 for (const { name, keeps, drops } of cases) {
   await test("a bundle of " + name + " leaves out the rest", context => {

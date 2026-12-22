@@ -80,7 +80,7 @@ await test("match and getFailure read the same side as Effect's", () => {
   }
 })
 
-const present = [0, 1, "", false, Number.NaN]
+const present = [0, 1, "", false, Number.NaN, null, undefined]
 
 await test("fromOption fails only on an absent value, as Effect's does", () => {
   const missing = () => "missing"
@@ -116,11 +116,21 @@ await test("map and match of an option agree with Effect's", () => {
 })
 
 await test("liftPredicate keeps what passes, as Effect's does", () => {
-  const isZero = (value: number): value is 0 => value === 0
+  const localCalls: Array<number> = []
+  const effectCalls: Array<number> = []
+  const isZero = (value: number): value is 0 => {
+    localCalls.push(value)
+    return value === 0
+  }
+  const effectIsZero = (value: number): value is 0 => {
+    effectCalls.push(value)
+    return value === 0
+  }
   for (const value of [0, 1]) {
     assertSameOption(Options.liftPredicate(isZero)(value),
-      EffectOption.liftPredicate(value, isZero))
+      EffectOption.liftPredicate(value, effectIsZero))
   }
+  assert.deepEqual(localCalls, effectCalls)
 })
 
 await test("firstSomeOf takes the first present value, as Effect's does",
@@ -156,4 +166,84 @@ await test("flow runs its steps in order, as Effect's does", () => {
   const subtract = (left: number, right: number) => left - right
   assert.equal(flow(subtract, label)(5, 3), effectFlow(subtract, label)(5, 3))
   assert.equal(flow(subtract, label)(5, 3), "changed 2")
+})
+
+/** Records callback order and multiplicity independently of the return. */
+const trace = (run: (record: (event: string) => void) => unknown) => {
+  const calls: Array<string> = []
+  const record = (event: string) => { calls.push(event) }
+  const value = run(record)
+  return { calls, value }
+}
+
+await test("Option callbacks run on the same branches as Effect's", () => {
+  for (const present of [true, false]) {
+    const actual = present ? Options.some(0) : Options.none()
+    const expected = present ? EffectOption.some(0) : EffectOption.none()
+    const runLocal = (record: (event: string) => void) => {
+      const onSome = (value: number) => { record("some"); return label(value) }
+      const onNone = () => { record("none"); return "missing" }
+      const next = (value: number) => Options.some(onSome(value))
+      return [Options.match({ onSome, onNone })(actual),
+        valuesOf(Options.map(onSome)(actual)),
+        valuesOf(Options.flatMap(next)(actual)),
+        contentsOf(fromOption(onNone)(actual))]
+    }
+    const runEffect = (record: (event: string) => void) => {
+      const onSome = (value: number) => { record("some"); return label(value) }
+      const onNone = () => { record("none"); return "missing" }
+      const next = (value: number) => EffectOption.some(onSome(value))
+      return [EffectOption.match(expected, { onSome, onNone }),
+        valuesOf(EffectOption.map(expected, onSome)),
+        valuesOf(EffectOption.flatMap(expected, next)),
+        contentsOf(EffectResult.fromOption(expected, onNone))]
+    }
+    assert.deepEqual(trace(runLocal), trace(runEffect))
+  }
+})
+
+await test("Result callbacks run on the same branches as Effect's", () => {
+  for (const value of [1, -1]) {
+    const actual = ours(value)
+    const expected = theirs(value)
+    const runLocal = (record: (event: string) => void) => {
+      const onSuccess = (item: number) => { record("success"); return item }
+      const onFailure = (item: number) => { record("failure"); return item }
+      const next = (item: number) => succeed(onSuccess(item))
+      return [match({ onSuccess, onFailure })(actual),
+        contentsOf(map(onSuccess)(actual)),
+        contentsOf(mapError(onFailure)(actual)),
+        contentsOf(flatMap<number, number, number>(next)(actual))]
+    }
+    const runEffect = (record: (event: string) => void) => {
+      const onSuccess = (item: number) => { record("success"); return item }
+      const onFailure = (item: number) => { record("failure"); return item }
+      const next = (item: number) => EffectResult.succeed(onSuccess(item))
+      return [EffectResult.match(expected, { onSuccess, onFailure }),
+        contentsOf(EffectResult.map(expected, onSuccess)),
+        contentsOf(EffectResult.mapError(expected, onFailure)),
+        contentsOf(EffectResult.flatMap(expected, next))]
+    }
+    assert.deepEqual(trace(runLocal), trace(runEffect))
+  }
+})
+
+await test("flow calls each step once in order", () => {
+  const steps = (record: (event: string) => void) => {
+    const first = (left: number, right: number) => {
+      record("first")
+      return left - right
+    }
+    const second = (value: number) => { record("second"); return label(value) }
+    return { first, second }
+  }
+  const runLocal = (record: (event: string) => void) => {
+    const { first, second } = steps(record)
+    return flow(first, second)(5, 3)
+  }
+  const runEffect = (record: (event: string) => void) => {
+    const { first, second } = steps(record)
+    return effectFlow(first, second)(5, 3)
+  }
+  assert.deepEqual(trace(runLocal), trace(runEffect))
 })

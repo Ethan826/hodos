@@ -12,6 +12,14 @@ export interface ResultLambda extends TypeLambda {
 export const resultMonad: Monad<ResultLambda> = {
   map,
   of: succeed,
-  ap: (result) => flatMap((change) => map(change)(result)),
+  ap: (result) => applyResult(result),
   flatMap,
 }
+
+/** Applies the successful function, giving its failure priority. */
+const applyResult =
+  <E, A>(result: Result<A, E>) =>
+  <B>(change: Result<(value: A) => B, E>): Result<B, E> => {
+    const apply = (transform: (value: A) => B) => map(transform)(result)
+    return flatMap(apply)(change)
+  }

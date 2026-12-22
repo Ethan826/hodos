@@ -28,7 +28,7 @@ const suite = async <T extends Target>(
   })
   const madeFrom = (texts: ReadonlyArray<string>) => {
     const result = constructors.directoryFrom(texts)
-    assert.ok("success" in result, JSON.stringify(result))
+    assert.ok("success" in result, "directoryFrom accepts the texts")
     return result.success
   }
 
@@ -100,13 +100,36 @@ const suite = async <T extends Target>(
   await test(target + " directoryFrom takes 200,000 texts", () => {
     const count = 200_000
     const texts = Array<string>(count).fill("a").concat("b")
-    assert.equal(sameTexts(textsOf(madeFrom(texts)), texts), true)
-    const refused = constructors.directoryFrom(texts.concat(""))
-    // A failed deepEqual would print the whole path and exhaust memory.
-    assert.ok("failure" in refused, "the last text is refused")
-    assert.deepEqual(refused.failure, {
-      position: count + 1, reason: { _tag: "EmptySegment" },
-    })
+    const check = () => {
+      assert.equal(sameTexts(textsOf(madeFrom(texts)), texts), true)
+      const refused = constructors.directoryFrom(texts.concat(""))
+      // A failed deepEqual would print the whole path and exhaust memory.
+      assert.ok("failure" in refused, "the last text is refused")
+      assert.deepEqual(refused.failure, {
+        position: count + 1, reason: { _tag: "EmptySegment" },
+      })
+    }
+    assert.doesNotThrow(check)
+  })
+
+  await test(target + " directoryFrom counts holes in 200,000 slots", () => {
+    const texts = new Array<string>(200_000)
+    texts[0] = "a"
+    texts[texts.length - 1] = "b"
+    const check = () => {
+      const { texts: actual, ...ends } = partsOf(madeFrom(texts))
+      const { texts: expected, ...expectedEnds } = partsWith(["a", "b"])
+      assert.deepEqual(ends, expectedEnds)
+      assert.equal(sameTexts(actual, expected), true)
+      assert.equal(Object.isFrozen(texts), false)
+      assert.equal(1 in texts, false)
+      texts[texts.length - 1] = ".."
+      const result = constructors.directoryFrom(texts)
+      assert.ok("failure" in result)
+      assert.deepEqual(result.failure, { position: texts.length - 1,
+        reason: { _tag: "DotSegment", text: ".." } })
+    }
+    assert.doesNotThrow(check)
   })
 }
 

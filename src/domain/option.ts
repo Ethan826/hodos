@@ -63,7 +63,12 @@ export const liftPredicate =
 
 /** The first present value in a list. */
 export const firstSomeOf = <A>(options: ReadonlyArray<Option<A>>): Option<A> =>
-  options.find(isSome) ?? none()
+  match({ onNone: none, onSome: keepSome<A> })(
+    fromNullishOr(options.find(isSome)),
+  )
+
+/** Returns a present option without changing what it holds. */
+const keepSome = <A>(option: Some<A>): Option<A> => option
 
 /** Whether a value is present. */
 const isSome = <A>(option: Option<A>): option is Some<A> => "value" in option

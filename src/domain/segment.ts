@@ -5,12 +5,6 @@ import { firstFault } from "./segment-rules.ts"
 import type { Target } from "./target.ts"
 
 /**
- * The key that a name's data sits behind. It is not exported, so no other
- * module can build a name or change what one holds.
- */
-const contents: unique symbol = Symbol("hodos/Segment")
-
-/**
  * One valid name in a path of the target `T`. Only {@link admit} makes one.
  * `in out` keeps a name of one target from passing as a name of another.
  */
@@ -19,14 +13,20 @@ export interface Segment<in out T extends Target> {
 }
 
 /**
+ * The key that a name's data sits behind. It is not exported, so no other
+ * module can build a name or change what one holds.
+ */
+const contents: unique symbol = Symbol("hodos/Segment")
+
+/**
  * Checks a text against a target's rules. A valid name keeps its text
  * exactly: nothing is trimmed, decoded or normalized.
  */
 export const admit =
-  <T extends Target>(target: T) =>
+  <T extends Target>(target: T, refusedCharacter: RegExp) =>
   (text: string): Result<Segment<T>, InvalidSegment> => {
     const name = () => seal(target, text)
-    return flip(fromOption(name)(firstFault(target)(text)))
+    return flip(fromOption(name)(firstFault(refusedCharacter)(text)))
   }
 
 /** The exact text of a name. */

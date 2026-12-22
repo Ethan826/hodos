@@ -30,13 +30,15 @@ their invariant into every subsequent operation. Invalid inputs return
 tagged errors; total composition accepts only admitted values. Preserve
 error tags and add context only when it is missing.
 
-Native renderers use explicit Node platform operations, never ambient cwd
-or host inference for a supplied target. For a pure format operation that
-needs platform functionality, Program supplies a typed capability
-implemented by Runtime, following Effect Platform's separation of interface
-from implementation. Format remains responsible for canonical syntax. URL
-pathname decoding validates the raw component before WHATWG parsing can
-erase rejected dot segments. Origin, query and fragment are separate values.
+Native rendering uses the supplied target without ambient cwd or host
+inference. The POSIX renderer joins the validated name texts and adds the
+separators it needs. Tests use Node platform operations as a reference. For a
+pure format operation that needs platform functionality, Program supplies a
+typed capability implemented by Runtime, following Effect Platform's
+separation of interface from implementation. Format remains responsible for
+canonical syntax. URL pathname decoding validates the raw component before
+WHATWG parsing can erase rejected dot segments. Origin, query and fragment
+are separate values.
 
 Hodos has no application shell or Native layer of its own. The Skills
 repository is its first external consumer. Optional Effect adapters are
@@ -51,9 +53,10 @@ law on them.
 
 ### Tree-shaking
 
-A bundle must hold only what an application imports. `package.json` declares
-that no module has side effects. A call that runs when a module loads, such
-as the one that makes `posix`, carries a `@__PURE__` mark.
+A bundle must hold only what an application imports and what its functions
+call. `package.json` declares that no module has side effects. `posix` and
+`url` are module namespaces. Calls that initialize their individual
+constructors carry a `@__PURE__` mark.
 `tools/gates/tree-shaking.test.ts` bundles single exports with Bun and checks
 what each keeps and leaves out. It tests no other bundler, and it does not
 notice a missing mark on the rules in `segment-rules.ts`, because Bun drops

@@ -52,11 +52,11 @@ export const fromOption =
   <A>(option: Option<A>): Result<A, E> =>
     Options.match({ onNone: flow(onNone, fail), onSome: succeed<A> })(option)
 
-/** Changes a success with a function that may fail. */
+/** Changes a success and keeps the possible errors of both steps. */
 export const flatMap =
   <A, B, E>(change: (success: A) => Result<B, E>) =>
-  (result: Result<A, E>): Result<B, E> =>
-    match({ onSuccess: change, onFailure: fail<E> })(result)
+  <F>(result: Result<A, F>): Result<B, E | F> =>
+    match({ onSuccess: change, onFailure: fail<F> })(result)
 
 /** Changes the value of a success and leaves a failure as it is. */
 export const map =
@@ -83,8 +83,8 @@ export const getFailure = <A, E>(result: Result<A, E>): Option<E> =>
 
 /**
  * The values of all the results, in order, or the first failure. It is the
- * `traverse` of the applicative in one pass, without copying the list for
- * each value.
+ * `traverse` of the applicative, using linear array operations without
+ * copying the list for each value.
  */
 export const all = <A, E>(
   results: ReadonlyArray<Result<A, E>>,

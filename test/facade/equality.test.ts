@@ -54,12 +54,12 @@ const suite = async <T extends Target>(
     const count = 200_000
     const firstTexts = Array<string>(count).fill("a")
     const secondTexts = Array<string>(count).fill("b")
-    const first = directory(firstTexts)
-    const second = directory(secondTexts)
-    const same = directory(firstTexts)
-    const different = directory([...firstTexts.slice(1), "b"])
     const expected = firstTexts.concat(secondTexts)
     const checkLongPaths = () => {
+      const first = directory(firstTexts)
+      const second = directory(secondTexts)
+      const same = directory(firstTexts)
+      const different = directory([...firstTexts.slice(1), "b"])
       assert.equal(sameTexts(textsOf(append(first, second)), expected), true)
       assert.equal(sameTexts(textsOf(append(second)(first)), expected), true)
       assert.equal(equals(first, same), true)

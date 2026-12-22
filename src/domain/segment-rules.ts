@@ -13,7 +13,6 @@ import {
   liftPredicate,
   map,
 } from "./option.ts"
-import type { Target } from "./target.ts"
 
 /** Looks for one kind of fault in a text. */
 type Rule = (text: string) => Option<InvalidSegment>
@@ -33,33 +32,29 @@ const parentDirectory: DotName = ".."
  */
 const loneSurrogate = /\p{Surrogate}/u
 
+/** POSIX refuses its separator and NUL, which ends a path in C. */
+export const posixRefusedCharacter = /[/\0]/u
+
 /**
- * The characters that each target refuses in a name.
- *
- * - POSIX refuses its separator and NUL, which ends a path in C.
- * - A URL also refuses the backslash, which URL parsers read as a
- *   separator, and the ASCII control characters. It accepts U+0080 to
- *   U+009F, so `\p{Cc}` alone would refuse too much.
+ * A URL also refuses backslash and ASCII controls. It accepts U+0080 to
+ * U+009F, so `\p{Cc}` alone would refuse too much.
  */
-const refusedCharacter: Readonly<Record<Target, RegExp>> = {
-  posix: /[/\0]/u,
-  url: /[/\\]|(?=\p{ASCII})\p{Cc}/u,
-}
+export const urlRefusedCharacter = /[/\\]|(?=\p{ASCII})\p{Cc}/u
 
 /** The fault of the first rule of a target that a text breaks. */
 export const firstFault =
-  (target: Target) =>
+  (refusedCharacter: RegExp) =>
   (text: string): Option<InvalidSegment> => {
     const faultIn = (rule: Rule) => rule(text)
-    return firstSomeOf(rulesOf(target).map(faultIn))
+    return firstSomeOf(rulesOf(refusedCharacter).map(faultIn))
   }
 
 /** A target's rules, in the order their faults are reported. */
-const rulesOf = (target: Target): ReadonlyArray<Rule> => [
+const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule> => [
   refuseEmpty,
   refuseDots,
   refuseMatch(loneSurrogate, unpairedSurrogate),
-  refuseMatch(refusedCharacter[target], forbiddenCharacter),
+  refuseMatch(refusedCharacter, forbiddenCharacter),
 ]
 
 /** Refuses a pattern and reports where it first matches. */

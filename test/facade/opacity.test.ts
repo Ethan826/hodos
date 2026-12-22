@@ -26,7 +26,8 @@ const suite = async <T extends Target>(
     const segment = name(constructors, "a")
     const directory = constructors.directory([segment])
     const file = constructors.file(segment)
-    assert.equal(Object.isFrozen(constructors), true)
+    assert.equal(Reflect.set(constructors, "segment", name), false)
+    assert.equal(Reflect.set(constructors, "added", name), false)
     assertFrozen(segment)
     const paths = [
       constructors.empty, constructors.root, directory, file,
@@ -66,10 +67,15 @@ await test("the public runtime surface is exact", () => {
     "anchorOf", "append", "endpointOf", "equals", "posix", "segmentsOf",
     "targetOf", "textOf", "url",
   ])
+  const shared = [
+    "directory", "directoryFrom", "empty", "file", "root", "segment",
+  ]
+  const texts = ["parse", "parseLenient", "render"]
+  assert.deepEqual(Object.getOwnPropertyNames(posix).sort(),
+    [...shared, ...texts].sort())
+  assert.deepEqual(Object.getOwnPropertyNames(url).sort(), shared)
   for (const constructors of [posix, url]) {
-    assert.deepEqual(Object.getOwnPropertyNames(constructors).sort(), [
-      "directory", "directoryFrom", "empty", "file", "root", "segment",
-    ])
-    assert.deepEqual(Object.getOwnPropertySymbols(constructors), [])
+    assert.deepEqual(Object.getOwnPropertySymbols(constructors),
+      [Symbol.toStringTag])
   }
 })
