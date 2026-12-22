@@ -30,8 +30,9 @@ their invariant into every subsequent operation. Invalid inputs return
 tagged errors; total composition accepts only admitted values. Preserve
 error tags and add context only when it is missing.
 
-Native renderers use explicit Node platform operations, never ambient cwd
-or host inference for a supplied target. For a pure format operation that
+Native renderers join text in Format, without Node, and never use the cwd
+or infer the host for a supplied target. Tests compare them with
+`node:path`. For a pure format operation that
 needs platform functionality, Program supplies a typed capability
 implemented by Runtime, following Effect Platform's separation of interface
 from implementation. Format remains responsible for canonical syntax. URL
