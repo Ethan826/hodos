@@ -4,7 +4,7 @@ import { join } from "node:path"
 
 const directories = ["skills-lint", "tarlatan-limits"]
 
-function strictJson(text: string): unknown {
+export function strictJson(text: string): unknown {
   const value: unknown = JSON.parse(text)
   const stack: Array<Set<string> | null> = []
   for (const [token] of text.matchAll(/"(?:\\[\s\S]|[^"\\])*"\s*:?|[{}\[\]]/gu)) {
@@ -21,7 +21,7 @@ function strictJson(text: string): unknown {
   return value
 }
 
-function record(value: unknown, keys: string[]): value is Record<string, unknown> {
+export function record(value: unknown, keys: string[]): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     && Object.keys(value).length === keys.length
     && keys.every(key => Object.hasOwn(value, key))

@@ -79,6 +79,17 @@ The syntax check also refuses triple-slash `lib` and `types` references.
 Until rules for layer-local tests are established with the first tests,
 the gate rejects files under `test` other than regular `.DS_Store` files.
 
+### Vendored skills
+
+`.claude/skills` holds four skills copied byte for byte from a Skills
+release, so that every agent in a checkout can read them. `.agents/skills`
+is a link to them for Codex. `VENDORED.json` names the release, its commit
+and the SHA-256 of each file. `bun run check` refuses a changed, missing,
+extra or linked file, and a Codex link that leads elsewhere. It cannot tell
+whether the manifest matches the release. To move to a new release, copy it
+again and rewrite the manifest in the same commit. The skills also mention
+effect-v4 and gate-integrity, which are not copied.
+
 ### Lint and recursion gates
 
 `bun run check` verifies the complete SHA-256 lock inventory of the two

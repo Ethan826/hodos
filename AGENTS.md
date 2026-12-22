@@ -14,6 +14,12 @@ Format translates external representations, Runtime implements platform
 capabilities, and Program wires implementations where necessary. Keep
 Effect integration at the optional facade boundary.
 
+Use readable-functional-code before writing or reviewing any TypeScript, and
+follow it in full; passing the gates is not enough. Use test-first before
+changing behavior. These two, exact-and-total and decision-core-architecture
+are in `.claude/skills`, which Codex reads through `.agents/skills`. Never
+edit those copies.
+
 Use exact-and-total for invariants and error modeling, compose-published-primitives
 for mechanisms with prior art, and verify-before-claiming for completion evidence.
 Keep domain vocabularies and validation policies in one authoritative place.
