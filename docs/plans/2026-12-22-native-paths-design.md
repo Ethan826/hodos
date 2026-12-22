@@ -168,7 +168,7 @@ Each step lands alone and leaves the library usable.
 
 | Step | Adds |
 | --- | --- |
-| 1 | `posix` as a namespace, `render`, `parse` and `parseLenient` for POSIX |
+| 1 | `posix` as a namespace, `render`, `parse` and `parseLenient` for POSIX. Done on 2026-12-22 |
 | 2 | `win32`: names, drives, shares, rendering and reading |
 | 3 | Portable names |
 

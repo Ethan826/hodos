@@ -6,7 +6,7 @@ const path = "test/facade/virtual.ts"
 const prelude = [
   'import { append, equals, posix, url, targetOf, textOf }',
   '  from "../../src/facade/index.ts"',
-  'import type { InvalidText, Path, Result, Segment }',
+  'import type { InvalidPath, InvalidText, Path, Result, Segment }',
   '  from "../../src/facade/index.ts"',
   'import { pipe } from "effect"',
   'declare const posixName: Segment<"posix">',
@@ -99,7 +99,21 @@ const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
   ]
 }
 
+/** Misuses of the POSIX text functions. */
+const textCases: ReadonlyArray<Misuse> = [
+  { bad: "posix.render(url.empty)", good: "posix.render(posix.empty)",
+    code: 2345 },
+  { bad: 'posix.render("/a")', good: "posix.render(posix.root)", code: 2345 },
+  { bad: 'posix.parse("abs", "trailingSlash", "/")',
+    good: 'posix.parse("abs", "dir", "/")', code: 2345 },
+  { bad: 'posix.parse("root", "dir", "/")',
+    good: 'posix.parse("abs", "dir", "/")', code: 2345 },
+  { bad: 'append(posix.root, posix.parse("rel", "dir", "a/"))',
+    good: "append(posix.root, posix.empty)", code: 2345 },
+]
+
 const misuses = [
+  ...textCases,
   ...targetCases("posix", "url"),
   ...targetCases("url", "posix"),
   ...appendCases("firstPath", "secondPath", "posix.empty", "posix.empty",
@@ -133,6 +147,24 @@ const exactPrelude = [
   'const anyControl: Exact<any, string> = false',
   'const unionControl: Exact<"a" | "b", "a"> = false',
 ]
+
+/** Each reader gives exactly the kind of path that it was asked for. */
+const textTypes = () => {
+  const lines: Array<string> = []
+  for (const reader of ["parse", "parseLenient"]) {
+    for (const anchor of ["rel", "abs"]) {
+      for (const endpoint of ["file", "dir"]) {
+        const variable = [reader, anchor, endpoint].join("_")
+        const call = `posix.${reader}("${anchor}", "${endpoint}", "a")`
+        const path = `Path<"posix", "${anchor}", "${endpoint}">`
+        lines.push(`const ${variable} = ${call}`,
+          `const check_${variable}: Exact<typeof ${variable}, `
+            + `Result<${path}, InvalidPath<"posix">>> = true`)
+      }
+    }
+  }
+  return lines
+}
 
 const exactCases = (target: string, file: string, directory: string) => {
   const lines = [
@@ -168,6 +200,7 @@ const exactCases = (target: string, file: string, directory: string) => {
 await test("all composition results have exactly the specified type", () => {
   const lines = [
     ...exactPrelude,
+    ...textTypes(),
     ...exactCases("posix", "file", "dir"),
     ...exactCases("url", "noTrailingSlash", "trailingSlash"),
   ]

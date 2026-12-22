@@ -44,6 +44,31 @@ const cases = [
     drops: ['"dir"', '"file"'] },
 ]
 
+const readerFaults = ["InvalidRoot", "WrongAnchor", "WrongEndpoint"]
+const members = [
+  { name: "posix.render", keeps: paths,
+    drops: [...faults, ...readerFaults, '"trailingSlash"'] },
+  { name: "posix.segment", keeps: faults,
+    drops: [...paths, ...readerFaults, ...endpoints] },
+  { name: "posix.parse", keeps: [...faults, ...readerFaults, ...paths],
+    drops: ['"trailingSlash"', "{2,}"] },
+  { name: "posix.parseLenient", keeps: [...readerFaults, "{2,}"],
+    drops: ['"trailingSlash"'] },
+  { name: "url.segment", keeps: faults,
+    drops: [...paths, ...readerFaults, ...endpoints] },
+]
+
+for (const { name, keeps, drops } of members) {
+  await test("a bundle of " + name + " alone leaves out the rest", context => {
+    const [target = ""] = name.split(".")
+    const code = bundle(context, `import { ${target} } from ${facadeModule}\n`
+      + `console.log(${name})`)
+    const isHeld = (text: string) => code.includes(text)
+    assert.deepEqual(keeps.filter(isHeld), keeps, "holds what it needs")
+    assert.deepEqual(drops.filter(isHeld), [], "holds nothing else")
+  })
+}
+
 for (const { name, keeps, drops } of cases) {
   await test("a bundle of " + name + " leaves out the rest", context => {
     const code = bundle(context, importing(name))
