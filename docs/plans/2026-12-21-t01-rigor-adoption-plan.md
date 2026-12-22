@@ -244,6 +244,12 @@ then the session, with Codex implementing and correcting and Claude reviewing,
 at most two corrections and at most seven paid launches after the task review.
 Closing, landing, every push and any product decision come back to the owner.
 
+The P03 session mxz61fwz-cl3cdg used one launch and was closed as abandoned on
+2026-12-22, with the owner's OK. Its audit corrected three defects, and it
+stopped on a question. The owner answered it and approved a second session,
+[P03b](2026-12-22-p03b-posix-audit-review-task.md), on the audited code, within
+the six launches and two corrections that are left.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
