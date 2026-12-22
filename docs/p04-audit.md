@@ -27,13 +27,19 @@ After correction 1 the coordinator repeated the run under the same limits
 M22e–g, and the combined spelling table that confirmed R14 F1. The
 unchanged tree passed the same test groups first.
 
-| Outcome | R13 | R15 |
-| --- | ---: | ---: |
-| Failed an assertion in the named guard | 92 | 96 |
-| Crashed | 0 | 0 |
-| Ran out of time | 0 | 0 |
-| Ran out of memory | 0 | 0 |
-| Survived | 0 | 0 |
+After correction 2 the coordinator ran the whole list again under the same
+limits (R17): the 96 of R15 and the new M20c–e and M22h–j. The unchanged
+tree passed the same test groups first. M20c–e fail in a child process, so
+their output was read. Each is an `AssertionError` in its named workload, at
+lines 128, 92 and 111 of `tools/gates/win32-cost.fixtures.ts`.
+
+| Outcome | R13 | R15 | R17 |
+| --- | ---: | ---: | ---: |
+| Failed an assertion in the named guard | 92 | 96 | 102 |
+| Crashed | 0 | 0 | 0 |
+| Ran out of time | 0 | 0 | 0 |
+| Ran out of memory | 0 | 0 | 0 |
+| Survived | 0 | 0 | 0 |
 
 R14 accepts three review findings from mxz9p24t-f862a7. The first
 correction adds M22e–g and restates M04c and M05a–b after the syntax
@@ -42,10 +48,10 @@ correction and its evidence are recorded below.
 
 ### Pending mutation verification
 
-The coordinator must run M20c–e and M22h–j before the next review under
-the R2 limits. R15 covers every earlier replacement. No implementation
-or correction session ran mutants or read process-group memory in the
-sandbox.
+No replacement is waiting. R17 covers all of them. The coordinator added
+R17 here when landing, after review mxzaq5z7-jtabxg found it missing. No
+implementation or correction session ran mutants or read process-group
+memory in the sandbox.
 
 I added `win32-rulings.test.ts` first, before the production changes. The
 first permitted check failed at test compilation on the missing `win32`
