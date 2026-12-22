@@ -5,9 +5,9 @@ import type {
 import {
   anchorOf, endpointOf, segmentsOf, targetOf,
 } from "../../src/facade/index.ts"
-import { makePath } from "../../src/domain/path.ts"
+import { makePath, rootOf, startOf } from "../../src/domain/path.ts"
 import type { AppendFor } from "./fixtures.ts"
-import { partsOf, textsOf } from "./fixtures.ts"
+import { rootedPartsOf as partsOf, textsOf } from "./fixtures.ts"
 
 const stringIdentity = ""
 
@@ -41,6 +41,7 @@ export const concatenation = <T extends Target, E extends Endpoint<T>>(
   child: Path<T, "rel", E>,
 ) => {
   assert.deepEqual(partsOf(join(base, child)), {
+    root: rootOf(base),
     target: targetOf(base),
     anchor: anchorOf(base),
     endpoint: endpointOf(child),
@@ -72,7 +73,11 @@ export const strip = <T extends Target, E extends Endpoint<T>>(
   const prefixTexts = textsOf(prefix)
   const pathTexts = textsOf(path)
   const matches = (text: string, index: number) => text === pathTexts[index]
-  if (anchorOf(prefix) !== anchorOf(path) || !prefixTexts.every(matches)) {
+  const root = rootOf(path)
+  const prefixRoot = rootOf(prefix)
+  const sameRoot = (word: string, index: number) => word === root[index]
+  if (anchorOf(prefix) !== anchorOf(path) || !prefixTexts.every(matches)
+    || prefixRoot.length !== root.length || !prefixRoot.every(sameRoot)) {
     return undefined
   }
   const remaining = segmentsOf(path).slice(prefixTexts.length)
@@ -81,8 +86,7 @@ export const strip = <T extends Target, E extends Endpoint<T>>(
     return undefined
   }
   return makePath({
-    target: targetOf(path),
-    anchor: "rel",
+    start: startOf(constructors.empty),
     endpoint: endpointOf(path),
     segments: remaining,
   })

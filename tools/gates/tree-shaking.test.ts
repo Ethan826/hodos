@@ -7,6 +7,7 @@ import type { TestContext } from "node:test"
 import { test } from "node:test"
 import { facade, repository } from "./lint-fixtures.ts"
 
+/** The entry module's quoted absolute import path. */
 const facadeModule = JSON.stringify(join(repository, facade))
 
 /** Bundles one entry module as an application would, without minifying. */
@@ -23,55 +24,159 @@ const bundle = (context: TestContext, code: string) => {
   return result.stdout
 }
 
+/** An application that consumes one exported value. */
 const importing = (name: string) =>
   `import { ${name} } from ${facadeModule}\nconsole.log(${name})`
 
+/** Common name admission markers. */
 const faults = ["EmptySegment", "ForbiddenCharacter", "UnpairedSurrogate"]
+/** Native and URL endpoint vocabulary markers. */
 const endpoints = ['"dir"', '"file"', '"trailingSlash"', '"noTrailingSlash"']
+/** The opaque path representation marker. */
 const paths = ["hodos/Path"]
+/** The sealed starting location marker. */
+const start = "hodos/Start"
+/** Windows name admission markers. */
+const windowsRules = ["CONIN", "TrailingDotOrSpace", "ReservedName"]
+/** Windows share admission markers. */
+const shareRules = ["InvalidServer", "InvalidShareName", "[pP][iI][pP][eE]"]
+/** Native reader error markers. */
+const readerFaults = ["InvalidRoot", "WrongAnchor", "WrongEndpoint"]
+/** The POSIX forbidden character pattern. */
+const posixRule = "[/\\0]"
+/** The URL ASCII admission marker. */
+const urlRule = "\\p{ASCII}"
+/** The URL forbidden character pattern. */
+const urlSpecific = "[/\\\\]|(?=\\p{ASCII})"
+/** Literal spellings as emitted by the Bun bundle, including quotes. */
+const posixEmptyDirectory = JSON.stringify("./")
+/** Both spelling literals are needed by the POSIX reader and writer. */
+const posixSpelling = [JSON.stringify("/"), posixEmptyDirectory]
+/** Both spelling literals are needed by the Windows reader and writer. */
+const windowsSpelling = [JSON.stringify("\\"), JSON.stringify(".\\")]
+/** Functions that do not read or write native text need neither spelling. */
+const nativeSpellings = [...posixSpelling, ...windowsSpelling]
+/** Admission markers for every target. */
+const allRules = [...faults, posixRule, urlRule, ...windowsRules, ...shareRules]
+/** Windows root reader markers. */
+const rootReaders = ["drivePrefix", "shareThenRest", "isDriveLetter"]
+/** Windows root construction and reading markers. */
+const windowsRoots = ["driveStart", "shareStart", ...rootReaders]
+/** All root construction and reading markers. */
+const rootConstructors = ["singleRoot", ...windowsRoots]
+/** Rules excluded from a rendering or representation-only bundle. */
+const unrelated = [...allRules, ...readerFaults, ...rootConstructors]
+/** All format and admission markers excluded from a general operation. */
+const withoutText = [...unrelated, ...nativeSpellings]
 
 /** What a bundle of one export must hold, and what it must leave out. */
 const cases = [
   { name: "textOf", keeps: ["textOf"],
-    drops: [...faults, ...endpoints, ...paths] },
-  { name: "segmentsOf", keeps: paths, drops: [...faults, ...endpoints] },
-  { name: "anchorOf", keeps: paths, drops: [...faults, ...endpoints] },
-  { name: "endpointOf", keeps: paths, drops: [...faults, ...endpoints] },
-  { name: "targetOf", keeps: paths, drops: [...faults, ...endpoints] },
-  { name: "equals", keeps: paths, drops: [...faults, ...endpoints] },
-  { name: "append", keeps: paths, drops: [...faults, ...endpoints] },
-  { name: "posix", keeps: [...faults, ...paths, '"dir"', '"file"'],
-    drops: ['"trailingSlash"', '"noTrailingSlash"'] },
+    drops: [...withoutText, ...endpoints, ...paths] },
+  { name: "segmentsOf", keeps: paths, drops: [...withoutText, ...endpoints] },
+  { name: "anchorOf", keeps: paths, drops: [...withoutText, ...endpoints] },
+  { name: "endpointOf", keeps: paths, drops: [...withoutText, ...endpoints] },
+  { name: "targetOf", keeps: paths, drops: [...withoutText, ...endpoints] },
+  { name: "equals", keeps: paths, drops: [...withoutText, ...endpoints] },
+  { name: "append", keeps: paths, drops: [...withoutText, ...endpoints] },
+  { name: "posix", keeps: [...faults, ...paths, start, "singleRoot",
+    ...posixSpelling,
+    '"dir"', '"file"'],
+    drops: ['"trailingSlash"', '"noTrailingSlash"', urlRule,
+      ...windowsRules, ...shareRules, ...windowsRoots, ...windowsSpelling] },
   { name: "url",
-    keeps: [...faults, ...paths, '"trailingSlash"', '"noTrailingSlash"'],
-    drops: ['"dir"', '"file"'] },
+    keeps: [...faults, ...paths, start, "singleRoot", urlSpecific,
+      '"trailingSlash"', '"noTrailingSlash"'],
+    drops: ['"dir"', '"file"', posixRule, ...windowsRules, ...shareRules,
+      ...readerFaults, ...windowsRoots, ...nativeSpellings] },
+  { name: "win32", keeps: [...faults, ...windowsRules, ...shareRules,
+    ...readerFaults, ...paths, start, ...windowsRoots,
+    ...windowsSpelling, '"dir"', '"file"'],
+    drops: [posixRule, urlSpecific, '"trailingSlash"', '"noTrailingSlash"',
+      "singleRoot", posixEmptyDirectory] },
 ]
 
-const readerFaults = ["InvalidRoot", "WrongAnchor", "WrongEndpoint"]
-const posixRule = "[/\\0]"
-const urlRule = "\\p{ASCII}"
-const admissionRules = [...faults, posixRule, urlRule]
+/** Rules excluded from already-admitted path constructors. */
+const admissionRules = allRules
+/** Constructors that consume only admitted values or need no input. */
 const constructors = ["posix.directory", "posix.file", "url.directory",
-  "url.file", "posix.empty", "posix.root", "url.empty", "url.root"]
-const constructorCase = (name: string) => ({ name, keeps: paths,
-  drops: [...admissionRules, ...readerFaults] })
+  "url.file", "posix.empty", "posix.root", "url.empty", "url.root",
+  "win32.directory", "win32.file", "win32.empty", "win32.drive"]
+/** A constructor keeps the path representation and its own root maker. */
+const constructorCase = (name: string) => {
+  const keepRoot = name.endsWith(".root") ? "singleRoot" : "driveStart"
+  const requiredRoots = name.endsWith(".root") || name === "win32.drive"
+    ? [keepRoot] : []
+  const unusedRoot = (root: string) => !requiredRoots.includes(root)
+  return { name, keeps: [...paths, start, ...requiredRoots],
+    drops: [...admissionRules, ...readerFaults, ...nativeSpellings,
+      ...rootConstructors.filter(unusedRoot)] }
+}
+/** The keep and drop markers for each individual namespace member. */
 const members = [
   ...constructors.map(constructorCase),
-  { name: "posix.render", keeps: paths,
-    drops: [...admissionRules, ...readerFaults, '"trailingSlash"'] },
+  { name: "posix.render", keeps: [...paths, start, ...posixSpelling],
+    drops: [...unrelated, '"trailingSlash"', ...windowsSpelling] },
   { name: "posix.segment", keeps: [...faults, posixRule],
-    drops: [...paths, ...readerFaults, ...endpoints, urlRule] },
-  { name: "posix.parse", keeps: [...faults, ...readerFaults, ...paths],
-    drops: ['"trailingSlash"', "{2,}", urlRule] },
-  { name: "posix.parseLenient", keeps: [...readerFaults, "{2,}"],
-    drops: ['"trailingSlash"', urlRule] },
-  { name: "url.segment", keeps: [...faults, urlRule],
-    drops: [...paths, ...readerFaults, ...endpoints, posixRule] },
-  { name: "posix.directoryFrom", keeps: [...faults, ...paths, posixRule],
-    drops: [...readerFaults, urlRule] },
-  { name: "url.directoryFrom", keeps: [...faults, ...paths, urlRule],
-    drops: [...readerFaults, posixRule] },
+    drops: [...paths, ...readerFaults, ...endpoints, urlRule,
+      ...windowsRules, ...shareRules, ...rootConstructors, start,
+      ...nativeSpellings] },
+  { name: "posix.parse", keeps: [...faults, ...readerFaults, ...paths,
+    ...posixSpelling, start, "singleRoot"],
+    drops: ['"trailingSlash"', "{2,}", urlRule,
+      ...windowsRules, ...shareRules, ...windowsRoots, ...windowsSpelling] },
+  { name: "posix.parseLenient",
+    keeps: [...readerFaults, "{2,}", ...posixSpelling, start, "singleRoot"],
+    drops: ['"trailingSlash"', urlRule, ...windowsRules, ...shareRules,
+      ...windowsRoots, ...windowsSpelling] },
+  { name: "url.segment", keeps: [...faults, urlRule, urlSpecific],
+    drops: [...paths, ...readerFaults, ...endpoints, posixRule,
+      ...windowsRules, ...shareRules, ...rootConstructors, start,
+      ...nativeSpellings] },
+  { name: "posix.directoryFrom", keeps: [...faults, ...paths, start, posixRule],
+    drops: [...readerFaults, urlRule, ...windowsRules, ...shareRules,
+      ...rootConstructors, ...nativeSpellings] },
+  { name: "url.directoryFrom",
+    keeps: [...faults, ...paths, start, urlRule, urlSpecific],
+    drops: [...readerFaults, posixRule, ...windowsRules, ...shareRules,
+      ...rootConstructors, ...nativeSpellings] },
+  { name: "win32.render", keeps: [...paths, start, ...windowsSpelling],
+    drops: [...unrelated, '"trailingSlash"', ...posixSpelling] },
+  { name: "win32.segment", keeps: [...faults, ...windowsRules],
+    drops: [...paths, ...readerFaults, ...endpoints, posixRule, urlSpecific,
+      ...shareRules, ...rootConstructors, start, ...nativeSpellings] },
+  { name: "win32.directoryFrom",
+    keeps: [...faults, ...windowsRules, ...paths, start],
+    drops: [...readerFaults, posixRule, urlSpecific, ...shareRules,
+      ...rootConstructors, ...nativeSpellings] },
+  { name: "win32.share",
+    keeps: [...faults, ...windowsRules, ...shareRules, start, "shareStart"],
+    drops: [...readerFaults, posixRule, urlSpecific, "singleRoot", "driveStart",
+      ...rootReaders, ...nativeSpellings] },
+  { name: "win32.parse",
+    keeps: [...shareRules, ...windowsRules, ...readerFaults,
+      ...windowsSpelling, start, ...windowsRoots],
+    drops: [posixRule, urlSpecific, '"trailingSlash"', "{2,}", "singleRoot",
+      posixEmptyDirectory] },
+  { name: "win32.parseLenient", keeps: [...shareRules, ...windowsRules,
+    ...readerFaults, "{2,}", ...windowsSpelling, start, ...windowsRoots],
+    drops: [posixRule, urlSpecific, '"trailingSlash"', "singleRoot",
+      posixEmptyDirectory] },
+  { name: "posix.fromWin32", keeps: [...paths, start],
+    drops: [...withoutText, ...endpoints] },
 ]
+
+/** Markers of internal instances that no public export calls. */
+const instances = ["initialValue", "optionMonad", "resultMonad", "ap:"]
+
+await test("every excluded bundle marker has a positive control", () => {
+  const guarded = [...cases, ...members, { keeps: instances, drops: [] },
+    { keeps: [], drops: instances }]
+  const kept = guarded.flatMap(({ keeps }) => keeps)
+  const exclude = guarded.flatMap(({ drops }) => drops)
+  const missingControl = (marker: string) => !kept.includes(marker)
+  assert.deepEqual(exclude.filter(missingControl), [], "uncontrolled markers")
+})
 
 for (const { name, keeps, drops } of members) {
   await test("a bundle of " + name + " alone leaves out the rest", context => {
@@ -99,6 +204,17 @@ await test("a bundle of the whole library leaves out the instances",
       `import * as hodos from ${facadeModule}\nconsole.log(hodos)`)
     const isHeld = (text: string) => code.includes(text)
     assert.ok(isHeld("directoryFrom"))
-    const instances = ["initialValue", "optionMonad", "resultMonad", "ap:"]
     assert.deepEqual(instances.filter(isHeld), [])
   })
+
+await test("an instance bundle holds the internal markers", context => {
+  const domain = join(repository, "src/domain")
+  const optionModule = JSON.stringify(join(domain, "option-instances.ts"))
+  const resultModule = JSON.stringify(join(domain, "result-instances.ts"))
+  const code = bundle(context,
+    `import { optionMonad, firstSome } from ${optionModule}\n`
+    + `import { resultMonad } from ${resultModule}\n`
+    + "console.log(optionMonad, firstSome(), resultMonad)")
+  const isHeld = (marker: string) => code.includes(marker)
+  assert.deepEqual(instances.filter(isHeld), instances)
+})

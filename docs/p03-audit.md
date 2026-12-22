@@ -347,21 +347,25 @@ that was truncated by the tool's display limit.
 The initial git status emitted Xcode filesystem-event and cache-directory
 warnings but completed. No tool call was denied during P03b. All edits were
 made with `apply_patch`. One patch failed to match the wrapped line in the
-audit and was reapplied with the corrected context. No mutants were run in
-this session, and no packages were installed or changes committed. The
+audit and was reapplied with the corrected context. The P03b implementer
+session mxz72zqm-kwscmp ran no mutants. No packages were installed or
+changes committed. The
 coordinator's final fresh-export check, closing and landing remain with the
 owner and coordinator.
 
 ## Independent review corrections
 
-Review mxz7btrt-4grs1m found that the P03b follow-up was described as a
+Review mxz7btrt-4grs1m found that the P03b implementation was described as a
 review and that the POSIX and URL constructor modules interleaved constants
 and functions. The corrector clarified the authorship and moved the empty
 and root values before the functions, with purity marks on both calls in
 each empty value's initializer. The Part A module-order check also found
 symbol declarations before types in `segment.ts` and `type-lambda.ts`.
 Both declarations now follow the types. Rule 8 has no automated gate,
-and the P03b follow-up's manual review missed the order.
+and the P03b implementer's manual inspection missed the order.
+
+The correction was made in session mxz72zqm-kwscmp. No list of the
+correction's commands was kept.
 
 The corrector ran `bun run check` with exit code 0 and all 415 tests passed,
 including every bundle test. No mutants were required by the owner's ruling.

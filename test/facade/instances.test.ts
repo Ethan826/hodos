@@ -11,10 +11,12 @@ import type { Result } from "../../src/domain/result.ts"
 import { all, fail, succeed } from "../../src/domain/result.ts"
 import { resultMonad } from "../../src/domain/result-instances.ts"
 import type {
-  AnyPath, Constructors, DirectoryEndpoint, FileEndpoint, Target,
+  AnyPath, Constructors, DirectoryEndpoint, FileEndpoint, Path, Target,
 } from "../../src/facade/index.ts"
-import { append, posix, url } from "../../src/facade/index.ts"
-import { name, names, partsOf, textsOf } from "./fixtures.ts"
+import { append, posix, url, win32 } from "../../src/facade/index.ts"
+import {
+  name, names, rootedPartsOf as partsOf, textsOf, windowsRoots,
+} from "./fixtures.ts"
 import {
   checkAction, checkCategory, checkMonad, checkMonoid,
 } from "./laws.ts"
@@ -83,14 +85,18 @@ await test("all agrees with a traverse by the applicative of Result", () => {
 
 const suite = async <T extends Target>(
   target: T, constructors: Constructors<T>,
+  roots: ReadonlyArray<Path<T, "abs", DirectoryEndpoint<T>>>,
 ) => {
   const words = [[], ["a"], ["b"], ["a", "b"], ["b", "a", "a"]]
   const directoryOf = (texts: ReadonlyArray<string>) =>
     constructors.directory(names(constructors, texts))
   const relative = words.map(directoryOf)
-  const absoluteOf = (texts: ReadonlyArray<string>) =>
-    append(constructors.root, directoryOf(texts))
-  const absolute = words.map(absoluteOf)
+  const absoluteOf = (root: Path<T, "abs", DirectoryEndpoint<T>>) => {
+    const underRoot = (texts: ReadonlyArray<string>) =>
+      append(root, directoryOf(texts))
+    return words.map(underRoot)
+  }
+  const absolute = roots.flatMap(absoluteOf)
   const fileIn = (texts: ReadonlyArray<string>) =>
     append(directoryOf(texts), constructors.file(name(constructors, "f")))
   const files = words.map(fileIn)
@@ -135,5 +141,7 @@ const suite = async <T extends Target>(
   })
 }
 
-await suite("posix", posix)
-await suite("url", url)
+await suite("posix", posix, [posix.root])
+await suite("url", url, [url.root])
+
+await suite("win32", win32, windowsRoots)

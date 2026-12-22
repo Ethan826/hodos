@@ -12,8 +12,8 @@ words of validated segments. Relative directories form a free monoid, and
 absolute directories admit its right action. Path types preserve target,
 rootedness and endpoint intent across composition.
 
-`src` makes POSIX paths and URL pathnames, and writes and reads POSIX
-text. Windows paths, portable names and URL text are still to come. The
+`src` makes, writes and reads POSIX and Windows paths on any machine, and
+makes URL pathnames. URL text is still to come. The
 library will also be tried in the Skills repository's fixture path workflow.
 
 ## Example
@@ -42,6 +42,17 @@ text that is not a valid name and the reason.
 path starts and what it ends at, and get a path of that type or the reason for
 refusing it. It accepts only what `posix.render` writes. `posix.parseLenient`
 also accepts `src//lib`, `./src` and a directory with no `/` at the end.
+
+`win32` offers the corresponding Windows path functions. Absolute paths
+start at a drive, such as `win32.drive("C")`, or at a share, such as
+`win32.share("server", "docs")`, which returns a result. Windows name
+admission excludes device names such as `nul.txt`. The strict reader
+requires canonical backslashes and capital drive letters.
+`win32.parseLenient` also accepts spellings such as `c:/docs` for a directory.
+
+Every admitted Windows name is valid on POSIX. Build a relative path with
+`win32` to use it on both targets. `posix.fromWin32(path)` preserves its
+names and endpoint and cannot fail.
 
 A relative path can start with a dash, as in `-rf`. Pass paths to a command
 after `--`, so that it does not read them as options.

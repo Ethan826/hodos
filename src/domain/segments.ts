@@ -15,13 +15,12 @@ import type { Target } from "./target.ts"
  */
 export const admitAll =
   <T extends Target>(
-    admit: (text: string) => Result<Segment<T>, InvalidSegment>,
+    admit: (text: string) => Result<Segment<T>, InvalidSegment<T>>,
   ) =>
   (
     texts: ReadonlyArray<string>,
-  ): Result<ReadonlyArray<Segment<T>>, InvalidText> => {
+  ): Result<ReadonlyArray<Segment<T>>, InvalidText<T>> => {
     const admitEach = (text: string, position: number) =>
-      mapError(invalidTextAt(position))(admit(text))
+      mapError(invalidTextAt<T>(position))(admit(text))
     return all(withoutHoles(texts.map(admitEach)))
   }
-

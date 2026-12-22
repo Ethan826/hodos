@@ -5,16 +5,21 @@ import type {
   Constructors, Target, Anchor, DirectoryEndpoint, Endpoint, Path,
 } from "../../src/facade/index.ts"
 import {
-  append, posix, url, anchorOf, endpointOf, segmentsOf, targetOf,
+  append, posix, url, win32, endpointOf, segmentsOf, targetOf,
 } from "../../src/facade/index.ts"
-import { makePath } from "../../src/domain/path.ts"
+import { makePath, startOf } from "../../src/domain/path.ts"
 import type { AppendFor } from "./fixtures.ts"
-import { name, names, partsOf } from "./fixtures.ts"
+import {
+  name, names, rootedPartsOf as partsOf, windowsRoots,
+} from "./fixtures.ts"
 import {
   associative, concatenation, fold, identity, stripRoundTrip, stripReassembly,
 } from "./append-laws.ts"
 
 const word = fc.array(fc.constantFrom("a", "b", "é", "e\u0301", "%2F", " "))
+const windowsWord = fc.array(fc.constantFrom(
+  "a", "b", "é", "e\u0301", "%2F", " a",
+))
 
 const curried = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
   base: Path<T, A, DirectoryEndpoint<T>>, child: Path<T, "rel", E>,
@@ -29,6 +34,7 @@ interface Composable<T extends Target> {
 /** Generates each shape of composable triple for every generated word. */
 const checkTriples = async <T extends Target>(
   constructors: Constructors<T>,
+  root: Path<T, "abs", DirectoryEndpoint<T>>,
   verify: (triple: Composable<T>) => void,
 ) => {
   const check = (
@@ -40,21 +46,19 @@ const checkTriples = async <T extends Target>(
     const directory = constructors.directory(names(constructors, last))
     const singleFile = constructors.file(name(constructors, "file"))
     const file = makePath({
-      target: targetOf(singleFile),
-      anchor: "rel",
+      start: startOf(singleFile),
       endpoint: endpointOf(singleFile),
       segments: segmentsOf(directory).concat(segmentsOf(singleFile)),
     })
     const absolute = makePath({
-      target: targetOf(constructors.root),
-      anchor: "abs",
-      endpoint: endpointOf(constructors.root),
+      start: startOf(root),
+      endpoint: endpointOf(root),
       segments: segmentsOf(start),
     })
     const children: ReadonlyArray<Path<T, "rel", Endpoint<T>>> = [
       directory, file, singleFile,
     ]
-    for (const base of [start, absolute, constructors.root]) {
+    for (const base of [start, absolute, root]) {
       for (const child of children) {
         verify({ base, middle, child })
       }
@@ -62,11 +66,13 @@ const checkTriples = async <T extends Target>(
   }
   check(["a"], ["b"], ["c"])
   check([], [], [])
-  await fc.assert(fc.property(word, word, word, check))
+  const words = targetOf(root) === "win32" ? windowsWord : word
+  await fc.assert(fc.property(words, words, words, check))
 }
 
 const lawSuite = async <T extends Target>(
   label: string, constructors: Constructors<T>, join: AppendFor<T>,
+  root: Path<T, "abs", DirectoryEndpoint<T>>,
 ) => {
   const checkAssociation = ({ base, middle, child }: Composable<T>) => {
     associative(join, base, middle, child)
@@ -98,7 +104,7 @@ const lawSuite = async <T extends Target>(
   ]
   for (const law of laws) {
     const run = async () => {
-      await checkTriples(constructors, law.verify)
+      await checkTriples(constructors, root, law.verify)
     }
     await test(label + " " + law.title, run)
   }
@@ -120,17 +126,17 @@ const lawSuite = async <T extends Target>(
       unmatched += 1
       const singleFile = constructors.file(name(constructors, "f"))
       const file = makePath({
-        target: targetOf(singleFile), anchor: "rel",
+        start: startOf(singleFile),
         endpoint: endpointOf(singleFile),
         segments: segmentsOf(matching).concat(segmentsOf(singleFile)),
       })
       stripReassembly(join, constructors, base, file, true)
       const absolute = makePath({
-        target: targetOf(matching), anchor: "abs",
+        start: startOf(root),
         endpoint: endpointOf(matching), segments: segmentsOf(matching),
       })
       const absoluteBase = makePath({
-        target: targetOf(base), anchor: "abs",
+        start: startOf(root),
         endpoint: endpointOf(base), segments: segmentsOf(base),
       })
       stripReassembly(join, constructors, absoluteBase, absolute, true)
@@ -140,24 +146,29 @@ const lawSuite = async <T extends Target>(
       const sameNamesAsFile = constructors.directory(segmentsOf(file))
       stripReassembly(join, constructors, sameNamesAsFile, file, false)
     }
-    await fc.assert(fc.property(word, word, check))
+    const words = targetOf(root) === "win32" ? windowsWord : word
+    await fc.assert(fc.property(words, words, check))
     assert.ok(matched > 0)
     assert.ok(unmatched > 0)
   })
 }
 
-await lawSuite<"posix">("POSIX direct", posix, append)
-await lawSuite<"posix">("POSIX curried", posix, curried)
-await lawSuite<"url">("URL direct", url, append)
-await lawSuite<"url">("URL curried", url, curried)
+await lawSuite<"posix">("POSIX direct", posix, append, posix.root)
+await lawSuite<"posix">("POSIX curried", posix, curried, posix.root)
+await lawSuite<"url">("URL direct", url, append, url.root)
+await lawSuite<"url">("URL curried", url, curried, url.root)
+for (const root of windowsRoots) {
+  const label = "Windows " + win32.render(root)
+  await lawSuite<"win32">(label + " direct", win32, append, root)
+  await lawSuite<"win32">(label + " curried", win32, curried, root)
+}
 
 /** Wrong composition that reverses the two words. */
 const swapped = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
   base: Path<T, A, DirectoryEndpoint<T>>,
   child: Path<T, "rel", E>,
 ) => makePath({
-  target: targetOf(base),
-  anchor: anchorOf(base),
+  start: startOf(base),
   endpoint: endpointOf(child),
   segments: segmentsOf(child).concat(segmentsOf(base)),
 })
@@ -169,8 +180,7 @@ const firstNonempty = <
   base: Path<T, A, DirectoryEndpoint<T>>,
   child: Path<T, "rel", E>,
 ) => makePath({
-  target: targetOf(base),
-  anchor: anchorOf(base),
+  start: startOf(base),
   endpoint: endpointOf(child),
   segments: segmentsOf(base).length === 0
     ? segmentsOf(child)
@@ -189,7 +199,8 @@ const controlSuite = async <T extends Target>(
       associative(join, base, middle, child)
       identity(join, constructors, base, child)
     }
-    await fc.assert(fc.property(word, word, word, check))
+    const words = targetOf(constructors.empty) === "win32" ? windowsWord : word
+    await fc.assert(fc.property(words, words, words, check))
   })
 
   await test(label + " violates concatenation, fold and strip", () => {
@@ -215,3 +226,5 @@ await controlSuite<"posix">("POSIX swapped", posix, swapped)
 await controlSuite<"posix">("POSIX first nonempty", posix, firstNonempty)
 await controlSuite<"url">("URL swapped", url, swapped)
 await controlSuite<"url">("URL first nonempty", url, firstNonempty)
+await controlSuite<"win32">("Windows swapped", win32, swapped)
+await controlSuite<"win32">("Windows first nonempty", win32, firstNonempty)

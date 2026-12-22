@@ -2,23 +2,24 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as fc from "fast-check"
 import {
-  append, posix, url, segmentsOf,
+  append, posix, url, win32, segmentsOf,
 } from "../../src/facade/index.ts"
 import type {
   Constructors, Path, Target, DirectoryEndpoint, Segment,
 } from "../../src/facade/index.ts"
 import type { Vocabulary } from "./fixtures.ts"
-import { name, names, partsOf } from "./fixtures.ts"
+import { name, names, partsOf, windowsRoots } from "./fixtures.ts"
 
 const suite = async <T extends Target>(
   constructors: Constructors<T>, vocabulary: Vocabulary<T>,
+  root: Path<T, "abs", DirectoryEndpoint<T>>,
 ) => {
   const { target, directory, file } = vocabulary
   await test(target + " empty, root and file have specified parts", () => {
     assert.deepEqual(partsOf(constructors.empty), {
       target, anchor: "rel", endpoint: directory, texts: [],
     })
-    assert.deepEqual(partsOf(constructors.root), {
+    assert.deepEqual(partsOf(root), {
       target, anchor: "abs", endpoint: directory, texts: [],
     })
     assert.deepEqual(partsOf(constructors.file(name(constructors, "a"))), {
@@ -42,7 +43,8 @@ const suite = async <T extends Target>(
         assert.deepEqual(partsOf(path), partsOf(folded))
       }
       check(["b", "a", "b", "c"])
-      const word = fc.array(fc.constantFrom("a", "b", "é", "e\u0301", " "))
+      const word = fc.array(fc.constantFrom("a", "b", "é", "e\u0301",
+        target === "win32" ? " a" : " "))
       await fc.assert(fc.property(word, check))
     })
 
@@ -76,7 +78,12 @@ const suite = async <T extends Target>(
   })
 }
 
-await suite(posix, { target: "posix", directory: "dir", file: "file" })
+await suite(posix, {
+  target: "posix", directory: "dir", file: "file",
+}, posix.root)
 await suite(url, {
   target: "url", directory: "trailingSlash", file: "noTrailingSlash",
-})
+}, url.root)
+for (const root of windowsRoots) {
+  await suite(win32, { target: "win32", directory: "dir", file: "file" }, root)
+}

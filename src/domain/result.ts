@@ -4,9 +4,8 @@ import * as Options from "./option.ts"
 import type { TaggedUnion } from "./tagged.ts"
 
 /**
- * A success or a typed failure. The tags, the field names and the functions
- * below are those of Effect 4's `Result`. Each function takes the result
- * last, so that `flow` can join them.
+ * A `Success` with a `success` value or a `Failure` with a `failure` reason.
+ * The `_tag` discriminates the two forms, as in Effect 4's `Result`.
  */
 export type Result<A, E> = TaggedUnion<{
   Success: { success: A }
@@ -69,6 +68,18 @@ export const mapError =
   <E, F>(change: (failure: E) => F) =>
   <A>(result: Result<A, E>): Result<A, F> =>
     match({ onSuccess: succeed<A>, onFailure: flow(change, fail) })(result)
+
+/** Refuses a success that fails a predicate, keeping either error type. */
+export const filterOrFail =
+  <A, E>(predicate: (value: A) => boolean, orFailWith: (value: A) => E) =>
+  <F>(result: Result<A, F>): Result<A, E | F> => {
+    const checkSuccess = (value: Success<A>): Result<A, E> =>
+      predicate(value.success) ? value : fail(orFailWith(value.success))
+    switch (result._tag) {
+      case "Failure": return result
+      case "Success": return checkSuccess(result)
+    }
+  }
 
 /** Swaps success and failure. */
 export const flip = <A, E>(result: Result<A, E>): Result<E, A> =>

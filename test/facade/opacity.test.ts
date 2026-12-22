@@ -1,11 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as facade from "../../src/facade/index.ts"
-import type { Constructors, Target } from "../../src/facade/index.ts"
-import {
-  append, posix, url, segmentsOf, textOf,
+import type {
+  Constructors, DirectoryEndpoint, Path, Target,
 } from "../../src/facade/index.ts"
-import { name, partsOf } from "./fixtures.ts"
+import {
+  append, posix, url, win32, segmentsOf, textOf,
+} from "../../src/facade/index.ts"
+import { name, rootedPartsOf as partsOf, windowsRoots } from "./fixtures.ts"
+import { rootOf, startOf } from "../../src/domain/path.ts"
 
 /** Inspects a genuine opaque value's hidden record for the freeze promise. */
 const assertFrozen = (value: object) => {
@@ -21,6 +24,7 @@ const assertFrozen = (value: object) => {
 
 const suite = async <T extends Target>(
   label: string, constructors: Constructors<T>,
+  roots: ReadonlyArray<Path<T, "abs", DirectoryEndpoint<T>>>,
 ) => {
   await test(label + " freezes every constructor and appended path", () => {
     const segment = name(constructors, "a")
@@ -30,12 +34,14 @@ const suite = async <T extends Target>(
     assert.equal(Reflect.set(constructors, "added", name), false)
     assertFrozen(segment)
     const paths = [
-      constructors.empty, constructors.root, directory, file,
-      append(constructors.root, directory), append(directory, file),
+      constructors.empty, ...roots, directory, file, append(directory, file),
+      ...roots.map(root => append(root, directory)),
     ]
     for (const path of paths) {
       assertFrozen(path)
       assert.equal(Object.isFrozen(segmentsOf(path)), true)
+      assertFrozen(startOf(path))
+      assert.equal(Object.isFrozen(rootOf(path)), true)
     }
   })
 
@@ -59,22 +65,26 @@ const suite = async <T extends Target>(
   })
 }
 
-await suite("POSIX", posix)
-await suite("URL", url)
+await suite("POSIX", posix, [posix.root])
+await suite("URL", url, [url.root])
+await suite("Windows", win32, windowsRoots)
 
 await test("the public runtime surface is exact", () => {
   assert.deepEqual(Object.getOwnPropertyNames(facade).sort(), [
     "anchorOf", "append", "endpointOf", "equals", "posix", "segmentsOf",
-    "targetOf", "textOf", "url",
+    "targetOf", "textOf", "url", "win32",
   ])
   const shared = [
     "directory", "directoryFrom", "empty", "file", "root", "segment",
   ]
   const texts = ["parse", "parseLenient", "render"]
   assert.deepEqual(Object.getOwnPropertyNames(posix).sort(),
-    [...shared, ...texts].sort())
+    [...shared, ...texts, "fromWin32"].sort())
   assert.deepEqual(Object.getOwnPropertyNames(url).sort(), shared)
-  for (const constructors of [posix, url]) {
+  assert.deepEqual(Object.getOwnPropertyNames(win32).sort(),
+    [...shared.filter(member => member !== "root"), ...texts, "drive", "share"]
+      .sort())
+  for (const constructors of [posix, url, win32]) {
     assert.deepEqual(Object.getOwnPropertySymbols(constructors),
       [Symbol.toStringTag])
   }

@@ -1,12 +1,13 @@
-import type { Constructors, Vocabulary } from "./constructors.ts"
+import type { RootedConstructors, Vocabulary } from "./constructors.ts"
 import {
   directoryFromIn, directoryIn, emptySegments, fileIn, rootIn,
 } from "./constructors.ts"
 import { admit } from "./segment.ts"
 import { urlRefusedCharacter } from "./segment-rules.ts"
+import { singleRoot } from "./start.ts"
 
 /** The constructors that this module makes one by one. */
-type Url = Constructors<"url">
+type Url = RootedConstructors<"url">
 
 /** The words of this target for the two ends of a path. */
 const vocabulary: Vocabulary<"url"> = {
@@ -20,7 +21,10 @@ export const empty: Url["empty"] =
   /* @__PURE__ */ (/* @__PURE__ */ directoryIn(vocabulary))(emptySegments)
 
 /** The absolute directory with no names. */
-export const root: Url["root"] = /* @__PURE__ */ rootIn(vocabulary)
+export const root: Url["root"] =
+  /* @__PURE__ */ (/* @__PURE__ */ rootIn(vocabulary))(
+    /* @__PURE__ */ singleRoot("url"),
+  )
 
 /**
  * Checks a text and makes it a name. It takes decoded text. A valid name

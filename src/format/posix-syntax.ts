@@ -5,7 +5,7 @@ export const separator = "/"
 export const emptyDirectory = "./"
 
 /** The text with no UTF-16 units. */
-export const emptyText = ""
+export { emptyText } from "./render.ts"
 
-/** The sequence with no name texts. */
-export const emptyNames: ReadonlyArray<string> = []
+/** The spelling of a POSIX path. */
+export const spelling = { separator, emptyDirectory }

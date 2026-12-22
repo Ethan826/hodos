@@ -14,7 +14,7 @@ const emptyWord = ""
 /** Independent UTF-16 oracle using numeric ranges and code points. */
 const expectedFault = (
   target: Target, text: string,
-): InvalidSegment | undefined => {
+): InvalidSegment<Target> | undefined => {
   if (text === emptyWord) return { _tag: "EmptySegment" }
   if (text === "." || text === "..") return { _tag: "DotSegment", text }
   let index = 0

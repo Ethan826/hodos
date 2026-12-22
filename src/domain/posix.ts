@@ -1,12 +1,13 @@
-import type { Constructors, Vocabulary } from "./constructors.ts"
+import type { RootedConstructors, Vocabulary } from "./constructors.ts"
 import {
   directoryFromIn, directoryIn, emptySegments, fileIn, rootIn,
 } from "./constructors.ts"
 import { admit } from "./segment.ts"
 import { posixRefusedCharacter } from "./segment-rules.ts"
+import { singleRoot } from "./start.ts"
 
 /** The constructors that this module makes one by one. */
-type Posix = Constructors<"posix">
+type Posix = RootedConstructors<"posix">
 
 /** The words of this target for the two ends of a path. */
 const vocabulary: Vocabulary<"posix"> = {
@@ -20,7 +21,10 @@ export const empty: Posix["empty"] =
   /* @__PURE__ */ (/* @__PURE__ */ directoryIn(vocabulary))(emptySegments)
 
 /** The absolute directory with no names. */
-export const root: Posix["root"] = /* @__PURE__ */ rootIn(vocabulary)
+export const root: Posix["root"] =
+  /* @__PURE__ */ (/* @__PURE__ */ rootIn(vocabulary))(
+    /* @__PURE__ */ singleRoot("posix"),
+  )
 
 /**
  * Checks a text and makes it a name. A valid name gives no protection

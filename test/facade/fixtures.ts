@@ -5,8 +5,9 @@ import type {
   Segment, Target,
 } from "../../src/facade/index.ts"
 import {
-  anchorOf, endpointOf, segmentsOf, targetOf, textOf,
+  anchorOf, endpointOf, segmentsOf, targetOf, textOf, win32,
 } from "../../src/facade/index.ts"
+import { rootOf } from "../../src/domain/path.ts"
 
 /** The independently specified endpoints of a target. */
 export interface Vocabulary<T extends Target> {
@@ -51,6 +52,41 @@ export const partsOf = <T extends Target>(path: AnyPath<T>) => ({
   endpoint: endpointOf(path),
   texts: textsOf(path),
 })
+
+/** Observes the sealed root directly as well as all other path parts. */
+export const rootedPartsOf = <T extends Target>(path: AnyPath<T>) => ({
+  ...partsOf(path),
+  root: rootOf(path),
+})
+
+/** Constructs a share for a valid fixture. */
+export const share = (server: string, name: string) => {
+  const result = win32.share(server, name)
+  assert.ok("success" in result)
+  return result.success
+}
+
+/** Roots differing independently in drive, server, share and case. */
+export const windowsRoots = [
+  win32.drive("C"), win32.drive("Z"),
+  share("server", "docs"), share("Server", "docs"),
+  share("server", "Docs"), share("backup", "docs"), share("server", "data"),
+]
+
+/** Enumerates every word of up to the given number of alphabet pieces. */
+export const shortTexts = (alphabet: ReadonlyArray<string>, size: number) => {
+  let level = [""]
+  const words = [...level]
+  for (let length = 1; length <= size; length += 1) {
+    const extend = (prefix: string) => {
+      const addPiece = (piece: string) => prefix + piece
+      return alphabet.map(addPiece)
+    }
+    level = level.flatMap(extend)
+    words.push(...level)
+  }
+  return words
+}
 
 /**
  * Compares length and every expected text in order. A boolean comparison

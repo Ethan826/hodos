@@ -38,6 +38,7 @@ export function append<
   base: Path<T, A, DirectoryEndpoint<T>>,
   child: Path<NoInfer<T>, "rel", E>,
 ): Path<T, A, E>
+/** Joins paths in either call style, preserving the base's start. */
 export function append<
   T extends Target,
   A extends Anchor,

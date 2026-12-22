@@ -31,8 +31,12 @@ tagged errors; total composition accepts only admitted values. Preserve
 error tags and add context only when it is missing.
 
 Native rendering uses the supplied target without ambient cwd or host
-inference. The POSIX renderer joins the validated name texts and adds the
-separators it needs. Tests use Node platform operations as a reference. For a
+inference. POSIX and Windows use a shared renderer and reader with
+target-specific spelling, name admission and root recognition. The renderer
+joins validated root and name texts and adds the separators it needs.
+Domain seals starting locations so a relative path has no root and an
+absolute path has a root of its target. Windows supports fully qualified
+drive and share roots. Tests use Node platform operations as a reference. For a
 pure format operation that needs platform functionality, Program supplies a
 typed capability implemented by Runtime, following Effect Platform's
 separation of interface from implementation. Format remains responsible for
@@ -54,8 +58,8 @@ law on them.
 ### Tree-shaking
 
 A bundle must hold only what an application imports and what its functions
-call. `package.json` declares that no module has side effects. `posix` and
-`url` are module namespaces. Calls that initialize their individual
+call. `package.json` declares that no module has side effects. `posix`,
+`win32` and `url` are module namespaces. Calls that initialize their individual
 constructors carry a `@__PURE__` mark.
 `tools/gates/tree-shaking.test.ts` bundles single exports with Bun and checks
 what each keeps and leaves out. It tests no other bundler, and it does not
@@ -71,7 +75,8 @@ contract checks, target vocabulary, typed error ownership, static misuse
 cases, algebraic proofs and fast-check properties in the normal check suite.
 
 Domain holds targets, name admission, the path value and composition.
-Features holds the two call styles of `append`. The Facade re-exports the
+Features holds the two call styles of `append` and the total conversion of
+relative Windows paths to POSIX. The Facade re-exports the
 public API. Introduce the other layers as their first responsibilities are
 implemented; the declared dependency directions apply from their first use.
 
