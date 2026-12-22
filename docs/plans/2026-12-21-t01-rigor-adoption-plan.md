@@ -250,6 +250,10 @@ stopped on a question. The owner answered it and approved a second session,
 [P03b](2026-12-22-p03b-posix-audit-review-task.md), on the audited code, within
 the six launches and two corrections that are left.
 
+P03b closed as finished on 2026-12-22, after five of the seven launches and one
+correction. The owner overruled three minor findings and approved landing it on
+local `main` ([record](2026-12-22-p03-session-record.md)).
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
