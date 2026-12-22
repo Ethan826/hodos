@@ -33,8 +33,24 @@ function withoutSelectors(setting, selectors) {
 
 const ban = (selector, message) => ({ selector, message })
 const tagMessage = "Read _tag only as the discriminant of a switch."
+const fieldGuardMessage =
+  'Do not read _tag; use a field guard such as "success" in result'
+const guardMessage = fieldGuardMessage + "."
+const facadeGuardMessage = fieldGuardMessage
+  + ", Match.tag or a guard such as Schema.is."
+const computedTag = "MemberExpression[computed=true]:matches("
+  + "[property.value='_tag'], [property.type='TemplateLiteral']"
+  + "[property.expressions.length=0][property.quasis.0.value.cooked='_tag'])"
+const destructuredTag = "ObjectPattern > Property:matches("
+  + "[key.name='_tag'], [key.value='_tag'], [key.type='TemplateLiteral']"
+  + "[key.expressions.length=0][key.quasis.0.value.cooked='_tag'])"
+const guardTagBans = (message) => [
+  ban(computedTag, message),
+  ban(destructuredTag, message),
+]
+const dynamicImportBan = ban("ImportExpression", "Dynamic imports are forbidden.")
 const sourceBans = [
-  ban("ImportExpression", "Dynamic imports are forbidden."),
+  dynamicImportBan,
   ban("TSModuleDeclaration", "Ambient modules, global declarations and namespaces are forbidden."),
   ban(":matches(TSDeclareFunction[declare=true], ClassDeclaration[declare=true], TSEnumDeclaration[declare=true])",
     "Ambient declarations are forbidden."),
@@ -45,7 +61,7 @@ const coreBans = [
   ban("MemberExpression[computed=false][property.name='_tag']:not(SwitchStatement > .discriminant)[optional=false]", tagMessage),
   ban("MemberExpression[computed=false][property.name='_tag'][optional=true]", tagMessage),
   ban("MemberExpression[computed=true]:matches([property.name='_tag'], [property.value='_tag'], [property.type='TemplateLiteral'][property.expressions.length=0][property.quasis.0.value.cooked='_tag'])", tagMessage),
-  ban("ObjectPattern > Property:matches([key.name='_tag'][computed=false], [key.value='_tag'], [key.type='TemplateLiteral'][key.expressions.length=0][key.quasis.0.value.cooked='_tag'])", tagMessage),
+  ban(destructuredTag, tagMessage),
 ]
 
 export function adaptConfig(config, limits) {
@@ -57,7 +73,9 @@ export function adaptConfig(config, limits) {
   const testSyntax = withoutSelectors(tests.rules["no-restricted-syntax"], asyncSelectors)
   return [
     ...config.filter(item => item !== removed).map(item => item === tests
-      ? { ...item, rules: { ...item.rules, "no-restricted-syntax": testSyntax } }
+      ? { ...item, rules: { ...item.rules, "no-restricted-syntax": [
+        ...testSyntax, dynamicImportBan, ...guardTagBans(guardMessage),
+      ] } }
       : item),
     { files: ["src/**/*.ts", "test/**/*.ts"], rules: {
       "@typescript-eslint/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: false }],
@@ -65,7 +83,19 @@ export function adaptConfig(config, limits) {
       "@typescript-eslint/no-import-type-side-effects": "error",
     } },
     { files: ["src/**/*.ts"], rules: {
-      "no-restricted-syntax": [...baseSyntax, ...sourceBans],
+      "no-restricted-syntax": [
+        ...baseSyntax, ...sourceBans, ...guardTagBans(guardMessage),
+      ],
+    } },
+    { files: ["src/facade/**/*.ts"], rules: {
+      "no-restricted-syntax": [
+        ...baseSyntax, ...sourceBans, ...guardTagBans(facadeGuardMessage),
+      ],
+    } },
+    { files: ["test/facade/**/*.ts"], rules: {
+      "no-restricted-syntax": [
+        ...testSyntax, dynamicImportBan, ...guardTagBans(facadeGuardMessage),
+      ],
     } },
     { files: coreFiles, rules: {
       "no-restricted-syntax": [...coreSyntax, ...sourceBans, ...coreBans],
@@ -92,5 +122,6 @@ export async function buildLintConfig(projectRoot, vendorRoot = projectRoot) {
     tsconfigRootDir: realpathSync(projectRoot),
     layers: Object.fromEntries(layers),
     coreLayers: core,
+    project: ["./tsconfig.json", "./test/tsconfig.json"],
   }), buildLimitsConfig())
 }

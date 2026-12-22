@@ -30,10 +30,15 @@ export async function runGate(directory: string): Promise<GateResult> {
   const findings: Finding[] = []
   const graph: GraphModule[] = []
   if (inventory.files.size > 0) {
-    const result = await cruise(["src"], {
+    const hasFiles = (tree: string) => {
+      const belongsToTree = (path: string) => path.startsWith(tree + "/")
+      return [...inventory.files.keys()].some(belongsToTree)
+    }
+    const roots = ["src", "test"].filter(hasFiles)
+    const result = await cruise(roots, {
       baseDir: root,
       tsPreCompilationDeps: true,
-      doNotFollow: "^(?!src/)",
+      doNotFollow: "^(?!(src|test)/)",
       skipAnalysisNotInRules: false,
       detectImportsInAmbientModules: true,
       detectJSDocImports: true,

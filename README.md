@@ -12,9 +12,36 @@ words of validated segments. Relative directories form a free monoid, and
 absolute directories admit its right action. Path types preserve target,
 rootedness and endpoint intent across composition.
 
-The path core for POSIX paths and URL pathnames is in `src`. Its test suite,
-Windows paths, portable names, rendering and parsing are still to come. The
+The path core for POSIX paths and URL pathnames is in `src`. Windows
+paths, portable names, rendering and parsing are still to come. The
 library will also be tried in the Skills repository's fixture path workflow.
+
+## Example
+
+```ts
+import { append, posix, segmentsOf, textOf } from "./src/facade/index.ts"
+
+const admit = (text: string) => {
+  const result = posix.segment(text)
+  switch (result._tag) {
+    case "Success": return result.success
+    case "Failure": throw new Error("Invalid segment: " + text)
+  }
+}
+
+const base = append(posix.root, posix.directory([admit("srv")]))
+const path = append(base, posix.file(admit("data.txt")))
+console.log(JSON.stringify(segmentsOf(path).map(textOf)))
+```
+
+A valid path gives no protection against
+
+- symbolic links that leave a directory
+- file systems that ignore case or Unicode normalization, where two
+  different paths name the same file
+- a server or proxy that decodes a URL more than once
+- values forged with a cast, `any`, untyped JavaScript or reflection, and
+  arrays altered to get around their type
 
 ## Design
 
@@ -34,9 +61,9 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-`bun run check` runs the agent baseline, both TypeScript compilations, the
+`bun run check` runs the agent baseline, the TypeScript compilations, the
 vendor and skills lock checks, the layer gate, ESLint, the recursion audit
-and their fixture tests.
+and their fixture tests, along with the path core tests.
 
 The npm name is `hodos-path`. The package is private during development, and
 its entry points are not defined yet.

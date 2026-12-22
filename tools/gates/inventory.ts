@@ -26,7 +26,7 @@ export function readInventory(root: string, table: LayerTable) {
     if (stat.isDirectory()) {
       for (const entry of readdirSync(join(root, path)).sort()) {
         const child = path + "/" + entry
-        if (tree === "src" && path === "src") {
+        if (path === tree) {
           if (!table.has(entry)) {
             // Direct files and links have their own diagnostics.
             const childStat = lstatSync(join(root, child))
@@ -42,9 +42,10 @@ export function readInventory(root: string, table: LayerTable) {
       }
       return
     }
-    if (tree === "test") {
-      findings.push({ rule: "test-file", path })
-    } else if (!stat.isFile()) {
+    if (stat.isFile() && path === "test/tsconfig.json") {
+      return
+    }
+    if (!stat.isFile()) {
       findings.push({ rule: "non-regular-file", path })
     } else if (layer === undefined || path.split("/").length < 3) {
       findings.push({ rule: "outside-layer", path })

@@ -76,8 +76,18 @@ specifier and triple-slash path references fail.
 The gate does not distinguish Features result types from other Features
 types. Computed dynamic imports escape dependency-cruiser's analysis.
 The syntax check also refuses triple-slash `lib` and `types` references.
-Until rules for layer-local tests are established with the first tests,
-the gate rejects files under `test` other than regular `.DS_Store` files.
+The inventory and graph also cover `test/<layer>/`. Tests follow the same
+layer directions for both source and test imports, including the Format
+type-only restriction. Source modules cannot import tests. Tests may
+import `node:test`, `node:assert/strict` and `fast-check`, and Facade tests
+may import Effect and its subpaths. The test rules apply to Runtime tests
+as well. A regular `test/tsconfig.json` is the only additional inventory
+exception. The inventory requires at least one source file and the facade.
+
+The root TypeScript project compiles source without Node globals. The
+test project extends it with Node types. The check compiles both projects
+and runs the library tests with Node. Tests that need filesystem access
+or the TypeScript compiler API live in `tools/gates`.
 
 ### Vendored skills
 
@@ -98,12 +108,16 @@ typed, functional, syntax and recursion rules to TypeScript under
 `src` and `test`, with the dependency-free core adjustments. Domain and
 Features may use native methods, null checks and length, and may read
 `_tag` directly as a switch discriminant. Switches over unions must cover
-every case even when they have a default. Core code may not access
-`globalThis`, `eval`, `Function`, `Date`, `Math`, `Reflect`, `Intl` or mutable
-native collections. Core code also prohibits access to `localeCompare`,
-`toLocaleUpperCase`, `toLocaleLowerCase` and `toLocaleString` on any receiver
-through dotted access, static computed names or destructuring. Source code
-prohibits dynamic imports, namespaces
+every case even when they have a default. All layers and tests refuse
+destructured and static computed reads of `_tag`. Outside the core,
+use a field guard such as `"success" in result`. Facade code and Facade
+tests may also use `Match.tag` or a guard such as `Schema.is`. The README
+example's syntax check allows direct switch discriminants only. Core code
+may not access `globalThis`, `eval`, `Function`, `Date`, `Math`, `Reflect`,
+`Intl` or mutable native collections. Core code also prohibits access to
+`localeCompare`, `toLocaleUpperCase`, `toLocaleLowerCase` and `toLocaleString`
+on any receiver through dotted access, static computed names or destructuring.
+Source code prohibits dynamic imports, namespaces
 and ambient declarations except unique symbol brand declarations.
 Inline-only type imports, floating promises including voided promises,
 type assertions and suppression comments fail. Test files retain the
@@ -113,8 +127,10 @@ The Tarlatan limits cap files at 250 lines and line width at 80 Unicode
 code points. Source declarations have budgets of 30 lines, three nested
 decisions, eight counting branches and eight local bindings.
 The independent recursion audit runs with an empty approvals manifest.
-Both gates compare their scanned paths with the layer inventory and
-require the facade entry point. Any ESLint diagnostic fails.
+The lint gate compares its scan with the whole layer inventory. The
+recursion audit compares its scan with the source portion. Both require
+the facade entry point. Any ESLint diagnostic fails. Dynamic imports and
+dropped promises, including fast-check assertions, also fail in tests.
 Files under `tools` are currently outside the lint gate. The gate code under
 `tools/gates` had about 750 breaches, about a third of them line width,
 in the coordinator's measurement on 2026-12-21.

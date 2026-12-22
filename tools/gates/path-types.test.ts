@@ -1,0 +1,163 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { compileText } from "./compiler-fixture.ts"
+
+const path = "test/facade/virtual.ts"
+const prelude = [
+  'import { append, equals, posix, url, targetOf, textOf }',
+  '  from "../../src/facade/index.ts"',
+  'import type { Path, Segment } from "../../src/facade/index.ts"',
+  'import { pipe } from "effect"',
+  'declare const posixName: Segment<"posix">',
+  'declare const urlName: Segment<"url">',
+  'declare const first: typeof posix | typeof url',
+  'declare const second: typeof posix | typeof url',
+  'const firstPath = first.directory([])',
+  'const secondPath = second.directory([])',
+]
+
+interface Misuse {
+  readonly bad: string
+  readonly good: string
+  readonly code: number
+  readonly repeated?: boolean
+  readonly additionalCode?: number
+}
+
+/** Generates the same invalid composition in all three call forms. */
+const appendCases = (
+  base: string, child: string, goodBase: string, goodChild: string,
+  repeated: ReadonlyArray<"curried" | "piped"> = [],
+): ReadonlyArray<Misuse> => [
+  {
+    bad: `append(${base}, ${child})`,
+    good: `append(${goodBase}, ${goodChild})`, code: 2345,
+  },
+  {
+    bad: `append(${child})(${base})`,
+    good: `append(${goodChild})(${goodBase})`, code: 2345,
+    repeated: repeated.includes("curried"),
+  },
+  {
+    bad: `pipe(${base}, append(${child}))`,
+    good: `pipe(${goodBase}, append(${goodChild}))`, code: 2345,
+    repeated: repeated.includes("piped"),
+  },
+]
+
+const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
+  const base = target + ".empty"
+  const file = `${target}.file(${target}Name)`
+  const cross = other + ".empty"
+  const endpoint = target === "posix" ? "dir" : "trailingSlash"
+  const fakePath = `{ target: "${target}", anchor: "rel", `
+    + `endpoint: "${endpoint}", segments: [] }`
+  const fakeName = `{ target: "${target}", text: "a" }`
+  return [
+    ...appendCases(base, cross, base, base),
+    ...appendCases(file, base, base, file),
+    ...appendCases(base, target + ".root", base, base),
+    ...appendCases(base, '"raw"', base, file, ["curried"]),
+    ...appendCases('"raw"', base, base, base),
+    { bad: `${target}.file("raw")`, good: file, code: 2345 },
+    { bad: `${target}.directory(["raw"])`,
+      good: `${target}.directory([${target}Name])`, code: 2322 },
+    { bad: `${target}.file([${target}Name])`, good: file, code: 2345 },
+    { bad: `${target}.file(${other}Name)`, good: file, code: 2345 },
+    {
+      bad: `${target}.directory([${other}Name])`,
+      good: `${target}.directory([${target}Name])`, code: 2322,
+    },
+    { bad: `equals(${base}, ${cross})`, good: `equals(${base}, ${base})`,
+      code: 2345 },
+    { bad: `targetOf(${target}Name)`, good: `targetOf(${base})`,
+      code: 2345 },
+    { bad: `textOf(${base})`, good: `textOf(${target}Name)`, code: 2345 },
+    { bad: `${base}.pipe(append(${base}))`,
+      good: `pipe(${base}, append(${base}))`, code: 2339 },
+    { bad: `${target}.file(${fakeName})`,
+      good: file, code: 2353 },
+    { bad: `${target}.directory([${fakeName}])`,
+      good: `${target}.directory([${target}Name])`, code: 2353 },
+    { bad: `append(${base}, ${fakePath})`,
+      good: `append(${base}, ${base})`, code: 2353 },
+    { bad: `append(${fakePath})(${base})`,
+      good: `append(${base})(${base})`, code: 2353, additionalCode: 2345 },
+    { bad: `pipe(${base}, append(${fakePath}))`,
+      good: `pipe(${base}, append(${base}))`, code: 2353 },
+    { bad: `append(${fakePath}, ${base})`,
+      good: `append(${base}, ${base})`, code: 2353 },
+    { bad: `append(${base})(${fakePath})`,
+      good: `append(${base})(${base})`, code: 2353 },
+    { bad: `pipe(${fakePath}, append(${base}))`,
+      good: `pipe(${base}, append(${base}))`, code: 2345 },
+  ]
+}
+
+const misuses = [
+  ...targetCases("posix", "url"),
+  ...targetCases("url", "posix"),
+  ...appendCases("firstPath", "secondPath", "posix.empty", "posix.empty",
+    ["curried", "piped"]),
+  { bad: "equals(firstPath, secondPath)", good: "equals(url.empty, url.empty)",
+    code: 2345 },
+]
+
+test("misuses fail on their exact lines and corrected twins compile", () => {
+  const badLine = (misuse: Misuse) => misuse.bad
+  const goodLine = (misuse: Misuse) => misuse.good
+  const diagnostics = (misuse: Misuse, index: number) => {
+    const diagnostic = { code: misuse.code, line: prelude.length + index + 1 }
+    if (misuse.additionalCode !== undefined) {
+      return [diagnostic, { ...diagnostic, code: misuse.additionalCode }]
+    }
+    return misuse.repeated ? [diagnostic, diagnostic] : [diagnostic]
+  }
+  const bad = [...prelude, ...misuses.map(badLine)].join("\n")
+  const good = [...prelude, ...misuses.map(goodLine)].join("\n")
+  assert.deepEqual(compileText(bad, path), misuses.flatMap(diagnostics))
+  assert.deepEqual(compileText(good, path), [])
+})
+
+const exactPrelude = [
+  ...prelude,
+  'type Exact<Actual, Expected> = 0 extends (1 & Actual) ? false :',
+  '  [Actual] extends [Expected] ?',
+  '    [Expected] extends [Actual] ? true : false : false',
+  'const anyControl: Exact<any, string> = false',
+  'const unionControl: Exact<"a" | "b", "a"> = false',
+]
+
+const exactCases = (target: string, file: string, directory: string) => {
+  const lines: Array<string> = []
+  for (const [anchor, base] of [["rel", "empty"], ["abs", "root"]]) {
+    for (const [endpoint, child] of [
+      [directory, `${target}.empty`],
+      [file, `${target}.file(${target}Name)`],
+    ]) {
+      const start = `${target}.${base}`
+      const expected = `Path<"${target}", "${anchor}", "${endpoint}">`
+      const forms = [
+        `append(${start}, ${child})`,
+        `append(${child})(${start})`,
+        `pipe(${start}, append(${child}))`,
+      ]
+      for (const [index, form] of forms.entries()) {
+        const variable = `${target}_${anchor}_${endpoint}_${String(index)}`
+        lines.push(`const ${variable} = ${form}`)
+        lines.push(`const check_${variable}: `
+          + `Exact<typeof ${variable}, ${expected}> = true`)
+      }
+    }
+  }
+  return lines
+}
+
+test("all composition results have exactly the specified type", () => {
+  const lines = [
+    ...exactPrelude,
+    ...exactCases("posix", "file", "dir"),
+    ...exactCases("url", "noTrailingSlash", "trailingSlash"),
+  ]
+  assert.deepEqual(compileText(lines.join("\n"), path), [])
+})

@@ -60,12 +60,16 @@ function originalSpecifier(edge: Edge): string {
   return edge.module
 }
 
-function importRule(table: LayerTable, inventory: Inventory, from: string, edge: Edge): string | undefined {
+function importRule(table: LayerTable, inventory: Inventory, path: string, from: string, edge: Edge): string | undefined {
   if (edge.couldNotResolve) {
     return "unresolved-import"
   }
   const to = inventory.get(edge.resolved)
+  const test = path.startsWith("test/")
   if (to !== undefined) {
+    if (!test && edge.resolved.startsWith("test/")) {
+      return "forbidden-target"
+    }
     if (from !== to && !table.get(from)?.includes(to)) {
       return "forbidden-layer"
     }
@@ -75,7 +79,10 @@ function importRule(table: LayerTable, inventory: Inventory, from: string, edge:
     return undefined
   }
   const specifier = originalSpecifier(edge)
-  if (from === "runtime" && edge.coreModule && isBuiltin(specifier)) {
+  if (test && permittedTestPackage(specifier, edge)) {
+    return undefined
+  }
+  if (!test && from === "runtime" && edge.coreModule && isBuiltin(specifier)) {
     return undefined
   }
   if (from === "facade" && (specifier === "effect" || specifier.startsWith("effect/"))
@@ -85,9 +92,19 @@ function importRule(table: LayerTable, inventory: Inventory, from: string, edge:
   return "forbidden-target"
 }
 
+/** Test-only packages, admitted by both specifier and resolved target. */
+const permittedTestPackage = (specifier: string, edge: Edge): boolean => {
+  if (edge.coreModule) {
+    return specifier === "node:test" || specifier === "node:assert/strict"
+  }
+  return specifier === "fast-check"
+    && /(?:^|\/)node_modules\/fast-check\//.test(edge.resolved)
+}
+
 export function judgeGraph(table: LayerTable, inventory: Inventory, graph: readonly GraphModule[]): Finding[] {
   const findings: Finding[] = []
-  if (inventory.size === 0) {
+  const isSource = (path: string) => path.startsWith("src/")
+  if (![...inventory.keys()].some(isSource)) {
     findings.push({ rule: "empty-inventory", path: "src" })
   }
   if (!inventory.has(facadePath)) {
@@ -107,7 +124,7 @@ export function judgeGraph(table: LayerTable, inventory: Inventory, graph: reado
       continue
     }
     for (const edge of module.dependencies) {
-      const rule = importRule(table, inventory, layer, edge)
+      const rule = importRule(table, inventory, path, layer, edge)
       const target = edge.coreModule ? originalSpecifier(edge) : edge.resolved
       if (rule !== undefined) {
         findings.push({ rule, path, target })

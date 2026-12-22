@@ -26,6 +26,12 @@ const sourcePair = ["src/domain", "src/runtime"]
 const switches = ["src/domain", "src/runtime", "test"]
 const tagged = 'type T = { readonly _tag: "A" } | { readonly _tag: "B" }\n'
 const tagGood = tagged + 'export const f = (t: T) => {\n  switch (t._tag) {\n    case "A": return true\n    case "B": return false\n  }\n}'
+const guardedTag = 'type T = { readonly success: string } | '
+  + '{ readonly failure: string }\n'
+  + 'export const f = (t: T) => "success" in t'
+const testPlace = (layer: string) => "test/" + layer
+const outsideCore = [...outer, ...layerNames.map(testPlace)]
+const facadePlaces = ["src/facade", "test/facade"]
 const common = 'export const value = "ok"'
 const restrictedGlobals = ["globalThis", "eval", "Function", "Date", "Set", "Map", "WeakSet", "WeakMap", "Math", "Reflect", "Intl"]
 const localeMembers = ["localeCompare", "toLocaleUpperCase", "toLocaleLowerCase", "toLocaleString"]
@@ -59,10 +65,30 @@ const rows: Row[] = [
   { name: "bracket-tag", places: core, bad: tagged + 'export const f = (t: T) => t["_tag"]', good: tagGood },
   { name: "template-tag", places: core, bad: tagged + 'export const f = (t: T) => t[`_tag`]', good: tagGood },
   { name: "outer-tag", places: outer, bad: tagGood, good: common },
+  {
+    name: "outside-destructure-tag", places: outsideCore,
+    bad: tagged + "export const f = ({ _tag }: T) => _tag",
+    good: guardedTag,
+  },
+  {
+    name: "outside-computed-destructure-tag", places: outsideCore,
+    bad: tagged + 'export const f = ({ ["_tag"]: tag }: T) => tag',
+    good: guardedTag,
+  },
+  {
+    name: "outside-bracket-tag", places: outsideCore,
+    bad: tagged + 'export const f = (t: T) => t["_tag"]',
+    good: guardedTag,
+  },
+  {
+    name: "outside-template-tag", places: outsideCore,
+    bad: tagged + 'export const f = (t: T) => t[`_tag`]',
+    good: guardedTag,
+  },
   { name: "outer-length", places: outer, bad: "export const f = (s: string) => s.length", good: common },
   { name: "missing-case", places: switches, bad: 'export const f = (t: "A" | "B") => {\n switch (t) {\n case "A": return true\n }\n}', good: 'export const f = (t: "A" | "B") => {\n switch (t) {\n case "A": return true\n case "B": return false\n }\n}' },
   { name: "missing-default", places: switches, bad: 'export const f = (t: "A" | "B") => {\n switch (t) {\n case "A": return true\n default: return false\n }\n}', good: 'export const f = (t: "A" | "B") => {\n switch (t) {\n case "A": return true\n case "B": return false\n }\n}' },
-  { name: "dynamic", places: sourcePair, bad: 'export const f = (path: string) => import(path)', good: common },
+  { name: "dynamic", places: [...sourcePair, "test/domain"], bad: 'export const f = (path: string) => import(path)', good: common },
   { name: "global", places: sourcePair, bad: "declare global { interface HodosFixture { readonly x: string } }\nexport {}", good: common },
   { name: "module", places: sourcePair, bad: "declare module './target.js' { interface HodosFixture { readonly x: string } }", good: common },
   { name: "namespace", places: sourcePair, bad: "namespace X { export type T = string }\nexport type T = X.T", good: "export type T = string" },
@@ -107,6 +133,20 @@ const thrown = (line: number): Diagnostic[] => [
   [line, "functional/no-throw-statements", "Unexpected throw, throwing exceptions is not functional.", 2],
 ]
 const tag = (line: number) => syntax(line, "Read _tag only as the discriminant of a switch.")
+const outsideTag = (place: string) => syntax(2,
+  facadePlaces.includes(place)
+    ? 'Do not read _tag; use a field guard such as "success" in result, '
+      + 'Match.tag or a guard such as Schema.is.'
+    : 'Do not read _tag; use a field guard such as "success" in result.')
+const outsideTagDiagnostics = (place: string) => [outsideTag(place)]
+const outsideBracketDiagnostics = (place: string) => [
+  outsideTag(place),
+  typed(2, "dot-notation", '["_tag"] is better written in dot notation.'),
+]
+const outsideTemplateDiagnostics = (place: string) => [
+  outsideTag(place),
+  typed(2, "dot-notation", '[`_tag`] is better written in dot notation.'),
+]
 const missing = typed(2, "switch-exhaustiveness-check", 'Switch is not exhaustive. Cases not matched: "B"')
 const ambient = syntax(1, "Ambient declarations are forbidden.")
 const ambientModule = syntax(1, "Ambient modules, global declarations and namespaces are forbidden.")
@@ -116,7 +156,9 @@ const random = global(1, "Math")
 const locale = (line: number, name: string): Diagnostic => [line, "no-restricted-properties", `'${name}' is restricted from being used.`, 2]
 const unbound = typed(1, "unbound-method", "A method that is not declared with `this: void` may cause unintentional scoping of `this` when separated from its object.\nConsider using an arrow function or explicitly `.bind()`ing the method to avoid calling the method with an unintended `this` value. \nIf a function does not access `this`, it can be annotated with `this: void`.")
 const floating = typed(1, "no-floating-promises", "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.")
-const diagnosticsByName: Record<string, readonly Diagnostic[]> = {
+type ExpectedDiagnostics = readonly Diagnostic[]
+  | ((place: string) => readonly Diagnostic[])
+const diagnosticsByName: Record<string, ExpectedDiagnostics> = {
   loop,
   let: [
     [1, "functional/no-let", "Unexpected let, use const instead.", 2],
@@ -146,6 +188,10 @@ const diagnosticsByName: Record<string, readonly Diagnostic[]> = {
   "bracket-tag": [tag(2), typed(2, "dot-notation", '["_tag"] is better written in dot notation.')],
   "template-tag": [tag(2), typed(2, "dot-notation", '[`_tag`] is better written in dot notation.')],
   "outer-tag": [syntax(3, "Do not read _tag; use Match.tag or a guard such as Schema.is.")],
+  "outside-destructure-tag": outsideTagDiagnostics,
+  "outside-computed-destructure-tag": outsideTagDiagnostics,
+  "outside-bracket-tag": outsideBracketDiagnostics,
+  "outside-template-tag": outsideTemplateDiagnostics,
   "outer-length": [syntax(1, "Use Array.isReadonlyArrayEmpty / Array.isReadonlyArrayNonEmpty / Array.length.")],
   "missing-case": [missing],
   "missing-default": [missing],
@@ -267,7 +313,9 @@ test("lint profile fixtures and corrected twins", async context => {
       const good = `${place}/${row.name}-good.ts`
       files[bad] = row.bad
       files[good] = row.good
-      const diagnostics = diagnosticsByName[row.name]
+      const configured = diagnosticsByName[row.name]
+      const diagnostics = typeof configured === "function"
+        ? configured(place) : configured
       assert.ok(diagnostics?.length, row.name)
       expected.set(bad, diagnostics)
     }
@@ -344,6 +392,7 @@ test("configuration adjustments require exact matches", async () => {
 
 test("direct and mutual recursion audit", context => {
   const root = fixtureProject(context, {
+    "test/domain/example.ts": "export {}",
     "src/domain/direct.ts": "export const f = (): string => f()",
     "src/domain/mutual.ts": "export const f = (): string => g()\nconst g = (): string => f()",
   })
@@ -360,6 +409,7 @@ test("direct and mutual recursion audit", context => {
     ["src/domain/mutual.ts", "unapproved-scc"],
   ])
   const corrected = fixtureProject(context, {
+    "test/domain/example.ts": "export {}",
     "src/domain/direct.ts": "export const f = (): string => 'done'",
     "src/domain/mutual.ts": "export const f = (): string => g()\nconst g = (): string => 'done'",
   })

@@ -6,10 +6,16 @@ import { facadePath } from "./layer-policy.ts"
 import { checkResults, lintInventory } from "./lint-inventory.ts"
 import { verifyLock } from "./vendor-lock.ts"
 
+/** Captures exactly the source portion of the layer inventory. */
+export const auditInventory = (directory: string) =>
+  lintInventory(directory).filter(isSource)
+
+const isSource = (path: string) => path.startsWith("src/")
+
 export function runAudit(directory: string, vendorRoot = directory) {
   verifyLock(vendorRoot)
   const root = realpathSync(directory)
-  const expected = lintInventory(root)
+  const expected = auditInventory(root)
   const temporary = mkdtempSync(join(tmpdir(), "hodos-approvals-"))
   try {
     const approvals = join(temporary, "approvals.json")

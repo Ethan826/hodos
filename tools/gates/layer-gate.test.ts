@@ -345,17 +345,22 @@ test("hidden directory fails even if empty", async context => {
   await checkProject(context, {}, [])
 })
 
-test("tests are refused until layer-local test rules exist", async context => {
-  for (const path of ["test/example.ts", "test/domain/example.ts", "test/readme.txt"]) {
-    await checkProject(context, { [path]: "" }, [{ rule: "test-file", path }])
-    await checkProject(context, { "test/.DS_Store": "" }, [])
-  }
+test("layer-local tests and their compiler project are admitted", async context => {
+  const path = "test/domain/example.ts"
+  const root = project(context, { [path]: "", "test/tsconfig.json": "{}" })
+  assert.deepEqual(await runGate(root), { findings: [], files: 2, edges: 0 })
+  await checkProject(context, { "test/example.ts": "" }, [
+    { rule: "outside-layer", path: "test/example.ts" },
+  ])
 })
 
 test("missing facade and empty inventory", async context => {
   await checkProject(context, { [domain]: "export {}" }, [{ rule: "missing-facade", path: facade }],
     { omitFacade: true })
   await checkProject(context, {}, [
+    { rule: "empty-inventory", path: "src" }, { rule: "missing-facade", path: facade },
+  ], { omitFacade: true })
+  await checkProject(context, { "test/domain/example.ts": "export {}" }, [
     { rule: "empty-inventory", path: "src" }, { rule: "missing-facade", path: facade },
   ], { omitFacade: true })
   await checkProject(context, { [domain]: "export {}" }, [])
