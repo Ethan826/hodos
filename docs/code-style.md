@@ -20,6 +20,10 @@ return pipe(fault, fromOption(name), flip) // yes
 
 Use `flow` when there is no value yet and the result is a function.
 
+A call of a call is fine where Effect's own signature asks for it, as in
+`Effect.fn("name")(...)`. The lint bans it in `src`, which does not import
+Effect. The ban must not reach an Effect adapter, or tests that import Effect.
+
 **Reduce first, and name what is left.** The skill asks for a name on every
 function that is passed on. Before inventing one, ask what the function already
 is. Look in Effect, and use its name and behavior.

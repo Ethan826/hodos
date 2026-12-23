@@ -274,6 +274,11 @@ launches only. A product question from the task review goes to the owner before
 the session opens. The coordinator runs the mutants. Closing, landing, every
 push and any product decision come back to the owner.
 
+P05 closed as finished on 2026-12-22, after all seven launches and both
+corrections. One launch was lost to the provider's usage filter. The last review
+had no findings, and the owner approved landing it on local `main`
+([record](2026-12-22-p05-session-record.md)).
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
