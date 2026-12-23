@@ -318,6 +318,14 @@ covers closing, landing, pushing `main`, deleting that branch, and closing issue
 W02 closed as finished on 2026-12-23, after six launches and both corrections, and landed
 under that approval ([record](2026-12-23-w02-session-record.md)).
 
+On 2026-12-23 the owner agreed to split the public API into
+[A02](2026-12-23-a02-nesting-and-roots-task.md) and
+[A03](2026-12-23-a03-public-api-task.md), and approved A02: one Codex task review, then at
+most five paid launches and one correction, with each round tested through the temporary
+branch `probe/a02`. The owner reads the change to `src` before the first paid review. If the
+owner approves the code and everything passes, the approval also covers closing, landing,
+pushing `main`, deleting that branch and closing issue 8. A03 is not approved yet.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
