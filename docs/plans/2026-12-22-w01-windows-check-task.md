@@ -45,7 +45,11 @@ the workflow that runs it there.
 ## Rulings (settled)
 
 1. (Coordinator) `.gitattributes` holds `* text=auto eol=lf`. Every text file in
-   the index has LF already, so no file changes.
+   the index has LF already, so no file changes. With the
+   owner's OK the coordinator commits it before the session opens, since the
+   implementer cannot write it (F1). A test reads the
+   attributes that git applies to a file in each of `src`, `test`, `tools/gates`,
+   `tools/vendor` and `docs`, so a rule for the vendored files alone fails (F6).
 2. (Coordinator) Inside the tools, a path from the repository's root is written
    with `/` on every system. One small function in one module turns a system path
    into that form. It is used where a path comes from `relative`, `join`,
@@ -53,13 +57,23 @@ the workflow that runs it there.
 3. (Coordinator) That function takes the separator as an argument or has a pure
    part that does. On macOS a backslash is an ordinary character in a name, so
    replacing every backslash on every system is wrong. Its tests run on macOS for
-   both separators, and hold a POSIX name with a backslash in it.
+   both separators. They hold a POSIX path of several names, one with a backslash in
+   it, a Windows path with several separators, and a second application that changes
+   nothing (F3, F6).
 4. (Coordinator) Where TypeScript's own form of an absolute path is needed, use
-   the same function. Where Node needs a URL, use `pathToFileURL` or the URL that
-   `import.meta.url` already gives.
+   the same function: it changes separators only, and takes an absolute path or the
+   target of a link as well (F3). A second function gives the path from the root. It
+   uses the first, and refuses a file outside the root, which includes one on another
+   drive, where `relative` gives an absolute path. It takes Node's `path.win32` or
+   `path.posix`, so that macOS tests both (F3). Where Node needs a URL, use
+   `pathToFileURL` or the URL that `import.meta.url` already gives.
 5. (Coordinator) No test is skipped, weakened or made to depend on the system. The
    expected values in the tests stay as they are, with `/`. The Codex link is still
-   refused when it leads elsewhere.
+   refused when it leads elsewhere, `../elsewhere/skills` included, and when a regular
+   file stands in its place, as in a checkout without links (F5).
+   `core-absence.test.ts:25-33` finds the layer by the system's separator, so its
+   three uses change together. A planted `undefined` in a core file must still fail it,
+   and it must fail if it reads no core file (F7).
 6. (Coordinator) A time or memory limit does not change. If a cost test fails on
    Windows for its limit alone, the coordinator reports the figures to the owner.
 7. (Coordinator) The workflow is `.github/workflows/windows.yml`. It runs
@@ -71,6 +85,8 @@ the workflow that runs it there.
    - `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` (v7.2.0)
    - `oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6` (v2.2.0)
    Node is 26.6.0 and Bun 1.5.0, as in the runs above.
+   Install and check are steps of their own, with nothing that hides a failure: no
+   `continue-on-error`, no `|| true`, and no pipe after the check (F9).
 8. (Owner, 2026-12-22) The workflow runs on every pull request, on every push to
    `main`, and by hand.
 9. (Coordinator) This task does not test what Windows does with names. Issues 3 to
@@ -99,7 +115,8 @@ the workflow that runs it there.
 | Child processes start from a `file://` URL | A path is given again: seen on Windows only |
 | Text files are checked out with LF | `.gitattributes` is removed: seen on Windows only |
 
-The last two cannot fail on macOS. The coordinator shows them in a Windows run.
+The two marked "Windows only" are shown by the coordinator in a Windows run. On
+macOS, a test reads the child's own `process.execArgv`, which holds a URL (F6).
 
 ## Rules
 
@@ -114,12 +131,19 @@ The last two cannot fail on macOS. The coordinator shows them in a Windows run.
 ## Done when
 
 - `bun run check` passes on macOS. It runs 682 tests before this session.
-- The coordinator has run the tree on both Windows runners, and the check passes
+- The coordinator has run the tree on both Windows runners, before each review. The
+  workflow of ruling 7 does not run on `probe/windows`, so the coordinator pushes
+  there a commit of the round's tree with one more file, a copy of that workflow that
+  runs on a push to that branch. It never lands (F2). The check passes
   there with the same number of tests as on macOS. The implementer has no Windows
   computer. A failure there is a finding for the next correction.
 - The handoff lists each file changed and why, each command with its exit code,
   each place in `tools` that makes or compares a path and what was decided there,
-  the proposed mutants, and any question.
+  for each new test how it was seen to fail and with what message (F4), the
+  proposed mutants, and any question. The coordinator runs the mutants.
+- The handoff also says why these need no change, or what changed:
+  `test-project.test.ts:44-51`, `gate-process.test.ts:45-48`,
+  `tree-shaking.test.ts:11` and `:241-243`, and `inventory.ts:27-28`.
 
 ## For the reviewer
 
@@ -127,3 +151,5 @@ You can read and not run. The coordinator's rulings hold the results of the
 Windows runs. Look for a place that makes or compares a path and was missed, for a
 test that became weaker, and for a workflow that could pass without running the
 check.
+
+F-numbers are findings of task review mxzjs1ly-w0rfxv. All nine were accepted.
