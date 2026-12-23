@@ -265,6 +265,15 @@ P04 closed as finished on 2026-12-22, after six of the seven launches and both
 corrections. The owner overruled one minor finding, on the audit alone, and
 approved landing it on local `main` ([record](2026-12-22-p04-session-record.md)).
 
+On 2026-12-22 the owner approved the URL text session
+([P05](2026-12-22-p05-url-text-task.md)), written fresh and not ported from the
+draft: one Codex task review, then the session, with Codex implementing and
+correcting and Claude reviewing, at most two corrections and at most seven paid
+launches after the task review. `--waive` and `--attest` are covered for those
+launches only. A product question from the task review goes to the owner before
+the session opens. The coordinator runs the mutants. Closing, landing, every
+push and any product decision come back to the owner.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
