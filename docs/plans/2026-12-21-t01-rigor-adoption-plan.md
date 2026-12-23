@@ -279,6 +279,15 @@ corrections. One launch was lost to the provider's usage filter. The last review
 had no findings, and the owner approved landing it on local `main`
 ([record](2026-12-22-p05-session-record.md)).
 
+On 2026-12-22 the owner approved the Windows check session
+([W01](2026-12-22-w01-windows-check-task.md)): one Codex task review, then the
+session, with Codex implementing and correcting and Claude reviewing, at most two
+corrections and at most six paid launches after the task review. `--waive` and
+`--attest` are covered for those launches only. The owner also approved committing
+the task on local `main`, and pushing each round's code to the temporary branch
+`probe/windows` to run it on Windows. Closing, landing, pushing `main` and any
+product decision come back to the owner.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
