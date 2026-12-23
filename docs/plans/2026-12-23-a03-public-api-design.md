@@ -1,9 +1,8 @@
 # The public API: results and throwing functions
 
 This is the design for [A03](2026-12-23-a03-public-api-task.md), the public side of
-Hodos 1.0. An early trial of it compiled and passed the gates of that day. It predates
-A02 and four of the owner's decisions, so the coordinator repeats it on `main` before
-the task review. The task has the real code written afresh.
+Hodos 1.0. The coordinator tried it on `main` before the task review (see "What the trials
+showed"). The task has the real code written afresh.
 
 ## What a caller sees
 
@@ -30,7 +29,10 @@ const result = win32.safeParse("abs", "file", text) // a SafeResult
 `equals`, `win32.rootOf` and the readers of a path.
 
 The four failure types keep their public names. In each one `_tag` becomes `code`,
-inside `reason` too, and nothing else changes:
+inside `reason` too. One type changes further: the core's `InvalidText` has no `_tag`, only
+`position` and `reason`, and its public form gains `code: "InvalidName"`. That is the public form
+of the `InvalidName` variant of `InvalidPath`, so one function in `public-failure.ts` makes both.
+Nothing else changes:
 
 ```ts
 { code: "InvalidName", position: 1, reason: { code: "DotSegment", text: ".." } }
@@ -134,7 +136,11 @@ target, on every small path:
 | Respects `append` | Equal bases and equal children give equal paths |
 
 Two paths picked at random are almost never equal, and then the laws say nothing. The tests
-therefore take every path with at most two names from `a`, `ab` and `b`, as a directory and
-as a file, below a few roots, and make each one twice. `ab` shares a letter with each of the
-others, which share none, so an equality that is not transitive shows. The law on `append`
-starts from every pair that `equals` calls equal, and not only from pairs known to be.
+therefore take every path with at most two names from `a`, `ab` and `b`, as a directory (with
+no names too) and as a file (which has at least one name), and make each one twice. Each is taken
+as a relative path and below the target's roots. For Windows these are two drives, and shares of
+which two differ only in the server's letter case and two only in the share's. `ab` shares a letter with each of the
+others, which share none, so an equality that is not transitive shows. A path compared with itself
+cannot show a comparison by identity, so the test also compares it with the same path built apart.
+The law on `append` starts from every pair that `equals` calls equal, and not only from pairs known
+to be, and its children include paths with names.

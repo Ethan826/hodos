@@ -45,13 +45,15 @@ signatures.
 8. (Coordinator) Each throwing function is made from its safe form.
 9. (Coordinator) `append`, `equals`, `render` and everything else that cannot fail stay as
    they are.
-10. (Coordinator) No message or cause holds the caller's text. The message
+10. (Coordinator) No message or cause holds the caller's text, except that `DotSegment` has the
+    fixed word `.` or `..`, which the design allows (F4). The message
     is `Hodos refused the input: ` and the codes, joined by a comma and a space.
 11. (Coordinator) `Result` is no longer exported from the facade. Tests of
     the core import it from `src/domain/result.ts`.
 12. (Owner, 2026-12-22) The result type is `SafeResult`.
 13. (Owner, 2026-12-22) The error of `safeDirectoryFrom` has `code: "InvalidName"` with
-    `position` and `reason`, as the error of `safeParse` does. The trial lacks this code.
+    `position` and `reason`, as the error of `safeParse` does. The core's `InvalidText` has no
+    `_tag`, so this code is added and not renamed (F2).
 14. (Owner, 2026-12-22) The thrown error is a plain `Error`. Codes keep the internal
     names, such as `InvalidName`. The message lists the codes.
 15. (Owner, 2026-12-22) `data` cannot be read before `success` is checked, which is
@@ -71,10 +73,21 @@ signatures.
     most two names from `a`, `ab` and `b`, as a directory and as a file, below each of a few roots.
     Each path is made twice, apart. The law on `render` is in `test/format`, because `test/domain`
     may not import it.
-21. (Coordinator) In the attack table each public form that reads text has a reading of its own. The
-    throwing form gives its value, or the `cause` of what it threw, and must answer as its row says.
-    `assert.throws` with `name` and `cause` does this. The lint refuses `instanceof` in
-    `test/facade`.
+21. (Coordinator) In the attack table every row runs both forms of each function that reads text. The
+    safe form must answer as its row says. The throwing form must return the same value, or throw
+    an error whose `cause` is the safe form's `error`: `assert.throws` with `name` and `cause` does
+    this. `Reading` keeps its keys `strict` and `lenient`, so `attack-context.test.ts` runs both
+    forms too and keeps its cases (F12). `reasonAt` in `attack-readers.ts` also checks
+    `code: "InvalidName"`, which it would otherwise discard.
+22. (Coordinator) `assert.throws` with an object compares fields only. A plain object and a subclass
+    of `Error` both pass it. The test of the pairs therefore also checks that
+    `Object.getPrototypeOf` of what was thrown is `Error.prototype` (F6). The lint refuses `instanceof`
+    in `test/facade`, and the layer gate refuses `node:util` there.
+23. (Coordinator) The lint's messages do not change. They speak of `_tag`, which only the core's
+    result has, and there `"success" in result` stays right. The two exceptions get fixture tests of
+    their own, with code that is accepted and code that is refused (F13).
+24. (Owner, in P03) The gate for TSDoc needs TypeScript 7 and is not part of this task. Write the
+    TSDoc, and the reviewer reads it (F14).
 
 ## Input domain
 
@@ -90,16 +103,19 @@ signatures.
 | --- | --- |
 | A throwing function throws exactly the failure that its safe form returns | The `cause` is left out |
 | No failure has `_tag`, at any depth | A nested `reason` is passed on as it is |
-| No message or cause holds the caller's text | The failure or the text is added to the message, or the core gains a field with the text |
+| The thrown value is a plain `Error` | A plain object with the same fields is thrown. A subclass of `Error` is thrown |
+| The message is exactly the one of ruling 10 | The failure is added to the message |
+| No message or cause holds the caller's text, except `.` and `..` | The text given to `safeParse` is added to the public failure. The tests use a text that is easy to find |
+| A failure of the core without a code does not compile | A fault is added to the core's type for every name, for Windows names, or for URL paths (`tsc` reports `public-failure.ts`) |
 | Each reader gives the exact path type asked for | A reader's return type is widened to `Endpoint<T>` or `Anchor` |
 | `data` cannot be read before `success` is checked | `data?: never` is added to the failure |
-| Every example of the README compiles and prints what the page says | One printed line is changed |
-| `safeDirectoryFrom` gives `code: "InvalidName"` | The code is left out, as in the trial |
+| Every example of the README compiles and prints what the page says | A printed line of the last example is changed. The last output is no longer marked as `text` |
+| `safeDirectoryFrom` gives `code: "InvalidName"` | The code is left out. The attack table alone must also notice |
 | `_tag` is refused in Format, except in the one file | The exception covers `src/format/**` |
 | `throw` is refused everywhere except the one file | The exception covers `src/facade/**` |
 | That file throws only `new Error` with a `cause` | The narrower ban is removed |
-| `safeParse` of one target bundles no other target and no throw | `safeParse` calls the throwing helper |
-| `equals` is reflexive | It compares the arrays of names by identity |
+| `safeParse` of one target bundles no other target and no throw | `safeParse` calls the throwing helper. `posix.safeParse` uses the Windows reader |
+| `equals` is reflexive, also for the same path built apart | It compares the arrays of names by identity |
 | `equals` is symmetric | It asks only whether the left names begin the right ones |
 | `equals` is transitive | Two names are equal when they share a character |
 | `equals` agrees with `render` | It ignores the endpoint. It ignores the letter case of a share |
@@ -112,9 +128,11 @@ signatures.
 is. Its links are written for the top folder. Change its text only if an example or a statement is
 wrong, and say so in the handoff.
 
-**`docs/architecture.md`.** The rows for Features, Format and Facade, the sentence that
-recommends `"success" in result` outside the core, and the lint section, which must
-name the throw exception.
+**`docs/architecture.md`.** The rows for Features, Format and Facade. The paragraph that says
+"Invalid inputs return tagged errors", which is now true of the core only. The sentence that
+recommends `"success" in result` outside the core, which holds for the core's result, while a
+public result is read with `if (result.success)`. The lint section, which must
+name both exceptions (F5).
 
 **`docs/research.md`.** The coordinator adds the decisions and marks "Result shape" as
 replaced. The implementer does not edit it.
@@ -148,7 +166,9 @@ same call with `safeDirectoryFrom` or `safeParse`.
 time), `facade-types`, `path-types`, `win32-types` and `lint-config` (`.test.ts`). In `facade-types.test.ts`, a namespace's own constants
 count as `readonly` and re-exported ones do not, so both sides of three comparisons
 need the existing `Namespace` type. `path-types.test.ts` has 247 lines in the trial, and
-the limit is 250. `lint-config.test.ts` lists the selectors that the vendored rules must
+the limit is 250. `win32-types.test.ts` writes out every variant of the public failures, with no
+use of the library's own aliases, and keeps doing so with `code`. `facade-types.test.ts` gains the same
+for `SafeResult`. The test of the pairs compares whole results, of a success too (F7). `lint-config.test.ts` lists the selectors that the vendored rules must
 have, and gains `ThrowStatement`.
 
 **Tests of the core, which keep `_tag`:** everything in `test/domain`, `test/features` and
@@ -178,9 +198,13 @@ launches were lost to that marker, in W01 and in A01.
 
 - `bun run check` passes on macOS, and the coordinator has run it on the four runners of `check.yml` and run
   `check:windows` on both of its own.
-- Every promise in the table has a test that was seen to fail with the named change.
-  The bundle test's list of forbidden text is also shown to be present in the throwing
-  bundle. Bun rewrites `throw new Error(` as `throw Error(`, so the first spelling
+- Every promise in the table has a test that was seen to fail. For new behavior the implementer writes
+  the test first and sees it fail before the code exists. For the laws of `equals`, whose code exists
+  already, the implementer makes each named change to `src/domain/path.ts` in turn, sees the test fail,
+  and puts the file back. The handoff says what was seen. The coordinator then repeats every change of
+  the table on a copy, one at a time (F1).
+- The bundle test shows that each forbidden text can be found: the text of the throw in the throwing
+  bundle of the same target, and the text of another target in that target's own bundle (F9). Bun rewrites `throw new Error(` as `throw Error(`, so the first spelling
   would never be found.
 - The test of the throw exception checks the lint's message. Checking only that the
   file has some finding passes with the narrower ban removed, because other rules
@@ -194,3 +218,26 @@ launches were lost to that marker, in W01 and in A01.
 Look for a public result still read with `in`, a failure that reaches a caller with
 `_tag`, a test that lost a case in the move, policy in `src/facade`, and a comment that
 says a drive is local.
+
+## Task review
+
+Codex reviewed this task on 2026-12-23 (my0qhrbk-f2uguu) and made 14 findings. None needed a new
+decision of the owner. The coordinator tried the new assertions on a copy of the trial: 955 tests and every
+gate passed, and each of ten changes made a test or `tsc` fail.
+
+| Finding | Settled in |
+| --- | --- |
+| F1, who shows that a test fails | "Done when" |
+| F2, `InvalidText` has no `_tag` | Ruling 13 and the design |
+| F3, Windows facts of A02 that the README lost | The README beside this task |
+| F4, the words `.` and `..` | Ruling 10 and the table |
+| F5, more of `docs/architecture.md` | "What else changes" |
+| F6, a plain `Error` | Ruling 22 and the table |
+| F7, exact public types | "What else changes" and the table. `win32-types.test.ts` had most of it |
+| F8, the change that leaks text | The table |
+| F9, the texts of the bundle test | "Done when" and the table |
+| F10, the paths for the laws of `equals` | The design |
+| F11, every example of the README | The table |
+| F12, `attack-context.test.ts` | Ruling 21 |
+| F13, the lint's messages and fixtures | Ruling 23 |
+| F14, the gate for TSDoc | Ruling 24, which the owner decided in P03 |
