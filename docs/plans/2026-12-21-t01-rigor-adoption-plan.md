@@ -309,6 +309,12 @@ A01 closed as finished on 2026-12-23, after five launches and one correction. Th
 read its change to `src`, approved two changes that were not in its task, and approved
 landing and pushing it ([record](2026-12-23-a01-session-record.md)).
 
+On 2026-12-23 the owner approved the session on real Windows
+([W02](2026-12-23-w02-real-windows-task.md)): one Codex task review, then at most six paid
+launches and two corrections, with each round tested through the temporary branch
+`probe/windows-names`. If it passes without a decision from the owner, the approval also
+covers closing, landing, pushing `main`, deleting that branch, and closing issues 1 and 3 to 6.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
