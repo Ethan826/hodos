@@ -1,6 +1,6 @@
 # A02: nested appends compile, and a Windows path tells its root
 
-Status: draft of 2026-12-23 for [issue 8](https://github.com/Ethan826/hodos/issues/8). The owner
+Approved by the owner on 2026-12-23, for [issue 8](https://github.com/Ethan826/hodos/issues/8). The owner
 agreed to the split of the public API into this task and A03. Terms: one Codex task review, then
 at most five paid launches and one correction. The owner reads the change to `src` before the first
 paid review.
@@ -14,9 +14,9 @@ Read `AGENTS.md`, `docs/code-style.md` and `docs/architecture.md` first. Load th
 1. `append(append(a, b), c)` and `equals(append(a, b), c)` do not compile, for any target. TypeScript
    6.0.3 takes `Target`, all three, where it should take the target of the argument. Nothing is wrong
    at run time. No test writes the nested call.
-2. `win32.parse("abs", "file", "\\\\evil.example\\s\\x")` accepts a path on another computer. Opening
-   it can send proof of a user's Windows login to that server. Nothing public tells such a path from
-   one on a drive.
+2. `win32.parse("abs", "file", "\\\\evil.example\\s\\x")` accepts a path on a share, which a
+   server offers, and the server can be another computer. When Windows opens it, it tries to sign in
+   there as the current user. Nothing public tells such a path from one on a drive.
 
 ## Task
 
@@ -42,11 +42,16 @@ Make the nested calls compile. Add `win32.rootOf`. Nothing that compiles or runs
    form. The generic form stays, for a caller whose target is a type parameter, and stays last, so that
    TypeScript shows its message. The implementer may find a form with fewer signatures, if every
    promise below holds.
-4. (Coordinator) Where a misuse is now error 2769 and not 2345, the number in `path-types.test.ts`
-   changes. No line, misuse or corrected twin is removed.
-5. (Coordinator) `src/domain/start.ts` keeps what a path starts at as data, beside the words that
-   `render` and `equals` use. The constructor of the start writes both. `rootOf` returns that data and
-   reads no text again.
+4. (Coordinator) Where the compiler now reports a misuse with other codes, `path-types.test.ts` states the
+   new ones, seen in a run. That includes rows with 2353 or with more than one code. Every misuse, its
+   line and its corrected twin stay. `path-types.test.ts` and `tree-shaking.test.ts` are near the limit of
+   250 lines and may be split, without losing an assertion (F10).
+5. (Coordinator) What a path starts at is one value, stored once in `Start`, and the words that `render`
+   and `equals` use are computed from it by one function in `src/domain/start.ts`. No constructor of a
+   start gives words and data apart, so they cannot disagree. The type of the stored value depends on the
+   target and the anchor, so an absolute Windows start with the root of a relative path does not
+   compile. `rootOf` returns that value and reads no text (F2). The words stay as they are, so
+   what `render` writes and what `equals` answers does not change.
 6. (Coordinator) The types are:
 
    ```ts
@@ -61,14 +66,30 @@ Make the nested calls compile. Add `win32.rootOf`. Nothing that compiles or runs
 
    `WindowsRoot<"abs">` is `AbsoluteRoot`, `WindowsRoot<"rel">` is `NoRoot`, and `WindowsRoot<Anchor>`
    is all three. The facade exports the three types.
-7. (Coordinator) The names keep the spelling that they were given. The returned object is frozen.
-8. (Coordinator) The comment on `rootOf` says what a drive and a share are, that opening a share
-   contacts its server, that Windows ignores letter case in a server's name, and that a drive can
-   lead to another computer, because Windows can give a share a letter. Each fact about Windows has a
-   source that the coordinator has opened, given in the session by a ruling before the launch.
-9. (Coordinator) `rootOf` reads no text. The table of A01 (`attack-readers.ts`) lists it with "no text".
+7. (Coordinator) The server and the share keep the spelling that they were given. A drive's letter is the
+   capital letter that Hodos stores, also when `parseLenient` read `c:/docs`. `equals` still
+   compares servers and shares with their letter case. The returned object is frozen (F3).
+8. (Coordinator) `rootOf` looks at the text of a path and does not ask Windows. Its comment and the README
+   say what a drive and a share are, and these facts, each with its source, which the coordinator opened on
+   2026-12-23 (F1, F4):
+   - A server's name can be a NetBIOS name, a DNS name or an address
+     (<https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats>). It can also be this
+     computer, as in `\\localhost\C$`.
+   - "When a Windows system attempts to connect to an SMB resource it will automatically attempt to
+     authenticate and send credential information for the current user to the remote system"
+     (<https://attack.mitre.org/techniques/T1187/>). SMB is the protocol of Windows shares.
+   - DNS names are "case insensitive" (<https://www.rfc-editor.org/rfc/rfc4343>). Compare a DNS name
+     without its letter case. Do not say this of every server name.
+   - Windows can give a share a drive letter: a program can "redirect a local device to the network
+     resource", with a name such as `F:`
+     (<https://learn.microsoft.com/en-us/windows/win32/api/winnetwk/nf-winnetwk-wnetaddconnection2w>). So
+     `kind: "drive"` does not mean that the files are on this computer.
+9. (Coordinator) The table of A01 (`attack-readers.ts`) lists it with "no text".
 10. (Coordinator) The README gains one short paragraph on `win32.rootOf`. The rest of the page waits for
     A03.
+11. (Coordinator) `facade-types.test.ts` lists the three new types and states the signature of
+    `win32.rootOf` independently. `opacity.test.ts` lists `rootOf` among the names of `win32` (F9).
+    The variance gate and the misuses of `Start` in `win32-types.test.ts` keep every guarantee.
 
 ## Input domain
 
@@ -76,27 +97,41 @@ Make the nested calls compile. Add `win32.rootOf`. Nothing that compiles or runs
   `append(append(append(root, a), b), c)`, `append(a, append(b, c))`, `equals(append(a, b), c)`,
   `equals(a, append(b, c))`, `equals(append(a, b), append(c, d))`, `render(append(append(root, a), b))`,
   and `pipe(root, append(a), append(b))`. The child at the end is a directory or a file.
-- Generic callers, whose target is a type parameter, as the law tests are.
-- `rootOf`: paths on a drive and on a share, below either after `append`, read by both readers or made
-  by `drive` and `share`, and relative paths. The anchor's type is `"abs"`, `"rel"` or `Anchor`.
+- Each of these with every target, an absolute and a relative base, and both ends of the last child. The
+  results have no stated type, and a test compares each inferred type exactly (F5).
+- Generic callers, whose target is a type parameter, as the law tests are: `append` in both call styles,
+  `equals`, calls with stated type arguments, and the functions passed as values.
+- Refused, plain and nested: each of the six orders of two targets, an absolute child, a file as the
+  base, also a nested call that ends in a file, and a path whose target is a union.
+- `rootOf`: all 26 drives, and shares with server and share names in mixed letter case. The root alone and
+  paths below it, files and directories, made by `drive` and `share`, after one `append` and after two, and
+  read by both readers, with `c:/docs` and `//Server/Docs/a` for the lenient one. Relative paths. The
+  anchor's type is `"abs"`, `"rel"` or `Anchor` (F7).
 - Outside the promise: casts and untyped JavaScript.
 
 ## Promises to test
 
-| Promise | A change that must make a test fail |
+Each change is made alone. It must reach the test that is meant to fail, and that test must fail by an
+assertion, or by the compiler's report where the test asks for one (F8). The implementer proves every
+new test by test-first, or by such a change where the behavior exists already. The coordinator then runs
+all of these again as separate evidence.
+
+| Promise | Changes that must each make a test fail |
 | --- | --- |
-| Every nested call above compiles, and gives the exact type of path | The overloads of one target are taken out of `append`, and then of `equals` |
-| The nested calls are equal at run time to the same joins in steps | `compose` drops the base's names |
-| Two targets are refused by `append` and by `equals`, in both orders and nested | An overload takes any target as its child |
-| An absolute child is refused, nested too | An overload takes any anchor for its child |
-| A generic caller still compiles | The generic form is removed |
-| `rootOf` names the server as it was written | The server is changed to small letters |
-| `rootOf` still knows the share below it, after `append` and after reading | `compose` makes a new start |
-| `rootOf` and the rendered text agree, for every root | The data holds another letter than the words |
-| `rootOf` gives two cases for `"abs"`, one for `"rel"` and three for `Anchor` | The type for `"rel"` becomes `AbsoluteRoot` |
-| `rootOf` refuses a POSIX or URL path at compile time | Its parameter takes any target |
-| The result cannot be changed | The object is not frozen |
-| A bundle of `win32.rootOf` holds no reader and no other target | `rootOf` calls the reader |
+| Every nested call compiles | The overload of one target is taken out: three for `append`, three for `equals` |
+| Each result has its exact type | An overload gives `Anchor` for the start, or `Endpoint<T>` for the end |
+| Nested calls give the right path | `compose` drops the base's names, or puts the child's first. The tests state the names and the text by hand, with different names in each part, and do not only compare with the same join in steps (F6) |
+| `equals` on nested calls answers both ways | `equals` always gives `true`, or always `false` |
+| Two targets are refused | An overload of `append` takes any target as its child. An overload of `equals` takes any target on its right |
+| An absolute child, and a file as the base, are refused | An overload takes any anchor for its child. An overload takes any end for its base |
+| A generic caller still compiles | The generic form of `append` is taken out, the curried form is, or the generic form of `equals` is |
+| `rootOf` tells the root as it was written | The server is changed to small letters, the share is, `kind` is swapped, the letter is another, or a relative path gives a drive |
+| The root survives joining and reading | `compose` starts at another drive. A reader makes the start from another letter or server |
+| The words follow the root | The function of ruling 5 leaves out the share, or writes the server in small letters: `render` or `equals` fails |
+| The type of the root is exact | `WindowsRoot<"rel">` becomes `AbsoluteRoot`. `WindowsRoot<"abs">` gains `NoRoot`. A field is not `readonly`. `letter` is `string` |
+| `rootOf` refuses other targets at compile time | Its parameter takes any target. POSIX and URL each have a misuse with a Windows twin that compiles |
+| The result cannot be changed | The object of a drive, of a share, or of a relative path is not frozen |
+| A bundle of `win32.rootOf` holds no reader and no other target | `rootOf` calls the Windows reader. `rootOf` mentions the POSIX root |
 
 ## Rules
 
@@ -115,10 +150,15 @@ incomplete" only if the implementer stopped before their own work was done. The 
 changed and why, each command with its exit code, how each new test was seen to fail, and any question.
 
 The coordinator then runs the tree on the four runners of `check.yml` and on both of `check:windows`,
-through a temporary branch that the owner approves, and runs one mutant for each row above.
+through a temporary branch that the owner approves, and runs every change of the table.
 
 ## For the reviewer
 
 You can read and not run. Look for an overload that accepts more than the generic form does, for a
 root whose data and words can disagree, for a comment that says a drive is on this computer, and for a
 type that is wider than the task says.
+
+## Task review
+
+Codex reviewed this task on 5171825 (my0kubzy-sueztp) with ten findings, F10 minor and the others major.
+All are settled above, where each is named.
