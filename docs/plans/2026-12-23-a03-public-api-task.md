@@ -1,11 +1,13 @@
 # A03: the public API follows Zod
 
-Status: draft of 2026-12-23. The owner agreed to the split of the public API into A02 and this task.
-It runs after A02. Terms: one Codex task review, then at most seven paid launches and two corrections.
-The owner reads the change to `src` before the first paid review.
+Approved by the owner on 2026-12-23, after A02 landed. Terms: one Codex task review, then at most
+seven paid launches and two corrections, with each round tested through the temporary branch
+`probe/a03`. The owner reads the change to `src` before the first paid review. If everything passes
+and no finding needs a decision of the owner, the approval also covers closing, landing, pushing
+`main` and deleting that branch.
 
-Read `AGENTS.md`, `docs/code-style.md` and `docs/architecture.md` first, and the design, which the
-coordinator adds beside this task. Load the skills `readable-functional-code` (with its
+Read `AGENTS.md`, `docs/code-style.md` and `docs/architecture.md` first, and
+[the design](2026-12-23-a03-public-api-design.md). Load the skills `readable-functional-code` (with its
 `typescript.md`), `test-first`, `exact-and-total` and `decision-core-architecture` from
 `.claude/skills`.
 
@@ -18,7 +20,8 @@ that throw.
 ## Task
 
 Give every function that can refuse text a throwing form and a `safe` form, and give public failures a
-`code`. Replace the README with the new one. The design has the signatures.
+`code`. Test the laws of `equals`. Replace the README with the new one. The design has the
+signatures.
 
 ## Rulings (settled)
 
@@ -32,7 +35,7 @@ Give every function that can refuse text a throwing form and a `safe` form, and 
 4. (Owner, 2026-12-22) The throwing functions throw a real `Error` with the public
    failure as its `cause`. One named file may throw, and a test shows that `throw` is
    refused everywhere else.
-5. (Owner, 2026-12-22) `win32.rootOf` and its types are made in A02 and do not change here.
+5. (Owner, 2026-12-22) `win32.rootOf` and its types were made in A02 and do not change here.
 6. (Coordinator) The file that may throw is `src/facade/throwing.ts`. The
    lint accepts only `throw new Error(message, { cause })` there.
 7. (Owner, 2026-12-22) `_tag` becomes `code` in Format, and not in Features. One named
@@ -57,6 +60,21 @@ Give every function that can refuse text a throwing form and a `safe` form, and 
 16. (Owner, 2026-12-23) The new README lands with this task, with the changes that the owner asks for.
     `tools/gates/readme-example.test.ts`, which allows one example, then compiles and runs every
     TypeScript example of the page and compares its output.
+17. (Owner, 2026-12-23) `equals` is a lawful equality for the paths of each target, and property
+    tests show it: reflexive, symmetric, transitive, and in agreement with `render` and `append`.
+    The design has the table. `equals` itself does not change.
+18. (Owner, 2026-12-23) 1.0 has no entry point for Effect. The adapters for Effect, fp-ts and
+    neverthrow follow it. The README says so and promises no date.
+19. (Coordinator) No row of `tree-shaking.test.ts` changes. The coordinator's trial passes it as
+    it is.
+20. (Coordinator) The laws are tried on every small path and not on random ones: each list of at
+    most two names from `a`, `ab` and `b`, as a directory and as a file, below each of a few roots.
+    Each path is made twice, apart. The law on `render` is in `test/format`, because `test/domain`
+    may not import it.
+21. (Coordinator) In the attack table each public form that reads text has a reading of its own. The
+    throwing form gives its value, or the `cause` of what it threw, and must answer as its row says.
+    `assert.throws` with `name` and `cause` does this. The lint refuses `instanceof` in
+    `test/facade`.
 
 ## Input domain
 
@@ -81,10 +99,18 @@ Give every function that can refuse text a throwing form and a `safe` form, and 
 | `throw` is refused everywhere except the one file | The exception covers `src/facade/**` |
 | That file throws only `new Error` with a `cause` | The narrower ban is removed |
 | `safeParse` of one target bundles no other target and no throw | `safeParse` calls the throwing helper |
+| `equals` is reflexive | It compares the arrays of names by identity |
+| `equals` is symmetric | It asks only whether the left names begin the right ones |
+| `equals` is transitive | Two names are equal when they share a character |
+| `equals` agrees with `render` | It ignores the endpoint. It ignores the letter case of a share |
+| `equals` agrees with `append` | It ignores the last name |
+| `equals` tells different paths apart | It ignores the anchor and the root |
 
 ## What else changes
 
-**README.** The new page replaces the present one.
+**README.** The new page is [beside this task](2026-12-23-a03-readme.md). Copy it over `README.md` as it
+is. Its links are written for the top folder. Change its text only if an example or a statement is
+wrong, and say so in the handoff.
 
 **`docs/architecture.md`.** The rows for Features, Format and Facade, the sentence that
 recommends `"success" in result` outside the core, and the lint section, which must
@@ -95,7 +121,8 @@ replaced. The implementer does not edit it.
 
 **A trap in the old tests.** `"success" in result` is true for both forms of the new
 result, so a guard written that way passes for a failure. After the change, no test
-may use it on a public result.
+may use it on a public result. `windows-cases.fixtures.ts` in `tools/gates` has one on
+`win32.segment` that still compiles after the change, and then means something else.
 
 **A second trap.** `append(base, posix.directoryFrom(["raw"]))` and
 `append(posix.root, posix.parse(...))` are compile errors today, and
@@ -104,27 +131,32 @@ same call with `safeDirectoryFrom` or `safeParse`.
 
 **Tests that read a public result, and change:**
 
-- In `test/facade`: `public-functions.test.ts` and `opacity.test.ts` only. The tests of each
+- In `test/facade`: `public-functions.test.ts` and `opacity.test.ts`. The tests of each
   rule moved to its layer in def5037, and they read the core's own result.
 - In `tools/gates`: `posix-cost`, `url-cost` and `win32-cost` (`.fixtures.ts`),
   `posix-oracle` and `win32-oracle` (`.test.ts`).
-- The attack table of A01 calls every public reader. Only `test/facade/attack-readers.ts`
-  knows how, so only that file changes for the new shape.
+- In `test/facade` too: `nested-append.test.ts` and `windows-root.test.ts`, from A02.
+- In `tools/gates` too: `windows-rendered.fixtures.ts`, which only `check:windows` runs, so
+  `bun run check` compiles it and does not run it.
+- The attack table of A01: `attack-answers.ts` makes every expected failure and gets `code`,
+  `attack-readers.ts` calls the readers, and `attack-cases.ts` and `attacks.test.ts` follow. The
+  files with the attacks do not change.
+- `name` and `names` of `test/domain/fixtures.ts` read the core's own result. Tests of the facade
+  use the public `segment`, which throws.
 
 **Tests that state the public surface, and change:** `opacity.test.ts` (names at run
-time), `facade-types`, `path-types`, `win32-types`, `lint-config` and
-`tree-shaking` (`.test.ts`). In `facade-types.test.ts`, a namespace's own constants
+time), `facade-types`, `path-types`, `win32-types` and `lint-config` (`.test.ts`). In `facade-types.test.ts`, a namespace's own constants
 count as `readonly` and re-exported ones do not, so both sides of three comparisons
-need the existing `Namespace` type. `path-types.test.ts` is at the limit of 250 lines
-in the trial, so new rows need a second file.
+need the existing `Namespace` type. `path-types.test.ts` has 247 lines in the trial, and
+the limit is 250. `lint-config.test.ts` lists the selectors that the vendored rules must
+have, and gains `ThrowStatement`.
 
 **Tests of the core, which keep `_tag`:** everything in `test/domain`, `test/features` and
 `test/format`, the comparisons with Effect in `test/facade`, and `type-lambda` in
 `tools/gates`.
 
-**New tests:** the pairs, the throw exception, and bundles of the safe
-and the throwing readers. The helper that makes a bundle moves to a fixtures file that
-both bundle tests import.
+**New tests:** the pairs, the exceptions for `throw` and for `_tag`, the laws of `equals`,
+and bundles of the safe and the throwing readers. They use `tree-bundle.fixtures.ts`.
 
 ## Rules
 
