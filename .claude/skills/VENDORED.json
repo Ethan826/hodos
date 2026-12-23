@@ -1,7 +1,7 @@
 {
   "source": "https://github.com/Ethan826/skills",
-  "tag": "v5.0.0",
-  "commit": "b04148ee01b07596017ea7a376387199a8fd93ae",
+  "tag": "v5.1.0",
+  "commit": "de48fd01f5910507e1f9f67411af0352d11d9e71",
   "path": "skills/",
   "files": {
     "LICENSE": "76e5143c7e30f9b135c74ac1a970ff9854ec7678e5e48bb55d3bcb5141a2e316",
@@ -11,9 +11,9 @@
     "decision-core-architecture/prose.keep.json": "116e60fe540cba94eaa7e69edba3d4de6ee81cb9dfda0be11e820b41146a5bc3",
     "exact-and-total/SKILL.md": "631c64fb74737a8b5fbd6d2d8691bffd5b96c0fa442cdbdd4ba52c5d891d2f9a",
     "exact-and-total/references/sources.md": "088b2cab7620e427cabc0cb6970a4194736eef27901f8146d012e148f3932de4",
-    "readable-functional-code/SKILL.md": "09762cdc674de90078fb08c6a7754ca24b6fe475b8feb76a394c013800bca5cf",
+    "readable-functional-code/SKILL.md": "994618bd9cdafa1e46e8d4426f6879fbd53380a256a1aba7b695f1ec37ebcaaf",
     "readable-functional-code/tsdoc/tsdoc-gate.ts": "23f0f556fdea7a31790cf52d5fc51beeaf0b04f5f34e8861f2535ae92e8e32f1",
-    "readable-functional-code/typescript.md": "1e0d3fa3c6fe717985bd15400823c01eb16db51339ca0e50efff91d5695ed66c",
+    "readable-functional-code/typescript.md": "bb747e19ccd90397ee4b5ba045476ab2487c5f3728e07ec9854c939ba28cce4e",
     "test-first/NOTICE.md": "410372b1976cef0adf485b0fb71770156b8a82ee66f2c600e9efd8f181038b18",
     "test-first/SKILL.md": "9dcecad12efbf2743c920d574f78f15ae6f1aba7047305ae2d7df8d04da8d27b",
     "test-first/prose.keep.json": "f9e854a97ed57c275619b549a1ec59e551d490ed1a3d0022e38026e7333bd835",
