@@ -2,6 +2,8 @@
 
 Research and candidate design, 2026-12-21. Companion to [the brief](brief.md). All twelve owner decisions have been agreed in discussion. The accepted decisions and first consuming workflow are recorded in §7. The remaining detail is a candidate design for the standalone repository.
 
+> Read this as a record of 2026-12-21. Later decisions replaced parts of it. A note such as this one marks each such part and names the decision, which is a row of "Later decisions" in section 7.
+
 The core of the proposed library already exists in Haskell's `path` and PureScript's `pathy`. Scala's OS-Lib adds a particularly valuable distinction between a relative path that can ascend and a subpath that cannot. In TypeScript, several packages model absolute and relative paths, and one models URL paths separately. I found no TypeScript package whose documented public contract combines validated atomic segments, target-specific rules, file/directory-indexed composition, a total relative-directory monoid, an absolute-directory action, and explicit laws.
 
 A small repository is defensible if that combination is the product. The basic algorithm is ordinary immutable sequence concatenation. Most of the work is defining which strings may enter the sequence, binding a renderer to the correct target, and proving that boundaries preserve the structure.
@@ -27,12 +29,17 @@ I searched the named ecosystems, npm/JSR, GitHub, and package documentation for 
 | Python [pathlib](https://docs.python.org/3/library/pathlib.html), [PEP 428](https://peps.python.org/pep-0428/) | PurePosixPath/PureWindowsPath independent of host; concrete Path subclasses add filesystem operations. File/dir and absolute/relative are queries. | Slash/joinpath accepts strings or path objects; absolute input resets, Windows rooted-relative can retain drive; preserves parent components lexically because of symlinks. File URI conversion only. | Documented comparison, normalization and join behavior. No global monoid law contract established. |
 | Swift [System.FilePath](https://github.com/apple/swift-system/blob/main/Sources/System/FilePath/FilePath.swift), [syntactic operations](https://github.com/apple/swift-system/blob/main/Sources/System/FilePath/FilePathSyntax.swift) | Native FilePath, Root and Component types; component kind includes current and parent. Runtime rootedness. | Component append, root-sensitive push, explicit lexical normalization and fallible lexical containment via lexicallyResolving. Windows prefixes and platform strings. No HTTP URL algebra. | Explicit containment and normalization contracts. Append of regular components has list laws (deduction); no general monoid law suite established. |
 | Swift [swift-tools-support-core Path.swift](https://github.com/swiftlang/swift-tools-support-core/blob/main/Sources/TSCBasic/Path.swift), successor [Tuist Path](https://github.com/tuist/Path) | AbsolutePath and RelativePath with validating initializers. | Typed append of RelativePath or named components, lexical normalization and host-aware Windows handling. File/dir share type. Native filesystem only. | Typed composition is close to an action, but parent normalization at a root needs care. Upstream associativity test unestablished. |
+| Haskell [strong-path 1.2.0.0](https://hackage.haskell.org/package/strong-path), [source](https://hackage.haskell.org/package/strong-path-1.2.0.0/strong-path-1.2.0.0.tar.gz) (added 2026-12-22, source read) | `Path s b t` has the standard (System, Posix or Windows), absolute or relative, and file or directory. The type also names the directory that a relative path starts from, and the file or directory it leads to. `castRel`, `castDir` and `castFile` change those names. | A layer over `path`. Append compiles only if the left path is a directory, both have one standard, and the right path is relative to that directory. A relative path may start with `../`, and append removes one name on the left for each. At an absolute root the extra ones are ignored. Those left over from a relative path are kept as a count. Literals are parsed at compile time. Conversion of a relative path to POSIX can fail. No URL paths. | Example tests in Hspec, and a comment that QuickCheck may suit some cases. I found no law stated or tested in the package. |
 
 A distinction worth preserving from the Haskell source is endpoint intent. A typed directory can take a child, and a typed file is terminal. The type describes the lexical operation the caller intends. A named filesystem entry can change from file to directory independently of a path value, as [pathtype's documentation](https://hackage-content-origin.haskell.org/package/pathtype) points out.
+
+> Added 2026-12-22. `strong-path` differs from Hodos in two ways that matter here. Its types say which directory a relative path starts from, and Hodos has no such type. Its paths can go up, and it drops the steps that would climb above the root, where Hodos refuses `..` in every text. Section 1 of [Directions after 1.0](future-directions.md) uses the same form for a path that goes up, a count and then names.
 
 ### TypeScript and JavaScript ecosystem
 
 The search targets filesystem path manipulation and URL construction, including libraries with TypeScript declarations. Typed object-property paths, TypeScript compiler alias resolution, router-specific template matching, and glob expansion are different problem domains.
+
+> Changed on 2026-12-22. Typed routes are now work for after 1.0 ("Typed URL routes"), so the table below also has @simspace/trout, a route library.
 
 | Library and source | Distinctions in types | Composition and targets | Law evidence |
 | --- | --- | --- | --- |
@@ -57,8 +64,12 @@ The search targets filesystem path manipulation and URL construction, including 
 | [vscode-uri](https://github.com/microsoft/vscode-uri) | URI component object with separate scheme, authority, path, query, and fragment. | Explicit file URI conversion; Utils.joinPath/resolvePath use POSIX path mathematics over the URI path. Supports Windows file URI representation. | Illustrates separation of URI components; no indexed lawful pathname carrier established. |
 | [sanitize-filename](https://github.com/parshap/node-sanitize-filename) | Raw filename string transformation. | Removes invalid characters and reserved names and truncates to a byte bound for portability. May return empty or map distinct inputs to one name. No path/URL algebra. | Repository describes actual filesystem tests. Its lossy sanitization contract differs from rejection and preservation of accepted segment data. |
 | [url-join](https://github.com/jfromaniello/url-join) | Strings, with TypeScript usage supported via declarations. | Joins and normalizes URL fragments, including query syntax. Native paths separate. | Example behavior rather than typed algebra. |
+| [@simspace/trout 0.0.6](https://gitlab.com/simspace-oss/trout), [npm registry record](https://registry.npmjs.org/@simspace%2ftrout) (added 2026-12-22, source read) | A `RouteDefinition` type holds the fixed names, the type of each route parameter, and the type of each query parameter, required or optional. A fixed name with a slash, or with a colon at its start, does not compile. | Describes a URL path and its query together, then builds a URL from typed values or reads one back. Has codecs for strings, numbers, booleans, literals, dates, arrays, pairs and newtypes, and gives a pattern for React Router. fp-ts is a peer dependency, and io-ts, parser-ts, monocle-ts and newtype-ts are dependencies. | Property tests check that most codecs read back what they write. No algebra of paths is stated. |
+| [@synstack/path 1.2.0](https://registry.npmjs.org/@synstack%2fpath), [repository](https://github.com/pAIrprogio/synscript) (added 2026-12-22, source read) | `AbsolutePath` and `RelativePath` are branded strings, and `AnyPath` is `string`. Files and directories share a type. | Wraps the host's `node:path`. `join` takes raw strings after the first argument, so `..` passes and is resolved. `resolve` and `dirname` use the current directory. Also has extensions, MIME types, a test of containment by name, and a path from an import URL. No choice of target and no URL paths. | Examples in the documentation. No algebra stated. |
 
 **Adoption conclusion.** The closest native-oriented TypeScript alternatives are typed-file-system-path and nice-path, with path-ts particularly valuable for inference over literal strings. For combined plain/URL navigation, @thingts/path deserves first consideration. Yarn's fslib is also an established TypeScript precedent for preventing accidental portable/native representation mixing. @thingts/path's public documented types still allow extending a file-looking path, and raw string composition can contain arbitrary multi-segment or parent syntax. It supplies different guarantees. Further investigation of exact releases, declarations, and test trees would be necessary before asserting that any candidate could serve as the validating core. For the proposed API, the standard platform renderers and a short, explicit validation policy are sufficient dependencies.
+
+> Replaced in part on 2026-12-22 ("Rendering"). Hodos joins its own text and depends on no platform renderer. The two TypeScript packages added to the table that day do not change the conclusion. @synstack/path checks no names. @simspace/trout solves a different problem, and three details of its source matter to Hodos. Its string parameter turns the value `..` into the path name `..`, which a standard URL parser then resolves. Reading a broken escape in a string parameter calls `decodeURIComponent` with nothing to catch the exception. A query with the same name twice keeps the last value. These come from reading the source, and the package was not run.
 
 ### Which design to adopt
 
@@ -72,7 +83,11 @@ The search targets filesystem path manipulation and URL construction, including 
 | Concrete monoid value | Effect Reducer | Expose ordinary generic functions and an optional adapter. Use independent higher-kinded abstraction wherever a genuine higher-kinded interface warrants it. |
 | Platform abstraction | Effect Platform Path service | Give the core a runtime-independent contract and provide target-specific native/URL renderers and platform adapters. |
 
+> Replaced in part on 2026-12-22 ("Rendering" and "Higher-kinded types"). Root handling no longer renders with a platform implementation. The core uses a type lambda internally, and the Effect adapter is still to be built.
+
 Three credible approaches are available. (1) Adopt an existing wrapper and add branded inputs at application boundaries, which minimizes implementation cost but inherits its general join semantics. (2) Build the narrow validated component algebra and delegate formatting to established libraries, which is the recommendation. (3) Build a full general path AST with navigation, normalization, arbitrary Windows prefixes and RFC/WHATWG URL references. That buys representational completeness at the cost of a considerably larger specification and fallible composition.
+
+> Replaced in part on 2026-12-22 ("Rendering"). Approach (2) was taken, except that Hodos does its own formatting. Tests compare it with Node's.
 
 ## 2. Algebra
 
@@ -175,6 +190,8 @@ If above-root motion is silently clamped, arbitrary words act by total functions
 
 Core values are canonical from construction. There is no need for a separate normalizing append operation. N(v)=v on the carrier, so N(N(v))=N(v). A parser may accept multiple spellings for one value (e.g. Windows separator aliases or missing directory suffix when endpoint supplied). Define successful normalization of an input as C(s)=render(parse(s)), keeping target and endpoint fixed. Section 3 proves parse(render(v))=v on the admitted lexical domain. Then C(C(s))=render(parse(render(parse(s))))=render(parse(s))=C(s). Malformed or disallowed inputs fail before normalization.
 
+> Qualified on 2026-12-22 ("Reading POSIX text", "Windows names and roots" and "URL text"). The lenient readers first rewrite the few spellings they accept, and then read strictly. A text that is refused may therefore have been rewritten in part before it fails.
+
 General path normalization is a different transformation and need not preserve the filesystem object reached through symlinks. There is no claim that raw Node join, normalizing strings twice, or repeated URL resolution forms the same algebra.
 
 ## 3. Rendering and parsing
@@ -191,13 +208,19 @@ Use the appropriate target-specific validation after these common rules. Segment
 | Windows (ordinary Win32 names) | Exclude both separators, colon, angle brackets, quote, pipe, question mark, asterisk, ASCII controls U+0001–001F, trailing space/dot, case-insensitive reserved device names with or without extension. | Fully qualified drive (one ASCII letter, colon, separator) or validated UNC server and share; no device namespace or relative-to-drive roots. |
 | HTTP(S) URL pathname | Exclude /, backslash, NUL, ASCII C0 controls and DEL. Permit other Unicode scalars and data characters such as %, ?, #, :, and space, which will be encoded as component data. | / within a separately selected HTTP(S) origin. No scheme, authority, query or fragment as a path component. |
 
+> Made exact on 2026-12-22 ("Windows names and roots"). The POSIX and URL rows still hold. A Windows name also refuses U+0000, as the shared rules say. A share refuses the names `pipe` and `mailslot`, which are message channels, and is to refuse `IPC$` in 1.0.
+
 POSIX's double-leading-slash behavior can have implementation-specific meaning. Reject that spelling on import to avoid changing the root with Node normalization. [POSIX pathname resolution, §4.16](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap04.html), [Node normalize documentation](https://nodejs.org/api/path.html#pathnormalizepath)
 
 Windows reserved device checks must include CON, PRN, AUX, NUL, COM1–COM9 and LPT1–LPT9 and the documented superscript digits ¹, ², ³ in COM/LPT names. Check the prefix before the first dot case-insensitively, including variants such as NUL.tar.gz. A conservative policy can trim spaces immediately before the extension for the purpose of that check and reserve CONIN$ and CONOUT$ as well. Those are explicit policy exclusions, not a claim to reproduce every possible device-name rule. Alternate data streams introduce colon syntax outside this grammar. [Microsoft naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)
 
+> Settled on 2026-12-22 ("Windows names and roots"). The conservative policy was adopted: spaces before the dot are allowed for, and `CONIN$` and `CONOUT$` are reserved. `COM0` and `COM10` are ordinary names.
+
 Do not impose the historical MAX_PATH limit in combination. Windows path and component limits depend on API, volume and long-path configuration. A documented optional per-segment cap (e.g. 255 UTF-16 code units) is algebra-compatible, but arbitrary total path length checks must happen at the eventual I/O boundary. No exact volume-validity promise belongs to the lexical type. [Microsoft path length rules](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation)
 
 A PortableSegment satisfies the intersection of the POSIX and ordinary Windows naming policies. It converts explicitly and totally to a POSIX or Windows segment. Because each portable segment belongs to both native segment sets, mapping a word of portable segments into either native word preserves concatenation and the empty word. Filesystem-dependent length limits remain at the eventual I/O boundary.
+
+> Replaced on 2026-12-22 ("Portable names"). There is no `PortableSegment`. Every valid Windows name is a valid POSIX name, so the Windows names are the portable ones, and the argument above about words holds for them.
 
 The agreed URL policy permits literal '%' in decoded segment data. The constructor accepts decoded text; the encoded-path parser splits before decoding each segment exactly once and then validates it. For example, 100% complete renders as 100%25%20complete. An encoded slash %2F is rejected as a separator, whereas %252F decodes to the literal data %2F and round trips as %252F. This assumes downstream URI processing follows a single decode discipline. A consumer with additional decoding or rewriting needs a separate application policy for its own boundary.
 
@@ -206,6 +229,8 @@ The agreed URL policy permits literal '%' in decoded segment data. The construct
 Follow Haskell path's terminal separator convention. A file always has a nonempty component list and renders without a trailing separator. A directory always renders with exactly one trailing separator, including the empty relative directory (`./` or `.\`) and native roots. This gives endpoint intent a representation in text and makes canonical rendering injective for a fixed target.
 
 The formatter receives a validated root token if absolute, the immutable sequence of validated segment strings, and the endpoint tag. For the POSIX adapter use `path.posix.join` on the root and sequence (or the sequence alone). For Windows use `path.win32.join`. On the admitted domain neither renderer needs to interpret parent motion nor embedded separators. Apply the directory terminator after join if missing. Render a root from its root token, and special-case the relative empty directory. Implementations can use a direct delimiter join for very large sequences if needed to avoid JS rest argument limits, with differential tests against the standard renderer on ordinary sizes.
+
+> Replaced on 2026-12-22 ("Rendering"). Both native targets join the root, the names and the last separator directly, without `path.posix.join` or `path.win32.join`. Node's functions are the reference in the tests.
 
 | Value | POSIX | Windows |
 | --- | --- | --- |
@@ -218,7 +243,11 @@ The formatter receives a validated root token if absolute, the immutable sequenc
 
 Native import must validate the raw string before a call to any normalizer that could discard rejected syntax. Provide a strict canonical parser and a distinct tolerant importer. The importer with explicit anchor and endpoint may accept an absent directory terminator, a single dot as the empty relative directory, repeated internal native separators and Windows drive/slash aliases. Validate using an explicitly documented admission rule that rejects parent tokens, incompatible roots, empty file paths, and unrecognized syntax before any normalization. The strict parser accepts the canonical render language, never inspects the filesystem, and is deterministic on every input.
 
+> Made exact on 2026-12-22 ("Reading POSIX text" and "Windows names and roots"). The lenient reader accepts a fixed list of spellings, applies them in a fixed order, and then reads strictly. It also drops one `./` or `.\` from the start of a longer path.
+
 For Windows, root identification needs more than `isAbsolute`. Classify the accepted grammar before passing a root to join. Canonicalize drive letters to uppercase, use backslashes for roots, and preserve server/share spelling under lexical equality. A UNC root has two required nonempty fields, each validated by its own policy. Begin with ordinary DNS/NetBIOS-style ASCII hostnames and a conservative share-name subset satisfying the ordinary Windows segment policy, with additional share syntax a future choice. The tolerant root importer accepts forward separators, with canonical output always using backslashes.
+
+> Made exact on 2026-12-22 ("Windows names and roots"). The strict reader accepts only a capital drive letter and backslashes, and refuses any text that starts with `/`. Only the lenient reader makes a small letter a capital and a slash a backslash.
 
 | Windows input | Interpretation | Proposed admission |
 | --- | --- | --- |
@@ -232,6 +261,8 @@ For Windows, root identification needs more than `isAbsolute`. Classify the acce
 
 Local Node v26.6.0 probes verified that win32.isAbsolute("C:foo") is false, win32.isAbsolute("\\foo") is true, and win32.join("C:foo", "bar") retains the drive-relative syntax. win32.parse exposes a separate root for a complete UNC share. These are lexical observations on macOS, not tests of Windows filesystem APIs. The drive-relative current-directory behavior is specified in [Node path](https://nodejs.org/api/path.html) and [Microsoft's path rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
 
+> Decided on 2026-12-22 ("Tests on Windows"). The rules for Windows names are to be tested against Windows itself.
+
 ### URL rendering
 
 URL paths are their own carrier with the same list algebra. They are not full URLs. A path value knows whether it is root-relative or relative and whether its last slash is intended. A separate validated origin supplies HTTP(S) scheme, host, and port; the WHATWG URL implementation canonicalizes origins (including default ports and host casing). HTTP route paths ending in / may identify different resources from corresponding paths without /.
@@ -239,6 +270,8 @@ URL paths are their own carrier with the same list algebra. They are not full UR
 Construct a canonical pathname by applying `encodeURIComponent` to each admitted *decoded* segment and then joining with slash. Individual encoding avoids accidentally making separators or query syntax out of data. The relative empty directory renders as ./, a relative file as a nonempty encoded word, a root-relative directory as / plus encoded word with trailing slash, and the root directory as /. Empty segments internal to a URL path (//) are valid in general URL syntax but are outside this restricted grammar.
 
 For the absolute HTTP(S) URL boundary, take a fresh URL initialized from the validated origin, assign the rendered rooted path to `pathname`, and add query and fragment only via their own parameters. Do not pass an arbitrary relative reference to `new URL(userText, base)`. Relative URL resolution can remove a base filename, recognize a scheme or authority, and reinterpret dot segments. By first applying the typed directory action, the resulting path is rooted within the selected origin.
+
+> Replaced on 2026-12-22 ("URL text"). Hodos has no origin type and does not join a path to a server. The caller assigns a rendered absolute path to the `pathname` of a standard `URL`, as the README shows.
 
 ```ts
 // Given logical components ["api", "A?B#C", "café"] and file endpoint:
@@ -250,17 +283,25 @@ u.searchParams.append("limit", "10")
 
 This uses standard component encoding together with the WHATWG serializer. Canonical URL parse reverses it in a particular order. Inspect raw pathname for root/endpoint and delimiters, split on literal slash, decode each segment exactly once via decodeURIComponent, then validate the decoded value. Reject invalid UTF-8 escapes, empty internal components, decoded slash/backslash and decoded current/parent names. Include %2F, %5C, %2e, %2e%2E and mixed .%2e among reject cases. Include %25 and %252F among acceptance/round-trip cases for literal percent data. Strict canonical import additionally compares the re-encoded spelling. In particular, decoding unreserved percent escapes yields aliases that a lenient parser could canonicalize. A generic URL object's pathname may already have hidden dot-segment navigation performed by the URL parser. Treat importing an already-parsed URL as importing a canonicalized value, with no guarantee about the original URL text. To enforce rejection on untrusted input, validate the raw path component before feeding it to WHATWG parsing.
 
+> Made exact on 2026-12-22 ("URL text"). After splitting, each name is checked for well-formed UTF-8 before it is decoded, so `decodeURIComponent` cannot throw. The strict reader then compares the spelling, and the name rules come last. The lenient reader accepts escapes that are not needed, small hexadecimal digits, the literal characters `$ & + , ; = : @`, and one `./` at the start.
+
 Local Node probes confirm that assigning /a/%2e%2E/b to URL.pathname produces /b, encodeURIComponent("%2F") produces "%252F", encodeURIComponent("?") produces "%3F", and lone surrogates throw URIError. Thus running URL construction on unvalidated text can lose structural information. [WHATWG URL path and dot-segment algorithms](https://url.spec.whatwg.org/), [ECMAScript encodeURIComponent](https://tc39.es/ecma262/#sec-encodeuricomponent-uricomponent)
 
 Query is structured data, potentially an ordered multimap with repeated keys, serialized through URLSearchParams. Fragment is a separate optional locator and needs an explicit encoding policy if supported. The pathname core should never interpret, copy, or merge query or fragment. A full URL equality/round-trip promise would need its own contract for ordering, plus-vs-space, absence-vs-empty markers, fragment encoding, and origin normalization.
 
+> Still true of 1.0. Query parameters come after it, as part of typed routes ("Typed URL routes").
+
 Use Node's fileURLToPath/pathToFileURL for file URLs if introduced later, including Windows UNC mapping and encoded separator rejection. A native path, a file URL and an HTTP pathname have distinct types and conversions. [Node URL module](https://nodejs.org/api/url.html#urlfileurltopathurl-options)
+
+> File URLs are a candidate for after 1.0, in [Directions after 1.0](future-directions.md). Node's documentation, read on 2026-12-22, says that `fileURLToPath` decodes `%2e%2e` and then normalizes the path, so it does not refuse a climb.
 
 ### Boundary laws
 
 For each fixed target, define R as the canonical renderer on the four path carriers M_T, F_T, D_T and A_T, and P as the strict inverse parser with the corresponding anchor and endpoint grammar. R_T is an internal root-token domain. Rendering a root as a path means rendering the absolute directory (r, ε).
 
 **Round trip.** P(R(x))=x. For native paths the root spelling is uniquely parseable, each validated segment excludes the target delimiter, and file/directory is recorded by the terminator, with designated distinct spellings for ε and roots. Therefore splitting and recognizing the root/terminator recover each component in order. For HTTP pathnames, the encoded representation contains no literal inter-component slash from data, and each nonempty valid scalar segment decodes to its exact input. The admitted decoded values cannot trigger WHATWG single/double-dot normalization. There are no empty internal segments. The root/terminator conventions recover the tags. This is a proof for the proposed grammar, contingent on platform renderer behavior for admitted inputs and covered by differential tests.
+
+> Simpler since 2026-12-22 ("Rendering"). The proof no longer depends on what a platform renderer does with admitted input, because Hodos joins the text itself.
 
 **Injectivity.** If R(x)=R(y), apply P to both sides; x=y. Target context is part of the claim, because identical lexical text can have different meanings across targets. Windows roots are canonical values (e.g. both c: and C: import as C: when fully qualified), so the proof does not require recovering original letter case of an imported drive spelling.
 
@@ -280,9 +321,13 @@ In fp-ts the URItoKind registry maps a URI (extended via module augmentation) an
 
 A monoid on RelDir<"posix"> is a value over a single concrete type. A generic function concat<T> can specialize to any target T by ordinary parametric polymorphism. Phantom indices for endpoint and anchor are ordinary parameters. An action additionally quantifies over two concrete carriers. Neither construction requires a type constructor parameter. Even a generic Monoid<A> or Action<D,M> interface needs only first-order type parameters. The owner also explicitly supports robust higher-kinded abstractions when they are useful. If an interface abstracts over path type constructors, use an independently defined type-lambda encoding, drawing on Effect's established encoding and respecting applicable licensing if vendoring source. Type-level witnesses erase at compile time. Runtime combinators, if any, belong in tree-shakable modules, and the Effect adapter remains optional.
 
+> Decided on 2026-12-22 ("Higher-kinded types"). The core has its own type lambda, used internally by `Option`, `Result` and the instances for paths.
+
 ### Candidate API
 
 Prefer opaque immutable objects for path and segment values. Private constructors or non-exported unique-symbol brands prevent ordinary structural fabrication. An opaque object is harder to accidentally interpolate than a branded string, and immutable component storage provides the sequence semantics directly. A branded string can be adequate for a segment, but JavaScript will then treat that segment as a raw string in every string context. Below uses objects for both, with an invariant target witness to prevent TypeScript from inferring a union target to make incompatible operands fit.
+
+> The code block below is a candidate, and the library has a different surface. Each target is a namespace, `posix`, `win32` or `url`, with its own `segment`, `directory`, `directoryFrom`, `file`, `empty`, `parse`, `parseLenient` and `render`. The data of a path is behind a private symbol and is read with functions. `portableSegment`, `toNativeSegment`, `parseOrigin` and `toUrl` do not exist. The `ok` form of `Result` was replaced twice, by "Result shape" and then, for the public functions, by "Public result".
 
 ```ts
 type NativeTarget = "posix" | "win32"
@@ -389,7 +434,11 @@ Compile with strictFunctionTypes (normally enabled by strict). The function-valu
 
 Runtime tags remain useful because dynamic input, type assertions, JavaScript callers, package duplication, and schema deserialization cross the static trust boundary. Public constructors validate such data. A practical API can choose named posix/win32/url factories for better inference and to avoid exposing Path<T> for a union target. If supporting a dynamically selected target, use a discriminated union of concrete path values, narrow first, then compose. A widened Path<Target,...> by itself does not guarantee equal runtime tags.
 
+> Settled on 2026-12-21 and 2026-12-22 ("Named constructors" and "Rendering"). The named factories were chosen, as module namespaces.
+
 The same design can use separate concrete modules and a shared internal routine. Keep the renderer specific at the public boundary because passing a rendered string to an arbitrary filesystem or URL API loses its indices. Export convenient native adapters and URL pathname/origin constructors, while the generic implementation remains shared. Add no implicit string conversion to the opaque values.
+
+> Replaced in part on 2026-12-22 ("URL text"). There is no constructor for an origin.
 
 Example use (values have been decoded successfully):
 
@@ -435,17 +484,23 @@ declare const parts: ReadonlyArray<RelDir<"posix">>
 const dir = append(root, reducer.combineAll(parts))
 ```
 
+> Names replaced since. The empty directory is `posix.empty`, and `RelDir<"posix">` is `Path<"posix", "rel", "dir">`.
+
 Reducer is appropriate only for the relative-directory carrier. Absolute-directory append is an action, so supply `append` as the action and fold relative directories before applying them. No fake identity absolute path, no arbitrary concatenation of relative files, no combining values of different targets. If optimizing combineAll to avoid quadratic repeated array copying, flatten the list once and obey the same law as the default fold. That is an optimization contingent on profiling.
 
 The current [Effect Path service](https://github.com/Effect-TS/effect/blob/main/packages/effect/src/Path.ts) is a string-valued platform service, offering join, resolve, normalize, parse, file URL conversions with BadArgument errors, and resolveWithin(root,input) returning an Option. The implementation derives lexical containment from platform operations and rejects rooted input. It provides an established fallible operation when an application must import a general external path beneath a trusted root. The default service layer is POSIX. Its string-valued join contract does not refine the component type or endpoint.
 
 Following Effect Platform's abstraction, separate the pure path algebra and validation policies from the platform-specific rendering implementations. Provide a Node-compatible standard adapter first, including Bun usage in the Skills repo. An optional Effect adapter maps the same core into Effect's platform implementations. Use Path only if its implementation matches the path value's target and the expected renderer semantics. In particular, yielding a host Path service and rendering a win32 value on a macOS POSIX layer is incorrect. Explicitly use Node's posix/win32 renderers for target-independent construction, or supply named, tested Effect render adapters for each target. The URL renderer uses URL. Use platform FileSystem effects at the resulting boundary, allowing their I/O errors to remain distinct from lexical parse errors.
 
+> Replaced on 2026-12-22 ("Rendering" and "Effect adapter"). The renderers use no platform function, so the adapter has none to supply. It reads the core directly.
+
 ### Schema and error model
 
 Validation is synchronous, deterministic, and independent of Effect environment. Make one canonical validator for each target. An optional Schema integration should reuse that validator via a checked string schema and transform/brand into the *same* opaque segment value. Never maintain a second regex or delegate validation to general Path.normalize. Effect 4 uses `Schema.String.check(Schema.makeFilter(predicate))`; transformations and failing getters can decode into another schema. [Effect 4 Schema migration](https://github.com/Effect-TS/effect/blob/main/migration/schema.md)
 
 If segment representation is a branded string, a checked schema with a matching brand can provide an ergonomic constructor. For the proposed opaque object, an explicit codec is preferable: decode calls segment(target, raw) once, reporting its typed error as a Schema issue, and encode extracts the original validated logical string. Path schemas decode structural data containing target, anchor, endpoint and input or component/root payload, validating every field. Encoding uses the canonical representation. Do not use Schema cast/brand as a substitute for validation or decode URI components twice. For an Effect-first application an adapter can expose schema decoding directly, while a dependency-free core can return a small discriminated Result. No service requirement is necessary to parse lexical input.
+
+> Decided on 2026-12-22 ("Public result" and "Effect adapter"). The core's result and the public result have different shapes. The adapter reads the core's and keeps `_tag`.
 
 Suggested domain errors, with stable tags and structured diagnostics:
 
@@ -456,6 +511,8 @@ Suggested domain errors, with stable tags and structured diagnostics:
 | InvalidPath | target, syntax/endpoint mismatch, noncanonical spelling, or nested component/root error |
 | InvalidEncoding | malformed percent triplet, invalid UTF-8, rejected decoded component |
 | PlatformPathError | optional render-for-I/O policy failure, e.g. configured size limit, if implemented |
+
+> Replaced on 2026-12-22 ("Errors of a reader", "Windows names and roots" and "URL text"). The table groups the errors differently from the code. A reader gives `InvalidRoot`, `WrongAnchor`, `WrongEndpoint`, `InvalidName` or, for URLs only, `InvalidEncoding`. `InvalidEncoding` covers a broken escape, bytes that are not UTF-8 and a spelling the reader does not accept. A decoded name that breaks a rule is an `InvalidName`. `win32.share` gives `InvalidServer` or `InvalidShareName`. There is no `PlatformPathError`. In public the field that tells errors apart will be `code` ("Public result").
 
 Errors carry stable enum/discriminant values for callers. Human-readable text is derived at the presentation boundary and need not contain sensitive filenames. In Effect the first four can be mapped to typed failure values, or represented as Schema issues during decoding, while platform errors use the corresponding platform service error channel. Lexical append over valid fixed-target values has no domain error. Bad values from untyped callers should be rejected at the admission boundary.
 
@@ -488,6 +545,8 @@ For each target run the following properties.
 
 Property examples are specifications for a future implementation. There are no library test results yet. The algebraic proofs are for the mathematical model and property tests would verify that actual code implements that model.
 
+> No longer true on 2026-12-22. The library exists for all three targets, and `test` holds its tests. The adapters for Reducer and Schema are not built, so their rows are still specifications.
+
 ### Generators
 
 Avoid only generating typical filenames or obtaining valid cases by filtering a vast random string domain. Generate valid and invalid categories independently, using weighted alternatives and diagnostic labels or statistics to track category coverage. Keep generators small enough to shrink to a distinctive counterexample, while periodically exercising longer sequences.
@@ -500,6 +559,8 @@ Avoid only generating typical filenames or obtaining valid cases by filtering a 
 | URL segments | Spaces, literal ? and # data, colon, @, non-ASCII, characters escaped differently by individual URI encoders. Invalid %2f/%2F, %5c/%5C, dot encodings/mixed forms, malformed %, %GG, overlong/truncated UTF-8, decoded slash, controls, empty and repeated separators. Generate literal percent data and accept %25 and %252F with one decode. Test path/query/fragment independently and verify origin remains constant. |
 | Path shapes | Directory ε, absolute root, one name without extension, file with many dots, differing file vs directory tags for same names, long sequences, slash at each position, duplicate separators, trailing separator, raw "." and "..". Generate above-root traversal separately for any future navigation model. |
 | Platform boundaries | Run POSIX and Windows path string tests on all OSes via explicit namespaces. Where actual native I/O is promised, run smoke tests on both Linux/macOS and Windows using temporary fixtures and distinguish actual OS failure from lexical acceptance. |
+
+> Extended on 2026-12-22 ("Tests on Windows" and "Known attacks"). The Windows rules are to be tested on Windows, and the known path attacks become part of the suite.
 
 For URL malformed encodings, generate raw input directly. A generator using encodeURIComponent on known-valid data cannot possibly cover the bad percent sequences. For Windows reserved names use an independently written reference list and casing variants, not the implementation's own filter. For valid Unicode use code-point-aware generators and intentionally introduce isolated surrogate code units in invalid cases. For canonicalization compare equality of logical components, not visible glyphs.
 
@@ -521,7 +582,11 @@ A credible version 0.1 should be a lexical path construction package for Node-ca
 4. Relative-directory empty and append, relative-file constructor, typed directory-to-relative append, equality, target-aware rendering and parsing.
 5. Algebraic proofs, property tests, static misuse tests, documented input grammar and limits. Ship the optional Effect Reducer, Combiner and Schema adapter using the same validator. Include PortableSegment and the separate strict and tolerant parsers.
 
+> Changed on 2026-12-22. Item 3 has no function that binds a path to an origin ("URL text"). Item 5 has no `PortableSegment` ("Portable names"). The release gains the public result, a way to tell a drive from a share, the known attacks and a stricter check for names from strangers.
+
 The following belong in later design work if required by actual clients: parent traversal and relative-to computation, filesystem access and symlink-aware containment, cwd resolution, device/extended namespace Windows paths, raw byte POSIX paths, glob evaluation, Git tree paths, arbitrary URL references/schemes, query/fragment algebra, URL-to-native conversions, literal-template or type-level path normalization, custom target plugins, and platform length checks that depend on a volume.
+
+> Changed on 2026-12-22. Route and query parameters are now decided for after 1.0 ("Typed URL routes"). File URLs and checks of length are candidates in [Directions after 1.0](future-directions.md).
 
 ### Rough cost
 
@@ -538,7 +603,11 @@ These estimates assume small pure functions, no custom collection implementation
 
 Tests here are named property specifications and fixed cases, each property generating hundreds to thousands of examples. Some properties are parameterized over targets. The initial repository could be sized at several focused days of engineering and review, with most of the variance in native/URL grammar decisions and test design. There is little value in a new general-purpose HKT system, custom path joining algorithm, regex DSL, or in implementing general parent normalization before the restricted algebra is useful.
 
+> Replaced in part on 2026-12-22 ("Higher-kinded types" and "Rendering"). The core has a small type-lambda encoding, and joins paths itself.
+
 A release can have a documented core and explicit adapter subpath exports. Keeping the algebra independent of Effect permits standalone use, while exposing optional adapters maps directly to the consuming ecosystem. Node 24+ or another chosen supported baseline, strict TypeScript, fast-check and standard test tooling would suffice. Support the Node-compatible Bun runtime for the first consuming workflow as well. Browser support would require an explicit platform-independent renderer such as Deno @std/path or browser-compatible Node API implementation with differential testing. Start with the actual consumer environments.
+
+> Changed on 2026-12-22 ("Rendering"). The renderers call no Node function, so a browser needs no renderer of its own. Nothing has been tested in a browser.
 
 ### Accepted owner decisions
 
@@ -550,8 +619,8 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2 | Effect 4 dependency | Dependency-free core, optional Effect adapters shipped in the first release. Use independent, established HKT encodings if higher-kinded abstraction is useful, without an Effect HKT dependency. |
 | 3 | Directory rendering | Canonical native directories end in one separator. Empty relative directory uses dot plus separator. |
 | 4 | Input syntax | Separate strict canonical parser and tolerant importer; tolerance applies to explicitly allowed spelling aliases only. |
-| 5 | Windows roots | Fully qualified drive and ordinary UNC roots supported. Current-drive, drive-relative, incomplete UNC and extended/device namespaces excluded. |
-| 6 | Portability | Explicit PortableSegment refinement with total conversions into POSIX and Win32 segments. Check filesystem-dependent limits at the I/O boundary. |
+| 5 | Windows roots | Fully qualified drive and ordinary UNC roots supported. Current-drive, drive-relative, incomplete UNC and extended/device namespaces excluded. Made exact on 2026-12-22 by "Windows names and roots" and "Drives and shares". |
+| 6 | Portability | Explicit PortableSegment refinement with total conversions into POSIX and Win32 segments. Check filesystem-dependent limits at the I/O boundary. Replaced on 2026-12-22 by "Portable names". |
 | 7 | URL encoding | Literal percent is admissible decoded data and encoded exactly once. Encoded input is parsed once, validating decoded components. Inner empty segments and non-HTTP(S) schemes excluded. |
 | 8 | URL endpoint names | TrailingSlash and NoTrailingSlash are URL-specific indices with the same directory/terminal algebraic roles. |
 | 9 | Parent movement | Down-only core. Future parent navigation may be a separate fallible operation with fixed floor. |
@@ -567,18 +636,34 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-21 | Pipeable append | `append` works directly, `append(base, child)`, and in a pipe, `append(child)(base)`. In the first release the core exports no `pipe` function and paths have no `.pipe()` method ([considered later](future-directions.md)), so it stays dependency-free and works with any pipe. |
 | 2026-12-21 | Named constructors | Each target has its own constructors, such as `posix.segment(text)` and `url.segment(text)`, in place of a target argument. This meets the rule on undecided targets with no extra types. |
 | 2026-12-21 | Files | `file(name)` takes one segment, and longer files come from `append(directory, file)`. The candidate's nonempty list could be emptied before the call. |
-| 2026-12-21 | Inspection | A path exposes `target`, `anchor`, `endpoint` and `segments`; a segment exposes `target` and `text`; an error exposes `_tag` with `text` or `index`. All are readonly. |
+| 2026-12-21 | Inspection | A path exposes `target`, `anchor`, `endpoint` and `segments`; a segment exposes `target` and `text`; an error exposes `_tag` with `text` or `index`. All are readonly. Replaced by "Opaque values" below. |
 | 2026-12-21 | Equality | `equals` takes any two paths of one target. Different anchors or endpoints compare unequal. Two targets do not type-check. |
 | 2026-12-21 | Opaque values | Replaces "Inspection" above. A path's or a segment's data sits behind a unique symbol that its module does not export, with no class. Consumers read it with functions: `textOf`, `segmentsOf`, `targetOf`, `anchorOf` and `endpointOf`. A spread or an `Object.assign` copy cannot change what these return. |
-| 2026-12-21 | Result shape | `Result` is a `Success` with a `success` field or a `Failure` with a `failure` field, told apart by `_tag`, as in Effect 4. This replaces the `ok` form of the candidate API in section 4. |
+| 2026-12-21 | Result shape | `Result` is a `Success` with a `success` field or a `Failure` with a `failure` field, told apart by `_tag`, as in Effect 4. This replaces the `ok` form of the candidate API in section 4. Replaced on 2026-12-22 by "Public result" below, for the public functions. The core keeps this form. |
 | 2026-12-21 | Reading a target | `targetOf` reads paths only. A segment's target is in its type, and nothing needs to read it at runtime. A reader for segments can be added later without breaking anyone. |
 | 2026-12-21 | Limit of totality | `segment` is where text can fail. `directory`, `file` and `append` are total for ordinary typed values and return a path, not a `Result`. Values built to get around the type system are outside the promise: casts, `any`, and arrays altered with `Object.assign`, which TypeScript accepts. |
 | 2026-12-22 | Directory from raw texts | Each target gets `directoryFrom(texts)`, which checks each text as `segment` does and returns a `Result`. It gives only the first failure, as `{ position, reason }`: the index of the text in the list, and the same `InvalidSegment` that `segment` returns. The text itself is left out, because the caller holds it and errors reach logs. |
 | 2026-12-22 | Names for helpers | An internal helper that does what an Effect function does takes that function's name and behavior, as `all`, `map`, `mapError`, `flip` and `fromNullishOr` do, and a test compares it with Effect's. The core stays free of dependencies. |
 | 2026-12-22 | Absent values | Absence inside the core is an `Option`. `undefined` appears only in `fromNullishOr`, which reads what a native method returns. |
 | 2026-12-22 | Higher-kinded types | The core uses a type lambda, after Effect 4's encoding, and not module augmentation, which needs a global registry that would ship in the type declarations. `Option` and `Result` have functor, applicative and monad instances. Relative directories are a monoid that acts on absolute directories, and the paths of a target are a category. A path holds no value to map, so it is not a functor. The instances are internal, and tests run each law on every instance. |
-| 2026-12-22 | Composition | Internal helpers take their data last and join with `flow`. The core exports neither. |
-| 2026-12-22 | Tree-shaking | A bundle holds only what it imports. `package.json` declares no side effects, and `posix` and `url` are marked pure. A test bundles single exports and checks what each one leaves out. |
+| 2026-12-22 | Composition | Internal helpers take their data last and join with `flow`. The core exports neither. Qualified by "Pipe and flow" below. |
+| 2026-12-22 | Tree-shaking | A bundle holds only what it imports. `package.json` declares no side effects, and `posix` and `url` are marked pure. A test bundles single exports and checks what each one leaves out. The namespaces themselves need no mark, as "Rendering" below says. |
+| 2026-12-22 | Pipe and flow | Qualifies "Composition" above. Code that has a value uses `pipe`, and code that makes a function uses `flow`. A curried function is never applied by hand. [Code style](code-style.md) has the rule. |
+| 2026-12-22 | Rendering | `posix`, `win32` and `url` are module namespaces, and the constructors that run when a module loads are marked pure. `render` joins text itself, without `node:path`, and the tests use `node:path` as a reference. This replaces the platform renderers of sections 1, 3 and 5. |
+| 2026-12-22 | Reading POSIX text | `parse(anchor, endpoint, text)` accepts exactly what `render` writes. `parseLenient` also joins repeated separators after a name or a dot, drops one `./` from the start if something follows it, and adds the separator that a directory lacks. `//` at the start is refused. |
+| 2026-12-22 | Errors of a reader | A text with several faults gives the first of `InvalidRoot`, `WrongAnchor`, `WrongEndpoint` and the first bad name, `InvalidName`, with its `position` and `reason`. No error holds the input text, except for the fixed words `.` and `..`. |
+| 2026-12-22 | Windows names and roots | The target is `win32`. A path starts at a drive or a share, and keeps its root. The strict reader accepts backslashes and a capital drive letter only. A server is an ASCII letter or digit, then letters, digits, `.`, `-` and `_`. A share follows the rules for names, and is not `pipe` or `mailslot`. Letter case is kept, so paths that differ in case are different. |
+| 2026-12-22 | Portable names | There is no `PortableSegment`. Every valid Windows name is a valid POSIX name, and `posix.fromWin32` converts a relative Windows path and cannot fail. This replaces decision 6 in part. Limits that depend on the file system are still checked at the I/O boundary. |
+| 2026-12-22 | URL text | A text is split at `/`, and then each name is decoded once and checked. The strict reader refuses an escape that `render` would not write. The lenient reader adds and joins no slash, because `/docs` and `/docs/` can be different pages. `//` at the start is refused, because a browser reads a server there. Hodos does not join a path to a server. |
+| 2026-12-22 | Public result | The public functions follow [Zod's `safeParse`](https://zod.dev/basics). A result is `{ success: true, data }` or `{ success: false, error }`, and `code` tells one error from another. `parse` throws and `safeParse` returns the result. The other functions that can fail come in the same pairs. `_tag` stays inside the library. This replaces "Result shape" above. Not built yet. |
+| 2026-12-22 | Effect adapter | The adapter is an optional entry point of 1.0. It reads the core directly and keeps `_tag`, as Effect does. Not built yet. |
+| 2026-12-22 | No platform adapters | 1.0 has no adapters to Node's path functions, because the renderers and readers need none. This replaces decision 11 in part: the library still runs on Node and Bun first. |
+| 2026-12-22 | Drives and shares | 1.0 lets a caller tell a Windows drive from a share, and refuses `IPC$` as the name of a share. Not built yet. |
+| 2026-12-22 | Known attacks | The known path attacks are part of the test suite of 1.0. Not built yet. |
+| 2026-12-22 | Names from strangers | 1.0 has a stricter check for names that come from strangers. The caller chooses it, and the ordinary rules do not change. Not built yet. |
+| 2026-12-22 | Tests on Windows | The Windows rules are tested on real Windows with GitHub Actions. Issues 1 to 6 of the public repository hold the work. Not finished yet. |
+| 2026-12-22 | Typed URL routes | After 1.0, Hodos does every job of @simspace/trout: typed URL routes with route and query parameters. In the owner's words, "It should do all the business functions." It need not copy that library's API or accept every input that it accepts. Query strings stay out of the first release. |
+| 2026-12-22 | Other work after 1.0 | An optional fp-ts adapter. Reading and writing the file name in a Content-Disposition header is a candidate, and other HTTP headers stay out. [Directions after 1.0](future-directions.md) has these and the candidates that the owner likes. |
 
 ### First acceptance workflow in the Skills repository
 
@@ -597,6 +682,10 @@ Use them together as the first acceptance case.
 
 The checker's relative names are intentionally narrower than the native path grammar. The path library should enforce path lexical safety; the checker's slug, glob and approved-fixture policies remain caller-level refinements. The workflow is a credible initial integration without introducing a separate example application.
 
+> Changed on 2026-12-22 ("Portable names"). Where the list above says portable names, read the conversion of a relative Windows path with `posix.fromWin32`.
+
 ### Status of evidence
 
 The proposed laws are proved for explicitly stated carriers. The Node observations were executed locally against v26.6.0. The system-filepath counterexamples follow from its published source, without executing that package. Library comparisons are based on linked primary references and published package documentation, with uncertain law suites and the conflicting path-ts descriptions called out. Runtime probes against third-party libraries, Windows execution, a TypeScript implementation/type-check exercise, and a full dependency audit remain future engineering work. This research was originally performed in the Skills repository before Hodos was initialized.
+
+> Out of date on 2026-12-22. The TypeScript implementation exists and is type-checked, and its tests run the laws. The library tests have passed on GitHub's Windows runners, which does not yet test what Windows does with a name. The sources of @simspace/trout, `strong-path` and @synstack/path were read that day, and none of them was run.

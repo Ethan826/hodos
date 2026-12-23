@@ -9,9 +9,15 @@ paths safely from validated parts and rendering them at the platform boundary.
   admitted values using total operations justified by algebraic laws.
 - Provide POSIX, ordinary Win32 and HTTP(S) pathname domains, with distinct
   target, root and endpoint types.
-- Support fully qualified Windows drive and ordinary UNC roots.
-- Provide a portable segment refinement and explicit conversions to native
-  targets.
+- Support fully qualified Windows drive and ordinary UNC roots, and let the
+  caller tell a drive from a share. Refuse `IPC$` as the name of a share.
+- Convert a relative Windows path to POSIX without failing. Every valid
+  Windows name is a valid POSIX name.
+- Offer a stricter check, which the caller chooses, for names that come from
+  strangers.
+- Give each public function that can fail in two forms, as Zod does. `parse`
+  throws, and `safeParse` returns `{ success: true, data }` or
+  `{ success: false, error }`. An error's `code` says which one it is.
 - Keep strict canonical parsing separate from a tolerant importer. Preserve
   native directory intent using a trailing separator. Use trailing-slash and
   terminal URL endpoint types with a distinct URL encoding boundary.
@@ -19,17 +25,19 @@ paths safely from validated parts and rendering them at the platform boundary.
   once. Reject encoded separators, dot traversal and malformed encodings
   during encoded path admission.
 - Ship a dependency-free core and optional Effect 4 Combiner, Reducer and
-  Schema adapters. Independent higher-kinded abstractions are welcome when
-  their interfaces and laws justify them.
-- Use Node-compatible platform adapters first, including Bun for the first
-  consumer. Follow Effect Platform as prior art for the boundary.
+  Schema adapters at their own entry point. Independent higher-kinded
+  abstractions are welcome when their interfaces and laws justify them.
+- Run on Node and Bun without a platform adapter: the core writes and reads its
+  own text and calls no platform function.
 - Verify the core with explicit proofs and property-based tests, the public
   types with compiler checks, and the integration in the Skills repository.
+  Include the known path attacks in the test suite, and test the Windows
+  rules on real Windows.
 
 Parent navigation, ambiguous Windows roots, extended namespaces, Git tree
-paths, glob evaluation, arbitrary URL schemes and inner empty URL segments
-are outside the initial release. Filesystem containment and volume-dependent
-limits require platform facts at the I/O boundary.
+paths, glob evaluation, query strings, arbitrary URL schemes and inner empty
+URL segments are outside the initial release. Filesystem containment and
+volume-dependent limits require platform facts at the I/O boundary.
 
 The [research](docs/research.md) records the twelve approved design decisions,
-sources, proposed laws, and first acceptance workflow.
+the later ones, sources, proposed laws, and first acceptance workflow.

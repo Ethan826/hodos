@@ -1,9 +1,12 @@
 # Directions after 1.0
 
-Status: ideas, recorded 2026-12-21 at the owner's request. Nothing here is
-approved or scheduled. The [vision](../vision.md) excludes parent
-navigation from the initial release.
+Status: ideas, recorded 2026-12-21 at the owner's request, with more added on
+2026-12-22. The owner has decided that sections 4 and 6 follow 1.0. Everything
+else is a candidate, and nothing here is scheduled. The
+[vision](../vision.md) excludes parent navigation and query strings from the
+initial release.
 
+Sections 1 to 3 are about moving through directories.
 Three layers are worth keeping apart. Each needs facts the one before it
 does not have.
 
@@ -34,6 +37,13 @@ a directory gave the same result as applying their composition, in all
 So composing stays total, and only applying a path to a directory can fail,
 at the root or at a floor the caller sets. A separate type, such as
 `Navigation`, would keep the 1.0 paths as they are.
+
+Prior art: Haskell's
+[strong-path](https://hackage.haskell.org/package/strong-path) (version
+1.2.0.0, source read 2026-12-22) stores a relative path as a number of `../`
+and a path below it, which is this normal form. It keeps the ups left over
+when both paths are relative. At an absolute root it ignores them, where this
+section would fail.
 
 The catch is symbolic links. With `a/link` pointing at `far/deep`, the path
 `a/link/..` is `a` by name and `far` to the operating system (observed on
@@ -78,7 +88,7 @@ way down, and goes up by dropping the last handle and never by asking for
 climb above its first handle. Opening each child must also refuse symbolic
 links, or a link can still lead out.
 
-Prior art: Rust's [cap-std](https://github.com/asomers/cap-std) gives a
+Prior art: Rust's [cap-std](https://github.com/cap-std/cap-std) gives a
 directory handle that refuses paths leading outside it, through `..`,
 symbolic links or absolute paths. Linux and FreeBSD offer the same rule in
 the kernel, under the name `RESOLVE_BENEATH`.
@@ -87,6 +97,194 @@ Open question: `node:fs` in Node 26.6.0 exports no function that opens a
 path relative to an open directory. This layer would need a native module
 or another runtime. Settle that before any design. This would be a separate package,
 since it performs effects.
+
+## 4. Typed URL routes
+
+Decided on 2026-12-22: after 1.0, Hodos does every job of
+[@simspace/trout](https://gitlab.com/simspace-oss/trout). In the owner's
+words, "It should do all the business functions." It need not copy that API
+or accept every input that it accepts.
+
+A route describes a family of URLs, such as `/users/:userId?page=2`. From the
+source of version 0.0.6, read on 2026-12-22, the jobs are
+
+- describe a route from fixed names, typed route parameters, and required or
+  optional query parameters
+- extend a route, which drops the query parameters it had
+- build a URL from values of the right types
+- read a URL back into those values, or say why it does not match
+- convert values: text, numbers, booleans, a fixed set of values, dates,
+  lists, pairs, and a caller's own types
+- give the pattern of a route to a router, such as `/users/:userId`
+- turn a failure into text for a person.
+
+What is hard:
+
+- A query is a different structure from a path. Its names can repeat, and
+  whether their order matters is up to the server.
+- A parameter's text must be a valid name, so `..` and an empty text are
+  refused. trout writes both into the URL. A route then needs a way to report
+  that a value cannot be written.
+- Numbers and dates have many spellings. trout reads an empty text as the
+  number 0. A strict reader and a lenient one would each need a rule.
+
+Settle first: what a repeated or unknown query parameter means, whether `+` in
+a query is a space, whether a route fixes the slash at its end, and how a
+caller supplies a conversion without a dependency on a schema library.
+
+## 5. The file name in Content-Disposition
+
+A candidate, added on 2026-12-22 with the owner's agreement: read and write the
+file name in this HTTP header, which suggests a name for a download. Other
+headers stay out.
+
+The header has two forms of the name. `filename` holds plain text, and
+`filename*` holds percent-encoded text with its character set, as in
+`filename*=UTF-8''%e2%82%ac%20rates` for `€ rates`.
+[RFC 6266](https://www.rfc-editor.org/rfc/rfc6266.html) defines the header and
+[RFC 8187](https://www.rfc-editor.org/rfc/rfc8187.html) the encoding.
+
+- Reading: RFC 6266 says to prefer `filename*`, to treat the name as advice,
+  and never to let it lead to a write outside the allowed place. It counts both
+  `/` and `\` as separators. A Windows or URL name can hold neither, and a POSIX
+  name can hold `\`.
+- Writing: the RFC suggests a plain `filename` first, for old programs, and
+  then `filename*`. The plain form cannot hold every name.
+
+Settle first: which target's rules a received name must meet, whether the
+stricter check for names from strangers applies, whether a folder in the name
+is refused or dropped, and what the plain form says when it cannot hold the
+name.
+
+## 6. An fp-ts adapter
+
+Decided on 2026-12-22: an optional entry point for
+[fp-ts](https://github.com/gcanti/fp-ts), beside the one for Effect. It would
+turn a result into an `Either`, and offer the monoid of relative directories
+as an fp-ts `Monoid`.
+
+fp-ts finds its types through a global registry that each library adds to
+(see [research](research.md), section 4). That registry must not reach the
+core or the main entry point. Settle first which types need an entry in it,
+if any, and how a test shows that the main entry's declarations are free of
+it.
+
+## 7. Candidates from 2026-12-22
+
+The owner likes these ideas. They are sorted by what each one needs, and the
+order means nothing.
+
+### Only the core
+
+#### Names from an archive
+
+An archive entry can be named `../../evil.sh`, and joining that to a folder
+writes outside it ([Zip
+Slip](https://security.snyk.io/research/zip-slip-vulnerability)). Reading each
+entry as a relative path refuses the climb. A link inside an archive can still
+lead out, and a path cannot stop that. Settle how to read an entry that uses
+`\`, which entries are folders, and whether one bad entry refuses the whole
+archive.
+
+#### `file://` URLs to and from native paths
+
+Node's
+[`fileURLToPath`](https://nodejs.org/api/url.html#urlfileurltopathurl-options)
+decodes `%2e%2e` and then resolves it, by its own documentation. Hodos could
+refuse it. A `URL` object has already resolved such names, so the input must be
+text. A Windows share has more than one spelling ([RFC
+8089](https://www.rfc-editor.org/rfc/rfc8089.html), appendix E.3). Settle which
+are read and which one is written.
+
+#### PATH lists
+
+A list such as `/usr/bin:/bin`, split at `:` on POSIX and `;` on Windows. A
+POSIX directory whose name has a colon [should not be in
+one](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap08.html),
+and an empty entry means the current directory. So writing can fail, and
+reading must refuse or explain an empty entry. Settle what Windows does with
+quotes.
+
+#### Names that collide
+
+`README` and `readme` are two names to Hodos and can be one file on Windows or
+macOS. A check over a list would find such pairs before anything is written.
+Each file system has its own rule for case and Unicode form, so the answer can
+only be "may collide". Settle whose rules it follows, and which Unicode
+version.
+
+#### Length checks
+
+Say that a name or a path is too long for a file system before the write fails.
+A limit on a whole path breaks append, since two short paths can make a long
+one, so it belongs in a separate check. Settle the limits, their sources, and
+whether each counts bytes or UTF-16 units.
+
+#### Any text as a name
+
+A reversible escape that turns text such as `a/b: draft` into a valid name, and
+back. The escape character must itself be escaped, the result must avoid device
+names and dots at the end, and it gets longer. Settle the spelling, which could
+never change after a release.
+
+### A new target
+
+#### Object storage keys
+
+A key such as `videos/2014/a.wmv`. [Amazon
+S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-keys.html) has
+no folders and only infers them from `/`. A key may hold any UTF-8
+character and some uses of `../`, and has a limit of 1,024 bytes. Hodos would refuse keys that
+exist. Settle whether to follow one service or a common part of several.
+
+#### JSON Pointer
+
+A path into a JSON document, such as `/a~1b` ([RFC
+6901](https://www.rfc-editor.org/rfc/rfc6901.html)). Splitting, escaping and
+append carry over. The rules for names do not: every text is a valid name, the
+empty one and `..` included, and there are no files or directories. Settle
+whether a target may lack an endpoint.
+
+### More from the compiler
+
+#### Literals checked by the compiler
+
+`posix.literal("src/lib")` would fail to compile if the text were wrong, and
+need no result. TypeScript's template types can refuse a slash, as trout does.
+Checking every rule in types would write the rules twice, against the rule of
+one authoritative place. Settle which rules the types check, and what happens
+to the rest at runtime.
+
+#### Which directory a relative path starts from
+
+A type for "relative to the project root", so that joining such a path to
+another folder does not compile. Haskell's `strong-path` does this. The name of
+the starting place exists only in the types, so the caller vouches for it when a
+path is read from text. It adds a parameter to every path type, and append must
+carry it. Settle whether a caller who does not want it ever sees it.
+
+### Another tool's interface
+
+#### Standard Schema
+
+One [interface](https://standardschema.dev/) that validation libraries share,
+so that a tool can accept any of them. It is a set of types that may be copied,
+without a dependency. A failure there is a list of issues, each with a message
+for a person, and Hodos errors have no message. Settle who writes the messages,
+and what the input to a path schema is, since a reader also needs an anchor and
+an endpoint.
+
+#### Generators for fast-check
+
+A separate package that makes valid paths for a user's own property tests. The
+tests here already have such generators. Settle whether they are ready to be
+public, since changing one changes other people's tests.
+
+#### A lint rule
+
+Reports paths joined as strings, such as `dir + "/" + name`. A rule that reads
+only syntax cannot tell a path from other text with a slash. Settle whether it
+may use type information, and how many false reports are acceptable.
 
 ## Smaller candidates
 
@@ -103,6 +301,9 @@ since it performs effects.
 - Admission that reports every bad segment instead of the first.
 
 ## Suggested order
+
+This order is from 2026-12-21 and covers sections 1 to 3 and the smaller
+candidates. The work added on 2026-12-22 has no order yet.
 
 `stripPrefix` first, since tests will already have it. Then section 1,
 which reuses the 1.0 algebra. Section 2 is the most distinctive and could
