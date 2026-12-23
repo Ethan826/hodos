@@ -315,6 +315,9 @@ launches and two corrections, with each round tested through the temporary branc
 `probe/windows-names`. If it passes without a decision from the owner, the approval also
 covers closing, landing, pushing `main`, deleting that branch, and closing issues 1 and 3 to 6.
 
+W02 closed as finished on 2026-12-23, after six launches and both corrections, and landed
+under that approval ([record](2026-12-23-w02-session-record.md)).
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
