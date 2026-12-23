@@ -1,6 +1,7 @@
 # P05: URL paths as text
 
-Status: approved by the owner on 2026-12-22.
+Status: approved by the owner on 2026-12-22, and revised that day after task
+review mxzerjbu-bzdnz2.
 
 Read `AGENTS.md`, `docs/architecture.md`, and "Later decisions" in
 `docs/research.md` first, then the [P04 task](2026-12-22-p04-windows-task.md)
@@ -46,7 +47,11 @@ not use it. Two facts about it matter here, both from runs with Node 26.6.0:
    fail. Do not run them. The coordinator runs them before each review, one at
    a time under limits, and records apart: failed an assertion, crashed, ran
    out of time, ran out of memory, survived. Only the first shows that a test
-   guards a promise.
+   guards a promise. Each weaker version in the table below gets a mutant of
+   its own, or the audit says why one is not possible. The reviewer raises every
+   other result as a finding, the correction repairs the guard, and the
+   coordinator runs that mutant again. The session does not close as finished
+   while one is left (F10).
 4. Do the cleanup of ruling 14.
 
 ## The API
@@ -91,13 +96,19 @@ here.
    `//evil.example/x` as another server. Hodos does not join a path to a
    server. The README shows how to assign an absolute path to the `pathname` of
    a standard `URL`, and says that a relative one gains a `/` there.
-8. Where a decoded name is refused as an `InvalidName`, each `index` counts UTF-16 units of the decoded name, as
-   `url.segment` would report it. In `%C3%A9%2F` it is 1. The TSDoc says so.
+8. Where a decoded name is refused as an `InvalidName`, each `index` counts
+   UTF-16 units of the decoded name, as `url.segment` would report it. In
+   `%C3%A9%2F` it is 1. The TSDoc says so.
 9. Coordinator: `parseLenient` drops one `./` if something other than `/`
-   follows it, and does nothing else to the whole text. `.//a` keeps its dot,
-   and is refused for the name `.` at 0. `././a` loses one, and is refused for
-   the other. `./` alone is the empty relative path. Positions count the names
-   that are left, so `./a/%` fails at 1.
+   follows it, and does nothing else to the whole text. `./` alone is the empty
+   relative path. `././` loses one and is then the empty relative path, as
+   `posix.parseLenient` and `win32.parseLenient` read it. `././a` loses one, and
+   is refused for the other. `.//a` keeps its dot, and is refused for the name
+   `.` at 0. Test all four, with both ends (F2). Positions count the names that
+   are left, so `./a/%` fails at 1. The step is not idempotent on a refused text
+   such as `././a`. This is a stated exception to `exact-and-total`, because
+   dropping every `./` would accept more than ruling 4 does. What must be
+   idempotent is a successful reading followed by `render` (F3).
 10. Coordinator: a text with several faults gets the first of `InvalidRoot`,
     `WrongAnchor`, `WrongEndpoint`, then the first bad name in order. Within a
     name, `InvalidEncoding` comes before the faults of `url.segment`. A name
@@ -105,10 +116,9 @@ here.
     `posix.parse` refuses it. So `parse` gives `InvalidEncoding` for `%2e%2e`,
     and `parseLenient` gives `DotSegment`.
 11. Coordinator: no reader throws, for a name of any length that the input
-    domain allows. Do not catch an exception to get this. Decide that a name
-    can be decoded before calling `decodeURIComponent`, by the byte ranges of
-    table 3-7 of the Unicode Standard, with a check whose stack does not grow
-    with the name.
+    domain allows. Do not catch an exception to get this. Decide that a name can
+    be decoded before calling `decodeURIComponent`, by the table "Well-formed
+    UTF-8" below, with a check whose stack does not grow with the name.
 12. Coordinator: the three targets share one reader and one renderer, and each
     supplies its words for the two ends and its way to read and write a name. A
     bundle of one holds nothing of another. The behavior of POSIX and Windows
@@ -123,12 +133,13 @@ here.
     which a test now enforces.
 14. Coordinator, carried from P04: `src/format/win32-lenient.ts` and
     `test/facade/posix-text.test.ts` end with an extra blank line, as
-    `src/domain/segments.ts` did before P04. Remove both, and add a rule to the
-    lint in `tools/gates`, and not to `tools/vendor`, that refuses a blank line
-    at the end of a file and two blank lines together, in `src`, `test` and
-    `tools/gates`, with fixtures that fail and pass. They are the only breaches
-    on 2026-12-22. The files of the lint and its fixtures may change for this
-    and for nothing else.
+    `src/domain/segments.ts` did before P04. Remove both. Add a gate test that
+    lists every `.ts` and `.js` file of `src`, `test` and `tools/gates` itself,
+    and refuses a blank line at the end of a file and two blank lines together.
+    It fails on an empty list, and has fixtures that fail for each of the three
+    folders, an ordinary gate file such as `inventory.ts` included. The two
+    files are the only breaches on 2026-12-22. The existing lints and what they
+    scan do not change (F11).
 15. Coordinator: `docs/p05-audit.md` lists promises, inputs, guards and
     mutants. It does not say which mutants ran or what they gave. The
     coordinator's rulings and the session record hold that. In P04 the audit
@@ -144,6 +155,35 @@ here.
 18. Coordinator: if a question comes up, answer it by the stricter reading,
     finish the task, and put the question in the handoff under "Questions".
     Report the work as incomplete only when it cannot be finished.
+19. Coordinator: a test that starts a child process tells its endings apart, and
+    its message names the one it got: a result, a failed assertion, another
+    exception, a signal, the time limit. A mutant is killed only by a failed
+    assertion in the child or by a failed growth limit in the parent. Today
+    `posix-cost` and `win32-cost` assert only that the exit code is 0, so a
+    crash looks like a failed assertion. Write this once, and use it in those
+    two and in the new tests. Their workloads and limits do not change (F6).
+
+## Well-formed UTF-8
+
+From table 3-7 of the Unicode Standard, version 17.0, section 3.9. Bytes are
+hexadecimal. In a URL each is one escape, with digits in either case for
+`parseLenient` (F1).
+
+| Characters | First | Second | Third | Fourth |
+| --- | --- | --- | --- | --- |
+| U+0000 to U+007F | 00 to 7F | | | |
+| U+0080 to U+07FF | C2 to DF | 80 to BF | | |
+| U+0800 to U+0FFF | E0 | A0 to BF | 80 to BF | |
+| U+1000 to U+CFFF | E1 to EC | 80 to BF | 80 to BF | |
+| U+D000 to U+D7FF | ED | 80 to 9F | 80 to BF | |
+| U+E000 to U+FFFF | EE to EF | 80 to BF | 80 to BF | |
+| U+10000 to U+3FFFF | F0 | 90 to BF | 80 to BF | 80 to BF |
+| U+40000 to U+FFFFF | F1 to F3 | 80 to BF | 80 to BF | 80 to BF |
+| U+100000 to U+10FFFF | F4 | 80 to 8F | 80 to BF | 80 to BF |
+
+The coordinator checked that `TextEncoder` writes each of the 1,112,064
+characters inside this table, and that the table allows exactly that many
+sequences.
 
 ## Input domain
 
@@ -164,15 +204,15 @@ or `#` is refused.
 | `parse` accepts the whole grammar and nothing else, with the exact failure in the order of ruling 10, against a grammar written apart that works on pieces and not on the text | One that takes `%41` or `%c3`; one that decodes before it splits; one that decodes twice; two rules swapped |
 | `parseLenient` accepts and refuses what rulings 4, 5 and 9 say, with the exact failure, against rules written apart | One that joins slashes or adds one; one that makes a root of `.//a`; one that reads `+` as a space; one that takes `é`, `?` or a space; one that is strict |
 | Every text that `parse` accepts, `parseLenient` reads as the same path. What a lenient reading renders, `parse` reads as the same path | A result that is not canonical |
-| Every sequence of bytes that is not UTF-8 is refused: too long in two, three and four bytes, halves of surrogate pairs, past U+10FFFF, cut short, a later byte alone. Test the edge of each range of table 3-7 on both sides, against `TextDecoder` with `fatal` set | Each range one step too wide, and one step too narrow |
+| Every sequence of bytes that is not UTF-8 is refused: too long in two, three and four bytes, halves of surrogate pairs, past U+10FFFF, cut short, cut short by a plain letter or by another first byte, a later byte alone. Test the edge of each range of the table above on both sides, with both readers. Keep three questions apart: whether the bytes are UTF-8, by `TextDecoder` with `fatal` and `ignoreBOM` set, since without the second it drops a U+FEFF at the start; whether the decoded name is legal; and whether the spelling is the one `render` writes (F5) | Each range one step too wide, and one step too narrow |
 | No public function throws, within the input domain. Each guard asserts that the call returns, so that a throw fails an assertion and does not crash the test | A check whose stack grows with the name. Read names of 16,777,216 plain letters and of 5,592,405 encoded `é`, with a good end and with a bad one, in a fresh process |
 | An encoded `/`, `\`, NUL, control or dot name is refused at the right place, by both readers | A name checked before it is decoded; an index that counts the text |
 | `position` is the place of the name, for a bad escape and for a bad name, after a dropped `./` too | A position that is always 0, or that counts the dot |
-| The standard `URL` keeps a rendered absolute path as it is when it is assigned to `pathname`, and a rendered relative path resolves to the same names. Where `parseLenient` accepts an absolute text, `URL` finds the same names | A name that `URL` changes, such as an unescaped `\`. `URL` resolves an encoded `..`, so this row does not guard its refusal |
+| The standard `URL` keeps a rendered absolute path as it is when it is assigned to `pathname`, and keeps the origin. A rendered relative path, resolved against `https://example.test/base/`, gives that origin, then `base`, then the same decoded names and the same end, where `./` gives `/base/` itself (F7). Where `parseLenient` accepts an absolute text, `URL` finds the same names | A name that `URL` changes, such as an unescaped `\`. `URL` resolves an encoded `..`, so this row does not guard its refusal |
 | `append` then `render` joins the two texts, where `./` adds nothing | A slash lost or doubled |
 | POSIX and Windows give what they gave before | A word for an end, or an encoder, that leaks into a native target |
-| Time and memory grow in line with the names plus the UTF-16 units, at sizes that double, as `win32-cost` does: many names, one long name plain and encoded, long runs of `%`, of `/`, of `.` and of a sequence cut short, and a fault at the very end, for both readers and `render` | A pattern that backtracks; a text built again for each name |
-| Types: a wrong word for an end, a POSIX or Windows path given to `url.render` and the reverse do not compile. Each reader gives its exact type. Only `url` sees `InvalidEncoding` | One union of failures for all; an end typed as `string` |
+| Time and memory grow in line with the names plus the UTF-16 units, at sizes that double, each function measured by itself (F8). `render`: many names, one long plain name, one long name that is all encoded. Each reader, on texts it accepts: the same three, and for `parseLenient` one long name of needless escapes. Each reader, on texts it refuses: long runs of `%`, of `/`, of `.`, of a sequence cut short, and a fault at the very end | A pattern that backtracks; a text built again for each name |
+| Types: a wrong word for an end, a POSIX or Windows path given to `url.render` and the reverse do not compile. Each reader gives its exact type. The failures of each target are compared with a union written out in the test, field by field, and not with the alias `InvalidPath`, so that a wrong change to the alias fails. Only `url` has `InvalidEncoding` (F9) | One union of failures for all; an end typed as `string` |
 | A bundle of `url.render` holds no reader, decoder or name rule. One of `url.parse` holds no lenient step. No native bundle holds an encoder, a decoder, `InvalidEncoding` or a URL word, and no URL bundle holds a native one | One table for all targets; a decoder that the shared reader imports |
 
 ## Rules
@@ -193,6 +233,12 @@ or `#` is refused.
 - `bun run check` passes. It runs 616 tests before this session.
 - `docs/p05-audit.md` has a row for each promise with the inputs tried, the
   guard and the proposed mutants.
+- The audit argues each of these from the code, and not from the tests: the
+  decoder's check accepts exactly the table above; `decodeURIComponent` cannot
+  throw after it, or `encodeURIComponent` on an admitted name; `parse` inverts
+  `render`; `render` gives different texts for different paths; `render` of an
+  appended path joins the two texts; the stack does not grow with a text; time
+  and memory are linear (F4).
 - The handoff lists each file changed and why, each command with its exit code,
   what was not examined, and any question.
 
@@ -204,3 +250,6 @@ changes, whole.
 
 After the review the coordinator runs the check in the worktree and in a fresh
 export. Closing, landing and pushing come back to the owner.
+
+F-numbers are findings of task review mxzerjbu-bzdnz2. All 11 were accepted.
+None needed a decision of the owner.
