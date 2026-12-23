@@ -103,6 +103,14 @@ const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
 
 /** Misuses of the POSIX text functions. */
 const textCases: ReadonlyArray<Misuse> = [
+  { bad: "url.render(posix.empty)", good: "url.render(url.empty)",
+    code: 2345 },
+  { bad: "url.render(win32.empty)", good: "url.render(url.empty)",
+    code: 2345 },
+  { bad: 'url.parse("rel", "file", "a")',
+    good: 'url.parse("rel", "noTrailingSlash", "a")', code: 2345 },
+  { bad: 'url.parseLenient("rel", "dir", "a")',
+    good: 'url.parseLenient("rel", "trailingSlash", "a/")', code: 2345 },
   { bad: "posix.render(url.empty)", good: "posix.render(posix.empty)",
     code: 2345 },
   { bad: 'posix.render("/a")', good: "posix.render(posix.root)", code: 2345 },
@@ -163,19 +171,19 @@ await test("misuses fail on their exact lines and "
 
 const exactPrelude = [
   ...prelude,
-  'type Exact<Actual, Expected> = 0 extends (1 & Actual) ? false :',
-  '  [Actual] extends [Expected] ?',
-  '    [Expected] extends [Actual] ? true : false : false',
+  'import type { Exact } from "../../tools/gates/exact.ts"',
   'const anyControl: Exact<any, string> = false',
   'const unionControl: Exact<"a" | "b", "a"> = false',
 ]
 
 /** Each reader gives exactly the kind of path that it was asked for. */
-const textTypes = (target: "posix" | "win32") => {
+const textTypes = (target: "posix" | "win32" | "url") => {
   const lines: Array<string> = []
+  const endpoints = target === "url"
+    ? ["noTrailingSlash", "trailingSlash"] : ["file", "dir"]
   for (const reader of ["parse", "parseLenient"]) {
     for (const anchor of ["rel", "abs"]) {
-      for (const endpoint of ["file", "dir"]) {
+      for (const endpoint of endpoints) {
         const variable = [target, reader, anchor, endpoint].join("_")
         const call = `${target}.${reader}("${anchor}", "${endpoint}", "a")`
         const path = `Path<"${target}", "${anchor}", "${endpoint}">`
@@ -225,6 +233,7 @@ await test("all composition results have exactly the specified type", () => {
     ...exactPrelude,
     ...textTypes("posix"),
     ...textTypes("win32"),
+    ...textTypes("url"),
     ...exactCases("posix", "file", "dir"),
     ...exactCases("url", "noTrailingSlash", "trailingSlash"),
     ...exactCases("win32", "file", "dir"),

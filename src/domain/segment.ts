@@ -1,4 +1,5 @@
 import type { InvalidSegment } from "./invalid-segment.ts"
+import { pipe } from "./flow.ts"
 import type { Result } from "./result.ts"
 import { flip, fromOption } from "./result.ts"
 import { firstFault } from "./segment-rules.ts"
@@ -7,7 +8,11 @@ import type { Target } from "./target.ts"
 
 /**
  * One valid name in a path of the target `T`. Only {@link admit} makes one.
- * `in out` keeps a name of one target from passing as a name of another.
+ *
+ * `in out` requires an exact target type in either direction, so a
+ * `Segment<"win32">` cannot be used as `Segment<Target>`. This also prevents
+ * mixing a Windows name and a URL name in `ReadonlyArray<Segment<Target>>`,
+ * preserving the name rules of the target when building a path.
  */
 export interface Segment<in out T extends Target> {
   readonly [contents]: { readonly target: T; readonly text: string }
@@ -23,8 +28,8 @@ const contents: unique symbol = Symbol("hodos/Segment")
 const commonOnly: ReadonlyArray<Rule<never>> = []
 
 /**
- * Checks a text against a target's rules. A valid name keeps its text
- * exactly: nothing is trimmed, decoded or normalized.
+ * Admits a name by checking text against a target's rules. A valid name
+ * keeps its text exactly, including letter case and Unicode form.
  */
 export const admit =
   <T extends Target>(
@@ -34,11 +39,13 @@ export const admit =
   ) =>
   (text: string): Result<Segment<T>, InvalidSegment<T>> => {
     const name = () => seal(target, text)
-    const fault = firstFault<T>(refusedCharacter, extraRules)(text)
-    return flip(fromOption(name)(fault))
+    return pipe(text, firstFault<T>(refusedCharacter, extraRules),
+      fromOption(name), flip)
   }
 
-/** Converts admitted Windows names to POSIX by the subset in ruling 9. */
+/**
+ * Converts a checked Windows name to POSIX, whose name rules it also meets.
+ */
 export const toPosix = (name: Segment<"win32">): Segment<"posix"> =>
   seal("posix", textOf(name))
 
@@ -47,6 +54,9 @@ export const textOf = <T extends Target>({
   [contents]: { text },
 }: Segment<T>): string => text
 
-/** Makes a name from a text that has passed the rules, and freezes it. */
+/**
+ * Seals a checked name by freezing its data behind a private symbol. This
+ * preserves the checks when callers use the name to construct paths.
+ */
 const seal = <T extends Target>(target: T, text: string): Segment<T> =>
   Object.freeze({ [contents]: Object.freeze({ target, text }) })

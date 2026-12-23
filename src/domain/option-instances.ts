@@ -1,6 +1,7 @@
 import type { Option } from "./option.ts"
 import { firstSomeOf, flatMap, map, none, some } from "./option.ts"
 import type { Monad, Monoid } from "./type-classes.ts"
+import { apFrom } from "./type-classes.ts"
 import type { TypeLambda } from "./type-lambda.ts"
 
 /** `Option` as a type constructor. An absence holds nothing in `Fixed`. */
@@ -12,7 +13,7 @@ export interface OptionLambda extends TypeLambda {
 export const optionMonad: Monad<OptionLambda> = {
   map,
   of: some,
-  ap: (option) => applyOption(option),
+  ap: /* @__PURE__ */ apFrom<OptionLambda>({ map, flatMap }),
   flatMap,
 }
 
@@ -21,11 +22,3 @@ export const firstSome = <A>(): Monoid<Option<A>> => ({
   combine: (first, second) => firstSomeOf([first, second]),
   initialValue: none(),
 })
-
-/** Applies a present function to a present argument. */
-const applyOption =
-  <A>(option: Option<A>) =>
-  <B>(change: Option<(value: A) => B>): Option<B> => {
-    const apply = (transform: (value: A) => B) => map(transform)(option)
-    return flatMap(apply)(change)
-  }

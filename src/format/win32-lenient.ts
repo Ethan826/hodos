@@ -1,22 +1,29 @@
-import { flow } from "../domain/flow.ts"
+import { flow, pipe } from "../domain/flow.ts"
 import type { Reader } from "./parse.ts"
 import { closeDirectory } from "./respell.ts"
 import { parse } from "./win32-parse.ts"
 import { alternateSeparator, drivePrefix, spelling } from "./win32-syntax.ts"
 import { emptyText } from "./render.ts"
 
-/** Separators beyond the first after a name. Those before a server stay. */
+/**
+ * Matches runs of two or more backslashes after a character other than
+ * backslash (`a\\b`). Initial backslashes stay as the share prefix.
+ */
 const repeatedSeparators = /(?<=[^\\])\\{2,}/gu
 
 /**
- * One `.\` with something after it. It stays before a drive, because
- * dropping it from `.\C:\` would make a root of what is not one.
+ * Matches one `.\` with something after it. It stays before a drive, because
+ * dropping it from `.\C:\` would turn an invalid relative path into a root.
+ * The empty relative directory `.\` stays as it is.
  */
 const leadingDot = /* @__PURE__ */ new RegExp(
   String.raw`^\.\\(?=[^])(?!${drivePrefix})`, "u",
 )
 
-/** The small letter of a drive that has its separator. */
+/**
+ * Matches the lowercase drive letter in `c:\docs`. The letter in `c:docs`
+ * stays lowercase because the path lacks the drive's root separator.
+ */
 const smallDrive = /* @__PURE__ */ new RegExp(
   String.raw`^(?=${drivePrefix}\\)[a-z]`, "u",
 )
@@ -35,13 +42,14 @@ const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator)
 /**
  * Reads the text of a path as `parse` does, and also accepts `/` for a
  * backslash, a small drive letter before `:\`, repeated separators after
- * a nonseparator, one `.\` before a nonempty text without a drive prefix, and
- * a directory with no separator at the end. Empty text and bare drive
- * prefixes remain invalid. Dot segments are refused. On success the path
+ * a character other than backslash, one `.\` before a nonempty text
+ * without a drive prefix, and a directory with no separator at the end.
+ * Empty text and bare drive prefixes remain invalid. Dot segments are
+ * refused. On success the path
  * has the requested anchor and endpoint in its type.
  */
 export const parseLenient: Reader<"win32"> = (anchor, endpoint, text) =>
-  parse(anchor, endpoint, close(endpoint)(respell(text)))
+  parse(anchor, endpoint, pipe(text, respell, close(endpoint)))
 
 /** Writes every separator as a backslash. */
 const useBackslashes = (text: string): string =>
@@ -67,4 +75,3 @@ const respell = /* @__PURE__ */ flow(
   /* @__PURE__ */ flow(useBackslashes, joinSeparators),
   /* @__PURE__ */ flow(dropLeadingDot, raiseDrive),
 )
-

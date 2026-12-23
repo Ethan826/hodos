@@ -5,7 +5,7 @@ import {
   forbiddenCharacter,
   unpairedSurrogate,
 } from "./invalid-segment.ts"
-import { flow } from "./flow.ts"
+import { apply, flow } from "./flow.ts"
 import type { Option } from "./option.ts"
 import type { Target } from "./target.ts"
 import {
@@ -28,17 +28,23 @@ const thisDirectory: DotName = "."
 const parentDirectory: DotName = ".."
 
 /**
- * Half of a surrogate pair standing alone. The `u` flag reads a complete
- * pair as one character, so an emoji does not match.
+ * JavaScript stores characters above U+FFFF in two UTF-16 units (the units
+ * counted by `string.length`). The two units together are a surrogate pair.
+ * This pattern finds either half standing alone (`"\uD800"`). The `u` flag
+ * reads a complete pair as one character, so an emoji passes.
  */
 const loneSurrogate = /\p{Surrogate}/u
 
-/** POSIX refuses its separator and NUL, which ends a path in C. */
+/**
+ * Matches slash and NUL (U+0000), the only characters POSIX refuses in
+ * filenames. See POSIX.1-2024 Base Definitions, section 3.146.
+ */
 export const posixRefusedCharacter = /[/\0]/u
 
 /**
- * A URL also refuses backslash and ASCII controls. It accepts U+0080 to
- * U+009F, so `\p{Cc}` alone would refuse too much.
+ * URL names refuse slash, backslash and U+0000–U+001F and U+007F.
+ * U+0080 to U+009F are allowed, so the pattern limits the control
+ * character class to ASCII.
  */
 export const urlRefusedCharacter = /[/\\]|(?=\p{ASCII})\p{Cc}/u
 
@@ -49,9 +55,8 @@ export const firstFault =
     extraRules: ReadonlyArray<Rule<T>>,
   ) =>
   (text: string): Option<InvalidSegment<T>> => {
-    const faultIn = (rule: Rule<T>) => rule(text)
     const rules = [...rulesOf(refusedCharacter), ...extraRules]
-    return firstSomeOf(rules.map(faultIn))
+    return firstSomeOf(rules.map(apply(text)))
   }
 
 /** Refuses a pattern and reports where it first matches. */
@@ -60,7 +65,9 @@ export const refuseMatch = <T extends Target>(
   faultAt: (index: number) => InvalidSegment<T>,
 ): Rule<T> => flow(firstMatch(pattern), map(flow(indexOf, faultAt)))
 
-/** A target's common rules in the order their faults are reported. */
+/**
+ * Reports empty, dot, unpaired surrogate, then forbidden character faults.
+ */
 const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
   refuseEmpty,
   refuseDots,

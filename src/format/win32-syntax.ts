@@ -1,17 +1,27 @@
-/** The canonical Windows separator. */
+import { vocabulary } from "../domain/win32.ts"
+
+/**
+ * The backslash written between Windows names.
+ */
 export const separator = "\\"
 
-/** The alternate separator Windows accepts in lenient text (ruling 10). */
+/**
+ * The slash that lenient reading replaces with a backslash.
+ */
 export const alternateSeparator = "/"
 
-/** Two initial backslashes introduce a share root (ruling 2). */
+/**
+ * Two initial backslashes introduce a server and share root.
+ */
 export const sharePrefix = "\\\\"
 
-/** Regex source for a drive letter followed by a colon (rulings 2 and 10). */
+/**
+ * Matches one ASCII letter in either case followed by a colon (`C:` or `c:`).
+ */
 export const drivePrefix = "[A-Za-z]:"
 
 /** The spelling of the relative directory with no names. */
 export const emptyDirectory = ".\\"
 
 /** The spelling supplied to the shared reader and writer. */
-export const spelling = { separator, emptyDirectory }
+export const spelling = { ...vocabulary, separator, emptyDirectory }

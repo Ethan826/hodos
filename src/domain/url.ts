@@ -1,3 +1,20 @@
+/**
+ * Hodos handles just the path of a URL (`/api/docs` in
+ * `https://example.test/api/docs?q=1#top`). An absolute path starts with
+ * `/`, and a relative path starts at a location supplied by the caller.
+ * A trailing slash may identify a different page (`/docs/` and `/docs`),
+ * so the two endings are separate types.
+ *
+ * Names store decoded characters such as `é`. Rendering uses percent-encoding,
+ * writing bytes as a percent sign and two hexadecimal digits (`%C3%A9` is
+ * two bytes), so characters with special URL meanings remain names. A `?`
+ * inside a name is written `%3F` and does not start the query.
+ * The canonical spelling is the unique spelling Hodos writes.
+ *
+ * Hodos refuses `//` at the start because it introduces the authority
+ * (the server, as in `//example.test/docs`). The query (`?q=1`), fragment
+ * (`#top`) and server belong outside this path type.
+ */
 import type { RootedConstructors, Vocabulary } from "./constructors.ts"
 import {
   directoryFromIn, directoryIn, emptySegments, fileIn, rootIn,
@@ -10,24 +27,16 @@ import { singleRoot } from "./start.ts"
 type Url = RootedConstructors<"url">
 
 /** The words of this target for the two ends of a path. */
-const vocabulary: Vocabulary<"url"> = {
+export const vocabulary: Vocabulary<"url"> = {
   target: "url",
   directory: "trailingSlash",
   file: "noTrailingSlash",
 }
 
-/** The relative directory with no names. Appending it changes nothing. */
-export const empty: Url["empty"] =
-  /* @__PURE__ */ (/* @__PURE__ */ directoryIn(vocabulary))(emptySegments)
-
-/** The absolute directory with no names. */
-export const root: Url["root"] =
-  /* @__PURE__ */ (/* @__PURE__ */ rootIn(vocabulary))(
-    /* @__PURE__ */ singleRoot("url"),
-  )
-
 /**
- * Checks a text and makes it a name. It takes decoded text. A valid name
+ * Checks decoded text and makes it a URL name (`é`, for example). Refuses
+ * empty text, `.` and `..`, unpaired surrogates, slash, backslash and the
+ * character codes U+0000–U+001F and U+007F. A valid name
  * gives no protection against servers that decode a URL more than once.
  */
 export const segment: Url["segment"] =
@@ -36,6 +45,22 @@ export const segment: Url["segment"] =
 /** The relative directory reached through the names, in order. */
 export const directory: Url["directory"] =
   /* @__PURE__ */ directoryIn(vocabulary)
+
+/**
+ * The relative directory with no names. Appending it changes nothing.
+ */
+export const empty: Url["empty"] = /* @__PURE__ */ directory(emptySegments)
+
+/**
+ * Makes an absolute directory from the URL start.
+ */
+const rootAt = /* @__PURE__ */ rootIn(vocabulary)
+
+/**
+ * The absolute directory with no names.
+ */
+export const root: Url["root"] =
+  /* @__PURE__ */ rootAt(/* @__PURE__ */ singleRoot("url"))
 
 /**
  * Checks each text as `segment` does and makes the relative directory

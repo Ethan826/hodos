@@ -19,8 +19,9 @@ type WindowsFault = TaggedUnion<{
 }>
 
 /**
- * Why a text is not a valid name of a target. Each `index` is the UTF-16
- * index of the first offending unit.
+ * Why a text fails a target's name rules. Each `index` counts JavaScript
+ * string units (UTF-16) from zero. In `"\u{1F600}/"`, the slash is at
+ * index 2 because the emoji occupies two units.
  */
 export type InvalidSegment<T extends Target> =
   | CommonFault

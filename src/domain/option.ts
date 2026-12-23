@@ -1,4 +1,4 @@
-import { flow } from "./flow.ts"
+import { flow, pipe } from "./flow.ts"
 import type { TaggedUnion } from "./tagged.ts"
 
 /**
@@ -38,7 +38,9 @@ export const match =
     }
   }
 
-/** Changes a present value with a function that may give nothing. */
+/**
+ * Runs the next step on a present value. `None` skips it and stays `None`.
+ */
 export const flatMap = <A, B>(
   change: (value: A) => Option<B>,
 ): ((option: Option<A>) => Option<B>) =>
@@ -50,8 +52,8 @@ export const map = <A, B>(
 ): ((option: Option<A>) => Option<B>) => flatMap(flow(change, some))
 
 /**
- * Reads what a native method returns, where `null` or `undefined` means
- * that there is nothing.
+ * Reads what a built-in JavaScript method returns, where `null` or `undefined`
+ * means that there is nothing.
  */
 export const fromNullishOr = <A>(value: A): Option<NonNullable<A>> =>
   value === null || value === undefined ? none() : some(value)
@@ -63,12 +65,19 @@ export const liftPredicate =
 
 /** The first present value in a list. */
 export const firstSomeOf = <A>(options: ReadonlyArray<Option<A>>): Option<A> =>
-  match({ onNone: none, onSome: keepSome<A> })(
-    fromNullishOr(options.find(isSome)),
-  )
+  pipe(options.find(isSome), fromNullishOr, flatten)
 
-/** Returns a present option without changing what it holds. */
-const keepSome = <A>(option: Some<A>): Option<A> => option
+/**
+ * Removes one layer of Option (`Some(Some(2))` gives `Some(2)`). If either
+ * layer is absent, the result is `None`.
+ */
+export const flatten = <A>(option: Option<Option<A>>): Option<A> =>
+  pipe(option, flatMap(keepOption<A>))
+
+/**
+ * Returns the inner option as it is.
+ */
+const keepOption = <A>(option: Option<A>): Option<A> => option
 
 /** Whether a value is present. */
 const isSome = <A>(option: Option<A>): option is Some<A> => "value" in option

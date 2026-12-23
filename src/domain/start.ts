@@ -1,4 +1,5 @@
 import type { Anchor, Target } from "./target.ts"
+import { flow, pipe } from "./flow.ts"
 import type { InvalidSegment } from "./invalid-segment.ts"
 import { reservedName } from "./invalid-segment.ts"
 import type { TaggedUnion } from "./tagged.ts"
@@ -22,7 +23,27 @@ export type InvalidShare = TaggedUnion<{
   InvalidShareName: { reason: InvalidSegment<"win32"> }
 }>
 
-/** A sealed starting location. Only this module can pair roots and anchors. */
+/**
+ * A starting location with private data that only this module can build.
+ * Given `start: Start<"win32", "abs">`, `out T` lets the caller use a
+ * Windows start where a start of any target is accepted.
+ *
+ * ```ts
+ * const targetStart: Start<Target, "abs"> = start
+ * ```
+ *
+ * `out A` lets the caller use an absolute start where either absolute or
+ * relative is accepted.
+ *
+ * ```ts
+ * const anchorStart: Start<"win32", Anchor> = start
+ * ```
+ *
+ * Readers such as `startWords` need both freedoms to inspect any start.
+ *
+ * TypeScript infers these directions from the fields, so the annotations
+ * state and check the intent.
+ */
 export interface Start<out T extends Target, out A extends Anchor> {
   readonly [location]: {
     readonly target: T
@@ -43,13 +64,26 @@ const noWords: ReadonlyArray<string> = /* @__PURE__ */ Object.freeze([])
 /** The root words of an absolute POSIX or URL path. */
 const singleRootWords = /* @__PURE__ */ Object.freeze([emptyWord])
 
-/** A single capital ASCII letter, as required by ruling 3. */
+/**
+ * Accepts exactly one ASCII capital letter from `A` through `Z` (`C`).
+ * Refuses lowercase letters, digits and multiple letters (`c`, `1`, `CC`).
+ */
 const driveLetter = /^[A-Z]$/u
 
-/** The server alphabet and its required initial letter or digit (ruling 4). */
+/**
+ * A server starts with an ASCII letter or digit, then zero or more ASCII
+ * letters, digits, dots, underscores or hyphens. `a-b_1` and `7` pass.
+ * `.server`, a space and an empty name fail. Hodos uses this restricted
+ * alphabet for server names.
+ */
 const serverName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u
 
-/** Whole channel names, with only ASCII case alternatives (ruling 4). */
+/**
+ * Matches the message channel names `pipe` and `mailslot` in ASCII letter
+ * case (`PIPE` and `MailSlot`). `pipes`, `mailslot1` and `mailſlot` do
+ * not match.
+ * See win32.ts for why these two names cannot be used as share roots.
+ */
 const channel = /^(?:[pP][iI][pP][eE]|[mM][aA][iI][lL][sS][lL][oO][tT])$/u
 
 /** A relative start has no root words. */
@@ -69,13 +103,16 @@ export const isDriveLetter = (text: string): text is DriveLetter =>
 export const driveStart = (letter: DriveLetter): Start<"win32", "abs"> =>
   seal("win32", "abs", [letter + ":"])
 
-/** An admitted Windows share. Server failure precedes share failure. */
+/**
+ * Checks the server and share names and makes their starting location.
+ * A server failure skips the share check.
+ */
 export const shareStart = (
   server: string, name: string,
 ): Result<Start<"win32", "abs">, InvalidShare> => {
-  const admitName = (validServer: string) =>
-    map(shareAt(validServer))(admitShare(name))
-  return flatMap(admitName)(admitServer(server))
+  const finishShare = (make: (name: string) => Start<"win32", "abs">) =>
+    pipe(name, admitShare, map(make))
+  return pipe(server, admitServer, flatMap(flow(shareAt, finishShare)))
 }
 
 /** The target of a starting location. */
@@ -112,11 +149,13 @@ const admitServer = (text: string): Result<string, InvalidShare> =>
 const refuseChannel = (text: string): Result<string, InvalidSegment<"win32">> =>
   channel.test(text) ? fail(reservedName()) : succeed(text)
 
-/** Checks name faults before channel faults, adding share error context. */
+/**
+ * Checks the ordinary Windows name rules, then refuses the message channel
+ * names. Wraps a failure with the information that it occurred in the share.
+ */
 const admitShare = (text: string): Result<string, InvalidShare> =>
-  mapError(invalidShareName)(
-    flatMap(refuseChannel)(map(textOf<"win32">)(segment(text))),
-  )
+  pipe(text, segment, map(textOf), flatMap(refuseChannel),
+    mapError(invalidShareName))
 
 /** A failure of the share name, without storing the input. */
 const invalidShareName = (reason: InvalidSegment<"win32">): InvalidShare => ({

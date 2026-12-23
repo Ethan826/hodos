@@ -13,6 +13,12 @@ import {
 
 /** Breaches of the rules on syntax and tags. */
 export const syntaxRows: ReadonlyArray<Row> = [
+  {
+    name: "curried-call",
+    places: all,
+    bad: "const f = () => () => 1\nexport const x = f()()",
+    good: "const f = () => () => 1\nconst g = f()\nexport const x = g()",
+  },
   { name: "loop", places: domain, bad: "for (;;) { break }", good: common },
   {
     name: "let",

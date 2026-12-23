@@ -4,14 +4,23 @@ import type { Anchor, Endpoint, Target } from "./target.ts"
 
 /**
  * Why a text is not the path that the caller asked for. `position` counts
- * the names of the path from 0. No failure holds the text itself.
+ * the names of the path from 0. URL encoding faults hold only that position.
+ * A URL name fault's index counts UTF-16 units of its decoded name.
  */
 export type InvalidPath<T extends Target> = TaggedUnion<{
   InvalidRoot: object
   WrongAnchor: { expected: Anchor }
   WrongEndpoint: { expected: Endpoint<T> }
   InvalidName: InvalidText<T>
-}>
+}> | (T extends "url" ? InvalidEncoding : never)
+
+/** A malformed escape, invalid UTF-8 or unacceptable URL spelling. */
+type InvalidEncoding = TaggedUnion<{ InvalidEncoding: { position: number } }>
+
+/** The encoding fault at the given name position. */
+export const invalidEncoding = (position: number): InvalidEncoding => ({
+  _tag: "InvalidEncoding", position,
+})
 
 /** The failure of a text whose root the target does not allow. */
 export const invalidRoot = (): InvalidPath<never> => ({ _tag: "InvalidRoot" })

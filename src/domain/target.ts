@@ -1,10 +1,16 @@
 /** A kind of path, with its own rules for names. */
 export type Target = "posix" | "win32" | "url"
 
-/** A kind of path that names files on a computer. */
+/**
+ * A native target names files on a computer (POSIX or Windows).
+ */
 export type NativeTarget = Exclude<Target, "url">
 
-/** Whether a path starts at the root or at some other directory. */
+/**
+ * The anchor describes where a path starts. An absolute path (`abs`)
+ * starts at a root (`/a`), and a relative path (`rel`) starts at a supplied
+ * directory (`a`).
+ */
 export type Anchor = "abs" | "rel"
 
 /** The end of a path that names a directory, so more can be appended. */
@@ -17,5 +23,8 @@ export type FileEndpoint<T extends Target> = T extends "url"
   ? "noTrailingSlash"
   : "file"
 
-/** Either end of a path. */
+/**
+ * The endpoint describes how a path ends. For native paths this is `dir`
+ * or `file`, and for URLs it is `trailingSlash` or `noTrailingSlash`.
+ */
 export type Endpoint<T extends Target> = DirectoryEndpoint<T> | FileEndpoint<T>

@@ -66,6 +66,7 @@ const guardTagBans = (message) => [
 ]
 const dynamicImportBan = ban("ImportExpression", "Dynamic imports are forbidden.")
 const sourceBans = [
+  ban("CallExpression > CallExpression.callee", "Use pipe to apply a curried function."),
   dynamicImportBan,
   ban("TSModuleDeclaration", "Ambient modules, global declarations and namespaces are forbidden."),
   ban(":matches(TSDeclareFunction[declare=true], ClassDeclaration[declare=true], TSEnumDeclaration[declare=true])",

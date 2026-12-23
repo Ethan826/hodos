@@ -1,4 +1,4 @@
-import { flow } from "./flow.ts"
+import { flow, pipe } from "./flow.ts"
 import type { Option } from "./option.ts"
 import * as Options from "./option.ts"
 import type { TaggedUnion } from "./tagged.ts"
@@ -49,60 +49,68 @@ export const match =
 export const fromOption =
   <E>(onNone: () => E) =>
   <A>(option: Option<A>): Result<A, E> =>
-    Options.match({ onNone: flow(onNone, fail), onSome: succeed<A> })(option)
+    pipe(option,
+      Options.match({ onNone: flow(onNone, fail), onSome: succeed<A> }))
 
-/** Changes a success and keeps the possible errors of both steps. */
+/**
+ * Runs the next step on success. A failure skips it and comes out unchanged.
+ */
 export const flatMap =
   <A, B, E>(change: (success: A) => Result<B, E>) =>
   <F>(result: Result<A, F>): Result<B, E | F> =>
-    match({ onSuccess: change, onFailure: fail<F> })(result)
+    pipe(result, match({ onSuccess: change, onFailure: fail<F> }))
 
 /** Changes the value of a success and leaves a failure as it is. */
 export const map =
   <A, B>(change: (success: A) => B) =>
   <E>(result: Result<A, E>): Result<B, E> =>
-    match({ onSuccess: flow(change, succeed), onFailure: fail<E> })(result)
+    pipe(result,
+      match({ onSuccess: flow(change, succeed), onFailure: fail<E> }))
 
 /** Changes the reason of a failure and leaves a success as it is. */
 export const mapError =
   <E, F>(change: (failure: E) => F) =>
   <A>(result: Result<A, E>): Result<A, F> =>
-    match({ onSuccess: succeed<A>, onFailure: flow(change, fail) })(result)
+    pipe(result,
+      match({ onSuccess: succeed<A>, onFailure: flow(change, fail) }))
 
-/** Refuses a success that fails a predicate, keeping either error type. */
-export const filterOrFail =
-  <A, E>(predicate: (value: A) => boolean, orFailWith: (value: A) => E) =>
-  <F>(result: Result<A, F>): Result<A, E | F> => {
-    const checkSuccess = (value: Success<A>): Result<A, E> =>
-      predicate(value.success) ? value : fail(orFailWith(value.success))
-    switch (result._tag) {
-      case "Failure": return result
-      case "Success": return checkSuccess(result)
-    }
-  }
+/**
+ * Runs the predicate once, returning the original value as a success when
+ * it passes. Calls `orFailWith` only when the predicate returns false.
+ */
+export const liftPredicate = <A, E>(
+  predicate: (value: A) => boolean, orFailWith: (value: A) => E,
+) => (value: A): Result<A, E> =>
+  predicate(value) ? succeed(value) : fail(orFailWith(value))
+
+/**
+ * Checks the value of an existing success using the predicate. A previous
+ * failure skips the check, and a new failure carries `orFailWith`'s reason.
+ */
+export const filterOrFail = /* @__PURE__ */ flow(liftPredicate, flatMap)
 
 /** Swaps success and failure. */
 export const flip = <A, E>(result: Result<A, E>): Result<E, A> =>
-  match({ onSuccess: fail<A>, onFailure: succeed<E> })(result)
+  pipe(result, match({ onSuccess: fail<A>, onFailure: succeed<E> }))
 
 /** The reason of a failure, if the result is one. */
 export const getFailure = <A, E>(result: Result<A, E>): Option<E> =>
-  match<A, E, Option<never>, Option<E>>({
+  pipe(result, match<A, E, Option<never>, Option<E>>({
     onSuccess: Options.none,
     onFailure: Options.some,
-  })(result)
+  }))
 
 /**
- * The values of all the results, in order, or the first failure. It is the
- * `traverse` of the applicative, using linear array operations without
- * copying the list for each value.
+ * Collects all successful values in order, or returns the first failure.
+ * Uses linear array operations so each name is copied only a constant
+ * number of times when reading a path.
  */
 export const all = <A, E>(
   results: ReadonlyArray<Result<A, E>>,
 ): Result<ReadonlyArray<A>, E> => {
   const successes = () => results.filter(isSuccess).map(successOf)
   const firstFailure = Options.firstSomeOf(results.map(getFailure))
-  return flip(fromOption(successes)(firstFailure))
+  return pipe(firstFailure, fromOption(successes), flip)
 }
 
 /** Whether a result is a success. */

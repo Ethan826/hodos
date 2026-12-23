@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
 import { join } from "node:path"
 import { test } from "node:test"
 import { repository } from "./lint-fixtures.ts"
+import { childOutput } from "./child-result.ts"
 
 interface Cost {
   readonly cpu: number
@@ -12,10 +12,8 @@ interface Cost {
 /** A fresh process measures only one size, including its peak RSS. */
 const measure = (workload: string, size: number): Cost => {
   const fixture = join(repository, "tools/gates/posix-cost.fixtures.ts")
-  const child = spawnSync(process.execPath, [fixture, workload, String(size)],
-    { encoding: "utf8", timeout: 12_000 })
-  assert.equal(child.status, 0, child.stderr)
-  const measured: unknown = JSON.parse(child.stdout)
+  const output = childOutput([fixture, workload, String(size)], 12_000)
+  const measured: unknown = JSON.parse(output)
   assert.ok(typeof measured === "object" && measured !== null)
   assert.ok("cpu" in measured && typeof measured.cpu === "number")
   assert.ok("rss" in measured && typeof measured.rss === "number")

@@ -1,3 +1,5 @@
+import { vocabulary } from "../domain/posix.ts"
+
 /** What stands between two names, and what an absolute path starts with. */
 export const separator = "/"
 
@@ -8,4 +10,4 @@ export const emptyDirectory = "./"
 export { emptyText } from "./render.ts"
 
 /** The spelling of a POSIX path. */
-export const spelling = { separator, emptyDirectory }
+export const spelling = { ...vocabulary, separator, emptyDirectory }

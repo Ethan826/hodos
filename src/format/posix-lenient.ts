@@ -1,4 +1,4 @@
-import { flow } from "../domain/flow.ts"
+import { flow, pipe } from "../domain/flow.ts"
 import type { InvalidPath } from "../domain/invalid-path.ts"
 import type { Path } from "../domain/path.ts"
 import type { Result } from "../domain/result.ts"
@@ -7,10 +7,16 @@ import { parse } from "./posix-parse.ts"
 import { emptyText, separator } from "./posix-syntax.ts"
 import { closeDirectory } from "./respell.ts"
 
-/** Separators beyond the first after a name. Two at the start do not match. */
+/**
+ * Matches runs of at least two slashes after a character other than slash
+ * (`a//b`). Two at the start do not match, preserving the root failure.
+ */
 const repeatedSeparators = /(?<=[^/])\/{2,}/gu
 
-/** One `./` with something after it. */
+/**
+ * Matches one leading `./` with something after it (`./a`). The empty
+ * relative directory `./` stays as it is.
+ */
 const leadingDot = /^\.\/(?=[^])/u
 
 /** The end of a text that has characters and no separator there. */
@@ -32,7 +38,7 @@ export const parseLenient = <A extends Anchor, E extends Endpoint<"posix">>(
   endpoint: E,
   text: string,
 ): Result<Path<"posix", A, E>, InvalidPath<"posix">> =>
-  parse(anchor, endpoint, respell(endpoint)(text))
+  parse(anchor, endpoint, pipe(text, respell(endpoint)))
 
 /** Applies the three respellings before strict reading. */
 const respell = (endpoint: Endpoint<"posix">): ((text: string) => string) =>

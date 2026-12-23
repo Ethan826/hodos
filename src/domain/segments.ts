@@ -1,4 +1,5 @@
 import { withoutHoles } from "./holes.ts"
+import { pipe } from "./flow.ts"
 import type { InvalidSegment } from "./invalid-segment.ts"
 import type { InvalidText } from "./invalid-text.ts"
 import { invalidTextAt } from "./invalid-text.ts"
@@ -21,6 +22,6 @@ export const admitAll =
     texts: ReadonlyArray<string>,
   ): Result<ReadonlyArray<Segment<T>>, InvalidText<T>> => {
     const admitEach = (text: string, position: number) =>
-      mapError(invalidTextAt<T>(position))(admit(text))
+      pipe(text, admit, mapError(invalidTextAt<T>(position)))
     return all(withoutHoles(texts.map(admitEach)))
   }

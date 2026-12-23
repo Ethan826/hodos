@@ -26,6 +26,7 @@ export type ExpectedDiagnostics =
   ReadonlyArray<Diagnostic> | ((place: string) => ReadonlyArray<Diagnostic>)
 /** Every diagnostic that each row must report, by row name. */
 export const diagnosticsByName: Record<string, ExpectedDiagnostics> = {
+  "curried-call": [syntax(2, "Use pipe to apply a curried function.")],
   loop,
   let: [
     [1, "functional/no-let", "Unexpected let, use const instead.", 2],

@@ -14,7 +14,32 @@ interface Parts<T extends Target, A extends Anchor, E extends Endpoint<T>> {
 
 /**
  * An immutable path: where it starts, the names along it, and whether it
- * ends at a directory or a file.
+ * ends at a directory or a file (for URLs, with or without a trailing slash).
+ *
+ * Given `path: Path<"posix", "rel", "dir">`, `in out T` requires the exact
+ * target so a path checked by POSIX rules cannot be treated as a path of
+ * any target.
+ * The first assignment compiles and the second fails.
+ *
+ * ```ts
+ * const sameTargetPath: Path<"posix", "rel", "dir"> = path
+ * const targetPath: Path<Target, "rel", "dir"> = path
+ * ```
+ *
+ * `out A` lets a relative path be used where either anchor is accepted.
+ *
+ * ```ts
+ * const anchorPath: Path<"posix", Anchor, "dir"> = path
+ * ```
+ *
+ * `out E` lets a directory path be used where either endpoint is accepted.
+ *
+ * ```ts
+ * const endpointPath: Path<"posix", "rel", Endpoint<"posix">> = path
+ * ```
+ *
+ * Both allow `equals` to compare paths of the same target even when their
+ * anchors or endpoints differ.
  */
 export interface Path<
   in out T extends Target,
@@ -44,8 +69,8 @@ export const makePath = <
 
 /**
  * Joins a relative path to a directory. The result starts where the base
- * starts and ends as the child ends. This is the composition of the
- * category in the path core evidence plan, so it is associative.
+ * starts and ends as the child ends. Grouping three joins in either order
+ * gives the same path.
  */
 export const compose = <
   T extends Target,

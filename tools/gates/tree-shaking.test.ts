@@ -56,6 +56,10 @@ const posixSpelling = [JSON.stringify("/"), posixEmptyDirectory]
 const windowsSpelling = [JSON.stringify("\\"), JSON.stringify(".\\")]
 /** Functions that do not read or write native text need neither spelling. */
 const nativeSpellings = [...posixSpelling, ...windowsSpelling]
+/** URL format markers, each controlled by a URL member bundle. */
+const urlReading = ["decodeURIComponent", "InvalidEncoding"]
+const urlLeniency = ["urlLeadingDot", "lenientRaw"]
+const urlText = ["encodeURIComponent", ...urlReading, ...urlLeniency]
 /** Admission markers for every target. */
 const allRules = [...faults, posixRule, urlRule, ...windowsRules, ...shareRules]
 /** Windows root reader markers. */
@@ -65,7 +69,8 @@ const windowsRoots = ["driveStart", "shareStart", ...rootReaders]
 /** All root construction and reading markers. */
 const rootConstructors = ["singleRoot", ...windowsRoots]
 /** Rules excluded from a rendering or representation-only bundle. */
-const unrelated = [...allRules, ...readerFaults, ...rootConstructors]
+const unrelated =
+  [...allRules, ...readerFaults, ...rootConstructors, "function pipe"]
 /** All format and admission markers excluded from a general operation. */
 const withoutText = [...unrelated, ...nativeSpellings]
 
@@ -84,11 +89,11 @@ const cases = [
     '"dir"', '"file"'],
     drops: ['"trailingSlash"', '"noTrailingSlash"', urlRule,
       ...windowsRules, ...shareRules, ...windowsRoots, ...windowsSpelling] },
-  { name: "url",
-    keeps: [...faults, ...paths, start, "singleRoot", urlSpecific,
-      '"trailingSlash"', '"noTrailingSlash"'],
+  { name: "url", keeps: [...faults, ...readerFaults, ...paths, start,
+      urlSpecific, '"trailingSlash"', '"noTrailingSlash"', ...posixSpelling,
+      "singleRoot", ...urlText, "function pipe"],
     drops: ['"dir"', '"file"', posixRule, ...windowsRules, ...shareRules,
-      ...readerFaults, ...windowsRoots, ...nativeSpellings] },
+      ...windowsRoots, ...windowsSpelling] },
   { name: "win32", keeps: [...faults, ...windowsRules, ...shareRules,
     ...readerFaults, ...paths, start, ...windowsRoots,
     ...windowsSpelling, '"dir"', '"file"'],
@@ -96,8 +101,6 @@ const cases = [
       "singleRoot", posixEmptyDirectory] },
 ]
 
-/** Rules excluded from already-admitted path constructors. */
-const admissionRules = allRules
 /** Constructors that consume only admitted values or need no input. */
 const constructors = ["posix.directory", "posix.file", "url.directory",
   "url.file", "posix.empty", "posix.root", "url.empty", "url.root",
@@ -109,7 +112,7 @@ const constructorCase = (name: string) => {
     ? [keepRoot] : []
   const unusedRoot = (root: string) => !requiredRoots.includes(root)
   return { name, keeps: [...paths, start, ...requiredRoots],
-    drops: [...admissionRules, ...readerFaults, ...nativeSpellings,
+    drops: [...allRules, ...readerFaults, ...nativeSpellings, "function pipe",
       ...rootConstructors.filter(unusedRoot)] }
 }
 /** The keep and drop markers for each individual namespace member. */
@@ -133,6 +136,21 @@ const members = [
     drops: [...paths, ...readerFaults, ...endpoints, posixRule,
       ...windowsRules, ...shareRules, ...rootConstructors, start,
       ...nativeSpellings] },
+  { name: "url.render",
+    keeps: [...paths, start, ...posixSpelling, "encodeURIComponent",
+      '"trailingSlash"'],
+    drops: [...unrelated, ...windowsSpelling, '"dir"', '"file"',
+      ...urlReading, ...urlLeniency] },
+  { name: "url.parse",
+    keeps: [...faults, ...readerFaults, ...paths, ...posixSpelling,
+      urlSpecific, ...urlReading, "encodeURIComponent", '"noTrailingSlash"'],
+    drops: [posixRule, ...windowsRules, ...shareRules, ...windowsRoots,
+      ...windowsSpelling, ...urlLeniency, '"dir"', '"file"', "{2,}"] },
+  { name: "url.parseLenient",
+    keeps: [...readerFaults, ...posixSpelling, urlSpecific, ...urlReading,
+      ...urlLeniency, '"noTrailingSlash"'],
+    drops: [posixRule, ...windowsRules, ...shareRules, ...windowsRoots,
+      ...windowsSpelling, '"dir"', '"file"', "{2,}"] },
   { name: "posix.directoryFrom", keeps: [...faults, ...paths, start, posixRule],
     drops: [...readerFaults, urlRule, ...windowsRules, ...shareRules,
       ...rootConstructors, ...nativeSpellings] },
@@ -167,18 +185,30 @@ const members = [
 ]
 
 /** Markers of internal instances that no public export calls. */
-const instances = ["initialValue", "optionMonad", "resultMonad", "ap:"]
+const instances =
+  ["initialValue", "optionMonad", "resultMonad", "ap:", "apFrom"]
+
+/** Each member excludes URL format vocabulary unless it needs it. */
+const excludeUrlText = (entry: typeof cases[number]) => {
+  if (!entry.name.startsWith("url")) return { ...entry,
+    drops: [...entry.drops, ...urlText,
+      '"trailingSlash"', '"noTrailingSlash"'] }
+  if (entry.name === "url" || entry.name.startsWith("url.parse")
+    || entry.name === "url.render") return entry
+  return { ...entry, drops: [...entry.drops, ...urlText, '"dir"', '"file"'] }
+}
 
 await test("every excluded bundle marker has a positive control", () => {
-  const guarded = [...cases, ...members, { keeps: instances, drops: [] },
-    { keeps: [], drops: instances }]
+  const guarded = [...cases, ...members].map(excludeUrlText).concat(
+    [{ name: "", keeps: instances, drops: [] },
+    { name: "", keeps: [], drops: instances }])
   const kept = guarded.flatMap(({ keeps }) => keeps)
   const exclude = guarded.flatMap(({ drops }) => drops)
   const missingControl = (marker: string) => !kept.includes(marker)
   assert.deepEqual(exclude.filter(missingControl), [], "uncontrolled markers")
 })
 
-for (const { name, keeps, drops } of members) {
+for (const { name, keeps, drops } of members.map(excludeUrlText)) {
   await test("a bundle of " + name + " alone leaves out the rest", context => {
     const [target = ""] = name.split(".")
     const code = bundle(context, `import { ${target} } from ${facadeModule}\n`
@@ -189,7 +219,7 @@ for (const { name, keeps, drops } of members) {
   })
 }
 
-for (const { name, keeps, drops } of cases) {
+for (const { name, keeps, drops } of cases.map(excludeUrlText)) {
   await test("a bundle of " + name + " leaves out the rest", context => {
     const code = bundle(context, importing(name))
     const isHeld = (text: string) => code.includes(text)

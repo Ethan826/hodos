@@ -1,15 +1,18 @@
 import type { InvalidPath } from "../domain/invalid-path.ts"
+import { pipe } from "../domain/flow.ts"
 import { invalidRoot } from "../domain/invalid-path.ts"
-import { fromNullishOr, match } from "../domain/option.ts"
+import { fromNullishOr } from "../domain/option.ts"
 import type { Result } from "../domain/result.ts"
-import { fail, flatMap, map, mapError, succeed } from "../domain/result.ts"
+import {
+  fail, flatMap, fromOption, map, mapError, succeed,
+} from "../domain/result.ts"
 import type { DriveLetter, Start } from "../domain/start.ts"
 import {
   driveStart, isDriveLetter, relativeStart, shareStart,
 } from "../domain/start.ts"
 import { segment } from "../domain/win32-names.ts"
 import type { Located, Reader } from "./parse.ts"
-import { capture, parseWith } from "./parse.ts"
+import { admitNameWith, capture, parseWith } from "./parse.ts"
 import {
   alternateSeparator, drivePrefix, sharePrefix, spelling,
 } from "./win32-syntax.ts"
@@ -20,13 +23,23 @@ type Windows = "win32"
 /** The first root fault or an admitted start and its remaining text. */
 type Location = Result<Located<Windows>, InvalidPath<Windows>>
 
-/** A complete share root and the remaining text. */
+/**
+ * Matches two initial backslashes, a nonempty server and share separated
+ * by backslashes, then a backslash and any remaining text. It captures all
+ * three pieces (for example, `\\server\docs\a` gives `server`, `docs`, `a`).
+ * Domain checks the two names separately.
+ */
 const shareThenRest = /^\\\\([^\\]+)\\([^\\]+)\\([^]*)$/u
 
-/** A drive-qualified path, even if the letter or separator is invalid. */
+/**
+ * Matches a leading ASCII letter and colon, so `C:docs` and `c:\docs`
+ * reach the drive-root check along with `C:\docs`.
+ */
 const driveQualified = /* @__PURE__ */ new RegExp(`^${drivePrefix}`, "u")
 
-/** The canonical drive prefix occupies three UTF-16 units. */
+/**
+ * A drive root such as `C:\` occupies three JavaScript string units.
+ */
 const driveRootLength = 3
 
 /** Capture position of the server in a share root. */
@@ -37,16 +50,6 @@ const shareCapture = 2
 
 /** Capture position of the text following a share root. */
 const restCapture = 3
-
-/**
- * Reads exactly the canonical Windows texts that `win32.render` writes,
- * with backslashes and capital drive letters. Fully qualified drive and
- * share roots and relative paths are supported. The caller states the
- * anchor and endpoint and receives a path of that type on success, or the
- * first root, anchor, endpoint or name failure.
- */
-export const parse: Reader<Windows> = (anchor, endpoint, text) =>
-  parseWith<Windows>({ spelling, segment, locate })(anchor, endpoint, text)
 
 /** Distinguishes a drive, share, unsupported root and relative location. */
 const locate = (text: string): Location => {
@@ -72,30 +75,36 @@ const locatedDrive = (letter: DriveLetter, text: string): Location =>
 
 /** A complete share must have a legal server and share name. */
 const locateShare = (text: string): Location =>
-  match({ onNone: rootFailure, onSome: admitMatch })(
-    fromNullishOr(shareThenRest.exec(text)),
-  )
-
-/** The missing or malformed share root failure. */
-const rootFailure = (): Location => fail(invalidRoot())
+  pipe(shareThenRest.exec(text), fromNullishOr,
+    fromOption(invalidRoot), flatMap(admitMatch))
 
 /** Reads all three required captures without inventing missing values. */
 const admitMatch = (found: RegExpExecArray): Location => {
-  const withServer = (server: string) => flatMap(withShare(server))(
+  const withServer = (server: string) => pipe(
     capture<Windows>(found, shareCapture, invalidRoot),
+    flatMap(withShare(server)),
   )
   const withShare = (server: string) => (share: string) =>
-    flatMap(withStart(server, share))(
-      capture<Windows>(found, restCapture, invalidRoot),
-    )
-  return flatMap(withServer)(
-    capture<Windows>(found, serverCapture, invalidRoot),
-  )
+    pipe(capture<Windows>(found, restCapture, invalidRoot),
+      flatMap(withStart(server, share)))
+  return pipe(capture<Windows>(found, serverCapture, invalidRoot),
+    flatMap(withServer))
 }
 
 /** Admits the share through Domain and retains the rest for name admission. */
 const withStart = (server: string, share: string) =>
   (rest: string): Location => {
     const located = (start: Start<Windows, "abs">) => ({ start, rest })
-    return map(located)(mapError(invalidRoot)(shareStart(server, share)))
+    return pipe(shareStart(server, share), mapError(invalidRoot), map(located))
   }
+
+/**
+ * Reads exactly the canonical Windows texts that `win32.render` writes,
+ * with backslashes and capital drive letters. Fully qualified drive and
+ * share roots and relative paths are supported. The caller states the
+ * anchor and endpoint and receives a path of that type on success, or the
+ * first root, anchor, endpoint or name failure.
+ */
+export const parse: Reader<Windows> = /* @__PURE__ */ parseWith<Windows>({
+  spelling, readName: /* @__PURE__ */ admitNameWith(segment), locate,
+})

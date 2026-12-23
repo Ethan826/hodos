@@ -30,19 +30,22 @@ their invariant into every subsequent operation. Invalid inputs return
 tagged errors; total composition accepts only admitted values. Preserve
 error tags and add context only when it is missing.
 
-Native rendering uses the supplied target without ambient cwd or host
-inference. POSIX and Windows use a shared renderer and reader with
-target-specific spelling, name admission and root recognition. The renderer
-joins validated root and name texts and adds the separators it needs.
+Rendering uses the supplied target without ambient cwd or host inference.
+POSIX, Windows and URL use a shared renderer and reader with target-specific
+spelling, endpoint vocabulary, name encoding and admission, and root
+recognition. The renderer joins validated root and encoded name texts and
+adds the separators it needs.
 Domain seals starting locations so a relative path has no root and an
 absolute path has a root of its target. Windows supports fully qualified
 drive and share roots. Tests use Node platform operations as a reference. For a
 pure format operation that needs platform functionality, Program supplies a
 typed capability implemented by Runtime, following Effect Platform's
 separation of interface from implementation. Format remains responsible for
-canonical syntax. URL pathname decoding validates the raw component before
-WHATWG parsing can erase rejected dot segments. Origin, query and fragment
-are separate values.
+canonical syntax. URL pathname decoding splits on literal slash, checks the
+UTF-8 and permitted raw characters of each name, decodes it once, checks the
+canonical spelling for strict reading and then applies the Domain name
+rules. This happens before WHATWG parsing can erase rejected dot
+segments. Origin, query and fragment are separate values.
 
 Hodos has no application shell or Native layer of its own. The Skills
 repository is its first external consumer. Optional Effect adapters are

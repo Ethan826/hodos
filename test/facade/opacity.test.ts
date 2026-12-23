@@ -80,7 +80,8 @@ await test("the public runtime surface is exact", () => {
   const texts = ["parse", "parseLenient", "render"]
   assert.deepEqual(Object.getOwnPropertyNames(posix).sort(),
     [...shared, ...texts, "fromWin32"].sort())
-  assert.deepEqual(Object.getOwnPropertyNames(url).sort(), shared)
+  assert.deepEqual(Object.getOwnPropertyNames(url).sort(),
+    [...shared, ...texts].sort())
   assert.deepEqual(Object.getOwnPropertyNames(win32).sort(),
     [...shared.filter(member => member !== "root"), ...texts, "drive", "share"]
       .sort())

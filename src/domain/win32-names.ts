@@ -3,17 +3,46 @@ import type { Rule } from "./segment-rules.ts"
 import { refuseMatch } from "./segment-rules.ts"
 import { admit } from "./segment.ts"
 
-/** The Windows forbidden characters and controls (ruling 5). */
+/**
+ * Refuses the nine characters `< > : " / \ | ? *` and U+0000 to U+001F.
+ * U+007F and U+0080 to U+009F are allowed. The Unicode control-character
+ * class `\p{Cc}` includes these too, so the pattern limits it to ASCII and
+ * excludes U+007F explicitly.
+ * @see Microsoft, Naming Files, Paths, and Namespaces
+ * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+ */
 const refusedCharacter = /[<>:"/\\|?*]|(?!\u007f)(?=\p{ASCII})\p{Cc}/u
 
-/** One complete final run of dots or spaces, with linear search cost. */
+/**
+ * Refuses a name ending in a dot or space, which the Windows shell does
+ * not support, even if the file system does. A leading dot or space is
+ * allowed (`.temp` or ` temp`).
+ *
+ * The match starts at the beginning of the final run (`a. .` gives index 1),
+ * so the lookbehind prevents rescanning every suffix of a long run.
+ * @see Microsoft, Naming Files, Paths, and Namespaces
+ * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+ */
 const trailing = /(?<![ .])[ .]+$/u
 
-/** Device names, even before extensions, with spaces before the dot. */
+/**
+ * Windows reserves certain names for devices, such as `NUL`. Refuse `CON`,
+ * `PRN`, `AUX`, `NUL`, and `COM` and `LPT` followed by 1–9 or superscript
+ * 1, 2 or 3, in any letter case. Windows treats `NUL.tar.gz` like `NUL`
+ * and the superscripts as digits. `COM0`, `COM10` and `NULL` are allowed.
+ *
+ * Hodos also reserves `CONIN$` and `CONOUT$` and refuses spaces before a dot
+ * after any of these names (`NUL .txt`).
+ * @see Microsoft, Naming Files, Paths, and Namespaces
+ * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+ */
 const device =
   /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/iu
 
-/** The Windows-only faults, checked after common faults. */
+/**
+ * Common faults come first, then trailing dots or spaces, then devices.
+ * `CON ` and `AUX.` therefore give `TrailingDotOrSpace`.
+ */
 const windowsRules: ReadonlyArray<Rule<"win32">> = [
   /* @__PURE__ */ refuseMatch<"win32">(trailing, trailingDotOrSpace),
   /* @__PURE__ */ refuseMatch<"win32">(device, reservedName),

@@ -234,4 +234,3 @@ await test("rendering a joined path joins the rendered paths", () => {
     }
   }
 })
-

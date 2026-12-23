@@ -13,7 +13,7 @@ absolute directories admit its right action. Path types preserve target,
 rootedness and endpoint intent across composition.
 
 `src` makes, writes and reads POSIX and Windows paths on any machine, and
-makes URL pathnames. URL text is still to come. The
+HTTP(S) URL pathnames. The
 library will also be tried in the Skills repository's fixture path workflow.
 
 ## Example
@@ -34,6 +34,8 @@ const path = append(base, posix.file(admit("data.txt")))
 console.log(posix.render(path))
 ```
 
+Output: `/srv/data.txt`.
+
 When the names start as plain text, `posix.directoryFrom(["srv", "data"])`
 checks them all. It returns the directory, or the position of the first
 text that is not a valid name and the reason.
@@ -53,6 +55,32 @@ requires canonical backslashes and capital drive letters.
 Every admitted Windows name is valid on POSIX. Build a relative path with
 `win32` to use it on both targets. `posix.fromWin32(path)` preserves its
 names and endpoint and cannot fail.
+
+`url.render` encodes each decoded name exactly once. The strict reader
+`url.parse("abs", "noTrailingSlash", "/api/caf%C3%A9")` accepts only what
+`url.render` writes, including `%24` for `$` and `%3A` for `:`. `url.parseLenient`
+also accepts an escape that is not needed, such as `%41` for `A` or `%21`
+for `!`, hexadecimal digits in either case, such as `%c3%A9`, and the
+literal characters `$&+,;=:@`. It drops one `./` at the start when a
+character other than `/` follows it. Both readers preserve the endpoint
+and reject empty inner names, encoded slashes and dot names.
+
+Assign a rendered absolute path to a standard URL's pathname.
+
+```js
+import { url } from "./src/facade/index.ts"
+
+const path = url.parse("abs", "noTrailingSlash", "/api/caf%C3%A9")
+if ("success" in path) {
+  const address = new URL("https://example.test")
+  address.pathname = url.render(path.success)
+  console.log(address.href)
+}
+```
+
+The origin stays the same. Assigning a relative pathname gains a leading
+`/`. Validate raw pathname text before passing it to the standard URL
+parser, which can resolve dot segments.
 
 A relative path can start with a dash, as in `-rf`. Pass paths to a command
 after `--`, so that it does not read them as options.

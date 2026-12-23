@@ -17,8 +17,7 @@ await test("type classes infer their lambda and Kind keeps both slots", () => {
     'import { optionMonad } from "../../src/domain/option-instances.ts"',
     'import { resultMonad } from "../../src/domain/result-instances.ts"',
     'declare function infer<F extends TypeLambda>(value: TypeClass<F>): F',
-    'type Exact<A, B> = [A] extends [B] ? [B] extends [A] ? true : false',
-    '  : false',
+    'import type { Exact } from "../../tools/gates/exact.ts"',
     'const option = infer(optionMonad)',
     'const result = infer(resultMonad)',
     'const first: Exact<typeof option, OptionLambda> = true',
@@ -27,6 +26,11 @@ await test("type classes infer their lambda and Kind keeps both slots", () => {
     '  Option<number>> = true',
     'const fourth: Exact<Kind<typeof result, string, number>,',
     '  Result<number, string>> = true',
+    'const blank: Exact<OptionLambda["type"], Option<unknown>> = true',
+    'type Filled = (OptionLambda & { readonly Value: number })["type"]',
+    'const filled: Exact<Filled, Option<number>> = true',
+    'const stringKind: Exact<Kind<OptionLambda, never, string>,',
+    '  Option<string>> = true',
     'const mapped = resultMonad.map((value: number) => String(value))',
     'declare const input: Result<number, "reason">',
     'const output = mapped(input)',
@@ -53,10 +57,34 @@ await test("Result.flatMap preserves both possible failure types", () => {
     'declare const read: Result<number, "read">',
     'declare const next: (value: number) => Result<string, "next">',
     'const output = flatMap(next)(read)',
-    'type Exact<A, B> = [A] extends [B] ? [B] extends [A] ? true : false',
-    '  : false',
+    'import type { Exact } from "../../tools/gates/exact.ts"',
     'const checked: Exact<typeof output, Result<string, "read" | "next">>',
     '  = true',
+  ]
+  assert.deepEqual(compileText(lines.join("\n"), "test/facade/virtual.ts"), [])
+})
+
+await test("a type parameter cannot receive a type argument", () => {
+  const lines = [
+    'import type { Option } from "../../src/domain/option.ts"',
+    'type Fill<ThingHoldingA, A> = ThingHoldingA<A>',
+    'type Bare = Option',
+  ]
+  assert.deepEqual(compileText(lines.join("\n"), "test/facade/virtual.ts"), [
+    { line: 2, code: 2315 },
+    { line: 3, code: 2314 },
+  ])
+})
+
+await test("Result liftPredicate preserves the predicate input type", () => {
+  const lines = [
+    'import type { Exact } from "../../tools/gates/exact.ts"',
+    'import { liftPredicate } from "../../src/domain/result.ts"',
+    'import type { Result } from "../../src/domain/result.ts"',
+    'const isZero = (n: number): boolean => n === 0',
+    'const check = liftPredicate(isZero, String)',
+    'const value = check(0)',
+    'const exact: Exact<typeof value, Result<number, string>> = true',
   ]
   assert.deepEqual(compileText(lines.join("\n"), "test/facade/virtual.ts"), [])
 })

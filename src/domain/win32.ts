@@ -1,4 +1,21 @@
+/**
+ * A Windows drive is a storage location named by a letter and colon (`C:`),
+ * with root `C:\`.
+ * `C:\docs` starts at that root. `C:docs` depends on the current directory
+ * of drive C, and `\docs` lacks a drive. Hodos refuses these ambiguous
+ * starts. A relative path such as `docs` needs a base supplied by the caller.
+ *
+ * A share is a folder made available on a server. A path beginning with two
+ * backslashes names the server and then the share. Windows calls this a UNC
+ * (Universal Naming Convention) path. `\\server\docs\` is the root of that
+ * share. Hodos supports both drive and share roots.
+ * @see Microsoft, File path formats on Windows systems
+ * https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats
+ * @see Microsoft, Naming Files, Paths, and Namespaces
+ * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+ */
 import type { Constructors, Vocabulary } from "./constructors.ts"
+import { pipe } from "./flow.ts"
 import {
   directoryFromIn, directoryIn, emptySegments, fileIn, rootIn,
 } from "./constructors.ts"
@@ -13,17 +30,18 @@ import { segment } from "./win32-names.ts"
 type Windows = Constructors<"win32">
 
 /** The Windows target and its endpoint vocabulary. */
-const vocabulary: Vocabulary<"win32"> = {
+export const vocabulary: Vocabulary<"win32"> = {
   target: "win32", directory: "dir", file: "file",
 }
-
-/** The relative directory with no names. */
-export const empty: Windows["empty"] =
-  /* @__PURE__ */ (/* @__PURE__ */ directoryIn(vocabulary))(emptySegments)
 
 /** The relative directory reached through the names, in order. */
 export const directory: Windows["directory"] =
   /* @__PURE__ */ directoryIn(vocabulary)
+
+/**
+ * The relative directory with no names.
+ */
+export const empty: Windows["empty"] = /* @__PURE__ */ directory(emptySegments)
 
 /** The first name failure or the directory of the texts in order. */
 export const directoryFrom: Windows["directoryFrom"] =
@@ -41,12 +59,21 @@ export const drive = (letter: DriveLetter): Path<"win32", "abs", "dir"> =>
  * The server starts with an ASCII letter or digit, followed by ASCII
  * letters, digits, dots, hyphens or underscores. The share is a valid
  * Windows name other than the whole names `pipe` and `mailslot` in any
- * mix of ASCII letter case. A server fault precedes a share name fault.
+ * mix of ASCII letter case.
+ *
+ * Named pipes and mailslots carry messages between programs (for example,
+ * `\\server\pipe\name` and `\\.\mailslot\name`). Hodos refuses these names
+ * as share roots because they identify message channels.
+ * A server fault precedes a share name fault.
+ * @see Microsoft, Pipe Names
+ * https://learn.microsoft.com/en-us/windows/win32/ipc/pipe-names
+ * @see Microsoft, Mailslot Names
+ * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
  */
 export const share = (
   server: string, name: string,
 ): Result<Path<"win32", "abs", "dir">, InvalidShare> =>
-  map(rootAt)(shareStart(server, name))
+  pipe(shareStart(server, name), map(rootAt))
 
 /** Makes a root directory at an admitted Windows start. */
 const rootAt = /* @__PURE__ */ rootIn(vocabulary)
