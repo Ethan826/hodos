@@ -62,7 +62,8 @@ When Windows connects to a share via SMB (the Windows file sharing protocol),
 it automatically attempts to authenticate and send credential information for
 the current user to the server
 ([MITRE](https://attack.mitre.org/techniques/T1187/)).
-Hodos equality preserves letter case. Compare DNS names without regard to case
+`equals` treats server and share names that differ only in letter case as
+different. Compare DNS names without regard to case
 ([RFC 4343](https://www.rfc-editor.org/rfc/rfc4343)).
 Windows can also assign a drive letter to a network share, so a drive root
 can refer to files on another computer
