@@ -20,6 +20,10 @@ changing behavior. These two, exact-and-total and decision-core-architecture
 are in `.claude/skills`, which Codex reads through `.agents/skills`. Never
 edit those copies.
 
+Read [docs/code-style.md](docs/code-style.md) before writing or reviewing
+anything in `src`, comments included. It holds what the owner found by reading
+code that had passed every gate. Where it differs from a skill, it governs.
+
 Use exact-and-total for invariants and error modeling, compose-published-primitives
 for mechanisms with prior art, and verify-before-claiming for completion evidence.
 Keep domain vocabularies and validation policies in one authoritative place.
