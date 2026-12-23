@@ -46,12 +46,11 @@ the workflow that runs it there.
 
 ## Rulings (settled)
 
-1. (Coordinator) `.gitattributes` holds `* text=auto eol=lf`. Every text file in
-   the index has LF already, so no file changes. With the
-   owner's OK the coordinator commits it before the session opens, since the
-   implementer cannot write it (F1). A test reads the
-   attributes that git applies to a file in each of `src`, `test`, `tools/gates`,
-   `tools/vendor` and `docs`, so a rule for the vendored files alone fails (F6).
+1. (Owner, 2026-12-22) There is no `.gitattributes`: Tarlatan refuses a repository with
+   content in one. In the workflow, a step before the checkout runs
+   `git config --global core.autocrlf false`, so every text file has LF, as in the
+   index (F1, F6). `docs/architecture.md` says that a checkout on Windows needs the same
+   setting, and that without it the vendored files do not match their digests.
 2. (Coordinator) Inside the tools, a path from the repository's root is written
    with `/` on every system. One small function in one module turns a system path
    into that form. It is used where a path comes from `relative`, `join`,
@@ -133,7 +132,7 @@ the workflow that runs it there.
 | Child processes start from a `file://` URL | A path is given again: seen on Windows only |
 | A cost test measures many clock steps | The work runs once: the smallest size reads 0 or one step on Windows |
 | A slowdown is still caught | M37 or M38 passes |
-| Text files are checked out with LF | `.gitattributes` is removed: seen on Windows only |
+| Text files are checked out with LF | The setting is removed from the workflow: seen on Windows only |
 
 The two marked "Windows only" are shown by the coordinator in a Windows run. On
 macOS, a test reads the child's own `process.execArgv`, which holds a URL (F6).
