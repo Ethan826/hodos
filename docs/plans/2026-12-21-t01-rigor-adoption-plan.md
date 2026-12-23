@@ -300,6 +300,11 @@ The coordinator reads this as at most two corrections and six launches a session
 landing on local `main`. A product decision, or a push of `main` after W01, waits for
 the owner.
 
+L01 closed as finished that night, after two launches and no correction, and landed on
+local `main` ([record](2026-12-22-l01-session-record.md)). The tests of each rule moved
+to their layers in def5037, without a session, as the owner had allowed "if they're fully
+checked with mutants".
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
