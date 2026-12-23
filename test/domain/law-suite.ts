@@ -1,38 +1,43 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as fc from "fast-check"
+import type { Constructors } from "../../src/domain/constructors.ts"
+import type { Path } from "../../src/domain/path.ts"
+import {
+  endpointOf, makePath, rootOf, segmentsOf, startOf, targetOf,
+} from "../../src/domain/path.ts"
 import type {
-  Constructors, Target, Anchor, DirectoryEndpoint, Endpoint, Path,
-} from "../../src/facade/index.ts"
-import {
-  append, posix, url, win32, endpointOf, segmentsOf, targetOf,
-} from "../../src/facade/index.ts"
-import { makePath, startOf } from "../../src/domain/path.ts"
+  Anchor, DirectoryEndpoint, Endpoint, Target,
+} from "../../src/domain/target.ts"
 import type { AppendFor } from "./fixtures.ts"
-import {
-  name, names, rootedPartsOf as partsOf, windowsRoots,
-} from "./fixtures.ts"
+import { name, names, windowsRoots } from "./fixtures.ts"
 import {
   associative, concatenation, fold, identity, stripRoundTrip, stripReassembly,
 } from "./append-laws.ts"
 
-const word = fc.array(fc.constantFrom("a", "b", "é", "e\u0301", "%2F", " "))
-const windowsWord = fc.array(fc.constantFrom(
+/** The names that the laws join. */
+export const word = fc.array(fc.constantFrom(
+  "a", "b", "é", "e\u0301", "%2F", " ",
+))
+
+/** The same, without the lone space that Windows refuses. */
+export const windowsWord = fc.array(fc.constantFrom(
   "a", "b", "é", "e\u0301", "%2F", " a",
 ))
 
-const curried = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
-  base: Path<T, A, DirectoryEndpoint<T>>, child: Path<T, "rel", E>,
-) => append(child)(base)
+/** The label of a Windows root, spelled as a user would write it. */
+export const labelOf = (root: typeof windowsRoots[number]) =>
+  "Windows " + rootOf(root).join("\\") + "\\"
 
-interface Composable<T extends Target> {
+/** A base, a middle and a child that can be joined in that order. */
+export interface Composable<T extends Target> {
   readonly base: Path<T, Anchor, DirectoryEndpoint<T>>
   readonly middle: Path<T, "rel", DirectoryEndpoint<T>>
   readonly child: Path<T, "rel", Endpoint<T>>
 }
 
 /** Generates each shape of composable triple for every generated word. */
-const checkTriples = async <T extends Target>(
+export const checkTriples = async <T extends Target>(
   constructors: Constructors<T>,
   root: Path<T, "abs", DirectoryEndpoint<T>>,
   verify: (triple: Composable<T>) => void,
@@ -70,7 +75,8 @@ const checkTriples = async <T extends Target>(
   await fc.assert(fc.property(words, words, words, check))
 }
 
-const lawSuite = async <T extends Target>(
+/** Runs every law of composition on one way to join two paths. */
+export const lawSuite = async <T extends Target>(
   label: string, constructors: Constructors<T>, join: AppendFor<T>,
   root: Path<T, "abs", DirectoryEndpoint<T>>,
 ) => {
@@ -89,18 +95,12 @@ const lawSuite = async <T extends Target>(
   const checkStrip = ({ base, child }: Composable<T>) => {
     stripRoundTrip(join, constructors, base, child)
   }
-  const checkStyles = ({ base, child }: Composable<T>) => {
-    assert.deepEqual(
-      partsOf(append(child)(base)), partsOf(append(base, child)),
-    )
-  }
   const laws = [
     { title: "associativity", verify: checkAssociation },
     { title: "identity", verify: checkIdentity },
     { title: "concatenation and outer parts", verify: checkConcatenation },
     { title: "fold", verify: checkFold },
     { title: "strip round trip", verify: checkStrip },
-    { title: "curried and direct equivalence", verify: checkStyles },
   ]
   for (const law of laws) {
     const run = async () => {
@@ -152,79 +152,3 @@ const lawSuite = async <T extends Target>(
     assert.ok(unmatched > 0)
   })
 }
-
-await lawSuite<"posix">("POSIX direct", posix, append, posix.root)
-await lawSuite<"posix">("POSIX curried", posix, curried, posix.root)
-await lawSuite<"url">("URL direct", url, append, url.root)
-await lawSuite<"url">("URL curried", url, curried, url.root)
-for (const root of windowsRoots) {
-  const label = "Windows " + win32.render(root)
-  await lawSuite<"win32">(label + " direct", win32, append, root)
-  await lawSuite<"win32">(label + " curried", win32, curried, root)
-}
-
-/** Wrong composition that reverses the two words. */
-const swapped = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
-  base: Path<T, A, DirectoryEndpoint<T>>,
-  child: Path<T, "rel", E>,
-) => makePath({
-  start: startOf(base),
-  endpoint: endpointOf(child),
-  segments: segmentsOf(child).concat(segmentsOf(base)),
-})
-
-/** Wrong composition that keeps the first nonempty word. */
-const firstNonempty = <
-  T extends Target, A extends Anchor, E extends Endpoint<T>,
->(
-  base: Path<T, A, DirectoryEndpoint<T>>,
-  child: Path<T, "rel", E>,
-) => makePath({
-  start: startOf(base),
-  endpoint: endpointOf(child),
-  segments: segmentsOf(base).length === 0
-    ? segmentsOf(child)
-    : segmentsOf(base),
-})
-
-const controlSuite = async <T extends Target>(
-  label: string, constructors: Constructors<T>, join: AppendFor<T>,
-) => {
-  await test(label + " is a lawful relative-directory monoid", async () => {
-    const check = (first: Array<string>, second: Array<string>,
-      third: Array<string>) => {
-      const base = constructors.directory(names(constructors, first))
-      const middle = constructors.directory(names(constructors, second))
-      const child = constructors.directory(names(constructors, third))
-      associative(join, base, middle, child)
-      identity(join, constructors, base, child)
-    }
-    const words = targetOf(constructors.empty) === "win32" ? windowsWord : word
-    await fc.assert(fc.property(words, words, words, check))
-  })
-
-  await test(label + " violates concatenation, fold and strip", () => {
-    const base = constructors.directory(names(constructors, ["a"]))
-    const child = constructors.directory(names(constructors, ["b"]))
-    const checkConcatenation = () => { concatenation(join, base, child) }
-    const checkFold = () => { fold(join, base, child) }
-    assert.throws(checkConcatenation, assert.AssertionError)
-    assert.throws(checkFold, assert.AssertionError)
-    const checkRoundTrip = () => {
-      stripRoundTrip(join, constructors, base, child)
-    }
-    assert.throws(checkRoundTrip, assert.AssertionError)
-    const path = constructors.directory(names(constructors, ["a", "b"]))
-    const checkReassembly = () => {
-      stripReassembly(join, constructors, base, path, true)
-    }
-    assert.throws(checkReassembly, assert.AssertionError)
-  })
-}
-
-await controlSuite<"posix">("POSIX swapped", posix, swapped)
-await controlSuite<"posix">("POSIX first nonempty", posix, firstNonempty)
-await controlSuite<"url">("URL swapped", url, swapped)
-await controlSuite<"url">("URL first nonempty", url, firstNonempty)
-await controlSuite<"win32">("Windows swapped", win32, swapped)
-await controlSuite<"win32">("Windows first nonempty", win32, firstNonempty)

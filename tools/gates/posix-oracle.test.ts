@@ -3,7 +3,7 @@ import path from "node:path"
 import { test } from "node:test"
 import type { Anchor, Endpoint } from "../../src/facade/index.ts"
 import { append, posix } from "../../src/facade/index.ts"
-import { name, names, partsOf } from "../../test/facade/fixtures.ts"
+import { name, names, partsOf } from "../../test/domain/fixtures.ts"
 
 const anchors: ReadonlyArray<Anchor> = ["rel", "abs"]
 const endpoints: ReadonlyArray<Endpoint<"posix">> = ["file", "dir"]

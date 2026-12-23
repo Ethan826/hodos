@@ -1,5 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import type { Constructors } from "../../src/domain/constructors.ts"
+import type { AnyPath, Path } from "../../src/domain/path.ts"
+import { compose } from "../../src/domain/path.ts"
+import type { Result } from "../../src/domain/result.ts"
+import type {
+  DirectoryEndpoint, FileEndpoint, Target,
+} from "../../src/domain/target.ts"
+import * as posix from "../../src/domain/posix.ts"
+import * as url from "../../src/domain/url.ts"
 import type { Option } from "../../src/domain/option.ts"
 import { none, some } from "../../src/domain/option.ts"
 import { firstSome, optionMonad } from "../../src/domain/option-instances.ts"
@@ -7,15 +16,10 @@ import type { PathLambda } from "../../src/domain/path-instances.ts"
 import {
   directoryAction, directoryMonoid, pathCategory,
 } from "../../src/domain/path-instances.ts"
-import type { Result } from "../../src/domain/result.ts"
 import { all, fail, succeed } from "../../src/domain/result.ts"
 import { resultMonad } from "../../src/domain/result-instances.ts"
-import type {
-  AnyPath, Constructors, DirectoryEndpoint, FileEndpoint, Path, Target,
-} from "../../src/facade/index.ts"
-import { append, posix, url, win32 } from "../../src/facade/index.ts"
 import {
-  name, names, rootedPartsOf as partsOf, textsOf, windowsRoots,
+  name, names, rootedPartsOf as partsOf, textsOf, win32, windowsRoots,
 } from "./fixtures.ts"
 import {
   checkAction, checkCategory, checkMonad, checkMonoid,
@@ -93,12 +97,12 @@ const suite = async <T extends Target>(
   const relative = words.map(directoryOf)
   const absoluteOf = (root: Path<T, "abs", DirectoryEndpoint<T>>) => {
     const underRoot = (texts: ReadonlyArray<string>) =>
-      append(root, directoryOf(texts))
+      compose(root, directoryOf(texts))
     return words.map(underRoot)
   }
   const absolute = roots.flatMap(absoluteOf)
   const fileIn = (texts: ReadonlyArray<string>) =>
-    append(directoryOf(texts), constructors.file(name(constructors, "f")))
+    compose(directoryOf(texts), constructors.file(name(constructors, "f")))
   const files = words.map(fileIn)
   const joinTexts = (first: Array<string>, second: Array<string>) =>
     [...first, ...second]

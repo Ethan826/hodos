@@ -1,5 +1,9 @@
 # P05 URL pathname audit
 
+> On 2026-12-23 the tests of each rule moved from `test/facade` to the layer that
+> holds the rule: `test/domain`, `test/features` or `test/format`. This audit names
+> them where they were. The commit that moved them lists where each one went.
+
 The pathname API uses decoded opaque names and a separate text boundary.
 The following proposed mutations are independent replacements on the
 implemented tree, except for the explicitly coupled mutation. Target

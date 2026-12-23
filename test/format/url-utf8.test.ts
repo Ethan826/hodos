@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Result, Schema } from "effect"
-import { url } from "../../src/facade/index.ts"
-import { textsOf } from "./fixtures.ts"
-import { returns } from "./returns.ts"
+import * as url from "../../src/domain/url.ts"
+import { parseLenient } from "../../src/format/url-lenient.ts"
+import { parse } from "../../src/format/url-parse.ts"
+import { textsOf } from "../domain/fixtures.ts"
+import { attempt, returns } from "./returns.ts"
 
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
 
@@ -15,12 +16,13 @@ const spelling = (bytes: ReadonlyArray<number>) => {
 }
 
 const checkSpelling = (bytes: ReadonlyArray<number>, text: string) => {
-  const strict = () => returns(() => url.parse("rel", "noTrailingSlash", text))
+  const strict = () => returns(() => parse("rel", "noTrailingSlash", text))
   const tolerant = () =>
-    returns(() => url.parseLenient("rel", "noTrailingSlash", text))
-  const decoding = Result.try(() => decoder.decode(Uint8Array.from(bytes)))
+    returns(() => parseLenient("rel", "noTrailingSlash", text))
+  const decode = () => decoder.decode(Uint8Array.from(bytes))
+  const decoding = attempt(decode)
   if ("failure" in decoding) {
-    assert.ok(Schema.is(Schema.instanceOf(TypeError))(decoding.failure))
+    assert.throws(decode, TypeError)
     const failure = {
       _tag: "Failure", failure: { _tag: "InvalidEncoding", position: 0 },
     }
@@ -95,7 +97,7 @@ await test("UTF-8 cannot be interrupted by raw letters or new first bytes",
   () => {
     for (const text of ["%", "%G1", "%C2a", "%E0%A0a", "%F0%90%80a",
       "%C2%C2%A0", "%E0%A0%C2%A0", "%F0%90%80%C2%A0"]) {
-      for (const read of [url.parse, url.parseLenient]) {
+      for (const read of [parse, parseLenient]) {
         assert.deepEqual(returns(() => read("rel", "noTrailingSlash", text)), {
           _tag: "Failure", failure: {
             _tag: "InvalidEncoding", position: 0,

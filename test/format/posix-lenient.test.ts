@@ -1,8 +1,12 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { Anchor, Endpoint, InvalidPath } from "../../src/facade/index.ts"
-import { posix } from "../../src/facade/index.ts"
-import { partsOf } from "./fixtures.ts"
+import type { InvalidPath } from "../../src/domain/invalid-path.ts"
+import type { Anchor, Endpoint } from "../../src/domain/target.ts"
+import * as posix from "../../src/domain/posix.ts"
+import { parseLenient } from "../../src/format/posix-lenient.ts"
+import { parse } from "../../src/format/posix-parse.ts"
+import { render } from "../../src/format/posix-render.ts"
+import { partsOf } from "../domain/fixtures.ts"
 
 /** Keeps leading separators and joins all runs after a name. */
 const joinedSeparators = (text: string): string => {
@@ -54,7 +58,7 @@ const expectedFault = (
 const checkFault = (anchor: Anchor, endpoint: Endpoint<"posix">,
   text: string) => {
   const expected = expectedFault(anchor, endpoint, text)
-  const actual = posix.parse(anchor, endpoint, text)
+  const actual = parse(anchor, endpoint, text)
   const label = JSON.stringify([anchor, endpoint, text])
   if (expected === undefined) {
     assert.ok("success" in actual, label)
@@ -79,14 +83,14 @@ await test("lenient reading follows exactly the three respellings", () => {
     for (const anchor of anchors) {
       for (const endpoint of endpoints) {
         checkFault(anchor, endpoint, text)
-        const expected = posix.parse(anchor, endpoint,
+        const expected = parse(anchor, endpoint,
           canonical(endpoint, text))
-        const actual = posix.parseLenient(anchor, endpoint, text)
+        const actual = parseLenient(anchor, endpoint, text)
         const label = JSON.stringify([anchor, endpoint, text])
         assert.deepEqual(actual, expected, label)
         if ("success" in actual) {
-          const rendered = posix.render(actual.success)
-          const strict = posix.parse(anchor, endpoint, rendered)
+          const rendered = render(actual.success)
+          const strict = parse(anchor, endpoint, rendered)
           assert.ok("success" in strict, label)
           assert.deepEqual(partsOf(strict.success), partsOf(actual.success),
             label)

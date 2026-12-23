@@ -1,8 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { Anchor, AnyPath, Endpoint } from "../../src/facade/index.ts"
-import { anchorOf, append, endpointOf, url } from "../../src/facade/index.ts"
-import { name, names, partsOf } from "./fixtures.ts"
+import type { AnyPath } from "../../src/domain/path.ts"
+import { anchorOf, compose, endpointOf } from "../../src/domain/path.ts"
+import type { Anchor, Endpoint } from "../../src/domain/target.ts"
+import * as url from "../../src/domain/url.ts"
+import { parseLenient } from "../../src/format/url-lenient.ts"
+import { parse } from "../../src/format/url-parse.ts"
+import { render } from "../../src/format/url-render.ts"
+import { name, names, partsOf } from "../domain/fixtures.ts"
 import { returns } from "./returns.ts"
 
 const directory = (texts: ReadonlyArray<string>) =>
@@ -11,9 +16,9 @@ const file = (text: string) => returns(() => url.file(name(url, text)))
 const examples: ReadonlyArray<readonly [AnyPath<"url">, string]> = [
   [url.empty, "./"], [url.root, "/"],
   [directory(["a", "b"]), "a/b/"],
-  [returns(() => append(url.root, directory(["a", "b"]))), "/a/b/"],
-  [returns(() => append(directory(["a"]), file("b"))), "a/b"],
-  [returns(() => append(url.root, file("A?B#C"))), "/A%3FB%23C"],
+  [returns(() => compose(url.root, directory(["a", "b"]))), "/a/b/"],
+  [returns(() => compose(directory(["a"]), file("b"))), "a/b"],
+  [returns(() => compose(url.root, file("A?B#C"))), "/A%3FB%23C"],
   [file("x:y"), "x%3Ay"], [file("100% done"), "100%25%20done"],
   [file("%2F"), "%252F"], [file("\u{1F600}"), "%F0%9F%98%80"],
   [file("é"), "%C3%A9"], [file("e\u0301"), "e%CC%81"],
@@ -21,18 +26,18 @@ const examples: ReadonlyArray<readonly [AnyPath<"url">, string]> = [
 
 await test("URL rendering uses the hand-written canonical spellings", () => {
   for (const [path, text] of examples) {
-    assert.equal(returns(() => url.render(path)), text)
+    assert.equal(returns(() => render(path)), text)
   }
 })
 
 await test("URL strict and lenient reading invert canonical rendering", () => {
   for (const [path, text] of examples) {
-    for (const read of [url.parse, url.parseLenient]) {
+    for (const read of [parse, parseLenient]) {
       const result = returns(() => read(anchorOf(path), endpointOf(path), text))
       assert.ok("success" in result)
       assert.deepEqual(returns(() => partsOf(result.success)),
         returns(() => partsOf(path)))
-      assert.equal(returns(() => url.render(result.success)), text)
+      assert.equal(returns(() => render(result.success)), text)
     }
   }
 })
@@ -42,7 +47,7 @@ await test("distinct URL path examples render distinctly", () => {
     JSON.stringify(returns(() => partsOf(path)))
   assert.equal(new Set(examples.map(inspect)).size, examples.length)
   const renderExample = ([path]: typeof examples[number]) =>
-    returns(() => url.render(path))
+    returns(() => render(path))
   const rendered = examples.map(renderExample)
   assert.equal(new Set(rendered).size, examples.length)
 })
@@ -87,7 +92,7 @@ const refusals: ReadonlyArray<Refusal> = [
 
 await test("URL readers return exact faults in precedence order", () => {
   for (const [anchor, end, text, failure] of refusals) {
-    for (const read of [url.parse, url.parseLenient]) {
+    for (const read of [parse, parseLenient]) {
       assert.deepEqual(returns(() => read(anchor, end, text)),
         { _tag: "Failure", failure }, JSON.stringify(text))
     }
@@ -102,22 +107,22 @@ await test("lenient URL spellings canonicalize once", () => {
   ]
   for (const [text, canonical] of cases) {
     const result = returns(() =>
-      url.parseLenient("rel", "noTrailingSlash", text))
+      parseLenient("rel", "noTrailingSlash", text))
     assert.ok("success" in result, text)
-    assert.equal(returns(() => url.render(result.success)), canonical)
-    const strict = returns(() => url.parse("rel", "noTrailingSlash", canonical))
+    assert.equal(returns(() => render(result.success)), canonical)
+    const strict = returns(() => parse("rel", "noTrailingSlash", canonical))
     assert.ok("success" in strict)
     assert.deepEqual(returns(() => partsOf(strict.success)),
       returns(() => partsOf(result.success)))
     if (text !== canonical) {
       assert.ok("failure" in returns(() =>
-        url.parse("rel", "noTrailingSlash", text)))
+        parse("rel", "noTrailingSlash", text)))
     }
   }
 })
 
 await test("lenient URL reading drops only one eligible dot prefix", () => {
-  const read = url.parseLenient
+  const read = parseLenient
   for (const text of ["./", "././"]) {
     assert.deepEqual(returns(() => read("rel", "trailingSlash", text)),
       { _tag: "Success", success: url.empty })
@@ -147,11 +152,11 @@ await test("lenient URL reading drops only one eligible dot prefix", () => {
 
 await test("strict spelling is checked before decoded name admission", () => {
   assert.deepEqual(returns(() =>
-    url.parse("rel", "noTrailingSlash", "%2e%2e")), {
+    parse("rel", "noTrailingSlash", "%2e%2e")), {
     _tag: "Failure", failure: badEncoding(0),
   })
   assert.deepEqual(returns(() =>
-    url.parseLenient("rel", "noTrailingSlash", "%2E%2E")), {
+    parseLenient("rel", "noTrailingSlash", "%2E%2E")), {
     _tag: "Failure", failure: dot(0, ".."),
   })
 })
@@ -160,9 +165,9 @@ await test("URL rendering of append concatenates the rendered words", () => {
   for (const base of [url.empty, url.root, directory(["é", "x:y"])]) {
     for (const child of [url.empty, directory(["%2F"]), file("a+b")]) {
       const word = (path: AnyPath<"url">) =>
-        returns(() => url.render(path) === "./" ? "" : url.render(path))
+        returns(() => render(path) === "./" ? "" : render(path))
       const joined = word(base) + word(child)
-      assert.equal(returns(() => url.render(append(base, child))),
+      assert.equal(returns(() => render(compose(base, child))),
         joined || "./")
     }
   }
@@ -172,14 +177,14 @@ await test("standard URL keeps origin, names and endpoint", () => {
   const base = "https://example.test/base/"
   for (const [path, text] of examples) {
     const absolute = returns(() => anchorOf(path)) === "abs"
-    const rendered = returns(() => url.render(path))
+    const rendered = returns(() => render(path))
     const result = absolute ? new URL(base) : new URL(rendered, base)
     if (absolute) result.pathname = rendered
     assert.equal(result.origin, "https://example.test")
     assert.equal(result.pathname, absolute ? text :
       "/base/" + (text === "./" ? "" : text))
     const parsed = returns(() =>
-      url.parseLenient("abs", endpointOf(path), result.pathname))
+      parseLenient("abs", endpointOf(path), result.pathname))
     assert.ok("success" in parsed)
     assert.deepEqual(returns(() => partsOf(parsed.success).texts), [
       ...(absolute ? [] : ["base"]), ...returns(() => partsOf(path).texts),
@@ -193,7 +198,7 @@ await test("lenient absolute texts give the same decoded names as URL", () => {
   for (const text of ["/$&+,;=:@/%41/%c3%a9", "/%252F/", "/%EF%BB%BF"]) {
     const address = new URL(text, "https://example.test/base/")
     const endpoint = text.endsWith("/") ? "trailingSlash" : "noTrailingSlash"
-    const parsed = returns(() => url.parseLenient("abs", endpoint, text))
+    const parsed = returns(() => parseLenient("abs", endpoint, text))
     assert.ok("success" in parsed)
     assert.equal(address.origin, "https://example.test")
     const pieces = address.pathname.slice(1).split("/")

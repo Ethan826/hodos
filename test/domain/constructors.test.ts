@@ -1,14 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as fc from "fast-check"
-import {
-  append, posix, url, win32, segmentsOf,
-} from "../../src/facade/index.ts"
-import type {
-  Constructors, Path, Target, DirectoryEndpoint, Segment,
-} from "../../src/facade/index.ts"
+import type { Constructors } from "../../src/domain/constructors.ts"
+import type { Path } from "../../src/domain/path.ts"
+import { compose, segmentsOf } from "../../src/domain/path.ts"
+import type { Segment } from "../../src/domain/segment.ts"
+import type { DirectoryEndpoint, Target } from "../../src/domain/target.ts"
+import * as posix from "../../src/domain/posix.ts"
+import * as url from "../../src/domain/url.ts"
 import type { Vocabulary } from "./fixtures.ts"
-import { name, names, partsOf, windowsRoots } from "./fixtures.ts"
+import { name, names, partsOf, win32, windowsRoots } from "./fixtures.ts"
 
 const suite = async <T extends Target>(
   constructors: Constructors<T>, vocabulary: Vocabulary<T>,
@@ -35,7 +36,7 @@ const suite = async <T extends Target>(
         const add = (
           base: Path<T, "rel", DirectoryEndpoint<T>>,
           text: string,
-        ) => append(base, constructors.directory([name(constructors, text)]))
+        ) => compose(base, constructors.directory([name(constructors, text)]))
         const folded = texts.reduce(add, constructors.empty)
         assert.deepEqual(partsOf(path), {
           target, anchor: "rel", endpoint: directory, texts,

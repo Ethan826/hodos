@@ -7,7 +7,9 @@ import type {
 import {
   append, posix, url, win32, segmentsOf, textOf,
 } from "../../src/facade/index.ts"
-import { name, rootedPartsOf as partsOf, windowsRoots } from "./fixtures.ts"
+import {
+  name, rootedPartsOf as partsOf, windowsRoots,
+} from "../domain/fixtures.ts"
 import { rootOf, startOf } from "../../src/domain/path.ts"
 
 /** Inspects a genuine opaque value's hidden record for the freeze promise. */

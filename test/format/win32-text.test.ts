@@ -1,13 +1,18 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type {
-  Anchor, AnyPath, Endpoint, InvalidPath, InvalidSegment, Result,
-} from "../../src/facade/index.ts"
-import { append, equals, segmentsOf, win32 } from "../../src/facade/index.ts"
+import type { InvalidPath } from "../../src/domain/invalid-path.ts"
+import type { InvalidSegment } from "../../src/domain/invalid-segment.ts"
+import type { AnyPath } from "../../src/domain/path.ts"
+import { compose, segmentsOf } from "../../src/domain/path.ts"
+import type { Result } from "../../src/domain/result.ts"
+import type { Anchor, Endpoint } from "../../src/domain/target.ts"
+import { parseLenient } from "../../src/format/win32-lenient.ts"
+import { parse } from "../../src/format/win32-parse.ts"
+import { render } from "../../src/format/win32-render.ts"
 import {
-  name, names, share as makeShare, rootedPartsOf as partsOf,
-  sameTexts, shortTexts, textsOf,
-} from "./fixtures.ts"
+  name, names, rootedPartsOf as partsOf, sameTexts, share as makeShare,
+  shortTexts, textsOf, win32,
+} from "../domain/fixtures.ts"
 
 type WindowsPath = AnyPath<"win32">
 type Fault = InvalidPath<"win32">
@@ -20,7 +25,7 @@ const shared = makeShare("server", "docs")
 
 /** What a reading holds, short enough to compare. */
 const outcomeOf = (reading: Reading) => "success" in reading
-  ? { text: win32.render(reading.success) } : { failure: reading.failure }
+  ? { text: render(reading.success) } : { failure: reading.failure }
 
 const directory = (texts: ReadonlyArray<string>) =>
   win32.directory(names(win32, texts))
@@ -33,47 +38,23 @@ await test("render writes each kind of Windows path", () => {
     [win32.drive("Z"), "Z:\\"],
     [shared, "\\\\server\\docs\\"],
     [directory(["a", "b"]), "a\\b\\"],
-    [append(directory(["a"]), file("b")), "a\\b"],
-    [append(drive, directory(["a"])), "C:\\a\\"],
-    [append(drive, file("a b.txt")), "C:\\a b.txt"],
-    [append(shared, directory(["a"])), "\\\\server\\docs\\a\\"],
-    [append(shared, file("a")), "\\\\server\\docs\\a"],
+    [compose(directory(["a"]), file("b")), "a\\b"],
+    [compose(drive, directory(["a"])), "C:\\a\\"],
+    [compose(drive, file("a b.txt")), "C:\\a b.txt"],
+    [compose(shared, directory(["a"])), "\\\\server\\docs\\a\\"],
+    [compose(shared, file("a")), "\\\\server\\docs\\a"],
   ]
-  for (const [path, text] of cases) assert.equal(win32.render(path), text)
+  for (const [path, text] of cases) assert.equal(render(path), text)
 })
 
-await test("paths on different roots are different", () => {
-  const onDrive = append(drive, file("a"))
-  assert.equal(equals(onDrive, append(win32.drive("C"), file("a"))), true)
-  assert.equal(equals(onDrive, append(win32.drive("D"), file("a"))), false)
-  assert.equal(equals(onDrive, append(shared, file("a"))), false)
-})
-
-const nameFault = (reason: InvalidSegment<"win32">) => ({
-  _tag: "Failure", failure: { _tag: "InvalidShareName", reason },
-})
-
-await test("share accepts host names and Windows names only", () => {
+await test("render writes the share of every accepted server and name", () => {
   for (const [server, share] of [
     ["server", "docs"], ["10.0.0.1", "C$"], ["a-b_c.example", "a b"],
     ["S", "pipes"], ["s", "mailslot1"], ["s", "mailſlot"],
   ] satisfies Array<[string, string]>) {
     const result = win32.share(server, share)
     assert.ok("success" in result, server)
-    assert.equal(win32.render(result.success), `\\\\${server}\\${share}\\`)
-  }
-  for (const server of [
-    "", ".", "?", "..", "-a", "a\\b", "a/b", "a b", "é", "a:", "a\n",
-  ]) {
-    assert.deepEqual(win32.share(server, "docs"),
-      { _tag: "Failure", failure: { _tag: "InvalidServer" } }, server)
-  }
-  assert.deepEqual(win32.share("s", ""), nameFault({ _tag: "EmptySegment" }))
-  assert.deepEqual(win32.share("s", "a\\b"),
-    nameFault({ _tag: "ForbiddenCharacter", index: 1 }))
-  for (const share of ["pipe", "PIPE", "mailslot", "MailSlot", "NUL"]) {
-    assert.deepEqual(win32.share("s", share),
-      nameFault({ _tag: "ReservedName" }), share)
+    assert.equal(render(result.success), `\\\\${server}\\${share}\\`)
   }
 })
 
@@ -100,7 +81,7 @@ await test("parse accepts exactly the texts of the grammar, unchanged", () => {
     for (const anchor of anchors) {
       for (const endpoint of endpoints) {
         const label = [anchor, endpoint, JSON.stringify(text)].join(" ")
-        const reading = win32.parse(anchor, endpoint, text)
+        const reading = parse(anchor, endpoint, text)
         assert.equal("success" in reading, grammar[anchor][endpoint].test(text),
           label)
         if ("success" in reading) {
@@ -109,8 +90,8 @@ await test("parse accepts exactly the texts of the grammar, unchanged", () => {
           assert.equal(parts.anchor, anchor, label)
           assert.equal(parts.endpoint, endpoint, label)
           assert.equal(parts.root.length > 0, anchor === "abs", label)
-          assert.equal(win32.render(reading.success), text, label)
-          assert.deepEqual(win32.parseLenient(anchor, endpoint, text), reading,
+          assert.equal(render(reading.success), text, label)
+          assert.deepEqual(parseLenient(anchor, endpoint, text), reading,
             label)
         }
       }
@@ -179,7 +160,7 @@ const refusals: ReadonlyArray<Refusal> = [
 await test("both readers refuse a bad Windows text for the exact reason",
   () => {
     for (const [anchor, endpoint, text, failure] of refusals) {
-      for (const read of [win32.parse, win32.parseLenient]) {
+      for (const read of [parse, parseLenient]) {
         assert.deepEqual(outcomeOf(read(anchor, endpoint, text)), { failure },
           JSON.stringify([anchor, endpoint, text]))
       }
@@ -210,9 +191,9 @@ const respellings: ReadonlyArray<Respelling> = [
 await test("only parseLenient accepts the listed Windows spellings", () => {
   for (const [anchor, endpoint, text, out, failure] of respellings) {
     const label = JSON.stringify(text)
-    assert.deepEqual(outcomeOf(win32.parse(anchor, endpoint, text)),
+    assert.deepEqual(outcomeOf(parse(anchor, endpoint, text)),
       { failure }, label)
-    assert.deepEqual(outcomeOf(win32.parseLenient(anchor, endpoint, text)),
+    assert.deepEqual(outcomeOf(parseLenient(anchor, endpoint, text)),
       { text: out }, label)
   }
 })
@@ -222,20 +203,20 @@ await test("win32.parseLenient drops one leading dot and no more", () => {
     [".\\.\\a", dotAt(0, ".")], ["././a", dotAt(0, ".")],
     [".\\..\\a", dotAt(0, "..")], ["a\\\\.\\b", dotAt(1, ".")],
   ] satisfies Array<[string, Fault]>) {
-    assert.deepEqual(outcomeOf(win32.parseLenient("rel", "file", text)),
+    assert.deepEqual(outcomeOf(parseLenient("rel", "file", text)),
       { failure }, text)
   }
 })
 
 await test("a Windows path of 200,000 names is written and read back", () => {
   const texts = Array<string>(200_000).fill("a").concat("b")
-  const text = win32.render(append(drive, directory(texts)))
-  const reading = win32.parse("abs", "dir", text)
+  const text = render(compose(drive, directory(texts)))
+  const reading = parse("abs", "dir", text)
   assert.ok("success" in reading, "the long text is accepted")
   assert.equal(segmentsOf(reading.success).length, texts.length)
   assert.equal(sameTexts(textsOf(reading.success), texts), true)
-  const other = win32.parseLenient("abs", "dir",
+  const other = parseLenient("abs", "dir",
     text.replaceAll("\\", "//").replace("C", "c"))
   assert.ok("success" in other, "the long spelling is accepted")
-  assert.equal(win32.render(other.success) === text, true)
+  assert.equal(render(other.success) === text, true)
 })

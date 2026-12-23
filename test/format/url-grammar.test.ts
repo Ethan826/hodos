@@ -1,11 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { Result } from "effect"
 import * as fc from "fast-check"
-import type { Anchor, Endpoint } from "../../src/facade/index.ts"
-import { anchorOf, append, endpointOf, url } from "../../src/facade/index.ts"
-import { name, names, partsOf, shortTexts } from "./fixtures.ts"
-import { returns } from "./returns.ts"
+import { anchorOf, compose, endpointOf } from "../../src/domain/path.ts"
+import type { Anchor, Endpoint } from "../../src/domain/target.ts"
+import * as url from "../../src/domain/url.ts"
+import { parseLenient } from "../../src/format/url-lenient.ts"
+import { parse } from "../../src/format/url-parse.ts"
+import { render } from "../../src/format/url-render.ts"
+import { name, names, partsOf, shortTexts } from "../domain/fixtures.ts"
+import { attempt, returns } from "./returns.ts"
 
 const anchors: ReadonlyArray<Anchor> = ["rel", "abs"]
 const ends: ReadonlyArray<Endpoint<"url">> =
@@ -17,7 +20,7 @@ const alternate = /^[A-Za-z0-9_.!~*'()$&+,;=:@-]*$/u
 const escape = /%[0-9A-Fa-f]{2}/gu
 const nameOutcome = (piece: string, position: number, lenient: boolean) => {
   const residue = piece.replace(escape, "")
-  const decoded = Result.try(() => decodeURIComponent(piece))
+  const decoded = attempt(() => decodeURIComponent(piece))
   const encoding = { _tag: "InvalidEncoding", position }
   if (!(lenient ? alternate : raw).test(residue) || "failure" in decoded) {
     return { failure: encoding }
@@ -84,7 +87,7 @@ await test("URL readers agree with an independent grammar and fault order",
       for (const anchor of anchors) {
         for (const end of ends) {
           for (const lenient of [false, true]) {
-            const read = lenient ? url.parseLenient : url.parse
+            const read = lenient ? parseLenient : parse
             const outcome = returns(() => read(anchor, end, text))
             const actual = "success" in outcome
               ? returns(() => partsOf(outcome.success))
@@ -92,15 +95,15 @@ await test("URL readers agree with an independent grammar and fault order",
             assert.deepEqual(actual, expected(anchor, end, text, lenient),
               JSON.stringify({ anchor, end, text, lenient }))
             if ("success" in outcome) {
-              const canonical = returns(() => url.render(outcome.success))
+              const canonical = returns(() => render(outcome.success))
               if (!lenient) assert.equal(canonical, text)
-              const strict = returns(() => url.parse(anchor, end, canonical))
+              const strict = returns(() => parse(anchor, end, canonical))
               const tolerant = returns(() =>
-                url.parseLenient(anchor, end, canonical))
+                parseLenient(anchor, end, canonical))
               assert.ok("success" in strict && "success" in tolerant)
               assert.deepEqual(returns(() => partsOf(strict.success)), actual)
               assert.deepEqual(returns(() => partsOf(tolerant.success)), actual)
-              assert.equal(returns(() => url.render(strict.success)), canonical)
+              assert.equal(returns(() => render(strict.success)), canonical)
             }
           }
         }
@@ -122,15 +125,17 @@ await test("URL round trips and injectivity over Unicode scalar names",
     const roundTrip = (prefix: ReadonlyArray<string>, first: string,
       second: string) => {
       const base = returns(() => url.directory(names(url, prefix)))
-      const relative = returns(() => append(base, url.file(name(url, first))))
-      const other = returns(() => append(base, url.file(name(url, second))))
-      assert.equal(returns(() => url.render(relative) === url.render(other)),
+      const relative = returns(() => compose(base, url.file(name(url, first))))
+      const other = returns(() => compose(base, url.file(name(url, second))))
+      assert.equal(returns(() => render(relative) === render(other)),
         first === second)
-      for (const path of [base, relative, returns(() => append(url.root, base)),
-        returns(() => append(url.root, relative))]) {
-        const rendered = returns(() => url.render(path))
+      for (const path of [
+        base, relative, returns(() => compose(url.root, base)),
+        returns(() => compose(url.root, relative)),
+      ]) {
+        const rendered = returns(() => render(path))
         const decoded = returns(() =>
-          url.parse(anchorOf(path), endpointOf(path), rendered))
+          parse(anchorOf(path), endpointOf(path), rendered))
         assert.ok("success" in decoded)
         assert.deepEqual(returns(() => partsOf(decoded.success)),
           returns(() => partsOf(path)))

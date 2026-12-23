@@ -1,5 +1,9 @@
 # P04 Windows paths audit and implementer handoff
 
+> On 2026-12-23 the tests of each rule moved from `test/facade` to the layer that
+> holds the rule: `test/domain`, `test/features` or `test/format`. This audit names
+> them where they were. The commit that moved them lists where each one went.
+
 Task P04, approved 2026-12-22. Reviewed proposal `b567c08` against
 `84a0af5` and against the P03 landing `347071d`. The rulings in P04
 govern the implementation.

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { posix, textOf, url } from "../../src/facade/index.ts"
-import type {
-  Constructors, InvalidSegment, Target,
-} from "../../src/facade/index.ts"
+import type { Constructors } from "../../src/domain/constructors.ts"
+import type { InvalidSegment } from "../../src/domain/invalid-segment.ts"
+import { textOf } from "../../src/domain/segment.ts"
+import type { Target } from "../../src/domain/target.ts"
+import * as posix from "../../src/domain/posix.ts"
+import * as url from "../../src/domain/url.ts"
 
 const alphabet = [
   "a", ".", "/", "\\", "%", "\0", "\u0001", "\u007f", "\u0080",

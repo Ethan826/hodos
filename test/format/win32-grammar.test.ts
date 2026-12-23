@@ -1,11 +1,13 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type {
-  Anchor, Endpoint, InvalidPath, Result,
-} from "../../src/facade/index.ts"
-import { win32 } from "../../src/facade/index.ts"
-import { rootedPartsOf, shortTexts } from "./fixtures.ts"
-import { nameFault, shareFault } from "./win32-name-oracle.ts"
+import type { InvalidPath } from "../../src/domain/invalid-path.ts"
+import type { Result } from "../../src/domain/result.ts"
+import type { Anchor, Endpoint } from "../../src/domain/target.ts"
+import { parseLenient } from "../../src/format/win32-lenient.ts"
+import { parse } from "../../src/format/win32-parse.ts"
+import { render } from "../../src/format/win32-render.ts"
+import { rootedPartsOf, shortTexts } from "../domain/fixtures.ts"
+import { nameFault, shareFault } from "../domain/win32-name-oracle.ts"
 
 type End = Endpoint<"win32">
 type Fault = InvalidPath<"win32">
@@ -118,9 +120,9 @@ await test("both Windows readers agree with independent grammar and precedence",
         for (const endpoint of endpoints) {
           const canonical = lenientText(endpoint, text)
           const readers: ReadonlyArray<
-            readonly [typeof win32.parse, string]
+            readonly [typeof parse, string]
           > = [
-            [win32.parse, text], [win32.parseLenient, canonical],
+            [parse, text], [parseLenient, canonical],
           ]
           for (const [read, spelling] of readers) {
             const expected = strict(anchor, endpoint, spelling)
@@ -133,8 +135,8 @@ await test("both Windows readers agree with independent grammar and precedence",
               assert.ok("success" in actual, label)
               assert.deepEqual(rootedPartsOf(actual.success), expected.success,
                 label)
-              assert.equal(win32.render(actual.success), spelling, label)
-              const reread = win32.parse(anchor, endpoint, spelling)
+              assert.equal(render(actual.success), spelling, label)
+              const reread = parse(anchor, endpoint, spelling)
               assert.ok("success" in reread, label)
               assert.deepEqual(rootedPartsOf(reread.success), expected.success,
                 label)

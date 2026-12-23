@@ -1,11 +1,12 @@
 import assert from "node:assert/strict"
-import type {
-  Anchor, Constructors, DirectoryEndpoint, Endpoint, Path, Target,
-} from "../../src/facade/index.ts"
+import type { Constructors } from "../../src/domain/constructors.ts"
+import type { Path } from "../../src/domain/path.ts"
 import {
-  anchorOf, endpointOf, segmentsOf, targetOf,
-} from "../../src/facade/index.ts"
-import { makePath, rootOf, startOf } from "../../src/domain/path.ts"
+  anchorOf, endpointOf, makePath, rootOf, segmentsOf, startOf, targetOf,
+} from "../../src/domain/path.ts"
+import type {
+  Anchor, DirectoryEndpoint, Endpoint, Target,
+} from "../../src/domain/target.ts"
 import type { AppendFor } from "./fixtures.ts"
 import { rootedPartsOf as partsOf, textsOf } from "./fixtures.ts"
 

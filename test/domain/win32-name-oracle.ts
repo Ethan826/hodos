@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
-import type { InvalidSegment, InvalidShare } from "../../src/facade/index.ts"
+import type { InvalidSegment } from "../../src/domain/invalid-segment.ts"
+import type { InvalidShare } from "../../src/domain/start.ts"
 
 /** The device vocabulary from ruling 5, independent of the implementation. */
 export const devices = [

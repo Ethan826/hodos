@@ -1,14 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { win32, textOf } from "../../src/facade/index.ts"
-
-await test("Windows root failures precede anchor and endpoint failures", () => {
-  for (const text of ["/docs", "//server/docs", "C:", "c:\\", "\\docs",
-    "\\\\?\\C:\\", "\\\\.\\C:\\", "\\\\s\\PIPE\\a"]) {
-    assert.deepEqual(win32.parse("rel", "dir", text),
-      { _tag: "Failure", failure: { _tag: "InvalidRoot" } }, text)
-  }
-})
+import { textOf } from "../../src/domain/segment.ts"
+import { win32 } from "./fixtures.ts"
 
 await test("share checks its server first and channels use ASCII case", () => {
   assert.deepEqual(win32.share("?", "PIPE"),
@@ -22,7 +15,6 @@ await test("share checks its server first and channels use ASCII case", () => {
   for (const name of ["pipes", "mailslot1", "mailſlot"]) {
     const result = win32.share("Server", name)
     assert.ok("success" in result)
-    assert.equal(win32.render(result.success), "\\\\Server\\" + name + "\\")
   }
 })
 
@@ -39,16 +31,5 @@ await test("Windows names preserve spelling and report UTF-16 indices", () => {
   }
   assert.deepEqual(win32.segment("😀. . "), {
     _tag: "Failure", failure: { _tag: "TrailingDotOrSpace", index: 2 },
-  })
-})
-
-await test("lenient reading cannot create a root from a leading dot", () => {
-  for (const text of [".\\C:\\", ".\\\\server\\docs"]) {
-    assert.deepEqual(win32.parseLenient("abs", "dir", text), {
-      _tag: "Failure", failure: { _tag: "WrongAnchor", expected: "abs" },
-    })
-  }
-  assert.deepEqual(win32.parseLenient("rel", "dir", ""), {
-    _tag: "Failure", failure: { _tag: "WrongEndpoint", expected: "dir" },
   })
 })

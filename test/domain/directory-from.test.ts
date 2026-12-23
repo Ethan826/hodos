@@ -1,14 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as fc from "fast-check"
-import type {
-  Constructors, InvalidText, Target,
-} from "../../src/facade/index.ts"
-import {
-  equals, posix, segmentsOf, url, win32,
-} from "../../src/facade/index.ts"
+import type { Constructors } from "../../src/domain/constructors.ts"
+import type { InvalidText } from "../../src/domain/invalid-text.ts"
+import { equals, segmentsOf } from "../../src/domain/path.ts"
+import type { Target } from "../../src/domain/target.ts"
+import * as posix from "../../src/domain/posix.ts"
+import * as url from "../../src/domain/url.ts"
 import type { Vocabulary } from "./fixtures.ts"
-import { partsOf, sameTexts, textsOf } from "./fixtures.ts"
+import { partsOf, sameTexts, textsOf, win32 } from "./fixtures.ts"
 
 /** Finds the first text that `segment` refuses, one text at a time. */
 const expectedFailure = <T extends Target>(

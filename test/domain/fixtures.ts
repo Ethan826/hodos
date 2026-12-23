@@ -1,13 +1,16 @@
 import assert from "node:assert/strict"
-import type {
-  Anchor, AnyPath, Constructors, DirectoryEndpoint, Endpoint, FileEndpoint,
-  Path,
-  Segment, Target,
-} from "../../src/facade/index.ts"
+import type { Constructors } from "../../src/domain/constructors.ts"
+import type { AnyPath, Path } from "../../src/domain/path.ts"
 import {
-  anchorOf, endpointOf, segmentsOf, targetOf, textOf, win32,
-} from "../../src/facade/index.ts"
-import { rootOf } from "../../src/domain/path.ts"
+  anchorOf, endpointOf, rootOf, segmentsOf, targetOf,
+} from "../../src/domain/path.ts"
+import type { Segment } from "../../src/domain/segment.ts"
+import { textOf } from "../../src/domain/segment.ts"
+import type {
+  Anchor, DirectoryEndpoint, Endpoint, FileEndpoint, Target,
+} from "../../src/domain/target.ts"
+import { segment } from "../../src/domain/win32-names.ts"
+import * as paths from "../../src/domain/win32.ts"
 
 /** The independently specified endpoints of a target. */
 export interface Vocabulary<T extends Target> {
@@ -58,6 +61,9 @@ export const rootedPartsOf = <T extends Target>(path: AnyPath<T>) => ({
   ...partsOf(path),
   root: rootOf(path),
 })
+
+/** The Windows constructors. Their names come from a module of their own. */
+export const win32 = { ...paths, segment }
 
 /** Constructs a share for a valid fixture. */
 export const share = (server: string, name: string) => {

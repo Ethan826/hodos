@@ -1,13 +1,14 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import type { Constructors } from "../../src/domain/constructors.ts"
+import type { AnyPath, Path } from "../../src/domain/path.ts"
+import { compose, equals, segmentsOf } from "../../src/domain/path.ts"
+import type { DirectoryEndpoint, Target } from "../../src/domain/target.ts"
+import * as posix from "../../src/domain/posix.ts"
+import * as url from "../../src/domain/url.ts"
 import {
-  append, equals, posix, url, win32, segmentsOf,
-} from "../../src/facade/index.ts"
-import type {
-  AnyPath, Constructors, DirectoryEndpoint, Path, Target,
-} from "../../src/facade/index.ts"
-import {
-  name, names, rootedPartsOf as partsOf, sameTexts, textsOf, windowsRoots,
+  name, names, rootedPartsOf as partsOf, sameTexts, textsOf, win32,
+  windowsRoots,
 } from "./fixtures.ts"
 
 /** Compares the observable parts independently of the library's equality. */
@@ -44,8 +45,8 @@ const suite = async <T extends Target>(
       [base, directory(["a", "b", "c"])],
       [base, directory(["a", "B"])],
       [directory(["é"]), directory(["e\u0301"])],
-      [base, append(root, same)],
-      [base, append(directory(["a"]), constructors.file(name(
+      [base, compose(root, same)],
+      [base, compose(directory(["a"]), constructors.file(name(
         constructors, "b",
       )))],
     ]
@@ -56,7 +57,7 @@ const suite = async <T extends Target>(
     }
   })
 
-  await test(label + " appends and compares 200,000-name paths", () => {
+  await test(label + " composes and compares 200,000-name paths", () => {
     const count = 200_000
     const firstTexts = Array<string>(count).fill("a")
     const secondTexts = Array<string>(count).fill("b")
@@ -66,8 +67,7 @@ const suite = async <T extends Target>(
       const second = directory(secondTexts)
       const same = directory(firstTexts)
       const different = directory([...firstTexts.slice(1), "b"])
-      assert.equal(sameTexts(textsOf(append(first, second)), expected), true)
-      assert.equal(sameTexts(textsOf(append(second)(first)), expected), true)
+      assert.equal(sameTexts(textsOf(compose(first, second)), expected), true)
       assert.equal(equals(first, same), true)
       assert.equal(equals(first, different), false)
     }
@@ -84,8 +84,8 @@ await test("Windows equality compares each root field and case", () => {
   const relative = win32.directory([name(win32, "a")])
   for (const first of windowsRoots) {
     for (const second of windowsRoots) {
-      const left = append(first, relative)
-      const right = append(second, relative)
+      const left = compose(first, relative)
+      const right = compose(second, relative)
       assert.equal(equals(left, right), expectedEquality(left, right))
     }
   }

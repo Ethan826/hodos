@@ -1,5 +1,9 @@
 # P03 audit handoff
 
+> On 2026-12-23 the tests of each rule moved from `test/facade` to the layer that
+> holds the rule: `test/domain`, `test/features` or `test/format`. This audit names
+> them where they were. The commit that moved them lists where each one went.
+
 ## Evidence limits
 
 The audit covered the supplied Part A source and tests, the supplied Part B

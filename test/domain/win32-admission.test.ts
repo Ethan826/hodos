@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { textOf, win32 } from "../../src/facade/index.ts"
 import { rootOf } from "../../src/domain/path.ts"
-import { shortTexts } from "./fixtures.ts"
+import { textOf } from "../../src/domain/segment.ts"
+import { shortTexts, win32 } from "./fixtures.ts"
 import {
   devices, forbidden, nameFault, shareFault,
 } from "./win32-name-oracle.ts"

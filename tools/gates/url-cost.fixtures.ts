@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { url, segmentsOf, textOf } from "../../src/facade/index.ts"
-import { returns } from "../../test/facade/returns.ts"
+import { returns } from "../../test/format/returns.ts"
 import { measureWork } from "./cost-measurement.fixtures.ts"
 
 const [operation, workload, rawSize, repetitions] = process.argv.slice(2)

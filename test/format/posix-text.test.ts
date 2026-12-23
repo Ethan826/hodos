@@ -1,10 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type {
-  Anchor, AnyPath, Endpoint, InvalidPath, Path, Result,
-} from "../../src/facade/index.ts"
-import { append, posix } from "../../src/facade/index.ts"
-import { name, names, partsOf } from "./fixtures.ts"
+import type { InvalidPath } from "../../src/domain/invalid-path.ts"
+import type { AnyPath, Path } from "../../src/domain/path.ts"
+import { compose } from "../../src/domain/path.ts"
+import type { Result } from "../../src/domain/result.ts"
+import type { Anchor, Endpoint } from "../../src/domain/target.ts"
+import * as posix from "../../src/domain/posix.ts"
+import { parseLenient } from "../../src/format/posix-lenient.ts"
+import { parse } from "../../src/format/posix-parse.ts"
+import { render } from "../../src/format/posix-render.ts"
+import { name, names, partsOf } from "../domain/fixtures.ts"
 
 type PosixPath = AnyPath<"posix">
 type Reading = Result<PosixPath, InvalidPath<"posix">>
@@ -20,7 +25,7 @@ const pathOf = (reading: Reading, message: string) => {
 
 /** What a reading holds, short enough to compare. */
 const outcomeOf = (reading: Reading) => "success" in reading
-  ? { text: posix.render(reading.success) } : { failure: reading.failure }
+  ? { text: render(reading.success) } : { failure: reading.failure }
 
 const directory = (texts: ReadonlyArray<string>) =>
   posix.directory(names(posix, texts))
@@ -31,15 +36,15 @@ await test("render writes each kind of POSIX path", () => {
     [posix.empty, "./"],
     [posix.root, "/"],
     [directory(["a", "b"]), "a/b/"],
-    [append(directory(["a"]), file("b")), "a/b"],
-    [append(posix.root, directory(["a", "b"])), "/a/b/"],
-    [append(append(posix.root, directory(["a"])), file("b")), "/a/b"],
+    [compose(directory(["a"]), file("b")), "a/b"],
+    [compose(posix.root, directory(["a", "b"])), "/a/b/"],
+    [compose(compose(posix.root, directory(["a"])), file("b")), "/a/b"],
     [file("a\\b"), "a\\b"],
     [file("..."), "..."],
     [file("-rf"), "-rf"],
-    [append(posix.root, file(" ")), "/ "],
+    [compose(posix.root, file(" ")), "/ "],
   ]
-  for (const [path, text] of cases) assert.equal(posix.render(path), text)
+  for (const [path, text] of cases) assert.equal(render(path), text)
 })
 
 /** Every text of up to `length` characters over an alphabet. */
@@ -78,7 +83,7 @@ await test("parse accepts exactly the texts of the grammar, unchanged", () => {
     for (const anchor of anchors) {
       for (const endpoint of endpoints) {
         const label = [anchor, endpoint, JSON.stringify(text)].join(" ")
-        const reading = posix.parse(anchor, endpoint, text)
+        const reading = parse(anchor, endpoint, text)
         assert.equal("success" in reading, grammar[anchor][endpoint].test(text),
           label)
         if ("success" in reading) {
@@ -86,8 +91,8 @@ await test("parse accepts exactly the texts of the grammar, unchanged", () => {
           const { texts, ...ends } = partsOf(reading.success)
           assert.deepEqual(ends, { target: "posix", anchor, endpoint }, label)
           assert.equal(texts.includes(""), false, label)
-          assert.equal(posix.render(reading.success), text, label)
-          assert.deepEqual(posix.parseLenient(anchor, endpoint, text), reading,
+          assert.equal(render(reading.success), text, label)
+          assert.deepEqual(parseLenient(anchor, endpoint, text), reading,
             label)
         }
       }
@@ -101,15 +106,15 @@ await test("parse reads back what render writes, names included", () => {
   const paths: Array<PosixPath> = [posix.empty, posix.root]
   for (const first of words) {
     for (const second of words) {
-      const inside = append(directory([first]), file(second))
+      const inside = compose(directory([first]), file(second))
       paths.push(directory([first, second]), inside)
-      paths.push(append(posix.root, directory([first, second])))
-      paths.push(append(posix.root, inside))
+      paths.push(compose(posix.root, directory([first, second])))
+      paths.push(compose(posix.root, inside))
     }
   }
   for (const path of paths) {
     const { anchor, endpoint } = partsOf(path)
-    const reading = posix.parse(anchor, endpoint, posix.render(path))
+    const reading = parse(anchor, endpoint, render(path))
     assert.deepEqual(partsOf(pathOf(reading, "refused ")), partsOf(path))
   }
 })
@@ -165,7 +170,7 @@ const refusals: ReadonlyArray<Refusal> = [
 
 await test("both readers refuse a bad text for the exact reason", () => {
   for (const [anchor, endpoint, text, failure] of refusals) {
-    for (const read of [posix.parse, posix.parseLenient]) {
+    for (const read of [parse, parseLenient]) {
       assert.deepEqual(outcomeOf(read(anchor, endpoint, text)), { failure },
         JSON.stringify(text))
     }
@@ -195,9 +200,9 @@ const respellings: ReadonlyArray<Respelling> = [
 await test("only parseLenient accepts the listed spellings", () => {
   for (const [anchor, endpoint, text, out, failure] of respellings) {
     const label = JSON.stringify(text)
-    assert.deepEqual(outcomeOf(posix.parse(anchor, endpoint, text)),
+    assert.deepEqual(outcomeOf(parse(anchor, endpoint, text)),
       { failure }, label)
-    assert.deepEqual(outcomeOf(posix.parseLenient(anchor, endpoint, text)),
+    assert.deepEqual(outcomeOf(parseLenient(anchor, endpoint, text)),
       { text: out }, label)
   }
 })
@@ -208,7 +213,7 @@ await test("parseLenient drops one leading dot and no more", () => {
     ["a//./b", dotAt(1, ".")],
     ["a//../b", dotAt(1, "..")],
   ] satisfies Array<[string, InvalidPath<"posix">]>) {
-    assert.deepEqual(outcomeOf(posix.parseLenient("rel", "file", text)),
+    assert.deepEqual(outcomeOf(parseLenient("rel", "file", text)),
       { failure }, text)
   }
 })
@@ -224,13 +229,13 @@ await test("rendering a joined path joins the rendered paths", () => {
   const words = [[], ["a"], ["a", "b"], ["b", "a", "a"]]
   const directories = words.map(directory)
   const absolute = (path: Path<"posix", "rel", "dir">) =>
-    append(posix.root, path)
-  const children = [...directories, file("f"), append(directory(["a"]),
+    compose(posix.root, path)
+  const children = [...directories, file("f"), compose(directory(["a"]),
     file("f"))]
   for (const base of [...directories, ...directories.map(absolute)]) {
     for (const child of children) {
-      assert.equal(posix.render(append(base, child)),
-        joinTexts(posix.render(base), posix.render(child)))
+      assert.equal(render(compose(base, child)),
+        joinTexts(render(base), render(child)))
     }
   }
 })
