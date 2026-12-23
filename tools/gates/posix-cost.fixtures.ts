@@ -3,6 +3,7 @@ import type { Constructors, Target } from "../../src/facade/index.ts"
 import {
   append, posix, segmentsOf, textOf, url,
 } from "../../src/facade/index.ts"
+import { measureWork } from "./cost-measurement.fixtures.ts"
 
 /** Drives all public text operations and both targets' name admission. */
 const manyNames = (size: number) => {
@@ -55,14 +56,11 @@ const longName = (size: number) => {
   assert.equal(posix.render(lenient.success) === text + "/", true)
 }
 
-const [workload, rawSize] = process.argv.slice(2)
+const [workload, rawSize, repetitions] = process.argv.slice(2)
 const size = Number(rawSize)
 assert.ok(Number.isSafeInteger(size) && size > 0)
 assert.ok(workload === "names" || workload === "units")
 const run = workload === "names" ? manyNames : longName
 run(128)
-const start = process.cpuUsage()
-run(size)
-const { user, system } = process.cpuUsage(start)
-console.log(JSON.stringify({ cpu: user + system,
-  rss: process.resourceUsage().maxRSS }))
+const work = () => { run(size) }
+console.log(JSON.stringify(measureWork(work, repetitions)))

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
 import { url, segmentsOf, textOf } from "../../src/facade/index.ts"
 import { returns } from "../../test/facade/returns.ts"
+import { measureWork } from "./cost-measurement.fixtures.ts"
 
-const [operation, workload, rawSize] = process.argv.slice(2)
+const [operation, workload, rawSize, repetitions] = process.argv.slice(2)
 const size = Number(rawSize)
 assert.ok(Number.isSafeInteger(size) && size > 0)
 assert.ok(workload !== undefined)
@@ -25,13 +26,20 @@ const input = (count: number) => {
   }
 }
 
-const reading = (text: string) => {
-  const read = operation === "parse" ? url.parse : url.parseLenient
+/** Keeps validation outside the CPU interval so it cannot dilute growth. */
+const measureResult = <A>(call: () => A) => {
+  let result: A | undefined
+  const work = () => { result = call() }
+  const measure = () => measureWork(work, repetitions)
+  const cost = returns(measure)
+  assert.ok(result !== undefined, "measured work must produce a result")
+  return { cost, result }
+}
+
+const checkReading = (result: ReturnType<typeof url.parse>,
+  expected: string) => {
   const rejected = ["percent", "slashes", "dots", "partial", "late",
     "plainBad"].includes(workload)
-  const start = process.cpuUsage()
-  const result = returns(() => read("rel", "noTrailingSlash", text))
-  const cost = process.cpuUsage(start)
   if (rejected) {
     assert.ok("failure" in result, "refused workload was accepted")
     const failure = workload === "slashes" ? {
@@ -40,8 +48,6 @@ const reading = (text: string) => {
     assert.deepEqual(result.failure, failure)
   } else {
     assert.ok("success" in result, "accepted workload was refused")
-    const expected = workload === "encoded" ? "é".repeat(size) :
-      workload === "needless" ? "A".repeat(size) : text
     if (workload === "names") {
       assert.equal(returns(() => segmentsOf(result.success)).length, size + 1)
     } else {
@@ -50,6 +56,15 @@ const reading = (text: string) => {
       assert.equal(returns(() => textOf(first)) === expected, true)
     }
   }
+}
+
+const reading = (text: string) => {
+  const read = operation === "parse" ? url.parse : url.parseLenient
+  const expected = workload === "encoded" ? "é".repeat(size) :
+    workload === "needless" ? "A".repeat(size) : text
+  const call = () => read("rel", "noTrailingSlash", text)
+  const { cost, result } = measureResult(call)
+  checkReading(result, expected)
   return cost
 }
 
@@ -58,18 +73,14 @@ const rendering = (text: string) => {
     text.split("/")
   const directory = returns(() => url.directoryFrom(decoded))
   assert.ok("success" in directory)
-  const start = process.cpuUsage()
-  const rendered = returns(() => url.render(directory.success))
-  const cost = process.cpuUsage(start)
-  assert.equal(rendered === text + "/", true)
+  const path = directory.success
+  const expected = text + "/"
+  const call = () => url.render(path)
+  const { cost, result } = measureResult(call)
+  assert.equal(result === expected, true)
   return cost
 }
 
-const run = () => operation === "render" ?
-  rendering(input(size)) : reading(input(size))
-const measured = () => {
-  const { user, system } = run()
-  console.log(JSON.stringify({ cpu: user + system,
-    rss: process.resourceUsage().maxRSS }))
-}
-measured()
+const text = input(size)
+const cost = operation === "render" ? rendering(text) : reading(text)
+console.log(JSON.stringify(cost))

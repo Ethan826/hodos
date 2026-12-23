@@ -2,30 +2,21 @@ import assert from "node:assert/strict"
 import { join } from "node:path"
 import { test } from "node:test"
 import { repository } from "./lint-fixtures.ts"
-import { childOutput } from "./child-result.ts"
-
-interface Cost {
-  readonly cpu: number
-  readonly rss: number
-}
+import type { Repetitions } from "./cost-measurement.fixtures.ts"
+import { growthSamples, sampleCost } from "./cost-sample.fixtures.ts"
 
 /** A fresh process measures only one size, including its peak RSS. */
-const measure = (workload: string, size: number): Cost => {
+const measure = (workload: string, size: number, repetitions: Repetitions) => {
   const fixture = join(repository, "tools/gates/posix-cost.fixtures.ts")
-  const output = childOutput([fixture, workload, String(size)], 12_000)
-  const measured: unknown = JSON.parse(output)
-  assert.ok(typeof measured === "object" && measured !== null)
-  assert.ok("cpu" in measured && typeof measured.cpu === "number")
-  assert.ok("rss" in measured && typeof measured.rss === "number")
-  return { cpu: measured.cpu, rss: measured.rss }
+  return sampleCost(fixture, [workload, String(size)], repetitions)
 }
 
 /** CPU is in microseconds and maximum RSS in KiB, as reported by Node. */
 const checkGrowth = (workload: string, size: number) => {
   const sizes = [size, size * 2, size * 4]
-  const read = (count: number) => measure(workload, count)
-  const [small, medium, large] = sizes.map(read)
-  assert.ok(small !== undefined && medium !== undefined && large !== undefined)
+  const read = (count: number, repetitions: Repetitions) =>
+    measure(workload, count, repetitions)
+  const { small, medium, large } = growthSamples(size, read)
   const observations = JSON.stringify({ workload, sizes, small, medium, large })
   console.log(observations)
   // Allow fixed startup, allocator and collection costs. A quadratic

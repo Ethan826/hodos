@@ -1,6 +1,7 @@
 import type { Dirent } from "node:fs"
 import { readdirSync } from "node:fs"
-import { join, relative } from "node:path"
+import { join } from "node:path"
+import { pathFromRoot } from "./system-path.ts"
 import type { LintResult } from "./lint-inventory.ts"
 import { describeMessages, reconcile } from "./lint-inventory.ts"
 
@@ -26,7 +27,7 @@ const isLinted = (path: string) => isTest(path) || path.endsWith(fixtureSuffix)
  */
 export const gateTestInventory = (root: string): GateInventory => {
   const pathOf = (entry: Dirent) =>
-    relative(root, join(entry.parentPath, entry.name))
+    pathFromRoot(root, join(entry.parentPath, entry.name))
   const isNonregular = (entry: Dirent) =>
     !entry.isFile() && (!entry.isDirectory() || isLinted(entry.name))
   const isRegular = (entry: Dirent) => entry.isFile()

@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { dirname, join } from "node:path"
 import ts from "typescript"
 import { repository } from "./lint-fixtures.ts"
+import { slashPath } from "./system-path.ts"
 
 /** A compiler diagnostic located in a fixture, using one-based lines. */
 export interface Diagnostic {
@@ -11,7 +12,7 @@ export interface Diagnostic {
 
 /** Reads the actual project options, including its inherited options. */
 export const projectConfig = (project: string) => {
-  const path = join(repository, project)
+  const path = slashPath(join(repository, project))
   const config = ts.readConfigFile(path, ts.sys.readFile)
   assert.equal(config.error, undefined)
   const parsed = ts.parseJsonConfigFileContent(
@@ -29,7 +30,7 @@ export const compileText = (
   code: string, path: string, project = "test/tsconfig.json",
 ): ReadonlyArray<Diagnostic> => {
   const { options } = projectConfig(project)
-  const filename = join(repository, path)
+  const filename = slashPath(join(repository, path))
   const host = ts.createCompilerHost(options)
   const original = host.getSourceFile.bind(host)
   host.getSourceFile = (file, language, onError, fresh) =>

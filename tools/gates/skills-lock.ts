@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto"
 import type { Dirent } from "node:fs"
 import { lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs"
-import { join, relative } from "node:path"
+import { join, sep } from "node:path"
 import { record, strictJson } from "./vendor-lock.ts"
+import { pathFromRoot, slashPath } from "./system-path.ts"
 
 const skillsDirectory = ".claude/skills"
 const manifestName = "VENDORED.json"
@@ -24,6 +25,10 @@ const requiredSkills = [
   "readable-functional-code",
   "test-first",
 ]
+
+/** Checks the full relative target of the Codex link. */
+export const matchesCodexTarget = (target: string, separator = sep): boolean =>
+  slashPath(target, separator) === codexTarget
 
 /**
  * Reads the manifest into a digest for each file. It refuses a duplicate or
@@ -93,7 +98,7 @@ const digestEntry = ([path, digest]: [string, unknown]): [string, string] => {
 const verifyCodexLink = (root: string): void => {
   const link = join(root, codexLink)
   const isLink = lstatSync(link).isSymbolicLink()
-  if (!isLink || readlinkSync(link) !== codexTarget) {
+  if (!isLink || !matchesCodexTarget(readlinkSync(link))) {
     throw new Error(`Codex skills link must be ${codexTarget}: ${link}`)
   }
 }
@@ -101,7 +106,7 @@ const verifyCodexLink = (root: string): void => {
 /** Every file below a directory. Anything but files and folders fails. */
 const filesUnder = (base: string): ReadonlyArray<string> => {
   const pathOf = (entry: Dirent) =>
-    relative(base, join(entry.parentPath, entry.name))
+    pathFromRoot(base, join(entry.parentPath, entry.name))
   const entries = readdirSync(base, { recursive: true, withFileTypes: true })
   const isIrregular = (entry: Dirent) => !entry.isFile() && !entry.isDirectory()
   const irregular = entries.filter(isIrregular).map(pathOf)

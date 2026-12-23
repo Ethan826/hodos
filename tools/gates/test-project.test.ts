@@ -7,12 +7,14 @@ import { compileText, projectConfig } from "./compiler-fixture.ts"
 import { fixtureProject, repository } from "./lint-fixtures.ts"
 import { auditInventory } from "./recursion-audit.ts"
 import { checkResults } from "./lint-inventory.ts"
+import { pathFromRoot, slashPath } from "./system-path.ts"
 
 await test("the source and test compiler projects have different Node globals",
   () => {
     const source = projectConfig("tsconfig.json")
     const tests = projectConfig("test/tsconfig.json")
-    const isTest = (path: string) => path.startsWith(join(repository, "test/"))
+    const testRoot = slashPath(join(repository, "test")) + "/"
+    const isTest = (path: string) => path.startsWith(testRoot)
     assert.equal(source.fileNames.some(isTest), false)
     assert.equal(tests.fileNames.some(isTest), true)
     const code = "export const executable = process.execPath"
@@ -41,14 +43,14 @@ await test("lint rejects a dropped fast-check assertion and "
     const describeMessage = (message: ESLint.LintResult["messages"][number]) =>
       ({ line: message.line, rule: message.ruleId })
     const describe = (result: ESLint.LintResult) => ({
-      file: result.filePath,
+      file: pathFromRoot(root, result.filePath),
       messages: result.messages.map(describeMessage),
     })
     assert.deepEqual(results.map(describe), [
-      { file: join(root, bad), messages: [
+      { file: bad, messages: [
         { line: 3, rule: "@typescript-eslint/no-floating-promises" },
       ] },
-      { file: join(root, good), messages: [] },
+      { file: good, messages: [] },
     ])
   })
 

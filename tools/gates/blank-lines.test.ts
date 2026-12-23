@@ -1,8 +1,9 @@
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
-import { join, relative } from "node:path"
+import { join } from "node:path"
 import { test } from "node:test"
 import { fixtureProject, repository } from "./lint-fixtures.ts"
+import { pathFromRoot } from "./system-path.ts"
 
 const folders = ["src", "test", "tools/gates"]
 
@@ -14,7 +15,7 @@ const filesIn = (root: string, folder: string) => {
   const sourceFile = (entry: typeof entries[number]) =>
     entry.isFile() && /\.[jt]s$/u.test(entry.name)
   const relativeName = (entry: typeof entries[number]) =>
-    relative(root, join(entry.parentPath, entry.name))
+    pathFromRoot(root, join(entry.parentPath, entry.name))
   return entries.filter(sourceFile).map(relativeName)
 }
 

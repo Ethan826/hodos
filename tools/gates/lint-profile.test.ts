@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { relative } from "node:path"
+import { pathFromRoot } from "./system-path.ts"
 import { test } from "node:test"
 import { ESLint } from "eslint"
 import { diagnosticsByName } from "./lint-diagnostics.fixtures.ts"
@@ -94,7 +94,7 @@ await test("lint profile fixtures and corrected twins", async context => {
   const eslint = new ESLint({ cwd: root })
   const results = await eslint.lintFiles(["src/**/*.ts", "test/**/*.ts"])
   assert.deepEqual(
-    results.map(result => relative(root, result.filePath)).sort(),
+    results.map(result => pathFromRoot(root, result.filePath)).sort(),
     Object.keys(files)
       .filter(file => !file.endsWith(".d.ts"))
       .sort(),
@@ -104,7 +104,7 @@ await test("lint profile fixtures and corrected twins", async context => {
     { actual: ReadonlyArray<Diagnostic>; expected: ReadonlyArray<Diagnostic> }
   > = {}
   for (const result of results) {
-    const file = relative(root, result.filePath)
+    const file = pathFromRoot(root, result.filePath)
     const diagnostics = result.messages.map(
       message =>
         [

@@ -1,25 +1,20 @@
 import assert from "node:assert/strict"
 import { join } from "node:path"
 import { test } from "node:test"
-import { childOutput } from "./child-result.ts"
+import type { Repetitions } from "./cost-measurement.fixtures.ts"
+import { growthSamples, sampleCost } from "./cost-sample.fixtures.ts"
 import { repository } from "./lint-fixtures.ts"
 
-const measure = (operation: string, workload: string, size: number) => {
+const measure = (operation: string, workload: string, size: number,
+  repetitions: Repetitions) => {
   const fixture = join(repository, "tools/gates/url-cost.fixtures.ts")
-  const output = childOutput(
-    [fixture, operation, workload, String(size)], 12_000,
-  )
-  const measured: unknown = JSON.parse(output)
-  assert.ok(typeof measured === "object" && measured !== null)
-  assert.ok("cpu" in measured && typeof measured.cpu === "number")
-  assert.ok("rss" in measured && typeof measured.rss === "number")
-  return { cpu: measured.cpu, rss: measured.rss }
+  return sampleCost(fixture, [operation, workload, String(size)], repetitions)
 }
 
 const growth = (operation: string, workload: string, size: number) => {
-  const sample = (count: number) => measure(operation, workload, count)
-  const [small, medium, large] = [size, size * 2, size * 4].map(sample)
-  assert.ok(small !== undefined && medium !== undefined && large !== undefined)
+  const sample = (count: number, repetitions: Repetitions) =>
+    measure(operation, workload, count, repetitions)
+  const { small, medium, large } = growthSamples(size, sample)
   const observations = JSON.stringify({
     operation, workload, size, small, medium, large,
   })
@@ -57,7 +52,7 @@ for (const operation of ["parse", "parseLenient"]) {
     ["encoded", 5_592_405], ["late", 5_592_405],
   ] satisfies Array<[string, number]>) {
     await test(operation + " returns on a huge " + workload, () => {
-      measure(operation, workload, size)
+      measure(operation, workload, size, 1)
     })
   }
 }

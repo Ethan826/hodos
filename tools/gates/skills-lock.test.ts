@@ -12,11 +12,13 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, posix, win32 } from "node:path"
 import type { TestContext } from "node:test"
 import { test } from "node:test"
 import { repository } from "./lint-fixtures.ts"
-import { parseManifest, verifySkills } from "./skills-lock.ts"
+import {
+  matchesCodexTarget, parseManifest, verifySkills,
+} from "./skills-lock.ts"
 
 const manifest = readFileSync(
   join(repository, ".claude/skills/VENDORED.json"),
@@ -65,11 +67,32 @@ const plants: Record<string, [RegExp, (root: string) => void]> = {
     unlinkSync(join(root, ".agents/skills"))
     symlinkSync("../elsewhere", join(root, ".agents/skills"))
   }],
+  "a Codex link with the same final name": [/Codex skills link/, (root) => {
+    unlinkSync(join(root, ".agents/skills"))
+    symlinkSync("../elsewhere/skills", join(root, ".agents/skills"))
+  }],
+  "a regular file in place of the Codex link": [
+    /Codex skills link.*[\\/]\.agents[\\/]skills$/u, (root) => {
+      unlinkSync(join(root, ".agents/skills"))
+      writeFileSync(join(root, ".agents/skills"), "../.claude/skills")
+    },
+  ],
   "a copy in place of the Codex link": [/Codex skills link/, (root) => {
     unlinkSync(join(root, ".agents/skills"))
     mkdirSync(join(root, ".agents/skills"))
   }],
 }
+
+await test("Codex link target spelling follows the system separator", () => {
+  assert.equal(matchesCodexTarget("../.claude/skills", posix.sep), true)
+  assert.equal(matchesCodexTarget("..\\.claude\\skills", win32.sep), true)
+  assert.equal(matchesCodexTarget("../.claude/skills", win32.sep), true)
+  assert.equal(matchesCodexTarget("..\\.claude\\skills", posix.sep), false)
+})
+
+await test("Codex link refuses another Windows directory", () => {
+  assert.equal(matchesCodexTarget("..\\elsewhere\\skills", win32.sep), false)
+})
 
 await test("the vendored skills match their manifest", (context) => {
   assert.equal(verifySkills(skillsProject(context)), 14)

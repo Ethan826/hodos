@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import type { Segment } from "../../src/facade/index.ts"
 import { append, equals, posix, segmentsOf, textOf, win32 } from
   "../../src/facade/index.ts"
+import { measureWork } from "./cost-measurement.fixtures.ts"
 
 const directory = (size: number) => {
   const result = win32.directoryFrom(Array<string>(size).fill("a"))
@@ -171,15 +172,12 @@ const workloads = {
   strict, lenient, holes, join, compare, convert, shares, runs,
   strictSeparators, longPaths, backtracking, copying,
 }
-const [workload, rawSize] = process.argv.slice(2)
+const [workload, rawSize, repetitions] = process.argv.slice(2)
 const size = Number(rawSize)
 assert.ok(Number.isSafeInteger(size) && size > 0)
 const selected = Object.entries(workloads).find(([name]) => name === workload)
 assert.ok(selected !== undefined)
 const [, run] = selected
 run(128)
-const start = process.cpuUsage()
-run(size)
-const { user, system } = process.cpuUsage(start)
-console.log(JSON.stringify({ cpu: user + system,
-  rss: process.resourceUsage().maxRSS }))
+const work = () => { run(size) }
+console.log(JSON.stringify(measureWork(work, repetitions)))

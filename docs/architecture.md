@@ -71,6 +71,20 @@ that whole module when nothing uses it.
 
 ## Verification before library implementation
 
+The full `bun run check` runs locally on macOS and on GitHub Actions on
+`windows-2025` and `windows-11-arm` for every pull request, push to `main`
+and manual dispatch. A Windows checkout needs `git config --global
+core.autocrlf false` before checkout, as the workflow sets it. Otherwise
+Git can write CRLF and the vendored files no longer match their digests.
+The checkout also needs symbolic links enabled.
+
+The tools write paths from the project root with `/` on every system.
+At the system boundary they use `slashPath` to change only native
+separators, including in compiler filenames and link targets. A POSIX
+backslash in a name remains intact. `pathFromRoot` also refuses paths
+outside the root, including paths on another Windows drive. Filesystem
+calls use native paths and Node's module preload uses a file URL.
+
 Establish the import-direction and core import-allowlist gates from
 architecture.layers.json before adding substantive library modules. Enforce
 the same dependency directions for layer-local tests. Keep the facade
