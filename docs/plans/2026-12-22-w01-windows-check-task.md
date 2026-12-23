@@ -31,8 +31,10 @@ any of them.
 | `readlink` gives `..\.claude\skills` | `tools/gates/skills-lock.ts:96` | `check-vendor`, and 7 tests |
 
 `skills-lock.ts:104` also uses `relative`, behind the link check that fails first.
-Other causes may stand behind these: none of the 50 child process tests has yet
-run its body on Windows.
+
+Run 3, 51234495697, with the preload also given as a URL: 45 more tests pass on
+`windows-2025` and 49 on `windows-11-arm`. What still fails is the spelling of paths, the
+signal test of ruling 11 on both, and four cost tests on `windows-2025` (ruling 12).
 
 Without `.gitattributes`, git writes CRLF on a Windows runner, and the vendored
 files no longer match their digests.
@@ -67,15 +69,17 @@ the workflow that runs it there.
    drive, where `relative` gives an absolute path. It takes Node's `path.win32` or
    `path.posix`, so that macOS tests both (F3). Where Node needs a URL, use
    `pathToFileURL` or the URL that `import.meta.url` already gives.
-5. (Coordinator) No test is skipped, weakened or made to depend on the system. The
+5. (Coordinator) No test is skipped, weakened or made to depend on the system, but for
+   the one in ruling 11. The
    expected values in the tests stay as they are, with `/`. The Codex link is still
    refused when it leads elsewhere, `../elsewhere/skills` included, and when a regular
    file stands in its place, as in a checkout without links (F5).
    `core-absence.test.ts:25-33` finds the layer by the system's separator, so its
    three uses change together. A planted `undefined` in a core file must still fail it,
    and it must fail if it reads no core file (F7).
-6. (Coordinator) A time or memory limit does not change. If a cost test fails on
-   Windows for its limit alone, the coordinator reports the figures to the owner.
+6. (Coordinator) A time or memory limit does not change. If a cost test still fails on
+   Windows for its limit alone after ruling 12, the coordinator reports the figures to
+   the owner.
 7. (Coordinator) The workflow is `.github/workflows/windows.yml`. It runs
    `bun install --frozen-lockfile` and `bun run check` on `windows-2025` and
    `windows-11-arm`, and one runner's failure does not stop the other. It has
@@ -93,6 +97,20 @@ the workflow that runs it there.
    6 do. It does not change `src`.
 10. (Coordinator) The gate code outside `*.test.ts` and `*.fixtures.ts` has known
     lint breaches (T01c2). Do not add to them, and do not correct them here.
+11. (Owner, 2026-12-22) In run 3, a child that sent itself SIGTERM ended on Windows with
+    exit code 1 and no signal. `child-result.test.ts:22-26` runs on every system and
+    expects a signal on macOS and Linux, and "child exception or exit 1" on Windows. The
+    part of `child-result.ts` that turns an ended process into an answer is a function of
+    its own, and a test gives it a recorded result with the signal SIGTERM on every
+    system (F8).
+12. (Owner, 2026-12-22) Windows counts processor time in steps of about 16 ms, and four
+    cost tests failed on `windows-2025` in run 3 because one run of the work is shorter
+    than that. The fixtures of the POSIX, Windows and URL cost tests repeat the work, the
+    same number of times for all three sizes, until the smallest size takes many steps,
+    and report the time of all the repetitions. The limits, the sizes and the check of
+    memory stay as they are. Repetition must not hide a slowdown: M37 and M38 of
+    `docs/p05-audit.md`, and the like in the other audits, must still fail. The tests
+    that read a huge text once are not repeated.
 
 ## Input domain
 
@@ -113,6 +131,8 @@ the workflow that runs it there.
 | A path on another drive is not taken for one in the repository | It is returned as a relative path |
 | The Codex link is accepted in either spelling, and refused when it leads elsewhere | The comparison is dropped, or only the last name is compared |
 | Child processes start from a `file://` URL | A path is given again: seen on Windows only |
+| A cost test measures many clock steps | The work runs once: the smallest size reads 0 or one step on Windows |
+| A slowdown is still caught | M37 or M38 passes |
 | Text files are checked out with LF | `.gitattributes` is removed: seen on Windows only |
 
 The two marked "Windows only" are shown by the coordinator in a Windows run. On
