@@ -24,15 +24,23 @@ paths safely from validated parts and rendering them at the platform boundary.
 - Admit literal percent as decoded URL data and encode each segment exactly
   once. Reject encoded separators, dot traversal and malformed encodings
   during encoded path admission.
-- Ship a dependency-free core and optional Effect 4 Combiner, Reducer and
-  Schema adapters at their own entry point. Independent higher-kinded
+- Ship a dependency-free core with one entry point. Independent higher-kinded
   abstractions are welcome when their interfaces and laws justify them.
 - Run on Node and Bun without a platform adapter: the core writes and reads its
   own text and calls no platform function.
 - Verify the core with explicit proofs and property-based tests, the public
-  types with compiler checks, and the integration in the Skills repository.
-  Include the known path attacks in the test suite, and test the Windows
-  rules on real Windows.
+  types with compiler checks, and the packed library in a trial on real path
+  code in the Skills repository before it is published. Include the known path
+  attacks in the test suite, and test the Windows rules on real Windows.
+
+## The release after it
+
+Adapters for Effect 4, fp-ts and neverthrow ship together, each at its own
+optional entry point. The full integration in the Skills repository also
+follows the initial release.
+[Directions after 1.0](docs/future-directions.md) has the details.
+
+## Outside the initial release
 
 Parent navigation, ambiguous Windows roots, extended namespaces, Git tree
 paths, glob evaluation, query strings, arbitrary URL schemes and inner empty

@@ -1,8 +1,9 @@
 # Directions after 1.0
 
 Status: ideas, recorded 2026-12-21 at the owner's request, with more added on
-2026-12-22. The owner has decided that sections 4 and 6 follow 1.0. Everything
-else is a candidate, and nothing here is scheduled. The
+2026-12-22 and 2026-12-23. The owner has decided that sections 4 and 6 follow
+1.0, and that section 6 is the first release after it. Everything else is a
+candidate and is not scheduled. The
 [vision](../vision.md) excludes parent navigation and query strings from the
 initial release.
 
@@ -156,12 +157,25 @@ stricter check for names from strangers applies, whether a folder in the name
 is refused or dropped, and what the plain form says when it cannot hold the
 name.
 
-## 6. An fp-ts adapter
+## 6. Adapters for Effect, fp-ts and neverthrow
 
-Decided on 2026-12-22: an optional entry point for
-[fp-ts](https://github.com/gcanti/fp-ts), beside the one for Effect. It would
-turn a result into an `Either`, and offer the monoid of relative directories
-as an fp-ts `Monoid`.
+Decided on 2026-12-23: the three adapters ship together, in the first release
+after 1.0. Each is an optional entry point with an optional peer dependency,
+and the main entry imports none of them. The Effect adapter was part of 1.0
+until then.
+
+- [Effect 4](https://github.com/Effect-TS/effect): functions that return its
+  `Result`, schemas for paths and names, and a reducer that joins relative
+  directories.
+- [fp-ts](https://github.com/gcanti/fp-ts): functions that return an `Either`,
+  the monoid of relative directories as a `Monoid`, and `equals` as an `Eq`.
+- [neverthrow](https://github.com/supermacro/neverthrow): functions that return
+  its `Result`.
+
+Settle first whether a failure keeps the core's `_tag`, as decided for Effect,
+or has the public `code`, for fp-ts and for neverthrow. All entries must share
+one copy of the core, because each copy has its own private keys and would
+refuse the paths of another.
 
 fp-ts finds its types through a global registry that each library adds to
 (see [research](research.md), section 4). That registry must not reach the
