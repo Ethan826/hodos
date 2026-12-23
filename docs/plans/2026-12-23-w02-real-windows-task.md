@@ -21,11 +21,13 @@ The coordinator ran a trial on 2026-12-23 on `windows-2025` (10.0.26100) and
 `windows-11-arm` (10.0.26200), GitHub run 51379301809. It made 498 names, each in a new
 directory by its full path, as a file and as a directory, through .NET and through Node. The
 two machines gave the same result for every name. The trial's code is the commit
-`ad1977049260c5dc4ed4b553b3070bfcdb88b0ac`, in `trial/`. It is evidence and not code to copy.
+`ad1977049260c5dc4ed4b553b3070bfcdb88b0ac`, in `trial/`. It is evidence and not code to copy. [The results of all 92 refused
+names](2026-12-23-w02-trial-results.md) are written out (F1), and the table below is a summary.
 
 Of the 406 names that Hodos accepts, 405 were made exactly as asked in all four ways, and
 `Path.GetFullPath` left them as they were. The other one has 300 characters, and Windows made
-nothing. The 92 names that Hodos refuses:
+nothing. That is over the limit of one name and over the limit of the whole path, so the trial does
+not say which one stopped it (F6). The 92 names that Hodos refuses:
 
 | Names | .NET, file | Node, file | .NET, directory | Node, directory |
 | --- | --- | --- | --- | --- |
@@ -37,7 +39,7 @@ nothing. The 92 names that Hodos refuses:
 | `.git::$INDEX_ALLOCATION` | refused | refused, and makes the directory `.git` | makes `.git` | makes `.git` |
 | `NUL` | reports success, and makes nothing | as asked | refused | as asked |
 | `NUL.txt`, `NUL .txt`, `CON`, `PRN`, `aux.h`, `COM1`, `COM¹`, `lpt9.log`, `CONIN$`, `CONOUT$` | as asked | as asked | as asked | as asked |
-| Half of a surrogate pair | made, listed with U+FFFD | the same | the same | the same |
+| Half of a surrogate pair | made, and the listing returned U+FFFD | the same | the same | the same |
 
 - A file made below a directory that `win32.render` names was read back through `C:`, `D:`,
   `\\localhost\C$` and `\\localhost\D$`, by .NET and by Node. `GetFullPath` left all four as
@@ -56,57 +58,86 @@ the versions in the README.
 
 ## Rulings
 
-1. (Coordinator) The tests are in `tools/windows`, and `bun run check:windows` runs them.
-   `bun run check` does not, so that every system still runs the same tests with none
-   skipped. On another system the command fails with a message, and does not pass.
-2. (Coordinator) The workflow gets a second job for the two Windows runners, with the same
-   permissions, pins and steps. No step has a condition.
-3. (Coordinator) Files are made through .NET, by PowerShell, and through Node. The names go
-   to PowerShell in a JSON file as lists of UTF-16 numbers, so that no encoding and no command
-   line can change them. One PowerShell process makes them all.
-4. (Coordinator) Each name gets a new directory, because names that differ only by letter
-   case are one file on Windows. The listing is compared exactly, by UTF-16 units.
-5. (Coordinator) An accepted name that does not survive through either program fails the job.
-   A refused name that Windows creates as asked does not. It is a fact for the document.
-6. (Coordinator) The expected result of each refused name is written by hand in a table, from
-   the evidence above, and compared. A new version of Windows that behaves otherwise then fails
-   the job and is seen. The names come from A01's table and are not copied.
-7. (Coordinator) Generated names stay within 255 UTF-16 units, and paths within 259, the limit
-   without the long path setting. The name of 300 characters in the table is accepted by Hodos and
-   expected to fail on Windows, with that reason. Hodos has no limit, and the README says so.
-8. (Coordinator) The generated names use a fixed seed, and a failure prints it.
-9. (Coordinator) The test removes only the directory that it made in the temporary folder.
-   The share test reads and writes in that directory through `\\localhost\C$`.
-10. (Owner, 2026-12-23) Hodos keeps refusing the device names, although both versions tested create
+1. (Coordinator) `bun run check:windows` runs `node --test tools/gates/real-windows.fixtures.ts`.
+   `package.json` gains that script and nothing else. Every new TypeScript file is directly in
+   `tools/gates` and ends in `.fixtures.ts` or `.test.ts`, as the scripts of the cost tests do. The
+   present type check, lint and inventory then cover it, and no gate changes (F2). A `*.test.ts`
+   file holds the tests that need no Windows, and `bun run check` runs it on every system. On
+   another system `check:windows` fails with a message, and does not pass.
+2. (Coordinator) `check.yml` gets a second job for the two Windows runners, with the same
+   permissions, pins and steps, that runs `check:windows` in place of `check`. No step has a condition.
+3. (Coordinator) Files are made through .NET, by one PowerShell process, and through Node. Requests
+   and answers are JSON files with an identifier for each case and names as lists of UTF-16 numbers.
+   The answer repeats the numbers that it received, and they are compared with the request (F9).
+4. (Coordinator) Each case is one name, one program (.NET or Node) and one kind (file or
+   directory), and has its own directory, which is empty before the call. The test compares what
+   the call said, the whole listing by UTF-16 units, and the kind of each entry. For a name made as
+   asked it also compares the content of the file, which holds the case's identifier (F7).
+5. (Coordinator) A refusal is expected by its own name, such as `IOException` or `ENOENT`. Any other
+   error, a missing answer or a PowerShell process that fails is a fault of the test and fails it (F7).
+6. (Coordinator) Whether a name should be accepted comes from the answer that A01's table declares
+   for Windows, and not from a call of `win32.segment`. The test also checks that `win32.segment`
+   agrees. The cases that were asked for and the answers that came back must be the same set, with
+   none missing, repeated or added, and the number of generated names is fixed (F8).
+7. (Coordinator) The expected result of each refused name is written by hand in a table, from the
+   results of the trial. A refused name of A01 without a row fails a test that runs on every system.
+8. (Coordinator) An accepted name that is not made exactly as asked in all four ways fails the job. A
+   refused name that Windows makes as asked is a fact for the document.
+9. (Coordinator) Each case lies five directories below the temporary directory of the run, so that no
+   name of the table can climb out of it. The test writes and removes nothing outside it (F4).
+10. (Coordinator) `:$i30:$bitmap` is not run. On Windows without the correction of 2021 it could
+   mark a disk as damaged, and somebody may run this test on their own computer. The trial ran it on
+   GitHub's machines, which refused it. It is the only name left out, by name and with this reason,
+   in the code and in the document. A test on every system shows that nothing else is left out (F4).
+11. (Coordinator) Generated names are at most 100 UTF-16 units, have a fixed seed, and are printed on
+   a failure. The name of 300 characters is expected to be refused by Windows. No other fixed name
+   may be left out for its length: a path over 259 units fails the test before any file is made (F8).
+12. (Coordinator) Rendered text: the test makes two directories with different contents, without
+   Hodos, and reads each through the text of `win32.render`, by .NET and by Node, from the drive
+   and from `\\localhost\C$`. The run's directory is on `C:`, in the long form of its path (F9).
+13. (Coordinator) `C:docs` and `\docs` are only given to `Path.GetFullPath`, and no file is made. The
+   first is asked from two directories on one drive, and the second with the current directory on `C:`
+   and then on `D:`. Both runners have both drives (F5).
+14. (Coordinator) The document and the README say what the calls returned, with the versions of
+   Windows, Node and PowerShell. They do not say what the disk holds, or that other versions do the
+   same. They say that Windows writes out an existing short name such as `RUNNER~1`, and that
+   Hodos accepts one and keeps its spelling (F6).
+15. (Owner, 2026-12-23) Hodos keeps refusing the device names, although both versions tested create
    `NUL.txt`, `CON` and `COM1` as ordinary files by a full path. Microsoft still says not to use them, and
    that `NUL.txt` is equivalent to `NUL`
    (<https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file>, opened that day). The document
    says both, and that `NUL` alone is still the device through .NET.
-11. (Coordinator) The test starts from the long form of the temporary folder's path. The document
-   says that Windows writes out a short name such as `RUNNER~1`, and that Hodos accepts one.
-12. (Coordinator) `package.json` gains the script `check:windows` and nothing else.
-13. (Coordinator) The implementer has no Windows machine. What needs none, which is the choice of
-   names, the table of expected results and the comparison of a listing with it, is in functions of
-   its own with tests that `bun run check` runs on every system. `bun run check` also type-checks and
-   lints everything in `tools/windows`. The coordinator runs the rest on the two Windows runners.
 
 ## Promises to test
 
-| Promise | A change that must make a test fail |
-| --- | --- |
-| An accepted name is created and listed as it is, as a file and as a directory | `a.` is added to the accepted names once: the .NET test fails |
-| The names cross to PowerShell unchanged | The script keeps only the low byte of each number: an accented name fails |
-| A refused name behaves as the table says | The row of `a:b` says "as asked", or a refused name of A01's table has no row |
-| Rendered text opens the directory it names, on a drive and on a share | The path of another directory is rendered |
-| `Path.GetFullPath` leaves rendered absolute text as it is | The text with `a.` is given to it once |
-| `C:docs` and `\docs` depend on the current directory or drive | The current directory is not changed between the two readings |
-| The job fails when a test does | The first row above, on a probe branch |
+"Runner" means that the coordinator shows it on the Windows runners. Such a run costs no paid
+launch. Each change is a job of its own in a temporary workflow, so that each failure has one
+cause, beside one job without a change that passes (F3).
+
+| Promise | A change that must make a test fail | Where |
+| --- | --- | --- |
+| An accepted name is made and listed as it is, in all four ways | `a.` is added to the accepted names: both .NET cases fail | Runner |
+| The names cross to PowerShell unchanged | The script keeps the low byte of each number: a name with U+0301 fails | Runner |
+| A call that makes nothing is seen | Node's call is left out for one name | Runner |
+| The kind of an entry is seen | A directory is made where a file was asked for | Runner |
+| A refused name behaves as the table says | The row of `a.txt:b` says "as asked" | Runner |
+| Every refused name has a row | One row is removed | Every system |
+| No case is lost | An accepted name, a generated name or one answer is dropped | Every system |
+| Only one name is left out | A second name is added to the list of ruling 10 | Every system |
+| Rendered text opens what it names | The other directory is rendered, once for the drive and once for the share | Runner |
+| `Path.GetFullPath` leaves rendered text as it is | A final dot is added to the text just before .NET gets it | Runner |
+| `C:docs` depends on the current directory | The directory is not changed between the readings | Runner |
+| `\docs` depends on the current drive | The drive is not changed between the readings | Runner |
+| A failed PowerShell process is not taken for a refusal | The script ends with exit code 1 | Runner |
+| The job fails when a test does | Any change above marked "Runner" | Runner |
 
 ## Input domain
 
 - Windows Server 2025 and Windows 11 on ARM, NTFS, on GitHub's runners.
-- The accepted and refused names of the attack table, the edge cases that issue 3 lists, and
-  generated names.
+- The accepted and refused names of the attack table, 300 generated names, and these edge cases of
+  issue 3 and of the trial: `.temp`, a leading space, `COM0`, `COM10`, `NULL`, U+007F to U+009F each
+  between two letters, an emoji, `é` composed and decomposed, U+0001 to U+001F each between two
+  letters, `a.`, `a ` and a name of 200 characters.
 - Not covered: other file systems, Explorer, cmd, older versions, other servers, and what
   a program does with a device name that has no folder before it.
 
@@ -123,7 +154,7 @@ launches were lost to that marker, in W01 and in A01.
 - `bun run check:windows` passes on both Windows runners. The coordinator runs each round through the
   temporary branch `probe/windows-names` before each review.
 - Each promise above has been seen to fail with its change, the first on a runner.
-- `docs/windows-names.md` has the table of results and names both versions. Each refusal that these
+- `docs/windows-names.md` has the results and the versions. Each refusal that these
   versions do not need has its reason beside it.
 - The README names the versions, what was tested, and what was not.
 
@@ -140,3 +171,8 @@ launches were lost to that marker, in W01 and in A01.
 You can read and not run. Look for a Windows test that could pass without making a file, for a
 name that is skipped in silence, for an expected result that was taken from the run and not from
 the evidence, and for a claim in the document or the README that goes beyond the two versions.
+
+## Task review
+
+Codex reviewed this task on 8f10ec2 (my0co2mv-jsijno) with nine findings, F6 minor and the others
+major. All are settled above, where each is named.
