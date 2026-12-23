@@ -326,6 +326,11 @@ branch `probe/a02`. The owner reads the change to `src` before the first paid re
 owner approves the code and everything passes, the approval also covers closing, landing,
 pushing `main`, deleting that branch and closing issue 8. A03 is not approved yet.
 
+A02 closed as finished on 2026-12-23, after five launches, and landed with the owner's
+approval ([record](2026-12-23-a02-session-record.md)). The same day the owner moved the
+adapters for Effect, fp-ts and neverthrow, and the full integration in the Skills
+repository, to after 1.0.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
