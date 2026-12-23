@@ -52,6 +52,20 @@ admission excludes device names such as `nul.txt`. The strict reader
 requires canonical backslashes and capital drive letters.
 `win32.parseLenient` also accepts spellings such as `c:/docs` for a directory.
 
+The Windows filesystem trial tested Windows Server 2025 (10.0.26100) and
+Windows 11 on ARM (10.0.26200) with Node 26.6.0 and PowerShell 7.6.11 on
+NTFS. For 405 of 406 admitted names, all four creation calls reported
+success and Node listed the requested names. Both .NET and Node opened
+rendered paths through drives and local shares. The 300-character name
+was refused. `bun run check:windows` runs on both systems on pull requests,
+pushes to `main` and manual dispatch. Both systems passed all 2,984 tests in
+[run 51390552215](https://github.com/Ethan826/hodos/actions/runs/51390552215).
+Hodos preserves short-name spelling, even when
+`Path.GetFullPath` expands an existing short name. The tests exclude
+Explorer, cmd, older Windows, other filesystems and servers, and device
+names without a preceding folder.
+See [Windows filesystem observations](docs/windows-names.md).
+
 Every admitted Windows name is valid on POSIX. Build a relative path with
 `win32` to use it on both targets. `posix.fromWin32(path)` preserves its
 names and endpoint and cannot fail.

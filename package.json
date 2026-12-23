@@ -14,6 +14,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "check:windows": "node --test tools/gates/real-windows.fixtures.ts",
     "baseline": "bash tools/agent-baseline/scripts/baseline.sh check AGENTS.md",
     "check": "bun run baseline && tsc --noEmit && tsc -p test/tsconfig.json && tsc -p tools/gates/tsconfig.json && node tools/gates/check-vendor.ts && node tools/gates/check-layers.ts && node tools/gates/check-lint.ts && node tools/gates/check-gate-lint.ts && node tools/gates/check-recursion.ts && node --test \"tools/gates/**/*.test.ts\" \"test/**/*.test.ts\""
   },
