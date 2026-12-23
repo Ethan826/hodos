@@ -302,7 +302,8 @@ may use type information, and how many false reports are acceptable.
 
 ## Smaller candidates
 
-- `stripPrefix` and `relativeTo`, the partial inverse of append.
+- `stripPrefix` and `relativeTo`, the partial inverse of append. See "Paths
+  below other paths".
 - A `.pipe()` method on paths, as in
   `root.pipe(append(tenant), append(filename))`. The owner asked on
   2026-12-21 to consider it later. It needs no dependency and no import of
@@ -311,8 +312,63 @@ may use type information, and how many false reports are acceptable.
   adapter, where Effect's `Pipeable` is the interface to match.
 - A total order that agrees with equality, for deterministic listings.
 - "Is inside", by name only, and the longest common directory of two paths
-  under one root.
-- Admission that reports every bad segment instead of the first.
+  under one root. See "Paths below other paths".
+- Admission that reports every bad segment instead of the first. See "Every
+  bad name at once".
+
+## Abstractions that would earn their keep
+
+Added on 2026-12-23 at the owner's request. Each one settles a question of
+design or gives laws to test. None needs a new public name for itself.
+
+### Paths below other paths
+
+Directory `a` is above path `b` when `b` is `a` with a relative path appended.
+Under one root this is a partial order, and any two directories have a longest
+common directory, which is their greatest lower bound (a meet-semilattice).
+Two directories side by side have nothing below both, so it is not a lattice.
+Two roots have nothing in common, so across roots the answer is absent.
+
+"Is inside", `stripPrefix` and the longest common directory are three views of
+this one order. Design them together, so that they cannot disagree:
+
+- `b` is inside `a` exactly when `stripPrefix` succeeds.
+- Appending what `stripPrefix` gives to `a` gives `b` back.
+- `a` is above `b` exactly when their longest common directory is `a`.
+
+All of this is by name only. A symbolic link can still lead out.
+
+### `parse` and `render` as a prism
+
+A prism is a reader that can fail together with a writer that cannot. Its laws
+say that reading what was written gives the value back, and that a text which
+reads is the text that writing gives. The strict `parse` and `render` satisfy
+both for a fixed anchor and endpoint. `parseLenient` breaks the second, since
+it accepts several spellings. The fp-ts adapter could offer a `Prism` for users
+of [monocle-ts](https://github.com/gcanti/monocle-ts). Settle whether that is
+worth another optional dependency, or only an example in the documentation.
+
+### Every bad name at once
+
+A `Result` that stops at the first failure is a monad. One that collects
+failures is only an applicative, usually called a validation, because a later
+step cannot run on a value that is missing. The names of a path do not depend
+on each other, so their faults can be collected. The root, the anchor and the
+endpoint would still stop at the first. Settle the shape of the list of faults,
+and whether it is another function or an option.
+
+### Considered and left out
+
+- State: a reader passes on the remaining text once, so there is no chain.
+- Reader: `append(child)` already waits for its base, as an fp-ts `Reader`
+  does. An application's layout, with one root and many paths under it, would
+  make a good example in the documentation of the adapters.
+- Foldable and Traversable: a path holds names and no other type, so it cannot
+  be an instance. `segmentsOf` gives an array, which can be folded.
+- Magma: relative directories are already a monoid, which says more.
+- Ring: a ring needs an addition that can be undone, and paths have none. Sets
+  of relative directories, with union and append, form a semiring. That matters
+  only if Hodos describes many paths at once, as a glob does.
 
 ## Suggested order
 
