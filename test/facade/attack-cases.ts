@@ -1,0 +1,111 @@
+import type {
+  Anchor, Endpoint, Target,
+} from "../../src/facade/index.ts"
+import type { FamilyName } from "./attack-families.ts"
+import type { Outcome, Reading } from "./attack-readers.ts"
+import {
+  readPosixName, readPosixPath, readShare, readUrlName, readUrlPath,
+  readWin32Name, readWin32Path,
+} from "./attack-readers.ts"
+import type {
+  Accepted, Group, NameAttack, PathAnswer, PathAttack, Refused, ShareAttack,
+} from "./attack-types.ts"
+import { attacks } from "./attacks.ts"
+
+/** One function, one attack, the answer it must give and the one it gave. */
+export interface Case {
+  readonly family: FamilyName
+  readonly row: string
+  readonly reader: string
+  readonly verdict: "refuses" | "accepts"
+  readonly expected: Outcome
+  readonly actual: Outcome
+}
+
+type Judge<Attack> = (attack: Attack) => ReadonlyArray<Omit<Case, "family">>
+
+/** Compares what a function answered with the answer in the table. */
+const judged = (
+  row: string, { reader, outcome }: Reading, expected: Outcome,
+): Omit<Case, "family"> => ({
+  row, reader, expected, actual: outcome,
+  verdict: "refused" in expected ? "refuses" : "accepts",
+})
+
+/** Gives every case of a group its family. */
+const casesIn = <Attack>(
+  groups: ReadonlyArray<Group<Attack>>, judge: Judge<Attack>,
+): ReadonlyArray<Case> => {
+  const judgeGroup = ({ family, attacks: rows }: Group<Attack>) => {
+    const withFamily = (judgment: Omit<Case, "family">) =>
+      ({ family, ...judgment })
+    return rows.flatMap(judge).map(withFamily)
+  }
+  return groups.flatMap(judgeGroup)
+}
+
+/** An accepted name is kept exactly. Only a URL is written otherwise. */
+const nameOutcome = (
+  answer: Refused<object> | Accepted, text: string, written: string,
+): Outcome => "refused" in answer
+  ? { refused: answer.refused } : { names: [text], written }
+
+/** Runs the name functions of all three targets. */
+const judgeName: Judge<NameAttack> = ({ attack, text, posix, win32, url }) => {
+  const row = `${attack} ${JSON.stringify(text)}`
+  const compare = (expected: Outcome) => (reading: Reading) =>
+    judged(row, reading, expected)
+  const written = "refused" in url ? text : encodeURIComponent(text)
+  return [
+    ...readPosixName(text).map(compare(nameOutcome(posix, text, text))),
+    ...readWin32Name(text).map(compare(nameOutcome(win32, text, text))),
+    ...readUrlName(text).map(compare(nameOutcome(url, text, written))),
+  ]
+}
+
+/** The exact fault or the accepted names and their written spelling. */
+const pathOutcome = <T extends Target>(answer: PathAnswer<T>): Outcome =>
+  "refused" in answer ? { refused: answer.refused }
+    : { names: answer.names, written: answer.written }
+
+/** Runs both path readers of one target. */
+const judgePath = <T extends Target>(read: (
+  anchor: Anchor, endpoint: Endpoint<T>, text: string,
+) => Readonly<Record<"strict" | "lenient", Reading>>): Judge<PathAttack<T>> =>
+  ({ attack, anchor, endpoint, text, strict, lenient }) => {
+    const row = `${attack} ${JSON.stringify([anchor, endpoint, text])}`
+    const readings = read(anchor, endpoint, text)
+    return [
+      judged(row, readings.strict, pathOutcome(strict)),
+      judged(row, readings.lenient, pathOutcome(lenient)),
+    ]
+  }
+
+/** A name that follows the share root in a path. */
+const inside = "x"
+
+/** Runs the share constructor, and both readers on a path in the share. */
+const judgeShare: Judge<ShareAttack> = ({ attack, server, share, answer }) => {
+  const root = `\\\\${server}\\${share}\\`
+  const row = `${attack} ${JSON.stringify(root)}`
+  const { strict, lenient } = readWin32Path("abs", "file", root + inside)
+  const refused = "refused" in answer
+  const inPath: Outcome = refused ? { refused: { _tag: "InvalidRoot" } }
+    : { names: [inside], written: root + inside }
+  return [
+    judged(row, readShare(server, share), refused
+      ? { refused: answer.refused } : { names: [], written: root }),
+    judged(row, strict, inPath), judged(row, lenient, inPath),
+  ]
+}
+
+/** Every attack against every public function that reads its kind of text. */
+export const cases: Readonly<
+  Record<keyof typeof attacks, ReadonlyArray<Case>>
+> = {
+  names: casesIn(attacks.names, judgeName),
+  posix: casesIn(attacks.posix, judgePath(readPosixPath)),
+  win32: casesIn(attacks.win32, judgePath(readWin32Path)),
+  url: casesIn(attacks.url, judgePath(readUrlPath)),
+  shares: casesIn(attacks.shares, judgeShare),
+}

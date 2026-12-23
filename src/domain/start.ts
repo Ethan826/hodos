@@ -79,12 +79,15 @@ const driveLetter = /^[A-Z]$/u
 const serverName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u
 
 /**
- * Matches the message channel names `pipe` and `mailslot` in ASCII letter
- * case (`PIPE` and `MailSlot`). `pipes`, `mailslot1` and `mailſlot` do
- * not match.
- * See win32.ts for why these two names cannot be used as share roots.
+ * Matches the message channel names `pipe`, `mailslot` and `IPC$` in any
+ * ASCII letter case (`PIPE`, `MailSlot` and `ipc$`). `pipes`, `mailslot1`,
+ * `mailſlot` and `IPC` do not match.
+ * See win32.ts for why these three names cannot be used as share roots.
+ * @see Microsoft, IPC$ share and null session behavior in Windows
+ * https://support.microsoft.com/help/3034016
  */
-const channel = /^(?:[pP][iI][pP][eE]|[mM][aA][iI][lL][sS][lL][oO][tT])$/u
+const channel =
+  /^(?:[pP][iI][pP][eE]|[mM][aA][iI][lL][sS][lL][oO][tT]|[iI][pP][cC]\$)$/u
 
 /** A relative start has no root words. */
 export const relativeStart = <T extends Target>(target: T): Start<T, "rel"> =>

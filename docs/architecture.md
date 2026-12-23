@@ -71,9 +71,14 @@ that whole module when nothing uses it.
 
 ## Verification before library implementation
 
-The full `bun run check` runs locally on macOS and on GitHub Actions on
-`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-26`, `windows-2025` and
+The full `bun run check` runs on GitHub Actions on
+`ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025` and
 `windows-11-arm` for every pull request, push to `main` and manual dispatch.
+The `macos-26` runner runs weekly and by manual dispatch because GitHub
+often has no runner free. The full check runs locally on macOS before a
+change lands. GitHub disables a scheduled workflow in a public repository
+after 60 days without repository activity.
+See [GitHub's workflow trigger documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows).
 A Windows checkout needs `git config --global
 core.autocrlf false` before checkout, as the workflow sets it. Otherwise
 Git can write CRLF and the vendored files no longer match their digests.

@@ -108,6 +108,7 @@ const cases = () => {
   ]
   return [...short.flatMap(underRoots), "\\\\?\\C:\\", "\\\\.\\a\\",
     "\\\\server\\mailſlot\\", "\\\\server\\PIPE\\a", "\\\\server\\docs",
+    "\\\\server\\ipc$\\a", "\\\\server\\IPC$1\\a",
     ".\\C:\\", ".\\\\server\\docs", "a\\..\\b", "a\\\\..\\b",
     "a\\😀?", "a\\. ", "a\\NUL", "a\\?\ud800", "a\\b\\?\\.."]
 }

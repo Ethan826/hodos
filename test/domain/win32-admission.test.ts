@@ -72,7 +72,7 @@ await test("share agrees with an independent server and name grammar", () => {
   const servers = shortTexts(serverUnits, 3)
   const shares = ["docs", "PIPE", "pipes", "mailſlot", "mailslot1", "",
     ".", "..", "😀?", "NUL", "foo. ", "é", "e\u0301", "pipe.txt",
-    "mailslot .txt"]
+    "mailslot .txt", "ipc$", "IPC", "IPC$1", "IPC$.txt"]
   for (const server of servers) {
     for (const name of shares) {
       const failure = shareFault(server, name)
@@ -89,7 +89,7 @@ await test("share agrees with an independent server and name grammar", () => {
 })
 
 await test("all ASCII case mixtures of channel names are reserved", () => {
-  for (const channel of ["pipe", "mailslot"]) {
+  for (const channel of ["pipe", "mailslot", "ipc$"]) {
     for (const spelling of caseSpellings(channel)) {
       assert.deepEqual(win32.share("Server", spelling), {
         _tag: "Failure",

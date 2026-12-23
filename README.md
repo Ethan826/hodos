@@ -82,17 +82,28 @@ The origin stays the same. Assigning a relative pathname gains a leading
 `/`. Validate raw pathname text before passing it to the standard URL
 parser, which can resolve dot segments.
 
-A relative path can start with a dash, as in `-rf`. Pass paths to a command
-after `--`, so that it does not read them as options.
+A relative path can start with a dash, as in `-rf`. In particular,
+`posix.parseLenient` reads `./-rf` as `-rf`, which a command can interpret
+as an option. Pass paths after `--` when the command supports it.
 
-A valid path gives no protection against
+## Security limits
 
-- symbolic links that leave a directory
-- file systems that ignore case or Unicode normalization, where two
-  different paths name the same file
-- a server or proxy that decodes a URL more than once
-- values forged with a cast, `any`, untyped JavaScript or reflection, and
-  arrays altered to get around their type
+Hodos validates path text without accessing the filesystem. Callers must
+also guard against these dangers.
+
+| Danger | What to do | Source |
+| --- | --- | --- |
+| A symbolic link that leads out of the folder | Open in a way that refuses links, or open first and check where the open file is. Resolving and checking a path before opening it leaves time for a change. | [CWE-59](https://cwe.mitre.org/data/definitions/59.html) |
+| A file exchanged between the check and the use | Open once and check the open file. | [CWE-367](https://cwe.mitre.org/data/definitions/367.html) |
+| Dangerous contents in a file with a valid name | Check the contents and store uploads where nothing executes them. | [CWE-434](https://cwe.mitre.org/data/definitions/434.html) |
+| A program found through a search path | Start programs by their full path. | [CWE-427](https://cwe.mitre.org/data/definitions/427.html) |
+| A command built from text | Pass arguments as a list. | [CWE-78](https://cwe.mitre.org/data/definitions/78.html) |
+| A server or proxy that decodes a URL twice | Test the whole chain with the double-encoding rows in the [attack table](test/facade/attack-url-paths.ts). | [CWE-174](https://cwe.mitre.org/data/definitions/174.html) |
+| Two names that a filesystem treats as one, for example by ignoring case or Unicode normalization | Create files so that an existing file is an error. | [CWE-178](https://cwe.mitre.org/data/definitions/178.html) |
+
+The path types also depend on values being constructed through the library.
+Casts, `any`, untyped JavaScript, reflection and arrays altered to get around
+their type can break those guarantees.
 
 ## Design
 

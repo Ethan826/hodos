@@ -74,7 +74,7 @@ export const shareFault = (
   if (!validServer(server)) return { _tag: "InvalidServer" }
   const reason = nameFault(share)
   if (reason !== undefined) return { _tag: "InvalidShareName", reason }
-  if (["PIPE", "MAILSLOT"].includes(asciiUpper(share))) {
+  if (["PIPE", "MAILSLOT", "IPC$"].includes(asciiUpper(share))) {
     return { _tag: "InvalidShareName", reason: { _tag: "ReservedName" } }
   }
   return undefined

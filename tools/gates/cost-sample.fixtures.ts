@@ -5,6 +5,7 @@ import { minimumCpu } from "./cost-measurement.fixtures.ts"
 
 const timeout = 12_000
 const largestMultiplier = 4
+const samplesPerSize = 3
 
 /** Reads a fresh process's cost report and verifies its repetition count. */
 export const sampleCost = (
@@ -29,14 +30,40 @@ export const sampleCost = (
     repetitions: measured.repetitions }
 }
 
-/** Takes three samples at doubling sizes with the same repetition count. */
+/**
+ * Takes three fresh-process samples at each doubling size. Only the first
+ * sample calibrates the repetition count, which all eight others replay.
+ */
 export const growthSamples = (
   size: number, measure: (size: number, repetitions: Repetitions) => Cost,
 ) => {
-  const small = measure(size, "calibrate")
-  const medium = measure(size * 2, small.repetitions)
-  const large = measure(size * largestMultiplier, small.repetitions)
-  assert.equal(medium.repetitions, small.repetitions)
-  assert.equal(large.repetitions, small.repetitions)
+  const calibration = measure(size, "calibrate")
+  const replay = (count: number) => {
+    const sample = measure(count, calibration.repetitions)
+    assert.equal(sample.repetitions, calibration.repetitions)
+    return sample
+  }
+  const mediumSize = size * 2
+  const largeSize = size * largestMultiplier
+  const small = samplesAt(size, calibration, replay)
+  const medium = samplesAt(mediumSize, replay(mediumSize), replay)
+  const large = samplesAt(largeSize, replay(largeSize), replay)
   return { small, medium, large }
+}
+
+/**
+ * Keeps the fastest CPU time to limit the effect of an unusually slow
+ * process, and the largest peak RSS to retain evidence of memory growth.
+ */
+const samplesAt = (
+  size: number, first: Cost, replay: (size: number) => Cost,
+): Cost => {
+  const measureAgain = () => replay(size)
+  const others = Array.from({ length: samplesPerSize - 1 }, measureAgain)
+  const samples = [first, ...others]
+  const cpuOf = (sample: Cost) => sample.cpu
+  const rssOf = (sample: Cost) => sample.rss
+  const fastestCpu = Math.min(...samples.map(cpuOf))
+  const largestRss = Math.max(...samples.map(rssOf))
+  return { cpu: fastestCpu, rss: largestRss, repetitions: first.repetitions }
 }

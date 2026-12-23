@@ -58,17 +58,21 @@ export const drive = (letter: DriveLetter): Path<"win32", "abs", "dir"> =>
  * Makes a share root, preserving the spelling of the server and share.
  * The server starts with an ASCII letter or digit, followed by ASCII
  * letters, digits, dots, hyphens or underscores. The share is a valid
- * Windows name other than the whole names `pipe` and `mailslot` in any
- * mix of ASCII letter case.
+ * Windows name other than the whole names `pipe`, `mailslot` and `IPC$` in
+ * any mix of ASCII letter case.
  *
  * Named pipes and mailslots carry messages between programs (for example,
- * `\\server\pipe\name` and `\\.\mailslot\name`). Hodos refuses these names
- * as share roots because they identify message channels.
+ * `\\server\pipe\name` and `\\.\mailslot\name`). `IPC$` is the share through
+ * which Windows reaches the named pipes of a server. Hodos refuses these
+ * names as share roots because they identify message channels. `IPC$` stays
+ * a valid name for a file or directory.
  * A server fault precedes a share name fault.
  * @see Microsoft, Pipe Names
  * https://learn.microsoft.com/en-us/windows/win32/ipc/pipe-names
  * @see Microsoft, Mailslot Names
  * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
+ * @see Microsoft, IPC$ share and null session behavior in Windows
+ * https://support.microsoft.com/help/3034016
  */
 export const share = (
   server: string, name: string,
