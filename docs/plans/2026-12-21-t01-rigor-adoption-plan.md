@@ -288,6 +288,18 @@ the task on local `main`, and pushing each round's code to the temporary branch
 `probe/windows` to run it on Windows. Closing, landing, pushing `main` and any
 product decision come back to the owner.
 
+W01 closed as finished on 2026-12-22, after seven launches and both corrections. The
+owner approved the seventh launch, for the last review, which had no findings. The
+owner also approved landing it on local `main`, pushing `main`, deleting
+`probe/windows` and closing issue 2 ([record](2026-12-22-w01-session-record.md)).
+
+On 2026-12-22 the owner approved, for the night, "your working through plans and
+tranches that go to plan and don't require critical decisions towards 1.0, as long as
+we can preserve work, avoid substantial tech debt, and not use exceptional resources."
+The coordinator reads this as at most two corrections and six launches a session, with
+landing on local `main`. A product decision, or a push of `main` after W01, waits for
+the owner.
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
