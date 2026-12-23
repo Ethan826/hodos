@@ -305,6 +305,10 @@ local `main` ([record](2026-12-22-l01-session-record.md)). The tests of each rul
 to their layers in def5037, without a session, as the owner had allowed "if they're fully
 checked with mutants".
 
+A01 closed as finished on 2026-12-23, after five launches and one correction. The owner
+read its change to `src`, approved two changes that were not in its task, and approved
+landing and pushing it ([record](2026-12-23-a01-session-record.md)).
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
