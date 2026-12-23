@@ -72,8 +72,9 @@ that whole module when nothing uses it.
 ## Verification before library implementation
 
 The full `bun run check` runs locally on macOS and on GitHub Actions on
-`windows-2025` and `windows-11-arm` for every pull request, push to `main`
-and manual dispatch. A Windows checkout needs `git config --global
+`ubuntu-24.04`, `ubuntu-24.04-arm`, `macos-26`, `windows-2025` and
+`windows-11-arm` for every pull request, push to `main` and manual dispatch.
+A Windows checkout needs `git config --global
 core.autocrlf false` before checkout, as the workflow sets it. Otherwise
 Git can write CRLF and the vendored files no longer match their digests.
 The checkout also needs symbolic links enabled.
