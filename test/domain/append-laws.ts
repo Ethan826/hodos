@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import type { Constructors } from "../../src/domain/constructors.ts"
 import type { Path } from "../../src/domain/path.ts"
 import {
-  anchorOf, endpointOf, makePath, rootOf, segmentsOf, startOf, targetOf,
+  anchorOf, endpointOf, makePath, rootWordsOf, segmentsOf, startOf, targetOf,
 } from "../../src/domain/path.ts"
 import type {
   Anchor, DirectoryEndpoint, Endpoint, Target,
@@ -42,7 +42,7 @@ export const concatenation = <T extends Target, E extends Endpoint<T>>(
   child: Path<T, "rel", E>,
 ) => {
   assert.deepEqual(partsOf(join(base, child)), {
-    root: rootOf(base),
+    root: rootWordsOf(base),
     target: targetOf(base),
     anchor: anchorOf(base),
     endpoint: endpointOf(child),
@@ -74,8 +74,8 @@ export const strip = <T extends Target, E extends Endpoint<T>>(
   const prefixTexts = textsOf(prefix)
   const pathTexts = textsOf(path)
   const matches = (text: string, index: number) => text === pathTexts[index]
-  const root = rootOf(path)
-  const prefixRoot = rootOf(prefix)
+  const root = rootWordsOf(path)
+  const prefixRoot = rootWordsOf(prefix)
   const sameRoot = (word: string, index: number) => word === root[index]
   if (anchorOf(prefix) !== anchorOf(path) || !prefixTexts.every(matches)
     || prefixRoot.length !== root.length || !prefixRoot.every(sameRoot)) {

@@ -33,7 +33,7 @@ const appendCases = (
 ): ReadonlyArray<Misuse> => [
   {
     bad: `append(${base}, ${child})`,
-    good: `append(${goodBase}, ${goodChild})`, code: 2345,
+    good: `append(${goodBase}, ${goodChild})`, code: 2769,
   },
   {
     bad: `append(${child})(${base})`,
@@ -68,7 +68,7 @@ const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
     { bad: `${target}.directoryFrom([${target}Name])`,
       good: `${target}.directoryFrom(["raw"])`, code: 2322 },
     { bad: `append(${base}, ${target}.directoryFrom(["raw"]))`,
-      good: `append(${base}, ${target}.directory([]))`, code: 2345 },
+      good: `append(${base}, ${target}.directory([]))`, code: 2769 },
     { bad: `${target}.file([${target}Name])`, good: file, code: 2345 },
     { bad: `${target}.file(${other}Name)`, good: file, code: 2345 },
     {
@@ -76,7 +76,7 @@ const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
       good: `${target}.directory([${target}Name])`, code: 2322,
     },
     { bad: `equals(${base}, ${cross})`, good: `equals(${base}, ${base})`,
-      code: 2345 },
+      code: 2769 },
     { bad: `targetOf(${target}Name)`, good: `targetOf(${base})`,
       code: 2345 },
     { bad: `textOf(${base})`, good: `textOf(${target}Name)`, code: 2345 },
@@ -87,13 +87,13 @@ const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
     { bad: `${target}.directory([${fakeName}])`,
       good: `${target}.directory([${target}Name])`, code: 2353 },
     { bad: `append(${base}, ${fakePath})`,
-      good: `append(${base}, ${base})`, code: 2353 },
+      good: `append(${base}, ${base})`, code: 2769 },
     { bad: `append(${fakePath})(${base})`,
       good: `append(${base})(${base})`, code: 2353, additionalCode: 2345 },
     { bad: `pipe(${base}, append(${fakePath}))`,
       good: `pipe(${base}, append(${base}))`, code: 2353 },
     { bad: `append(${fakePath}, ${base})`,
-      good: `append(${base}, ${base})`, code: 2353 },
+      good: `append(${base}, ${base})`, code: 2769 },
     { bad: `append(${base})(${fakePath})`,
       good: `append(${base})(${base})`, code: 2353 },
     { bad: `pipe(${fakePath}, append(${base}))`,
@@ -119,7 +119,7 @@ const textCases: ReadonlyArray<Misuse> = [
   { bad: 'posix.parse("root", "dir", "/")',
     good: 'posix.parse("abs", "dir", "/")', code: 2345 },
   { bad: 'append(posix.root, posix.parse("rel", "dir", "a/"))',
-    good: "append(posix.root, posix.empty)", code: 2345 },
+    good: "append(posix.root, posix.empty)", code: 2769 },
   { bad: 'win32.drive("c")', good: 'win32.drive("C")', code: 2345 },
   { bad: 'win32.drive("CC")', good: 'win32.drive("C")', code: 2345 },
   { bad: 'win32.drive("1")', good: 'win32.drive("Z")', code: 2345 },
@@ -149,7 +149,7 @@ const misuses = [
   ...appendCases("firstPath", "secondPath", "posix.empty", "posix.empty",
     ["curried", "piped"]),
   { bad: "equals(firstPath, secondPath)", good: "equals(url.empty, url.empty)",
-    code: 2345 },
+    code: 2769 },
 ]
 
 await test("misuses fail on their exact lines and "

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { AnyPath } from "../../src/domain/path.ts"
-import { compose, equals, rootOf } from "../../src/domain/path.ts"
+import { compose, equals, rootWordsOf } from "../../src/domain/path.ts"
 import type { DriveLetter } from "../../src/domain/start.ts"
 import { name, names, share, win32 } from "./fixtures.ts"
 
@@ -25,11 +25,11 @@ await test("roots are distinct and survive composition",
       win32.empty, directory(["a"]), file("a"), file("A"),
     ]
     for (const { value, words } of roots) {
-      assert.deepEqual(rootOf(value), words)
+      assert.deepEqual(rootWordsOf(value), words)
       const base = compose(value, directory(["a", "a"]))
       const child = compose(directory(["b"]), file("c"))
       const joined = compose(base, child)
-      assert.deepEqual(rootOf(joined), words)
+      assert.deepEqual(rootWordsOf(joined), words)
       paths.push(value, base, joined)
     }
     for (const [index, first] of paths.entries()) {
@@ -45,7 +45,7 @@ await test("composition keeps the root of the base", () => {
   const children = [win32.empty, directory(["x", "y"]), file("z")]
   for (const base of bases) {
     for (const child of children) {
-      assert.deepEqual(rootOf(compose(base, child)), rootOf(base))
+      assert.deepEqual(rootWordsOf(compose(base, child)), rootWordsOf(base))
     }
   }
 })
@@ -70,7 +70,7 @@ await test("every drive letter constructs without throwing", () => {
   for (const letter of letters) {
     const check = () => {
       const drive = win32.drive(letter)
-      assert.deepEqual(rootOf(drive), [letter + ":"])
+      assert.deepEqual(rootWordsOf(drive), [letter + ":"])
     }
     assert.doesNotThrow(check)
   }

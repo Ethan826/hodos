@@ -29,6 +29,25 @@ type Direct<
 export function append<T extends Target, E extends Endpoint<T>>(
   child: Path<T, "rel", E>,
 ): <A extends Anchor>(base: Path<T, A, DirectoryEndpoint<T>>) => Path<T, A, E>
+/**
+ * Appends a relative POSIX path to a POSIX directory. The concrete target
+ * signatures let TypeScript infer the types of nested calls such as
+ * `append(append(a, b), c)`.
+ */
+export function append<A extends Anchor, E extends Endpoint<"posix">>(
+  base: Path<"posix", A, DirectoryEndpoint<"posix">>,
+  child: Path<"posix", "rel", E>,
+): Path<"posix", A, E>
+/** Appends a relative Windows path to a Windows directory. */
+export function append<A extends Anchor, E extends Endpoint<"win32">>(
+  base: Path<"win32", A, DirectoryEndpoint<"win32">>,
+  child: Path<"win32", "rel", E>,
+): Path<"win32", A, E>
+/** Appends a relative URL path to a URL directory. */
+export function append<A extends Anchor, E extends Endpoint<"url">>(
+  base: Path<"url", A, DirectoryEndpoint<"url">>,
+  child: Path<"url", "rel", E>,
+): Path<"url", A, E>
 /** Appends the relative path `child` to a directory. It cannot fail. */
 export function append<
   T extends Target,

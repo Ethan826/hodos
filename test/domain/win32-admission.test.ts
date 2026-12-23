@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { rootOf } from "../../src/domain/path.ts"
+import { rootWordsOf } from "../../src/domain/path.ts"
 import { textOf } from "../../src/domain/segment.ts"
 import { shortTexts, win32 } from "./fixtures.ts"
 import {
@@ -82,7 +82,8 @@ await test("share agrees with an independent server and name grammar", () => {
         assert.deepEqual(actual, { _tag: "Failure", failure }, label)
       } else {
         assert.ok("success" in actual, label)
-        assert.deepEqual(rootOf(actual.success), ["", "", server, name], label)
+        assert.deepEqual(rootWordsOf(actual.success),
+          ["", "", server, name], label)
       }
     }
   }
@@ -97,7 +98,7 @@ await test("all ASCII case mixtures of channel names are reserved", () => {
       })
       const extended = win32.share("Server", spelling + "1")
       assert.ok("success" in extended)
-      assert.deepEqual(rootOf(extended.success),
+      assert.deepEqual(rootWordsOf(extended.success),
         ["", "", "Server", spelling + "1"])
     }
   }

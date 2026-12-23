@@ -13,6 +13,37 @@ export type DriveLetter =
   | "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L" | "M"
   | "N" | "O" | "P" | "Q" | "R" | "S" | "T" | "U" | "V" | "W" | "X" | "Y" | "Z"
 
+/** A Windows drive letter or the two names of a Windows share. */
+export type AbsoluteRoot =
+  | { readonly kind: "drive"; readonly letter: DriveLetter }
+  | { readonly kind: "share"; readonly server: string; readonly share: string }
+
+/** A relative path starts at a directory supplied by the caller. */
+export interface NoRoot {
+  readonly kind: "relative"
+}
+
+/** POSIX and URL each have one absolute root, written with a slash. */
+interface SlashRoot {
+  readonly kind: "slash"
+}
+
+/** The absolute roots that each target admits. */
+interface AbsoluteRoots {
+  readonly posix: SlashRoot
+  readonly win32: AbsoluteRoot
+  readonly url: SlashRoot
+}
+
+/** The root value depends on both the target and the anchor. */
+type RootValue<T extends Target, A extends Anchor> = {
+  readonly abs: AbsoluteRoots[T]
+  readonly rel: NoRoot
+}[A]
+
+/** The Windows root corresponding to the path's anchor. */
+export type WindowsRoot<A extends Anchor> = RootValue<"win32", A>
+
 /**
  * The first fault in a share root. A server fault takes precedence over a
  * share name fault, which contains its name admission reason. Neither
@@ -48,7 +79,7 @@ export interface Start<out T extends Target, out A extends Anchor> {
   readonly [location]: {
     readonly target: T
     readonly anchor: A
-    readonly words: ReadonlyArray<string>
+    readonly root: RootValue<T, A>
   }
 }
 
@@ -62,7 +93,18 @@ const emptyWord = ""
 const noWords: ReadonlyArray<string> = /* @__PURE__ */ Object.freeze([])
 
 /** The root words of an absolute POSIX or URL path. */
-const singleRootWords = /* @__PURE__ */ Object.freeze([emptyWord])
+const slashWords = /* @__PURE__ */ Object.freeze([emptyWord])
+
+/** The root value shared by all relative starts. */
+const noRoot: NoRoot = /* @__PURE__ */ Object.freeze({ kind: "relative" })
+
+/** The root value shared by absolute POSIX and URL starts. */
+const slashRoot: SlashRoot = /* @__PURE__ */ Object.freeze({ kind: "slash" })
+
+/** Each target with a single absolute root admits the slash root. */
+const slashRoots: Pick<AbsoluteRoots, "posix" | "url"> = {
+  posix: slashRoot, url: slashRoot,
+}
 
 /**
  * Accepts exactly one ASCII capital letter from `A` through `Z` (`C`).
@@ -91,12 +133,12 @@ const channel =
 
 /** A relative start has no root words. */
 export const relativeStart = <T extends Target>(target: T): Start<T, "rel"> =>
-  seal(target, "rel", noWords)
+  seal(target, "rel", noRoot)
 
 /** POSIX and URL paths each have exactly one absolute start. */
 export const singleRoot = <T extends Exclude<Target, "win32">>(
   target: T,
-): Start<T, "abs"> => seal(target, "abs", singleRootWords)
+): Start<T, "abs"> => seal(target, "abs", slashRoots[target])
 
 /** Whether a text is a single capital ASCII drive letter. */
 export const isDriveLetter = (text: string): text is DriveLetter =>
@@ -104,7 +146,7 @@ export const isDriveLetter = (text: string): text is DriveLetter =>
 
 /** A fully qualified Windows drive. */
 export const driveStart = (letter: DriveLetter): Start<"win32", "abs"> =>
-  seal("win32", "abs", [letter + ":"])
+  seal("win32", "abs", Object.freeze({ kind: "drive", letter }))
 
 /**
  * Checks the server and share names and makes their starting location.
@@ -128,21 +170,35 @@ export const startAnchor = <A extends Anchor>(
   start: Start<Target, A>,
 ): A => start[location].anchor
 
+/** The admitted root value, with the target and anchor retained in its type. */
+export const startRoot = <T extends Target, A extends Anchor>(
+  start: Start<T, A>,
+): RootValue<T, A> => start[location].root
+
 /** The root words, used by the canonical renderer and equality. */
 export const startWords = (
   start: Start<Target, Anchor>,
-): ReadonlyArray<string> => start[location].words
+): ReadonlyArray<string> => {
+  const root = startRoot(start)
+  switch (root.kind) {
+    case "relative": return noWords
+    case "slash": return slashWords
+    case "drive": return Object.freeze([root.letter + ":"])
+    case "share": return Object.freeze([emptyWord, emptyWord,
+      root.server, root.share])
+  }
+}
 
 /** Seals a location made by one of the constructors above. */
 const seal = <T extends Target, A extends Anchor>(
-  target: T, anchor: A, words: ReadonlyArray<string>,
+  target: T, anchor: A, root: RootValue<NoInfer<T>, NoInfer<A>>,
 ): Start<T, A> => Object.freeze({
-  [location]: Object.freeze({ target, anchor, words: Object.freeze(words) }),
+  [location]: Object.freeze({ target, anchor, root }),
 })
 
 /** Makes the root after both names have passed admission. */
 const shareAt = (server: string) => (name: string): Start<"win32", "abs"> =>
-  seal("win32", "abs", [emptyWord, emptyWord, server, name])
+  seal("win32", "abs", Object.freeze({ kind: "share", server, share: name }))
 
 /** Only ASCII server spellings starting with a letter or digit are legal. */
 const admitServer = (text: string): Result<string, InvalidShare> =>

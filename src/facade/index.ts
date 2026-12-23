@@ -1,7 +1,9 @@
 export type {
   Constructors, RootedConstructors,
 } from "../domain/constructors.ts"
-export type { DriveLetter, InvalidShare } from "../domain/start.ts"
+export type {
+  AbsoluteRoot, DriveLetter, InvalidShare, NoRoot, WindowsRoot,
+} from "../domain/start.ts"
 export type { DotName, InvalidSegment } from "../domain/invalid-segment.ts"
 export type { InvalidPath } from "../domain/invalid-path.ts"
 export type { InvalidText } from "../domain/invalid-text.ts"

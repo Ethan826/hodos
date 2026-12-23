@@ -65,6 +65,35 @@ await test("Windows and POSIX errors and conversion types are exact", () => {
   assert.deepEqual(compileText(types.join("\n"), "test/facade/virtual.ts"), [])
 })
 
+await test("internal root types retain the target and anchor", () => {
+  const lines = [
+    'import { startRoot } from "../../src/domain/start.ts"',
+    'import type { Start } from "../../src/domain/start.ts"',
+    'import type { Exact } from "../../tools/gates/exact.ts"',
+    'declare const posix: Start<"posix", "abs">',
+    'declare const url: Start<"url", "abs">',
+    'declare const relativePosix: Start<"posix", "rel">',
+    'declare const relativeUrl: Start<"url", "rel">',
+    'declare const relativeWindows: Start<"win32", "rel">',
+    'const posixRoot = startRoot(posix)',
+    'const urlRoot = startRoot(url)',
+    'const posixRelative = startRoot(relativePosix)',
+    'const urlRelative = startRoot(relativeUrl)',
+    'const windowsRelative = startRoot(relativeWindows)',
+    'const checkPosix: Exact<typeof posixRoot,',
+    '  { readonly kind: "slash" }> = true',
+    'const checkUrl: Exact<typeof urlRoot,',
+    '  { readonly kind: "slash" }> = true',
+    'const checkPosixRelative: Exact<typeof posixRelative,',
+    '  { readonly kind: "relative" }> = true',
+    'const checkUrlRelative: Exact<typeof urlRelative,',
+    '  { readonly kind: "relative" }> = true',
+    'const checkWindowsRelative: Exact<typeof windowsRelative,',
+    '  { readonly kind: "relative" }> = true',
+  ]
+  assert.deepEqual(compileText(lines.join("\n"), "test/facade/virtual.ts"), [])
+})
+
 const prelude = [
   'import { makePath } from "../../src/domain/path.ts"',
   'import { driveStart, relativeStart, singleRoot }'

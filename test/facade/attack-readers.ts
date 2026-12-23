@@ -169,7 +169,7 @@ export const roles: Readonly<{
   top: Roles<Omit<typeof hodos, "posix" | "win32" | "url">>
 }> = {
   posix: { ...common, root: "no text", fromWin32: "no text" },
-  win32: { ...common, drive: "no text", share: "share" },
+  win32: { ...common, drive: "no text", share: "share", rootOf: "no text" },
   url: { ...common, root: "no text" },
   top: {
     anchorOf: "no text", endpointOf: "no text", equals: "no text",

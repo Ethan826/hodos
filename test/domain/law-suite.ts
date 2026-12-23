@@ -4,7 +4,7 @@ import * as fc from "fast-check"
 import type { Constructors } from "../../src/domain/constructors.ts"
 import type { Path } from "../../src/domain/path.ts"
 import {
-  endpointOf, makePath, rootOf, segmentsOf, startOf, targetOf,
+  endpointOf, makePath, rootWordsOf, segmentsOf, startOf, targetOf,
 } from "../../src/domain/path.ts"
 import type {
   Anchor, DirectoryEndpoint, Endpoint, Target,
@@ -27,7 +27,7 @@ export const windowsWord = fc.array(fc.constantFrom(
 
 /** The label of a Windows root, spelled as a user would write it. */
 export const labelOf = (root: typeof windowsRoots[number]) =>
-  "Windows " + rootOf(root).join("\\") + "\\"
+  "Windows " + rootWordsOf(root).join("\\") + "\\"
 
 /** A base, a middle and a child that can be joined in that order. */
 export interface Composable<T extends Target> {

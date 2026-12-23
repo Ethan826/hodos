@@ -1,5 +1,5 @@
 export {
-  directory, directoryFrom, drive, empty, file, share,
+  directory, directoryFrom, drive, empty, file, rootOf, share,
 } from "../domain/win32.ts"
 export { segment } from "../domain/win32-names.ts"
 export { parse } from "../format/win32-parse.ts"

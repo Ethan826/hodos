@@ -10,7 +10,7 @@ import {
 import {
   name, rootedPartsOf as partsOf, windowsRoots,
 } from "../domain/fixtures.ts"
-import { rootOf, startOf } from "../../src/domain/path.ts"
+import { rootWordsOf, startOf } from "../../src/domain/path.ts"
 
 /** Inspects a genuine opaque value's hidden record for the freeze promise. */
 const assertFrozen = (value: object) => {
@@ -43,7 +43,7 @@ const suite = async <T extends Target>(
       assertFrozen(path)
       assert.equal(Object.isFrozen(segmentsOf(path)), true)
       assertFrozen(startOf(path))
-      assert.equal(Object.isFrozen(rootOf(path)), true)
+      assert.equal(Object.isFrozen(rootWordsOf(path)), true)
     }
   })
 
@@ -85,7 +85,8 @@ await test("the public runtime surface is exact", () => {
   assert.deepEqual(Object.getOwnPropertyNames(url).sort(),
     [...shared, ...texts].sort())
   assert.deepEqual(Object.getOwnPropertyNames(win32).sort(),
-    [...shared.filter(member => member !== "root"), ...texts, "drive", "share"]
+    [...shared.filter(member => member !== "root"), ...texts, "drive", "share",
+      "rootOf"]
       .sort())
   for (const constructors of [posix, url, win32]) {
     assert.deepEqual(Object.getOwnPropertySymbols(constructors),

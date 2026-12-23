@@ -52,6 +52,22 @@ admission excludes device names such as `nul.txt`. The strict reader
 requires canonical backslashes and capital drive letters.
 `win32.parseLenient` also accepts spellings such as `c:/docs` for a directory.
 
+`win32.rootOf(path)` inspects the path's spelling without consulting Windows.
+It returns a frozen object with `kind` of `"drive"` (a capital drive letter),
+`"share"` (a server and shared folder, preserving their spelling), or
+`"relative"`. A share's server can be a NetBIOS name, DNS name or address,
+including this computer as in `\\localhost\C$`
+([Microsoft](https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats)).
+When Windows connects to a share via SMB (the Windows file sharing protocol),
+it automatically attempts to authenticate and send credential information for
+the current user to the server
+([MITRE](https://attack.mitre.org/techniques/T1187/)).
+Hodos equality preserves letter case. Compare DNS names without regard to case
+([RFC 4343](https://www.rfc-editor.org/rfc/rfc4343)).
+Windows can also assign a drive letter to a network share, so a drive root
+can refer to files on another computer
+([Microsoft](https://learn.microsoft.com/en-us/windows/win32/api/winnetwk/nf-winnetwk-wnetaddconnection2w)).
+
 The Windows filesystem trial tested Windows Server 2025 (10.0.26100) and
 Windows 11 on ARM (10.0.26200) with Node 26.6.0 and PowerShell 7.6.11 on
 NTFS. For 405 of 406 admitted names, all four creation calls reported

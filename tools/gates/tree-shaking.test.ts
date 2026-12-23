@@ -1,28 +1,8 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { TestContext } from "node:test"
 import { test } from "node:test"
-import { facade, repository } from "./lint-fixtures.ts"
-
-/** The entry module's quoted absolute import path. */
-const facadeModule = JSON.stringify(join(repository, facade))
-
-/** Bundles one entry module as an application would, without minifying. */
-const bundle = (context: TestContext, code: string) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "hodos-shake-")))
-  const removeRoot = () => { rmSync(root, { recursive: true, force: true }) }
-  context.after(removeRoot)
-  const entry = join(root, "entry.ts")
-  writeFileSync(entry, code)
-  const result = spawnSync("bun", ["build", entry, "--minify-syntax"], {
-    encoding: "utf8",
-  })
-  assert.equal(result.status, 0, result.stderr)
-  return result.stdout
-}
+import { repository } from "./lint-fixtures.ts"
+import { bundle, facadeModule } from "./tree-bundle.fixtures.ts"
 
 /** An application that consumes one exported value. */
 const importing = (name: string) =>
@@ -70,20 +50,28 @@ const windowsRoots = ["driveStart", "shareStart", ...rootReaders]
 const rootConstructors = ["singleRoot", ...windowsRoots]
 /** Rules excluded from a rendering or representation-only bundle. */
 const unrelated =
-  [...allRules, ...readerFaults, ...rootConstructors, "function pipe"]
+  [...allRules, ...readerFaults, ...rootConstructors]
 /** All format and admission markers excluded from a general operation. */
 const withoutText = [...unrelated, ...nativeSpellings]
+/** Operations that also need no function composition helper. */
+const withoutTextOrPipe = [...withoutText, "function pipe"]
 
 /** What a bundle of one export must hold, and what it must leave out. */
 const cases = [
   { name: "textOf", keeps: ["textOf"],
-    drops: [...withoutText, ...endpoints, ...paths] },
-  { name: "segmentsOf", keeps: paths, drops: [...withoutText, ...endpoints] },
-  { name: "anchorOf", keeps: paths, drops: [...withoutText, ...endpoints] },
-  { name: "endpointOf", keeps: paths, drops: [...withoutText, ...endpoints] },
-  { name: "targetOf", keeps: paths, drops: [...withoutText, ...endpoints] },
-  { name: "equals", keeps: paths, drops: [...withoutText, ...endpoints] },
-  { name: "append", keeps: paths, drops: [...withoutText, ...endpoints] },
+    drops: [...withoutTextOrPipe, ...endpoints, ...paths] },
+  { name: "segmentsOf", keeps: paths,
+    drops: [...withoutTextOrPipe, ...endpoints] },
+  { name: "anchorOf", keeps: paths,
+    drops: [...withoutTextOrPipe, ...endpoints] },
+  { name: "endpointOf", keeps: paths,
+    drops: [...withoutTextOrPipe, ...endpoints] },
+  { name: "targetOf", keeps: paths,
+    drops: [...withoutTextOrPipe, ...endpoints] },
+  { name: "equals", keeps: [...paths, "function pipe"],
+    drops: [...withoutText, ...endpoints] },
+  { name: "append", keeps: paths,
+    drops: [...withoutTextOrPipe, ...endpoints] },
   { name: "posix", keeps: [...faults, ...paths, start, "singleRoot",
     ...posixSpelling,
     '"dir"', '"file"'],
@@ -118,7 +106,8 @@ const constructorCase = (name: string) => {
 /** The keep and drop markers for each individual namespace member. */
 const members = [
   ...constructors.map(constructorCase),
-  { name: "posix.render", keeps: [...paths, start, ...posixSpelling],
+  { name: "posix.render",
+    keeps: [...paths, start, ...posixSpelling, "function pipe"],
     drops: [...unrelated, '"trailingSlash"', ...windowsSpelling] },
   { name: "posix.segment", keeps: [...faults, posixRule],
     drops: [...paths, ...readerFaults, ...endpoints, urlRule,
@@ -138,7 +127,7 @@ const members = [
       ...nativeSpellings] },
   { name: "url.render",
     keeps: [...paths, start, ...posixSpelling, "encodeURIComponent",
-      '"trailingSlash"'],
+      '"trailingSlash"', "function pipe"],
     drops: [...unrelated, ...windowsSpelling, '"dir"', '"file"',
       ...urlReading, ...urlLeniency] },
   { name: "url.parse",
@@ -158,8 +147,11 @@ const members = [
     keeps: [...faults, ...paths, start, urlRule, urlSpecific],
     drops: [...readerFaults, posixRule, ...windowsRules, ...shareRules,
       ...rootConstructors, ...nativeSpellings] },
-  { name: "win32.render", keeps: [...paths, start, ...windowsSpelling],
+  { name: "win32.render",
+    keeps: [...paths, start, ...windowsSpelling, "function pipe"],
     drops: [...unrelated, '"trailingSlash"', ...posixSpelling] },
+  { name: "win32.rootOf", keeps: [...paths, start, "function pipe"],
+    drops: [...withoutText, ...endpoints] },
   { name: "win32.segment", keeps: [...faults, ...windowsRules],
     drops: [...paths, ...readerFaults, ...endpoints, posixRule, urlSpecific,
       ...shareRules, ...rootConstructors, start, ...nativeSpellings] },
@@ -181,7 +173,7 @@ const members = [
     drops: [posixRule, urlSpecific, '"trailingSlash"', "singleRoot",
       posixEmptyDirectory] },
   { name: "posix.fromWin32", keeps: [...paths, start],
-    drops: [...withoutText, ...endpoints] },
+    drops: [...withoutTextOrPipe, ...endpoints] },
 ]
 
 /** Markers of internal instances that no public export calls. */

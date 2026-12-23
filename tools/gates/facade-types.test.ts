@@ -17,10 +17,12 @@ await test("the facade exports exactly the approved values and types", () => {
   const exported = checker.getExportsOfModule(module)
   const name = (symbol: ts.Symbol) => symbol.getName()
   assert.deepEqual(exported.map(name).sort(), [
-    "Anchor", "AnyPath", "Constructors", "DirectoryEndpoint", "DotName",
+    "AbsoluteRoot", "Anchor", "AnyPath", "Constructors",
+    "DirectoryEndpoint", "DotName",
     "DriveLetter", "Endpoint", "FileEndpoint", "InvalidPath", "InvalidSegment",
-    "InvalidShare", "InvalidText", "NativeTarget", "Path", "Result",
-    "RootedConstructors", "Segment", "Target", "anchorOf", "append",
+    "InvalidShare", "InvalidText", "NativeTarget", "NoRoot", "Path", "Result",
+    "RootedConstructors", "Segment", "Target", "WindowsRoot",
+    "anchorOf", "append",
     "endpointOf", "equals", "posix", "segmentsOf", "targetOf", "textOf",
     "url", "win32",
   ])
@@ -88,6 +90,9 @@ await test("constructors and inspectors have their exact public signatures",
       '  H.Path<"win32", "abs", "dir">> = true',
       'const share: Exact<typeof H.win32.share, (server: string, name: string)',
       '  => H.Result<H.Path<"win32", "abs", "dir">, H.InvalidShare>> = true',
+      'type RootOf = <A extends H.Anchor>(',
+      '  path: H.Path<"win32", A, H.Endpoint<"win32">>) => H.WindowsRoot<A>',
+      'const rootOf: Exact<typeof H.win32.rootOf, RootOf> = true',
       'type Convert = <E extends H.Endpoint<"win32">>(',
       '  path: H.Path<"win32", "rel", E>) => H.Path<"posix", "rel", E>',
       'const conversion: Exact<typeof H.posix.fromWin32, Convert> = true',

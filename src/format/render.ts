@@ -1,5 +1,5 @@
 import type { AnyPath } from "../domain/path.ts"
-import { endpointOf, rootOf, segmentsOf } from "../domain/path.ts"
+import { endpointOf, rootWordsOf, segmentsOf } from "../domain/path.ts"
 import type { Segment } from "../domain/segment.ts"
 import type {
   DirectoryEndpoint, FileEndpoint, Target,
@@ -35,6 +35,6 @@ export const renderWith =
   (path: AnyPath<T>): string => {
     const names = segmentsOf(path).map(writeName)
     const end = endpointOf(path) === directory ? afterDirectory : emptyNames
-    const text = [...rootOf(path), ...names, ...end].join(separator)
+    const text = [...rootWordsOf(path), ...names, ...end].join(separator)
     return text === emptyText ? emptyDirectory : text
   }

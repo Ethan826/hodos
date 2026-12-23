@@ -20,10 +20,12 @@ import {
   directoryFromIn, directoryIn, emptySegments, fileIn, rootIn,
 } from "./constructors.ts"
 import type { Path } from "./path.ts"
+import { startOf } from "./path.ts"
 import type { Result } from "./result.ts"
 import { map } from "./result.ts"
-import type { DriveLetter, InvalidShare } from "./start.ts"
-import { driveStart, shareStart } from "./start.ts"
+import type { DriveLetter, InvalidShare, WindowsRoot } from "./start.ts"
+import { driveStart, shareStart, startRoot } from "./start.ts"
+import type { Anchor, Endpoint } from "./target.ts"
 import { segment } from "./win32-names.ts"
 
 /** The common Windows name and relative path constructors. */
@@ -78,6 +80,33 @@ export const share = (
   server: string, name: string,
 ): Result<Path<"win32", "abs", "dir">, InvalidShare> =>
   pipe(shareStart(server, name), map(rootAt))
+
+/**
+ * Describes the root written in the path without consulting Windows.
+ * A drive is named by a capital letter, and a share by its server and
+ * shared folder. Relative paths have kind `"relative"`. Server and share
+ * names retain their spelling, including letter case, and equality compares
+ * them with that case. The returned object is frozen.
+ *
+ * A server name can be a NetBIOS name, DNS name or address, and can name
+ * this computer (for example, `\\localhost\C$`).
+ * https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats
+ *
+ * When Windows connects to a share using SMB (the Windows file sharing
+ * protocol), it automatically attempts to authenticate and send credential
+ * information for the current user to the server.
+ * https://attack.mitre.org/techniques/T1187/
+ *
+ * DNS names are case insensitive. Compare DNS names without letter case.
+ * https://www.rfc-editor.org/rfc/rfc4343
+ *
+ * Windows can assign a drive letter to a network share, so a drive root
+ * can refer to files on another computer.
+ * See Microsoft, WNetAddConnection2W, linked in the README.
+ */
+export const rootOf = <A extends Anchor>(
+  path: Path<"win32", A, Endpoint<"win32">>,
+): WindowsRoot<A> => pipe(path, startOf, startRoot)
 
 /** Makes a root directory at an admitted Windows start. */
 const rootAt = /* @__PURE__ */ rootIn(vocabulary)

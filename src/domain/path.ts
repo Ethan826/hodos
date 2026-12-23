@@ -1,3 +1,4 @@
+import { pipe } from "./flow.ts"
 import { withoutHoles } from "./holes.ts"
 import type { Segment } from "./segment.ts"
 import { textOf } from "./segment.ts"
@@ -89,13 +90,21 @@ export const compose = <
 /**
  * Whether two paths of one target have the same root, the same endpoint
  * and the same names in the same order.
+ *
+ * The concrete target signatures let TypeScript infer the target of a
+ * nested append. The last signature supports a caller with a type parameter.
  */
-export const equals = <T extends Target>(
+export const equals: {
+  (left: AnyPath<"posix">, right: AnyPath<"posix">): boolean
+  (left: AnyPath<"win32">, right: AnyPath<"win32">): boolean
+  (left: AnyPath<"url">, right: AnyPath<"url">): boolean
+  <T extends Target>(left: AnyPath<T>, right: AnyPath<NoInfer<T>>): boolean
+} = <T extends Target>(
   left: AnyPath<T>,
   right: AnyPath<NoInfer<T>>,
 ): boolean =>
   anchorOf(left) === anchorOf(right) &&
-  sameTexts(rootOf(left), rootOf(right)) &&
+  sameTexts(rootWordsOf(left), rootWordsOf(right)) &&
   endpointOf(left) === endpointOf(right) &&
   sameTexts(textsOf(left), textsOf(right))
 
@@ -114,10 +123,10 @@ export const startOf = <T extends Target, A extends Anchor>({
   [contents]: { start },
 }: Path<T, A, Endpoint<T>>): Start<T, A> => start
 
-/** The root words as stored, independently of rendering. */
-export const rootOf = <T extends Target>(
+/** The words derived from the stored root, used by rendering and equality. */
+export const rootWordsOf = <T extends Target>(
   path: AnyPath<T>,
-): ReadonlyArray<string> => startWords(startOf(path))
+): ReadonlyArray<string> => pipe(path, startOf, startWords)
 
 /** Whether a path ends at a directory or a file, in its target's terms. */
 export const endpointOf = <T extends Target, E extends Endpoint<T>>({

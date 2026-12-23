@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { compose, rootOf } from "../../src/domain/path.ts"
+import { compose, rootWordsOf } from "../../src/domain/path.ts"
 import type { Segment } from "../../src/domain/segment.ts"
 import type { DriveLetter } from "../../src/domain/start.ts"
 import { parseLenient } from "../../src/format/win32-lenient.ts"
@@ -22,7 +22,7 @@ await test("every drive letter is written and read without throwing", () => {
       assert.equal(render(drive), spelling)
       const parsed = parse("abs", "dir", spelling)
       assert.ok("success" in parsed)
-      assert.deepEqual(rootOf(parsed.success), [letter + ":"])
+      assert.deepEqual(rootWordsOf(parsed.success), [letter + ":"])
     }
     assert.doesNotThrow(check)
   }
