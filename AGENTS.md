@@ -9,7 +9,8 @@ contains the research, proofs and the twelve owner decisions.
 Use the decision-core-architecture skill before placing modules or designing
 boundaries. Follow [docs/architecture.md](docs/architecture.md) and
 [architecture.layers.json](architecture.layers.json). Domain and Features
-are pure, total and dependency-free. The public facade holds no decisions.
+contain only pure and total functions and have no dependencies. The public
+facade does not make decisions.
 Format translates external representations, Runtime implements platform
 capabilities, and Program wires implementations where necessary. Keep
 Effect integration at the optional facade boundary.
@@ -29,6 +30,16 @@ for mechanisms with prior art, and verify-before-claiming for completion evidenc
 Keep domain vocabularies and validation policies in one authoritative place.
 Establish the architecture gates before substantive production code. Preserve
 the approved algebra and verify it by laws, proofs and properties.
+
+## Prose
+
+Any text for a reader, such as the README or a page in `docs`, needs the full
+review of the humanized-prose-review skill before you show it to the owner or
+commit it. Put the record of that review in the body of the commit: about ten
+findings, one line each, and how the review ended. `bun run prose` runs the
+skill's linter, and `bun run check` includes it. The linter finds only fixed
+phrases, so passing it is not a review. When it fails, change the wording.
+[tools/prose/README.md](tools/prose/README.md) lists the files it skips.
 
 ## Commands
 
