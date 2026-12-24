@@ -14,7 +14,7 @@ import { pathFromRoot } from "./system-path.ts"
 
 const stagingFiles = [
   "package.json", "tsconfig.json", "tsconfig.build.json",
-  "src", "README.md", "LICENSE", "tools/prose",
+  "src", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "tools/prose",
 ]
 const archiveName = "library.tgz"
 const timeout = 60_000
@@ -78,6 +78,7 @@ export const expectedFiles = (): ReadonlyArray<string> => {
   }
   return [
     "package/LICENSE", "package/README.md", "package/package.json",
+    "package/THIRD_PARTY_NOTICES.txt",
     ...program.getSourceFiles().filter(isModule).flatMap(outputFiles),
   ].sort()
 }

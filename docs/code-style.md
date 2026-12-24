@@ -29,6 +29,11 @@ import Effect.
 that is passed on. Before inventing a name, ask what the function already is.
 Look for the function in Effect, and use Effect's name and behavior.
 
+When this project defines a function that Effect has, such as `map`, start from
+Effect's definition. Leave out the second call style, in which the value comes
+first. Depart from it only where a rule here forbids it, and say so in a comment.
+The table below is for code that uses these functions.
+
 | Written by hand | What it is |
 | --- | --- |
 | `(option) => applyOption(option)` | `applyOption` |

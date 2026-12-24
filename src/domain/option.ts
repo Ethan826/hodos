@@ -1,10 +1,12 @@
-import { flow, pipe } from "./flow.ts"
+import { identity, pipe } from "./flow.ts"
 import type { TaggedUnion } from "./tagged.ts"
 
 /**
  * A value that may be absent. The tags, the field name and the functions
- * below are those of Effect 4's `Option`. Each function takes the option
- * last, so that `flow` can join them.
+ * below are those of Effect 4's `Option`, with Effect's definitions unless
+ * a comment says otherwise. Each function takes the option last, so that
+ * `flow` can join them. THIRD_PARTY_NOTICES.txt has Effect's license.
+ * @see https://github.com/Effect-TS/effect
  */
 export type Option<A> = TaggedUnion<{
   None: object
@@ -49,13 +51,14 @@ export const orElse =
  */
 export const flatMap = <A, B>(
   change: (value: A) => Option<B>,
-): ((option: Option<A>) => Option<B>) =>
-  match({ onNone: none, onSome: change })
+) => (option: Option<A>): Option<B> =>
+  isSome(option) ? change(option.value) : none()
 
 /** Changes a present value and leaves an absent one as it is. */
 export const map = <A, B>(
   change: (value: A) => B,
-): ((option: Option<A>) => Option<B>) => flatMap(flow(change, some))
+) => (option: Option<A>): Option<B> =>
+  isSome(option) ? some(change(option.value)) : none()
 
 /**
  * Reads what a built-in JavaScript method returns, where `null` or `undefined`
@@ -69,7 +72,10 @@ export const liftPredicate =
   <A, B extends A>(refinement: (value: A) => value is B) =>
   (value: A): Option<B> => refinement(value) ? some(value) : none()
 
-/** The first present value in a list. */
+/**
+ * The first present value in a list. Effect finds it with a loop that
+ * reassigns a variable, which this project does not use.
+ */
 export const firstSomeOf = <A>(options: ReadonlyArray<Option<A>>): Option<A> =>
   pipe(options.find(isSome), fromNullishOr, flatten)
 
@@ -78,12 +84,8 @@ export const firstSomeOf = <A>(options: ReadonlyArray<Option<A>>): Option<A> =>
  * layer is absent, the result is `None`.
  */
 export const flatten = <A>(option: Option<Option<A>>): Option<A> =>
-  pipe(option, flatMap(keepOption<A>))
-
-/**
- * Returns the inner option as it is.
- */
-const keepOption = <A>(option: Option<A>): Option<A> => option
+  pipe(option, flatMap(identity<Option<A>>))
 
 /** Whether a value is present. */
-const isSome = <A>(option: Option<A>): option is Some<A> => "value" in option
+export const isSome = <A>(option: Option<A>): option is Some<A> =>
+  "value" in option

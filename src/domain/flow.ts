@@ -8,6 +8,9 @@ export const flow = <A extends ReadonlyArray<unknown>, B, C>(
   second: (middle: B) => C,
 ): ((...input: A) => C) => (...input) => second(first(...input))
 
+/** Returns its argument, as Effect's `identity` does. */
+export const identity = <A>(value: A): A => value
+
 /**
  * Calls a function with the supplied argument. This lets the same text be
  * passed to each name rule using `rules.map(apply(text))`.

@@ -3,8 +3,8 @@ import { test } from "node:test"
 import * as Functions from "effect/Function"
 import * as Options from "effect/Option"
 import * as Results from "effect/Result"
-import { apply, pipe } from "../../src/domain/flow.ts"
-import { flatten, none, some } from "../../src/domain/option.ts"
+import { apply, identity, pipe } from "../../src/domain/flow.ts"
+import { flatten, isSome, none, some } from "../../src/domain/option.ts"
 import { liftPredicate } from "../../src/domain/result.ts"
 import { optionMonad } from "../../src/domain/option-instances.ts"
 import { resultMonad } from "../../src/domain/result-instances.ts"
@@ -76,4 +76,13 @@ await test("derived ap agrees with Effect's map and flatMap", () => {
         Options.toArray(expectedOption))
     }
   }
+})
+
+await test("identity and isSome agree with Effect", () => {
+  const values = [0, "", undefined, some(1)]
+  for (const value of values) {
+    assert.equal(identity(value), Functions.identity(value))
+    assert.equal(isSome(some(value)), Options.isSome(Options.some(value)))
+  }
+  assert.equal(isSome(none()), Options.isSome(Options.none()))
 })

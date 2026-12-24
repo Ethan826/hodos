@@ -5,7 +5,10 @@ import type { TaggedUnion } from "./tagged.ts"
 
 /**
  * A `Success` with a `success` value or a `Failure` with a `failure` reason.
- * The `_tag` discriminates the two forms, as in Effect 4's `Result`.
+ * The `_tag` discriminates the two forms, as in Effect 4's `Result`. The
+ * functions below have Effect's names, and its definitions unless a comment
+ * says otherwise. THIRD_PARTY_NOTICES.txt has Effect's license.
+ * @see https://github.com/Effect-TS/effect
  */
 export type Result<A, E> = TaggedUnion<{
   Success: { success: A }
@@ -49,8 +52,7 @@ export const match =
 export const fromOption =
   <E>(onNone: () => E) =>
   <A>(option: Option<A>): Result<A, E> =>
-    pipe(option,
-      Options.match({ onNone: flow(onNone, fail), onSome: succeed<A> }))
+    Options.isSome(option) ? succeed(option.value) : fail(onNone())
 
 /**
  * Runs the next step on success. A failure skips it and comes out unchanged.
@@ -58,21 +60,19 @@ export const fromOption =
 export const flatMap =
   <A, B, E>(change: (success: A) => Result<B, E>) =>
   <F>(result: Result<A, F>): Result<B, E | F> =>
-    pipe(result, match({ onSuccess: change, onFailure: fail<F> }))
+    isSuccess(result) ? change(result.success) : result
 
 /** Changes the value of a success and leaves a failure as it is. */
 export const map =
   <A, B>(change: (success: A) => B) =>
   <E>(result: Result<A, E>): Result<B, E> =>
-    pipe(result,
-      match({ onSuccess: flow(change, succeed), onFailure: fail<E> }))
+    isSuccess(result) ? succeed(change(result.success)) : result
 
 /** Changes the reason of a failure and leaves a success as it is. */
 export const mapError =
   <E, F>(change: (failure: E) => F) =>
   <A>(result: Result<A, E>): Result<A, F> =>
-    pipe(result,
-      match({ onSuccess: succeed<A>, onFailure: flow(change, fail) }))
+    isSuccess(result) ? result : fail(change(result.failure))
 
 /**
  * Runs the predicate once, returning the original value as a success when
@@ -91,19 +91,17 @@ export const filterOrFail = /* @__PURE__ */ flow(liftPredicate, flatMap)
 
 /** Swaps success and failure. */
 export const flip = <A, E>(result: Result<A, E>): Result<E, A> =>
-  pipe(result, match({ onSuccess: fail<A>, onFailure: succeed<E> }))
+  isSuccess(result) ? fail(result.success) : succeed(result.failure)
 
 /** The reason of a failure, if the result is one. */
 export const getFailure = <A, E>(result: Result<A, E>): Option<E> =>
-  pipe(result, match<A, E, Option<never>, Option<E>>({
-    onSuccess: Options.none,
-    onFailure: Options.some,
-  }))
+  isSuccess(result) ? Options.none() : Options.some(result.failure)
 
 /**
  * Collects all successful values in order, or returns the first failure.
- * Uses linear array operations so each name is copied only a constant
- * number of times when reading a path.
+ * Effect adds each value to an array in a loop, and this project does not
+ * change arrays in place. These array operations are linear too, so each
+ * name is copied only a constant number of times when reading a path.
  */
 export const all = <A, E>(
   results: ReadonlyArray<Result<A, E>>,
