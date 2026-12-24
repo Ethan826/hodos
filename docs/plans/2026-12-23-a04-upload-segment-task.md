@@ -1,9 +1,9 @@
 # A04: a stricter check for names from strangers
 
-Not approved yet. Proposed terms: one Codex task review, then at most seven paid launches and two
-corrections, with each round tested through the temporary branch `probe/a04`. The owner reads the change to
-`src` before the first paid review. If everything passes and no finding needs a decision of the owner, the
-approval also covers closing, landing, pushing `main` and deleting that branch.
+Approved by the owner on 2026-12-23, with its README section. Terms: one Codex task review, then at most
+seven paid launches and two corrections, with each round tested through the temporary branch `probe/a04`. The
+owner reads the change to `src` before the first paid review. If everything passes and no finding needs a
+decision of the owner, the approval also covers closing, landing, pushing `main` and deleting that branch.
 
 Read `AGENTS.md`, `docs/code-style.md`, `docs/architecture.md` and
 [the design](2026-12-23-a04-upload-segment-design.md) first. Load the skills `readable-functional-code`
