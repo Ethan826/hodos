@@ -81,7 +81,7 @@ export const edge = (rule: string, path: string, target: string): Finding => ({
 /** Pairs of strings, such as a statement and its corrected twin. */
 export type Pairs = Array<[string, string]>
 
-/** Installed packages, of which only Effect is allowed anywhere. */
+/** Packages installed in layer-gate fixtures. */
 export const packageFiles: Files = {
   "node_modules/effect/package.json": JSON.stringify({
     name: "effect",

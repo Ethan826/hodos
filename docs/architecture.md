@@ -143,7 +143,7 @@ It fails when it finds:
 - no source file, or no facade entry point
 - an unresolved import or a cycle
 - an import of anything outside the layers, except Node's built-in modules in
-  Runtime, and Effect and its subpaths in Facade
+  Runtime
 - an import from Features into Format that is not a type-only import or export.
   Marking every name inline with `type` does not count, because the declaration
   is still a value declaration
@@ -164,6 +164,15 @@ The root TypeScript project compiles the source without Node's globals, and the
 test project adds Node's types. The check compiles both, and runs the library
 tests with Node. Tests that need the file system or the TypeScript compiler API
 are in `tools/gates`.
+
+### Package gate
+
+A gate test packs the library as npm would, installs the tarball in an empty
+project and uses it there. It fails when the tarball has a file that the entry
+point does not need or lacks one that it does, when the package has a second
+entry point or a dependency, and when the installed library does not run on
+Node and Bun or does not type-check. It uses only the TypeScript version that
+the project pins.
 
 ### Vendored skills
 

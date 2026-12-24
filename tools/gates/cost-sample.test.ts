@@ -82,19 +82,33 @@ await test("growth keeps peak memory even from a slower CPU sample", () => {
   }
 })
 
+await test("six consecutive slow samples leave CPU growth unchanged", () => {
+  for (const firstSlowSample of [1, 2, 3, 4]) {
+    let sample = 0
+    const costFor = (size: number) => {
+      sample += 1
+      const slow = sample >= firstSlowSample && sample < firstSlowSample + 6
+      return { cpu: size * (slow ? 50_000 : 20_000), rss: 10_000 }
+    }
+    const { measure } = measurements(costFor)
+    assert.deepEqual(growthSamples(10, measure), normalCost,
+      JSON.stringify({ firstSlowSample }))
+  }
+})
+
 await test("growth takes nine samples with one calibration", () => {
   const costFor = (size: number) => ({ cpu: size * 20_000, rss: 10_000 })
   const { measure, calls } = measurements(costFor)
   assert.deepEqual(growthSamples(10, measure), normalCost)
   assert.deepEqual(calls, [
     { size: 10, repetitions: "calibrate" },
-    { size: 10, repetitions: 7 },
-    { size: 10, repetitions: 7 },
-    { size: 20, repetitions: 7 },
-    { size: 20, repetitions: 7 },
     { size: 20, repetitions: 7 },
     { size: 40, repetitions: 7 },
+    { size: 10, repetitions: 7 },
+    { size: 20, repetitions: 7 },
     { size: 40, repetitions: 7 },
+    { size: 10, repetitions: 7 },
+    { size: 20, repetitions: 7 },
     { size: 40, repetitions: 7 },
   ])
 })

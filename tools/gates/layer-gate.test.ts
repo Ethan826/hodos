@@ -122,8 +122,8 @@ for (const [from, verdicts] of Object.entries(valueVerdicts)) {
 const externalTargets: ReadonlyArray<
   readonly [string, string, string | undefined]
 > = [
-  ["effect", "node_modules/effect/dist/index.js", "facade"],
-  ["effect/Combiner", "node_modules/effect/dist/Combiner.js", "facade"],
+  ["effect", "node_modules/effect/dist/index.js", undefined],
+  ["effect/Combiner", "node_modules/effect/dist/Combiner.js", undefined],
   ["other", "node_modules/other/index.js", undefined],
   ["node:path", "node:path", "runtime"],
   ["path", "path", "runtime"],

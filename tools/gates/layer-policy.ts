@@ -85,7 +85,8 @@ function importRule(table: LayerTable, inventory: Inventory, path: string, from:
   if (!test && from === "runtime" && edge.coreModule && isBuiltin(specifier)) {
     return undefined
   }
-  if (from === "facade" && (specifier === "effect" || specifier.startsWith("effect/"))
+  if (test && from === "facade"
+    && (specifier === "effect" || specifier.startsWith("effect/"))
     && /(?:^|\/)node_modules\/effect\//.test(edge.resolved)) {
     return undefined
   }

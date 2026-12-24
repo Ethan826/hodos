@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -31,4 +31,30 @@ await test("the prose gate refuses a blocking tell", context => {
 await test("the prose gate accepts plain prose", context => {
   const result = gate(context, "# Page\n\nThe facade calls the core.\n")
   assert.equal(result.status, 0, result.stdout + result.stderr)
+})
+
+await test("the prose gate checks Markdown in an exported tree", context => {
+  const directory = mkdtempSync(join(tmpdir(), "hodos-prose-export-"))
+  context.after(() => { rmSync(directory, { recursive: true }) })
+  cpSync(join(repository, "tools/prose"), join(directory, "tools/prose"), {
+    recursive: true,
+  })
+  cpSync(join(repository, ".gitignore"), join(directory, ".gitignore"))
+
+  const page = join(directory, "page.md")
+  const blockingPage = "# Page\n\n" + refused + "\n"
+  writeFileSync(join(directory, "ignored.local.md"), blockingPage)
+  writeFileSync(page, "# Page\n\nThe facade calls the core.\n")
+
+  const checkExport = () => spawnSync("bash", ["tools/prose/check.sh"], {
+    cwd: directory, encoding: "utf8",
+  })
+  const accepted = checkExport()
+  assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr)
+  assert.match(accepted.stdout, /prose: checked 2 file\(s\)/)
+
+  writeFileSync(page, blockingPage)
+  const rejected = checkExport()
+  assert.equal(rejected.status, 1, rejected.stdout + rejected.stderr)
+  assert.match(rejected.stdout, /^page\.md:\d+:\d+ BLOCK /m)
 })

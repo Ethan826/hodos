@@ -5,7 +5,6 @@ import { minimumCpu } from "./cost-measurement.fixtures.ts"
 
 const timeout = 12_000
 const largestMultiplier = 4
-const samplesPerSize = 3
 
 /** Reads a fresh process's cost report and verifies its repetition count. */
 export const sampleCost = (
@@ -31,8 +30,8 @@ export const sampleCost = (
 }
 
 /**
- * Takes three fresh-process samples at each doubling size. Only the first
- * sample calibrates the repetition count, which all eight others replay.
+ * Visits the three doubling sizes in order on each of three rounds. The
+ * first sample calibrates the repetition count for the other eight.
  */
 export const growthSamples = (
   size: number, measure: (size: number, repetitions: Repetitions) => Cost,
@@ -43,27 +42,25 @@ export const growthSamples = (
     assert.equal(sample.repetitions, calibration.repetitions)
     return sample
   }
-  const mediumSize = size * 2
-  const largeSize = size * largestMultiplier
-  const small = samplesAt(size, calibration, replay)
-  const medium = samplesAt(mediumSize, replay(mediumSize), replay)
-  const large = samplesAt(largeSize, replay(largeSize), replay)
-  return { small, medium, large }
+  const round = (small: Cost) => ({
+    small, medium: replay(size * 2), large: replay(size * largestMultiplier),
+  })
+  const first = round(calibration)
+  const second = round(replay(size))
+  const third = round(replay(size))
+  return {
+    small: summarize(first.small, second.small, third.small),
+    medium: summarize(first.medium, second.medium, third.medium),
+    large: summarize(first.large, second.large, third.large),
+  }
 }
 
 /**
  * Keeps the fastest CPU time to limit the effect of an unusually slow
  * process, and the largest peak RSS to retain evidence of memory growth.
  */
-const samplesAt = (
-  size: number, first: Cost, replay: (size: number) => Cost,
-): Cost => {
-  const measureAgain = () => replay(size)
-  const others = Array.from({ length: samplesPerSize - 1 }, measureAgain)
-  const samples = [first, ...others]
-  const cpuOf = (sample: Cost) => sample.cpu
-  const rssOf = (sample: Cost) => sample.rss
-  const fastestCpu = Math.min(...samples.map(cpuOf))
-  const largestRss = Math.max(...samples.map(rssOf))
+const summarize = (first: Cost, second: Cost, third: Cost): Cost => {
+  const fastestCpu = Math.min(first.cpu, second.cpu, third.cpu)
+  const largestRss = Math.max(first.rss, second.rss, third.rss)
   return { cpu: fastestCpu, rss: largestRss, repetitions: first.repetitions }
 }
