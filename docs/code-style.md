@@ -86,6 +86,11 @@ clearest account that will last: a DOI if there is one, and an easier text
 beside it. Open a link before citing it, and state no outside fact without a
 source.
 
+**Keep the facts.** A function that wraps a documented one keeps its facts. The
+public `win32.share` once said only that it checks a server and a share name,
+while the function it wraps says which names are refused, and why. The reader of
+the public one never sees the other.
+
 **Leave out our paperwork.** The documentation of anything exported does not cite
 a ruling, a finding or a task, because its reader cannot look one up.
 
