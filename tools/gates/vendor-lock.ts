@@ -40,12 +40,12 @@ export function parseLock(text: string) {
   const value = strictJson(text);
   if (
     !record(value, ["schemaVersion", "bundles"])
-    || value.schemaVersion !== 1
-    || !Array.isArray(value.bundles)
+    || value["schemaVersion"] !== 1
+    || !Array.isArray(value["bundles"])
   )
     throw new Error("invalid vendor lock");
   const bundles = new Map<string, Map<string, string>>();
-  for (const item of value.bundles) {
+  for (const item of value["bundles"]) {
     if (
       !record(item, [
         "directory",
@@ -55,36 +55,36 @@ export function parseLock(text: string) {
         "source",
         "files",
       ])
-      || typeof item.directory !== "string"
-      || !directories.includes(item.directory)
-      || bundles.has(item.directory)
-      || !Array.isArray(item.files)
-      || typeof item.repository !== "string"
-      || !item.repository
-      || typeof item.tag !== "string"
-      || !item.tag
-      || typeof item.commit !== "string"
-      || !/^[a-f0-9]{40}$/u.test(item.commit)
-      || typeof item.source !== "string"
-      || !item.source
+      || typeof item["directory"] !== "string"
+      || !directories.includes(item["directory"])
+      || bundles.has(item["directory"])
+      || !Array.isArray(item["files"])
+      || typeof item["repository"] !== "string"
+      || !item["repository"]
+      || typeof item["tag"] !== "string"
+      || !item["tag"]
+      || typeof item["commit"] !== "string"
+      || !/^[a-f0-9]{40}$/u.test(item["commit"])
+      || typeof item["source"] !== "string"
+      || !item["source"]
     )
       throw new Error("invalid vendor bundle");
     const files = new Map<string, string>();
-    for (const file of item.files) {
+    for (const file of item["files"]) {
       if (
         !record(file, ["path", "sha256"])
-        || typeof file.path !== "string"
-        || !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/u.test(file.path)
-        || files.has(file.path)
-        || typeof file.sha256 !== "string"
-        || !/^[a-f0-9]{64}$/u.test(file.sha256)
+        || typeof file["path"] !== "string"
+        || !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/u.test(file["path"])
+        || files.has(file["path"])
+        || typeof file["sha256"] !== "string"
+        || !/^[a-f0-9]{64}$/u.test(file["sha256"])
       ) {
         throw new Error("invalid vendor file");
       }
-      files.set(file.path, file.sha256);
+      files.set(file["path"], file["sha256"]);
     }
     if (!files.size) throw new Error("empty vendor bundle");
-    bundles.set(item.directory, files);
+    bundles.set(item["directory"], files);
   }
   if (bundles.size !== directories.length)
     throw new Error("missing vendor directory");

@@ -28,14 +28,19 @@ export const projectConfig = (project: string) => {
 
 /**
  * Compiles an in-memory source using the real project and dependency files.
- * Diagnostics in dependencies are failures, too.
+ * Diagnostics in dependencies are failures, too. A fixture declares names
+ * only so that the compiler checks their types, so unused names are allowed.
  */
 export const compileText = (
   code: string,
   path: string,
   project = "test/tsconfig.json",
 ): ReadonlyArray<Diagnostic> => {
-  const { options } = projectConfig(project);
+  const options = {
+    ...projectConfig(project).options,
+    noUnusedLocals: false,
+    noUnusedParameters: false,
+  };
   const filename = slashPath(join(repository, path));
   const host = ts.createCompilerHost(options);
   const original = host.getSourceFile.bind(host);

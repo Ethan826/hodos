@@ -39,7 +39,7 @@ export const parseManifest = (text: string): ReadonlyMap<string, string> => {
   if (!record(value, manifestKeys) || !hasOrigin(value)) {
     throw new Error("invalid skills manifest");
   }
-  const files = digestsIn(value.files);
+  const files = digestsIn(value["files"]);
   const isAbsent = (skill: string) => !files.has(`${skill}/SKILL.md`);
   const absent = requiredSkills.filter(isAbsent);
   if (absent.length > 0) {
@@ -76,11 +76,11 @@ const isText = (value: unknown): boolean =>
   typeof value === "string" && value.length > 0;
 
 const hasOrigin = (value: Record<string, unknown>): boolean =>
-  isText(value.source)
-  && isText(value.tag)
-  && isText(value.path)
-  && typeof value.commit === "string"
-  && commitId.test(value.commit);
+  isText(value["source"])
+  && isText(value["tag"])
+  && isText(value["path"])
+  && typeof value["commit"] === "string"
+  && commitId.test(value["commit"]);
 
 const digestsIn = (value: unknown): ReadonlyMap<string, string> => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {

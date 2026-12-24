@@ -17,10 +17,10 @@ with Node's
 [`path.join`](https://nodejs.org/api/path.html#pathjoinpaths):
 
 ```ts
-import { posix } from "node:path"
+import { posix } from "node:path";
 
-const filename = "../../etc/passwd"
-console.log(posix.join("/srv/uploads", filename))
+const filename = "../../etc/passwd";
+console.log(posix.join("/srv/uploads", filename));
 ```
 
 ```text
@@ -41,17 +41,17 @@ attack. We trust neither, so we check both with `uploadSegment` or its other
 form, `safeUploadSegment`:
 
 ```ts
-import { append, posix } from "./src/facade/index.ts"
+import { append, posix } from "./src/facade/index.ts";
 
-const uploads = posix.parse("abs", "dir", "/srv/uploads/")
+const uploads = posix.parse("abs", "dir", "/srv/uploads/");
 
 // This filename passes the check, so we can add it to the folder.
-const report = posix.uploadSegment("report.pdf")
-console.log(posix.render(append(uploads, posix.file(report))))
+const report = posix.uploadSegment("report.pdf");
+console.log(posix.render(append(uploads, posix.file(report))));
 
 // This one does not, so we get an error and no filename to add.
-const attack = posix.safeUploadSegment("../../etc/passwd")
-console.log(attack)
+const attack = posix.safeUploadSegment("../../etc/passwd");
+console.log(attack);
 ```
 
 ```text
@@ -124,15 +124,15 @@ photo, but the `..` after `photos` goes back up. Both `safeParse` and `parse`
 refuse the path:
 
 ```ts
-import { posix } from "./src/facade/index.ts"
+import { posix } from "./src/facade/index.ts";
 
-const result = posix.safeParse("rel", "file", "photos/../../secret.txt")
-if (!result.success) console.log(result.error)
+const result = posix.safeParse("rel", "file", "photos/../../secret.txt");
+if (!result.success) console.log(result.error);
 
 try {
-  posix.parse("rel", "file", "photos/../../secret.txt")
+  posix.parse("rel", "file", "photos/../../secret.txt");
 } catch (error) {
-  if (error instanceof Error) console.log(error.message)
+  if (error instanceof Error) console.log(error.message);
 }
 ```
 
@@ -184,13 +184,13 @@ login](https://attack.mitre.org/techniques/T1187). `win32.rootOf` tells you
 where a path starts, so the program can refuse a share:
 
 ```ts
-import { win32 } from "./src/facade/index.ts"
+import { win32 } from "./src/facade/index.ts";
 
-const typed = String.raw`\\evil.example\docs\plan.txt`
-const root = win32.rootOf(win32.parse("abs", "file", typed))
+const typed = String.raw`\\evil.example\docs\plan.txt`;
+const root = win32.rootOf(win32.parse("abs", "file", typed));
 
 if (root.kind === "share") {
-  console.log("not opened: the file is on", root.server)
+  console.log("not opened: the file is on", root.server);
 }
 ```
 
@@ -242,14 +242,14 @@ with `win32`. Every name that Hodos accepts for Windows is valid on POSIX too, s
 program ships in `assets/images`:
 
 ```ts
-import { append, posix, win32 } from "./src/facade/index.ts"
+import { append, posix, win32 } from "./src/facade/index.ts";
 
 const logo = append(
   win32.directoryFrom(["assets", "images"]),
   win32.file(win32.segment("logo.png")),
-)
-console.log(win32.render(logo))
-console.log(posix.render(posix.fromWin32(logo)))
+);
+console.log(win32.render(logo));
+console.log(posix.render(posix.fromWin32(logo)));
 ```
 
 ```text
@@ -268,14 +268,14 @@ browser asks the server for `what now`. Give `url` the plain name, and it writes
 the `?` as the escape `%3F`:
 
 ```ts
-import { append, url } from "./src/facade/index.ts"
+import { append, url } from "./src/facade/index.ts";
 
-const files = url.parse("abs", "trailingSlash", "/files/")
-const path = append(files, url.file(url.segment("what now?.pdf")))
+const files = url.parse("abs", "trailingSlash", "/files/");
+const path = append(files, url.file(url.segment("what now?.pdf")));
 
-const address = new URL("https://example.test")
-address.pathname = url.render(path)
-console.log(address.href)
+const address = new URL("https://example.test");
+address.pathname = url.render(path);
+console.log(address.href);
 ```
 
 ```text
@@ -311,11 +311,11 @@ treats the folder. `safeSegment` accepts the name, but `safeUploadSegment`
 refuses it because it starts with a dot:
 
 ```ts
-import { posix } from "./src/facade/index.ts"
+import { posix } from "./src/facade/index.ts";
 
-const filename = ".htaccess"
-console.log(posix.safeSegment(filename).success)
-console.log(posix.safeUploadSegment(filename))
+const filename = ".htaccess";
+console.log(posix.safeSegment(filename).success);
+console.log(posix.safeUploadSegment(filename));
 ```
 
 ```text
@@ -392,14 +392,14 @@ You can skip this section and still use Hodos. `append` follows two laws, so you
 can build a path in whatever groups of steps you like:
 
 ```ts
-import { append, equals, posix } from "./src/facade/index.ts"
+import { append, equals, posix } from "./src/facade/index.ts";
 
-const a = posix.directoryFrom(["a"])
-const b = posix.directoryFrom(["b"])
-const c = posix.directoryFrom(["c"])
+const a = posix.directoryFrom(["a"]);
+const b = posix.directoryFrom(["b"]);
+const c = posix.directoryFrom(["c"]);
 
-console.log(equals(append(append(a, b), c), append(a, append(b, c))))
-console.log(equals(append(posix.empty, a), a))
+console.log(equals(append(append(a, b), c), append(a, append(b, c))));
+console.log(equals(append(posix.empty, a), a));
 ```
 
 ```text

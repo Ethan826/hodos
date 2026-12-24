@@ -14,8 +14,8 @@ follow this page.
 the result of another call reads from the inside out.
 
 ```ts
-return flip(fromOption(name)(fault))       // no
-return pipe(fault, fromOption(name), flip) // yes
+return flip(fromOption(name)(fault)); // no
+return pipe(fault, fromOption(name), flip); // yes
 ```
 
 Use `flow` when there is no value yet and the result is a function.
@@ -49,8 +49,8 @@ is declared. Move the declaration up.
 parts, give a function the name of the question that it answers.
 
 ```ts
-return paths.length === 1 ? appending(...paths) : compose(...paths) // no
-return isPiped(paths) ? appending(...paths) : compose(...paths)     // yes
+return paths.length === 1 ? appending(...paths) : compose(...paths); // no
+return isPiped(paths) ? appending(...paths) : compose(...paths); // yes
 ```
 
 **Write each idea once.** When two types need the same function, write it once,
