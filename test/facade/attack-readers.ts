@@ -58,6 +58,15 @@ const writtenFile = <T extends Target>(
   return { names: textsOf(path), written: library.render(path) }
 }
 
+/** Runs both forms of the upload name constructor. */
+const uploadReadingsOf = <T extends Target>(
+  target: T, library: Library<T>,
+) => (text: string): ReadonlyArray<Reading> =>
+  readingPair(target, "uploadSegment",
+    () => library.safeUploadSegment(text), () => library.uploadSegment(text),
+    result => result.success
+      ? writtenFile(library, result.data) : { refused: result.error })
+
 /** The second name of a directory, and its spelling without its slashes. */
 const lastName = <T extends Target>(
   library: Library<T>, path: AnyPath<T>,
@@ -107,6 +116,15 @@ export const readWin32Name = nameReadingsOf("win32", hodos.win32)
 /** The outcomes of both URL name constructors. */
 export const readUrlName = nameReadingsOf("url", hodos.url)
 
+/** The outcomes of both POSIX upload name constructors. */
+export const readPosixUpload = uploadReadingsOf("posix", hodos.posix)
+
+/** The outcomes of both Windows upload name constructors. */
+export const readWin32Upload = uploadReadingsOf("win32", hodos.win32)
+
+/** The outcomes of both URL upload name constructors. */
+export const readUrlUpload = uploadReadingsOf("url", hodos.url)
+
 /** The outcomes of both POSIX path readers. */
 export const readPosixPath = pathReadingsOf("posix", hodos.posix)
 
@@ -131,10 +149,11 @@ type Role = "name" | "path" | "share" | "no text"
 /** What each function of a target does with text. */
 type Roles<Module> = Readonly<Record<keyof Module, Role>>
 
-/** What every target has: two readers of names and two of paths. */
+/** The readers and constructors shared by every target. */
 const common = {
   segment: "name", directoryFrom: "name", parse: "path", parseLenient: "path",
   safeSegment: "name", safeDirectoryFrom: "name",
+  uploadSegment: "name", safeUploadSegment: "name",
   safeParse: "path", safeParseLenient: "path",
   directory: "no text", empty: "no text", file: "no text", render: "no text",
 } as const

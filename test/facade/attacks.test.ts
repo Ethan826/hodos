@@ -8,6 +8,13 @@ import { attacks } from "./attacks.ts"
 
 const everyCase = Object.values(cases).flat()
 
+await test("upload name rules refuse 96 of the 119 name attacks", () => {
+  const rows = attacks.names.flatMap(({ attacks: names }) => names)
+  assert.equal(rows.length, 119)
+  const refused = rows.filter(({ upload }) => "refused" in upload)
+  assert.equal(refused.length, 96)
+})
+
 /** Compares each answer, naming the function and the text of the attack. */
 const checkAll = (chosen: ReadonlyArray<Case>) => {
   for (const { row, reader, actual, expected } of chosen) {

@@ -3,7 +3,7 @@ import {
   trailing,
 } from "./attack-answers.ts"
 import {
-  anyServer, decodedOnce, lenientSpelling, ordinaryText, sameFile,
+  anyServer, decodedOnce, lenientSpelling, ordinaryText, sameFile, systemFile,
 } from "./attack-reasons.ts"
 import type { Group, PathAttack } from "./attack-types.ts"
 
@@ -88,7 +88,7 @@ export const win32Paths: ReadonlyArray<Group<PathAttack<"win32">>> = [
     whole("the index attribute", "C:\\:$i30:$bitmap",
       both(at(0, forbidden(0)))),
     whole("the master file table", "C:\\$MFT\\x",
-      both(reads(["$MFT", "x"], "C:\\$MFT\\x", ordinaryText))),
+      both(reads(["$MFT", "x"], "C:\\$MFT\\x", systemFile))),
   ] },
   { family: "short names", attacks: [
     whole("a program folder", "C:\\PROGRA~1\\x",

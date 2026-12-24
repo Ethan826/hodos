@@ -1,6 +1,6 @@
 import type { Because } from "./attack-types.ts"
 
-const stricter = "the stricter check for names from strangers refuses it"
+const stricter = "the stricter check for untrusted names refuses it"
 const checkWindows = "check the name with win32.segment before it is used "
   + "on Windows, which refuses it"
 
@@ -13,6 +13,18 @@ export const onlyWindowsMeaning: Because = {
 export const ordinaryText: Because = {
   why: "it is an ordinary name on every target, and a real file can have it",
   instead: stricter,
+}
+
+/** A name which gains special meaning after a separate conversion. */
+export const convertedName: Because = {
+  why: "it only gains the special meaning after another program changes it",
+  instead: "check the name again after converting it",
+}
+
+/** A name with a special meaning in the system's own folders. */
+export const systemFile: Because = {
+  why: "the file system gives it meaning in its own folders",
+  instead: "store uploads in a separate folder under generated names",
 }
 
 /** A program that reads names as commands, markup or keys. */
@@ -66,7 +78,7 @@ export const askedForIt: Because = {
   instead: "ask for a relative path and append it to a directory of your own",
 }
 
-/** A server that a stranger names. */
+/** An untrusted server. */
 export const anyServer: Because = {
   why: "the caller asked for an absolute path, and a share is one",
   instead: "ask for a relative path, or compare the server with your own list",

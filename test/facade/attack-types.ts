@@ -1,5 +1,6 @@
 import type {
-  Anchor, Endpoint, InvalidPath, InvalidSegment, InvalidShare, Target,
+  Anchor, Endpoint, InvalidPath, InvalidSegment, InvalidShare,
+  InvalidUploadSegment, Target,
 } from "../../src/facade/index.ts"
 import type { FamilyName } from "./attack-families.ts"
 
@@ -23,6 +24,9 @@ export interface Accepted {
 export type NameAnswer<T extends Target> =
   Refused<InvalidSegment<T>> | Accepted
 
+/** What the upload name functions must answer on every target. */
+export type UploadAnswer = Refused<InvalidUploadSegment> | Accepted
+
 /** An accepted path also states its names and the text it is written as. */
 export type PathAnswer<T extends Target> = Refused<InvalidPath<T>>
   | (Accepted & {
@@ -37,6 +41,7 @@ export interface NameAttack {
   readonly posix: NameAnswer<"posix">
   readonly win32: NameAnswer<"win32">
   readonly url: NameAnswer<"url">
+  readonly upload: UploadAnswer
 }
 
 /** The text of one path, with the start and the end that a caller asks for. */

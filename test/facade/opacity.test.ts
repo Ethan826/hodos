@@ -79,7 +79,7 @@ await test("the public runtime surface is exact", () => {
   ])
   const shared = [
     "directory", "directoryFrom", "empty", "file", "root", "segment",
-    "safeDirectoryFrom", "safeSegment",
+    "safeDirectoryFrom", "safeSegment", "uploadSegment", "safeUploadSegment",
   ]
   const texts = ["parse", "parseLenient", "render",
     "safeParse", "safeParseLenient"]

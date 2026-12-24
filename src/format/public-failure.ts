@@ -3,6 +3,8 @@ import type {
 } from "../domain/invalid-path.ts"
 import type { InvalidSegment as SegmentFault } from
   "../domain/invalid-segment.ts"
+import type { InvalidUploadSegment as UploadSegmentFault } from
+  "../domain/invalid-upload-segment.ts"
 import type { InvalidText as TextFault } from "../domain/invalid-text.ts"
 import type { InvalidShare as ShareFault } from "../domain/start.ts"
 import type { Target } from "../domain/target.ts"
@@ -24,6 +26,13 @@ type Coded<Fault> = {
  * the emoji occupies two units.
  */
 export type InvalidSegment<T extends Target> = Coded<SegmentFault<T>>
+
+/**
+ * Why an untrusted name was refused. An index counts UTF-16 units
+ * from zero and a length counts bytes. A fault found in the normalized
+ * text has no index.
+ */
+export type InvalidUploadSegment = Coded<UploadSegmentFault>
 
 /**
  * Why a text failed to give the requested path. A name position counts
@@ -68,6 +77,46 @@ export const windowsSegment = (
     case "DotSegment":
     case "UnpairedSurrogate":
     case "ForbiddenCharacter": return commonSegment(fault)
+  }
+}
+
+/** Writes the first fault found in an untrusted name. */
+export const uploadSegmentFailure = (
+  fault: UploadSegmentFault,
+): InvalidUploadSegment => "index" in fault
+  ? indexedUpload(fault) : otherUpload(fault)
+
+/** Writes an upload fault with an index in the original text. */
+const indexedUpload = (
+  fault: Extract<UploadSegmentFault, { readonly index: number }>,
+): InvalidUploadSegment => {
+  switch (fault._tag) {
+    case "DirectionMark": return { code: "DirectionMark", index: fault.index }
+    case "InvisibleCharacter":
+      return { code: "InvisibleCharacter", index: fault.index }
+    case "PrivateCharacter":
+      return { code: "PrivateCharacter", index: fault.index }
+    case "LookAlike": return { code: "LookAlike", index: fault.index }
+    case "EscapedCharacter":
+      return { code: "EscapedCharacter", index: fault.index }
+    case "TrailingDotOrSpace":
+    case "UnpairedSurrogate":
+    case "ForbiddenCharacter": return windowsSegment(fault)
+  }
+}
+
+/** Writes an upload fault without a position in the original text. */
+const otherUpload = (
+  fault: Exclude<UploadSegmentFault, { readonly index: number }>,
+): InvalidUploadSegment => {
+  switch (fault._tag) {
+    case "NameTooLong": return { code: "NameTooLong", bytes: fault.bytes }
+    case "LookAlikeName": return { code: "LookAlikeName" }
+    case "LeadingCharacter": return { code: "LeadingCharacter" }
+    case "ShortName": return { code: "ShortName" }
+    case "EmptySegment":
+    case "DotSegment":
+    case "ReservedName": return windowsSegment(fault)
   }
 }
 

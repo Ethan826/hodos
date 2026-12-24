@@ -1,5 +1,6 @@
 import type { InvalidSegment } from "./invalid-segment.ts"
 import { pipe } from "./flow.ts"
+import type { Option } from "./option.ts"
 import type { Result } from "./result.ts"
 import { flip, fromOption } from "./result.ts"
 import { firstFault } from "./segment-rules.ts"
@@ -7,7 +8,10 @@ import type { Rule } from "./segment-rules.ts"
 import type { Target } from "./target.ts"
 
 /**
- * One valid name in a path of the target `T`. Only {@link admit} makes one.
+ * One valid name in a path of the target `T`. It holds the target and text.
+ * `admit` and `admitChecked` make one when a check of the text finds no
+ * fault. `toPosix` makes one from an already checked Windows name.
+ * Only this module can make one because the symbol key is not exported.
  *
  * `in out` requires an exact target type in either direction, so a
  * `Segment<"win32">` cannot be used as `Segment<Target>`. This also prevents
@@ -36,11 +40,21 @@ export const admit =
     target: T,
     refusedCharacter: RegExp,
     extraRules: ReadonlyArray<Rule<NoInfer<T>>> = commonOnly,
+  ): ((text: string) => Result<Segment<T>, InvalidSegment<T>>) =>
+    admitChecked(target, firstFault<T>(refusedCharacter, extraRules))
+
+/**
+ * Makes a name with the exact input text when the caller's check finds
+ * no fault. `admitChecked` cannot tell whether that check is strict enough.
+ * The check must refuse at least every name that the target's rules refuse.
+ */
+export const admitChecked =
+  <T extends Target, Fault>(
+    target: T, check: (text: string) => Option<Fault>,
   ) =>
-  (text: string): Result<Segment<T>, InvalidSegment<T>> => {
+  (text: string): Result<Segment<T>, Fault> => {
     const name = () => seal(target, text)
-    return pipe(text, firstFault<T>(refusedCharacter, extraRules),
-      fromOption(name), flip)
+    return pipe(text, check, fromOption(name), flip)
   }
 
 /**
@@ -55,8 +69,9 @@ export const textOf = <T extends Target>({
 }: Segment<T>): string => text
 
 /**
- * Seals a checked name by freezing its data behind a private symbol. This
- * preserves the checks when callers use the name to construct paths.
+ * Stores the target and text behind a private symbol. Freezing both
+ * objects prevents later changes. `seal` performs no checks itself and
+ * relies on its callers in this module to supply a checked name.
  */
 const seal = <T extends Target>(target: T, text: string): Segment<T> =>
   Object.freeze({ [contents]: Object.freeze({ target, text }) })

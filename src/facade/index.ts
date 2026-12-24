@@ -6,7 +6,7 @@ export type {
 } from "../domain/start.ts"
 export type { DotName } from "../domain/invalid-segment.ts"
 export type {
-  InvalidPath, InvalidSegment, InvalidShare, InvalidText,
+  InvalidPath, InvalidSegment, InvalidShare, InvalidText, InvalidUploadSegment,
 } from "../format/public-failure.ts"
 export type { AnyPath, Path } from "../domain/path.ts"
 export {

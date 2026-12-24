@@ -45,7 +45,7 @@ export const shareAttacks: ReadonlyArray<Group<ShareAttack>> = [
     serverOf("a secure web server's port", "evil@SSL@443", badServer),
     serverOf("a hexadecimal address and port", "0xac1d26a@080", badServer),
     serverOf("a raw IPv6 address", "fe80::1", badServer),
-    serverOf("a server of a stranger", "evil.example", legal),
+    serverOf("an untrusted server", "evil.example", legal),
     serverOf("an address", "192.0.2.1", legal),
     serverOf("a hexadecimal address", "0xac1d26a", legal),
     serverOf("an IPv6 address as a name", "fe80--1.ipv6-literal.net", legal),

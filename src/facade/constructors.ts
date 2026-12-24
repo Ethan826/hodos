@@ -2,8 +2,19 @@ import type { Path } from "../domain/path.ts"
 import type { Segment } from "../domain/segment.ts"
 import type { DirectoryEndpoint, FileEndpoint, Target } from
   "../domain/target.ts"
-import type { InvalidSegment, InvalidText } from "../format/public-failure.ts"
+import type {
+  InvalidSegment, InvalidText, InvalidUploadSegment,
+} from "../format/public-failure.ts"
 import type { SafeResult } from "./safe-result.ts"
+
+/** Constructors for an untrusted filename. */
+interface UploadConstructors<T extends Target> {
+  /** Checks an upload name, throwing on refusal. */
+  readonly uploadSegment: (text: string) => Segment<T>
+  /** Checks an upload name, returning the original name or its first fault. */
+  readonly safeUploadSegment: (text: string) =>
+    SafeResult<Segment<T>, InvalidUploadSegment>
+}
 
 /**
  * Constructors of admitted names and paths of a single target.
@@ -16,7 +27,7 @@ import type { SafeResult } from "./safe-result.ts"
  * Its first failure has code `InvalidName`, a zero-based name position
  * and the reason. An empty list makes `empty`.
  */
-export interface Constructors<T extends Target> {
+export interface Constructors<T extends Target> extends UploadConstructors<T> {
   /** Makes a name according to `safeSegment`, throwing on refusal. */
   readonly segment: (text: string) => Segment<T>
   /**

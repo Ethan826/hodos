@@ -60,10 +60,11 @@ export const firstFault =
   }
 
 /** Refuses a pattern and reports where it first matches. */
-export const refuseMatch = <T extends Target>(
+export const refuseMatch = <Fault>(
   pattern: RegExp,
-  faultAt: (index: number) => InvalidSegment<T>,
-): Rule<T> => flow(firstMatch(pattern), map(flow(indexOf, faultAt)))
+  faultAt: (index: number) => Fault,
+): ((text: string) => Option<Fault>) =>
+  flow(firstMatch(pattern), map(flow(indexOf, faultAt)))
 
 /**
  * Reports empty, dot, unpaired surrogate, then forbidden character faults.
@@ -71,8 +72,8 @@ export const refuseMatch = <T extends Target>(
 const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
   refuseEmpty,
   refuseDots,
-  refuseMatch<never>(loneSurrogate, unpairedSurrogate),
-  refuseMatch<never>(refusedCharacter, forbiddenCharacter),
+  refuseMatch(loneSurrogate, unpairedSurrogate),
+  refuseMatch(refusedCharacter, forbiddenCharacter),
 ]
 
 /** The first match of a pattern in a text, if there is one. */

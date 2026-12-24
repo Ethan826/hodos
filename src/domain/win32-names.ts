@@ -1,7 +1,7 @@
 import { reservedName, trailingDotOrSpace } from "./invalid-segment.ts"
 import type { Rule } from "./segment-rules.ts"
-import { refuseMatch } from "./segment-rules.ts"
-import { admit } from "./segment.ts"
+import { firstFault, refuseMatch } from "./segment-rules.ts"
+import { admitChecked } from "./segment.ts"
 
 /**
  * Refuses the nine characters `< > : " / \ | ? *` and U+0000 to U+001F.
@@ -44,9 +44,13 @@ const device =
  * `CON ` and `AUX.` therefore give `TrailingDotOrSpace`.
  */
 const windowsRules: ReadonlyArray<Rule<"win32">> = [
-  /* @__PURE__ */ refuseMatch<"win32">(trailing, trailingDotOrSpace),
-  /* @__PURE__ */ refuseMatch<"win32">(device, reservedName),
+  /* @__PURE__ */ refuseMatch(trailing, trailingDotOrSpace),
+  /* @__PURE__ */ refuseMatch(device, reservedName),
 ]
+
+/** Reports the first Windows name fault, in Windows admission order. */
+export const windowsNameFault =
+  /* @__PURE__ */ firstFault<"win32">(refusedCharacter, windowsRules)
 
 /**
  * Checks a Windows name, keeping its original text. Empty names, dot
@@ -55,6 +59,6 @@ const windowsRules: ReadonlyArray<Rule<"win32">> = [
  * case are different here. A valid name gives no protection against
  * symbolic links or file systems that ignore letter case or Unicode form.
  */
-export const segment = /* @__PURE__ */ admit(
-  "win32", refusedCharacter, windowsRules,
+export const segment = /* @__PURE__ */ admitChecked(
+  "win32", windowsNameFault,
 )

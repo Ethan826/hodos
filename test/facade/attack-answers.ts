@@ -1,8 +1,8 @@
 import type {
-  Anchor, DotName, Endpoint, Target,
+  Anchor, DotName, Endpoint, InvalidUploadSegment, Target,
 } from "../../src/facade/index.ts"
 import type {
-  Accepted, Because, NameAnswer, NameAttack, PathAttack,
+  Accepted, Because, NameAnswer, NameAttack, PathAttack, UploadAnswer,
 } from "./attack-types.ts"
 
 /** Every target refuses an empty name. */
@@ -77,11 +77,17 @@ export const onlyWindows = (
 export const both = <Answer>(answer: Answer) =>
   ({ strict: answer, lenient: answer })
 
-/** A name and its three answers. */
+/** A name and its four answers. */
 export const named = (
   attack: string, text: string,
   answers: Pick<NameAttack, "posix" | "win32" | "url">,
-): NameAttack => ({ attack, text, ...answers })
+  upload: UploadAnswer,
+): NameAttack => ({ attack, text, ...answers, upload })
+
+/** A refusal of an untrusted name. */
+export const uploadRefused = (
+  refused: InvalidUploadSegment,
+): UploadAnswer => ({ refused })
 
 /** A path that the caller expects to have this start and this end. */
 export const asked = <T extends Target>(

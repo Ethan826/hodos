@@ -4,8 +4,8 @@ import type {
 import type { FamilyName } from "./attack-families.ts"
 import type { Outcome, Reading } from "./attack-readers.ts"
 import {
-  readPosixName, readPosixPath, readShare, readUrlName, readUrlPath,
-  readWin32Name, readWin32Path,
+  readPosixName, readPosixPath, readPosixUpload, readShare, readUrlName,
+  readUrlPath, readUrlUpload, readWin32Name, readWin32Path, readWin32Upload,
 } from "./attack-readers.ts"
 import type {
   Accepted, Group, NameAttack, PathAnswer, PathAttack, Refused, ShareAttack,
@@ -51,7 +51,9 @@ const nameOutcome = (
   ? { refused: answer.refused } : { names: [text], written }
 
 /** Runs the name functions of all three targets. */
-const judgeName: Judge<NameAttack> = ({ attack, text, posix, win32, url }) => {
+const judgeName: Judge<NameAttack> = ({
+  attack, text, posix, win32, url, upload,
+}) => {
   const row = `${attack} ${JSON.stringify(text)}`
   const compare = (expected: Outcome) => (reading: Reading) =>
     judged(row, reading, expected)
@@ -60,6 +62,9 @@ const judgeName: Judge<NameAttack> = ({ attack, text, posix, win32, url }) => {
     ...readPosixName(text).map(compare(nameOutcome(posix, text, text))),
     ...readWin32Name(text).map(compare(nameOutcome(win32, text, text))),
     ...readUrlName(text).map(compare(nameOutcome(url, text, written))),
+    ...readPosixUpload(text).map(compare(nameOutcome(upload, text, text))),
+    ...readWin32Upload(text).map(compare(nameOutcome(upload, text, text))),
+    ...readUrlUpload(text).map(compare(nameOutcome(upload, text, written))),
   ]
 }
 
