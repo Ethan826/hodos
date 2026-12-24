@@ -1,0 +1,1995 @@
+diff --git a/package.json b/package.json
+index 95df676..c47cf79 100644
+--- a/package.json
++++ b/package.json
+@@ -14,6 +14,18 @@
+     ".": {
+       "types": "./dist/facade/index.d.ts",
+       "default": "./dist/facade/index.js"
++    },
++    "./effect": {
++      "types": "./dist/facade/effect/index.d.ts",
++      "default": "./dist/facade/effect/index.js"
++    },
++    "./fp-ts": {
++      "types": "./dist/facade/fp-ts/index.d.ts",
++      "default": "./dist/facade/fp-ts/index.js"
++    },
++    "./neverthrow": {
++      "types": "./dist/facade/neverthrow/index.d.ts",
++      "default": "./dist/facade/neverthrow/index.js"
+     }
+   },
+   "files": [
+@@ -45,5 +57,21 @@
+     "prettier": "3.10.3",
+     "typescript": "6.0.3",
+     "typescript-eslint": "8.74.0"
++  },
++  "peerDependencies": {
++    "effect": "^4.2.1",
++    "fp-ts": "^2.16.0",
++    "neverthrow": "^8.0.0"
++  },
++  "peerDependenciesMeta": {
++    "effect": {
++      "optional": true
++    },
++    "fp-ts": {
++      "optional": true
++    },
++    "neverthrow": {
++      "optional": true
++    }
+   }
+ }
+diff --git a/src/domain/path.ts b/src/domain/path.ts
+index 50eab76..576a7a8 100644
+--- a/src/domain/path.ts
++++ b/src/domain/path.ts
+@@ -119,6 +119,24 @@ export const startOf = <T extends Target, A extends Anchor>({
+   [contents]: { start },
+ }: Path<T, A, Endpoint<T>>): Start<T, A> => start;
+ 
++/**
++ * Whether an unknown value is a path of exactly this target, anchor and
++ * endpoint. It looks for the private key, so a value that only looks like a
++ * path is refused. A path made by a second copy of Hodos is refused too,
++ * because each copy has its own key.
++ */
++export const isPath =
++  <T extends Target, A extends Anchor, E extends Endpoint<T>>(
++    target: T,
++    anchor: A,
++    endpoint: E,
++  ) =>
++  (input: unknown): input is Path<T, A, E> =>
++    isAnyPath(input)
++    && targetOf(input) === target
++    && anchorOf(input) === anchor
++    && endpointOf(input) === endpoint;
++
+ /** Whether a path ends at a directory or a file, in its target's terms. */
+ export const endpointOf = <T extends Target, E extends Endpoint<T>>({
+   [contents]: { endpoint },
+@@ -141,3 +159,7 @@ const sameTexts = (
+   const matchesRight = (text: string, index: number) => text === right[index];
+   return left.length === right.length && left.every(matchesRight);
+ };
++
++/** Whether an unknown value holds the private key of a path. */
++const isAnyPath = (input: unknown): input is AnyPath<Target> =>
++  typeof input === "object" && input !== null && contents in input;
+diff --git a/src/domain/segment.ts b/src/domain/segment.ts
+index 71f5ed9..e311302 100644
+--- a/src/domain/segment.ts
++++ b/src/domain/segment.ts
+@@ -77,6 +77,15 @@ export const withExtension =
+   ({ [contents]: { target, text } }: Segment<T>): Segment<T> =>
+     seal(target, text + "." + extensionText(extension));
+ 
++/**
++ * Whether an unknown value is a name of exactly this target. A name made by a
++ * second copy of Hodos is refused, because each copy has its own private key.
++ */
++export const isSegment =
++  <T extends Target>(target: T) =>
++  (input: unknown): input is Segment<T> =>
++    isAnySegment(input) && input[contents].target === target;
++
+ /** The exact text of a name. */
+ export const textOf = <T extends Target>({
+   [contents]: { text },
+@@ -89,3 +98,7 @@ export const textOf = <T extends Target>({
+  */
+ const seal = <T extends Target>(target: T, text: string): Segment<T> =>
+   Object.freeze({ [contents]: Object.freeze({ target, text }) });
++
++/** Whether an unknown value holds the private key of a name. */
++const isAnySegment = (input: unknown): input is Segment<Target> =>
++  typeof input === "object" && input !== null && contents in input;
+diff --git a/src/facade/effect/index.ts b/src/facade/effect/index.ts
+new file mode 100644
+index 0000000..794b250
+--- /dev/null
++++ b/src/facade/effect/index.ts
+@@ -0,0 +1,20 @@
++export {
++  anchorOf,
++  endpointOf,
++  equals,
++  segmentsOf,
++  targetOf,
++} from "../../domain/path.ts";
++export { textOf } from "../../domain/segment.ts";
++export { append } from "../../features/append.ts";
++export type { PathFromString, SegmentFromString } from "./schema.ts";
++
++/** POSIX paths, with failures in Effect's `Result` and schemas. */
++export * as posix from "./posix.ts";
++/** URL pathnames, with failures in Effect's `Result` and schemas. */
++export * as url from "./url.ts";
++/** Windows paths, with failures in Effect's `Result` and schemas. */
++export * as win32 from "./win32.ts";
++
++export type { NativePaths } from "./native.ts";
++export { Paths, posixPaths, win32Paths } from "./native.ts";
+diff --git a/src/facade/effect/native.ts b/src/facade/effect/native.ts
+new file mode 100644
+index 0000000..49ffa18
+--- /dev/null
++++ b/src/facade/effect/native.ts
+@@ -0,0 +1,107 @@
++import type { Reducer, Result } from "effect";
++import { Context, Layer, flow } from "effect";
++import {
++  directory,
++  directoryFrom as directoryFromCore,
++  empty,
++  file,
++  rootOf,
++  segment as segmentCore,
++} from "../../domain/native.ts";
++import type { Extension, InvalidExtension } from "../../domain/extension.ts";
++import { readExtension } from "../../domain/extension.ts";
++import type { InvalidSegment } from "../../domain/invalid-segment.ts";
++import type { InvalidText } from "../../domain/invalid-text.ts";
++import type { AnyPath, Path } from "../../domain/path.ts";
++import type { RelativeDirectory } from "../../domain/path-instances.ts";
++import type { Segment } from "../../domain/segment.ts";
++import { withExtension } from "../../domain/segment.ts";
++import type { NativeRoot } from "../../domain/start.ts";
++import type { Anchor, Endpoint } from "../../domain/target.ts";
++import type * as upload from "../../features/invalid-upload-segment.ts";
++import { uploadSegment } from "../../features/upload-segment.ts";
++import type { InvalidPath, RootFault } from "../../format/invalid-path.ts";
++import type { NativeFormat } from "../../format/native.ts";
++import { posixNative, win32Native } from "../../format/native-systems.ts";
++import { reducerAppendIn } from "./reducer.ts";
++import { toResult } from "./result.ts";
++
++/** Reads a path of the given anchor and end, or returns the first fault. */
++type Read = <A extends Anchor, E extends Endpoint<"native">>(
++  anchor: A,
++  endpoint: E,
++  text: string,
++) => Result.Result<Path<"native", A, E>, InvalidPath<"native">>;
++
++/** Makes names and relative paths. It is the same for both systems. */
++interface NativeConstructors {
++  readonly segment: (
++    text: string,
++  ) => Result.Result<Segment<"native">, InvalidSegment<"native">>;
++  readonly uploadSegment: (
++    text: string,
++  ) => Result.Result<Segment<"native">, upload.InvalidUploadSegment>;
++  readonly extension: (
++    text: string,
++  ) => Result.Result<Extension, InvalidExtension>;
++  readonly withExtension: (
++    extension: Extension,
++  ) => (name: Segment<"native">) => Segment<"native">;
++  readonly directoryFrom: (
++    texts: ReadonlyArray<string>,
++  ) => Result.Result<Path<"native", "rel", "dir">, InvalidText<"native">>;
++  readonly directory: (
++    names: ReadonlyArray<Segment<"native">>,
++  ) => Path<"native", "rel", "dir">;
++  readonly file: (name: Segment<"native">) => Path<"native", "rel", "file">;
++  readonly empty: Path<"native", "rel", "dir">;
++  readonly ReducerAppend: Reducer.Reducer<RelativeDirectory<"native">>;
++}
++
++/**
++ * The path functions of one system. Each function that can fail returns
++ * Effect's `Result`, whose failure has a `_tag`.
++ */
++export interface NativePaths extends NativeConstructors {
++  readonly parse: Read;
++  readonly parseLenient: Read;
++  readonly render: (
++    path: AnyPath<"native">,
++  ) => Result.Result<string, RootFault>;
++  readonly rootOf: <A extends Anchor>(
++    path: Path<"native", A, Endpoint<"native">>,
++  ) => NativeRoot<A>;
++}
++
++const service = (format: NativeFormat): NativePaths => ({
++  segment: flow(segmentCore, toResult),
++  uploadSegment: flow(uploadSegment("native"), toResult),
++  extension: flow(readExtension, toResult),
++  withExtension,
++  directoryFrom: flow(directoryFromCore, toResult),
++  directory,
++  file,
++  empty,
++  parse: flow(format.parse, toResult),
++  parseLenient: flow(format.parseLenient, toResult),
++  render: flow(format.render, toResult),
++  rootOf,
++  ReducerAppend: reducerAppendIn({ directory, empty }),
++});
++
++/** The path functions for POSIX, as a value. */
++export const posixPaths = /* @__PURE__ */ service(posixNative);
++/** The path functions for Windows, as a value. */
++export const win32Paths = /* @__PURE__ */ service(win32Native);
++
++/**
++ * The path functions of the system that a program runs on. The program asks
++ * for `Paths` and names no system. Its setup provides one of the two layers.
++ * Neither layer asks which system it is on.
++ */
++export class Paths extends Context.Service<Paths, NativePaths>()(
++  "hodos-path/Paths",
++) {
++  static readonly layerPosix = /* @__PURE__ */ Layer.succeed(Paths, posixPaths);
++  static readonly layerWin32 = /* @__PURE__ */ Layer.succeed(Paths, win32Paths);
++}
+diff --git a/src/facade/effect/posix.ts b/src/facade/effect/posix.ts
+new file mode 100644
+index 0000000..59dea92
+--- /dev/null
++++ b/src/facade/effect/posix.ts
+@@ -0,0 +1,68 @@
++import type { Constructors } from "../constructors.ts";
++import { flow } from "effect";
++import { readExtension } from "../../domain/extension.ts";
++import { withExtension as extendName } from "../../domain/segment.ts";
++import * as upload from "../../features/upload-segment.ts";
++import {
++  directory,
++  directoryFrom as directoryFromCore,
++  empty,
++  segment as segmentCore,
++} from "../../domain/posix.ts";
++import * as lenient from "../../format/posix-lenient.ts";
++import { parse as parseCore } from "../../format/posix-parse.ts";
++import { render } from "../../format/posix-render.ts";
++import { reducerAppendIn } from "./reducer.ts";
++import { toResult } from "./result.ts";
++import { pathFromStringIn, segmentFromStringIn } from "./schema.ts";
++
++export { directory, empty, file, root } from "../../domain/posix.ts";
++export { fromWin32 } from "../../features/from-win32.ts";
++export { render } from "../../format/posix-render.ts";
++
++/** Checks a text and makes it a POSIX name. */
++export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
++
++/** Checks each text and makes the relative directory reached through them. */
++export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toResult);
++
++/** Reads exactly the POSIX texts that `render` writes. */
++export const parse = /* @__PURE__ */ flow(parseCore, toResult);
++
++/** Reads a POSIX text in the other spellings that the core allows. */
++export const parseLenient = /* @__PURE__ */ flow(
++  lenient.parseLenient,
++  toResult,
++);
++
++/** Reads a POSIX path of a stated anchor and endpoint, and writes it back. */
++export const PathFromString = /* @__PURE__ */ pathFromStringIn({
++  target: "posix",
++  parse: parseCore,
++  render,
++});
++
++/** Reads one POSIX name, and writes its text back. */
++export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
++  "posix",
++  segmentCore,
++);
++
++/** Joins relative POSIX directories, starting from `empty`. */
++export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
++  directory,
++  empty,
++});
++
++/** Checks an untrusted filename by the stricter rules of the main entry. */
++export const uploadSegment = /* @__PURE__ */ flow(
++  /* @__PURE__ */ upload.uploadSegment("posix"),
++  toResult,
++);
++
++/** Checks a file extension: one or more ASCII letters and digits. */
++export const extension = /* @__PURE__ */ flow(readExtension, toResult);
++
++/** Adds a dot and an extension to a checked name. It cannot fail. */
++export const withExtension: Constructors<"posix">["withExtension"] =
++  extendName<"posix">;
+diff --git a/src/facade/effect/reducer.ts b/src/facade/effect/reducer.ts
+new file mode 100644
+index 0000000..e4e7026
+--- /dev/null
++++ b/src/facade/effect/reducer.ts
+@@ -0,0 +1,22 @@
++import { Array, Reducer, flow } from "effect";
++import type { Constructors } from "../../domain/constructors.ts";
++import { compose, segmentsOf } from "../../domain/path.ts";
++import type { RelativeDirectory } from "../../domain/path-instances.ts";
++import type { Target } from "../../domain/target.ts";
++
++/**
++ * Makes the reducer that joins the relative directories of a target. Its
++ * `combineAll` gathers the names once, where joining two at a time would copy
++ * every earlier name again at each step.
++ */
++export const reducerAppendIn = <T extends Target>({
++  empty,
++  directory,
++}: Pick<Constructors<T>, "directory" | "empty">): Reducer.Reducer<
++  RelativeDirectory<T>
++> =>
++  Reducer.make<RelativeDirectory<T>>(
++    compose,
++    empty,
++    flow(Array.fromIterable, Array.flatMap(segmentsOf<T>), directory),
++  );
+diff --git a/src/facade/effect/result.ts b/src/facade/effect/result.ts
+new file mode 100644
+index 0000000..529b338
+--- /dev/null
++++ b/src/facade/effect/result.ts
+@@ -0,0 +1,11 @@
++import { Result } from "effect";
++import type { Result as CoreResult } from "../../domain/result.ts";
++import { match } from "../../domain/result.ts";
++
++/**
++ * Turns a result of the core into Effect's `Result`. The failure is the same
++ * object, with its `_tag`, so `Effect.catchTag` can pick it out once the
++ * result is lifted with `Effect.fromResult`.
++ */
++export const toResult: <A, E>(result: CoreResult<A, E>) => Result.Result<A, E> =
++  /* @__PURE__ */ match({ onSuccess: Result.succeed, onFailure: Result.fail });
+diff --git a/src/facade/effect/schema.ts b/src/facade/effect/schema.ts
+new file mode 100644
+index 0000000..dc4b419
+--- /dev/null
++++ b/src/facade/effect/schema.ts
+@@ -0,0 +1,97 @@
++import {
++  Effect,
++  Formatter,
++  Schema,
++  SchemaIssue,
++  SchemaTransformation,
++  flow,
++  pipe,
++} from "effect";
++import type { InvalidPath } from "../../format/invalid-path.ts";
++import type { InvalidSegment } from "../../domain/invalid-segment.ts";
++import type { AnyPath, Path } from "../../domain/path.ts";
++import { isPath } from "../../domain/path.ts";
++import type { Result } from "../../domain/result.ts";
++import { mapError } from "../../domain/result.ts";
++import type { Segment } from "../../domain/segment.ts";
++import { isSegment, textOf } from "../../domain/segment.ts";
++import type { Anchor, Endpoint, Target } from "../../domain/target.ts";
++import type { Reader } from "../../format/parse.ts";
++import { toResult } from "./result.ts";
++
++/** A schema whose decoded value is a path and whose encoded value is text. */
++export type PathFromString<
++  T extends Target,
++  A extends Anchor,
++  E extends Endpoint<T>,
++> = Schema.decodeTo<Schema.declare<Path<T, A, E>>, Schema.String>;
++
++/** A schema whose decoded value is one name and whose encoded value is text. */
++export type SegmentFromString<T extends Target> = Schema.decodeTo<
++  Schema.declare<Segment<T>>,
++  Schema.String
++>;
++
++/** One target's strict reader and its writer, which undo each other. */
++interface TextFormat<T extends Target> {
++  readonly target: T;
++  readonly parse: Reader<T>;
++  readonly render: (path: AnyPath<T>) => string;
++}
++
++/** Makes the `PathFromString` of a target. */
++export const pathFromStringIn =
++  <T extends Target>({ target, parse, render }: TextFormat<T>) =>
++  <A extends Anchor, E extends Endpoint<T>>(
++    anchor: A,
++    endpoint: E,
++  ): PathFromString<T, A, E> => {
++    const isValue = isPath(target, anchor, endpoint);
++    const value = Schema.declare(isValue, {
++      expected: [target, anchor, endpoint, "path"].join(" "),
++    });
++    const read = (text: string) => parse(anchor, endpoint, text);
++    return pipe(
++      Schema.String,
++      Schema.decodeTo(
++        value,
++        SchemaTransformation.transformEffect({
++          decode: flow(read, decoded),
++          encode: flow(render, Effect.succeed),
++        }),
++      ),
++    );
++  };
++
++/** Makes the `SegmentFromString` of a target from its name rules. */
++export const segmentFromStringIn = <T extends Target>(
++  target: T,
++  admit: (text: string) => Result<Segment<T>, InvalidSegment<T>>,
++): SegmentFromString<T> => {
++  const value = Schema.declare(isSegment(target), {
++    expected: [target, "segment"].join(" "),
++  });
++  return pipe(
++    Schema.String,
++    Schema.decodeTo(
++      value,
++      SchemaTransformation.transformEffect({
++        decode: flow(admit, decoded),
++        encode: flow(textOf, Effect.succeed),
++      }),
++    ),
++  );
++};
++
++/** Hands a result to a schema, with the failure written into its issue. */
++const decoded = <A, T extends Target>(
++  result: Result<A, InvalidPath<T> | InvalidSegment<T>>,
++): Effect.Effect<A, SchemaIssue.Issue> =>
++  pipe(result, mapError(issueOf), toResult, Effect.fromResult);
++
++/**
++ * The failure as a schema issue. Its message holds the fields of the failure,
++ * which hold no refused text except the names `.` and `..`.
++ */
++const issueOf = (failure: object): SchemaIssue.Issue =>
++  new SchemaIssue.InvalidValue({ message: Formatter.format(failure) });
+diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
+new file mode 100644
+index 0000000..3d97201
+--- /dev/null
++++ b/src/facade/effect/url.ts
+@@ -0,0 +1,67 @@
++import type { Constructors } from "../constructors.ts";
++import { flow } from "effect";
++import { readExtension } from "../../domain/extension.ts";
++import { withExtension as extendName } from "../../domain/segment.ts";
++import * as upload from "../../features/upload-segment.ts";
++import {
++  directory,
++  directoryFrom as directoryFromCore,
++  empty,
++  segment as segmentCore,
++} from "../../domain/url.ts";
++import * as lenient from "../../format/url-lenient.ts";
++import { parse as parseCore } from "../../format/url-parse.ts";
++import { render } from "../../format/url-render.ts";
++import { reducerAppendIn } from "./reducer.ts";
++import { toResult } from "./result.ts";
++import { pathFromStringIn, segmentFromStringIn } from "./schema.ts";
++
++export { directory, empty, file, root } from "../../domain/url.ts";
++export { render } from "../../format/url-render.ts";
++
++/** Checks a text and makes it a URL name. */
++export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
++
++/** Checks each text and makes the relative directory reached through them. */
++export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toResult);
++
++/** Reads exactly the URL texts that `render` writes. */
++export const parse = /* @__PURE__ */ flow(parseCore, toResult);
++
++/** Reads a URL text in the other spellings that the core allows. */
++export const parseLenient = /* @__PURE__ */ flow(
++  lenient.parseLenient,
++  toResult,
++);
++
++/** Reads a URL path of a stated anchor and endpoint, and writes it back. */
++export const PathFromString = /* @__PURE__ */ pathFromStringIn({
++  target: "url",
++  parse: parseCore,
++  render,
++});
++
++/** Reads one URL name, and writes its text back. */
++export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
++  "url",
++  segmentCore,
++);
++
++/** Joins relative URL directories, starting from `empty`. */
++export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
++  directory,
++  empty,
++});
++
++/** Checks an untrusted filename by the stricter rules of the main entry. */
++export const uploadSegment = /* @__PURE__ */ flow(
++  /* @__PURE__ */ upload.uploadSegment("url"),
++  toResult,
++);
++
++/** Checks a file extension: one or more ASCII letters and digits. */
++export const extension = /* @__PURE__ */ flow(readExtension, toResult);
++
++/** Adds a dot and an extension to a checked name. It cannot fail. */
++export const withExtension: Constructors<"url">["withExtension"] =
++  extendName<"url">;
+diff --git a/src/facade/effect/win32.ts b/src/facade/effect/win32.ts
+new file mode 100644
+index 0000000..cfa989f
+--- /dev/null
++++ b/src/facade/effect/win32.ts
+@@ -0,0 +1,71 @@
++import type { Constructors } from "../constructors.ts";
++import { flow } from "effect";
++import { readExtension } from "../../domain/extension.ts";
++import { withExtension as extendName } from "../../domain/segment.ts";
++import * as upload from "../../features/upload-segment.ts";
++import {
++  directory,
++  directoryFrom as directoryFromCore,
++  empty,
++  share as shareCore,
++} from "../../domain/win32.ts";
++import { segment as segmentCore } from "../../domain/win32-names.ts";
++import * as lenient from "../../format/win32-lenient.ts";
++import { parse as parseCore } from "../../format/win32-parse.ts";
++import { render } from "../../format/win32-render.ts";
++import { reducerAppendIn } from "./reducer.ts";
++import { toResult } from "./result.ts";
++import { pathFromStringIn, segmentFromStringIn } from "./schema.ts";
++
++export { directory, drive, empty, file, rootOf } from "../../domain/win32.ts";
++export { render } from "../../format/win32-render.ts";
++
++/** Checks a text and makes it a Windows name. */
++export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
++
++/** Checks each text and makes the relative directory reached through them. */
++export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toResult);
++
++/** Makes a share root, or says whether the server or the share is wrong. */
++export const share = /* @__PURE__ */ flow(shareCore, toResult);
++
++/** Reads exactly the Windows texts that `render` writes. */
++export const parse = /* @__PURE__ */ flow(parseCore, toResult);
++
++/** Reads a Windows text in the other spellings that the core allows. */
++export const parseLenient = /* @__PURE__ */ flow(
++  lenient.parseLenient,
++  toResult,
++);
++
++/** Reads a Windows path of a stated anchor and endpoint, and writes it back. */
++export const PathFromString = /* @__PURE__ */ pathFromStringIn({
++  target: "win32",
++  parse: parseCore,
++  render,
++});
++
++/** Reads one Windows name, and writes its text back. */
++export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
++  "win32",
++  segmentCore,
++);
++
++/** Joins relative Windows directories, starting from `empty`. */
++export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
++  directory,
++  empty,
++});
++
++/** Checks an untrusted filename by the stricter rules of the main entry. */
++export const uploadSegment = /* @__PURE__ */ flow(
++  /* @__PURE__ */ upload.uploadSegment("win32"),
++  toResult,
++);
++
++/** Checks a file extension: one or more ASCII letters and digits. */
++export const extension = /* @__PURE__ */ flow(readExtension, toResult);
++
++/** Adds a dot and an extension to a checked name. It cannot fail. */
++export const withExtension: Constructors<"win32">["withExtension"] =
++  extendName<"win32">;
+diff --git a/src/facade/fp-ts/either.ts b/src/facade/fp-ts/either.ts
+new file mode 100644
+index 0000000..25cc248
+--- /dev/null
++++ b/src/facade/fp-ts/either.ts
+@@ -0,0 +1,12 @@
++import type { Either } from "fp-ts/lib/Either.js";
++import { left, right } from "fp-ts/lib/Either.js";
++import { match } from "../../domain/result.ts";
++import type { Result } from "../../domain/result.ts";
++
++/** Turns a result of the core into an `Either`, whose failure has a `_tag`. */
++export const toEither: <Data, Failure>(
++  result: Result<Data, Failure>,
++) => Either<Failure, Data> = /* @__PURE__ */ match({
++  onSuccess: right,
++  onFailure: left,
++});
+diff --git a/src/facade/fp-ts/index.ts b/src/facade/fp-ts/index.ts
+new file mode 100644
+index 0000000..927f409
+--- /dev/null
++++ b/src/facade/fp-ts/index.ts
+@@ -0,0 +1,18 @@
++import type { Eq } from "fp-ts/lib/Eq.js";
++import type { AnyPath } from "../../domain/path.ts";
++import { equals } from "../../domain/path.ts";
++import type { Target } from "../../domain/target.ts";
++
++export * from "../index-shared.ts";
++/** Paths for the system that the environment supplies. */
++export * as native from "./paths-service.ts";
++export type { PathsService } from "./paths-service.ts";
++export { PosixPathsProvider, Win32PathsProvider } from "./paths-service.ts";
++export * as posix from "./posix.ts";
++export * as url from "./url.ts";
++export * as win32 from "./win32.ts";
++
++/** The equality of the paths of one target. */
++export const getEq = <T extends Target>(): Eq<AnyPath<T>> => ({
++  equals: (left, right) => equals<T>(left, right),
++});
+diff --git a/src/facade/fp-ts/monoid.ts b/src/facade/fp-ts/monoid.ts
+new file mode 100644
+index 0000000..7716845
+--- /dev/null
++++ b/src/facade/fp-ts/monoid.ts
+@@ -0,0 +1,12 @@
++import type { Monoid } from "fp-ts/lib/Monoid.js";
++import type { Constructors } from "../../domain/constructors.ts";
++import { compose } from "../../domain/path.ts";
++import type { RelativeDirectory } from "../../domain/path-instances.ts";
++import type { Target } from "../../domain/target.ts";
++
++/** Joining the relative directories of a target, with `empty` as identity. */
++export const monoidDirectoryIn = <T extends Target>({
++  empty,
++}: Pick<Constructors<T>, "directory" | "empty">): Monoid<
++  RelativeDirectory<T>
++> => ({ concat: compose, empty });
+diff --git a/src/facade/fp-ts/paths-service.ts b/src/facade/fp-ts/paths-service.ts
+new file mode 100644
+index 0000000..368d258
+--- /dev/null
++++ b/src/facade/fp-ts/paths-service.ts
+@@ -0,0 +1,62 @@
++import type { Constructors } from "../constructors.ts";
++import type { ReaderEither } from "fp-ts/lib/ReaderEither.js";
++import { flow } from "../../domain/flow.ts";
++import * as native from "../../domain/native.ts";
++import { readExtension } from "../../domain/extension.ts";
++import type { AnyPath, Path } from "../../domain/path.ts";
++import { withExtension as extendName } from "../../domain/segment.ts";
++import type { Anchor, Endpoint } from "../../domain/target.ts";
++import * as upload from "../../features/upload-segment.ts";
++import type { InvalidPath, RootFault } from "../../format/invalid-path.ts";
++import type { NativeFormat } from "../../format/native.ts";
++import { posixNative, win32Native } from "../../format/native-systems.ts";
++import { toEither } from "./either.ts";
++import { monoidDirectoryIn } from "./monoid.ts";
++
++const service: unique symbol = Symbol("hodos/PathsService");
++
++/** The system's way to read and write paths, supplied by the environment. */
++export interface PathsService {
++  readonly [service]: NativeFormat;
++}
++
++/** Work that needs a `PathsService` and can fail. */
++type Using<Failure, Value> = ReaderEither<PathsService, Failure, Value>;
++
++/** Reads and writes paths as POSIX does. */
++export const PosixPathsProvider: PathsService = { [service]: posixNative };
++/** Reads and writes paths as Windows does. */
++export const Win32PathsProvider: PathsService = { [service]: win32Native };
++
++/** Reads the text of a path as the supplied system writes it. */
++export const parse =
++  <A extends Anchor, E extends Endpoint<"native">>(anchor: A, endpoint: E) =>
++  (text: string): Using<InvalidPath<"native">, Path<"native", A, E>> =>
++  ({ [service]: format }) =>
++    toEither(format.parse(anchor, endpoint, text));
++/** Reads as `parse` does, and accepts the system's other spellings. */
++export const parseLenient =
++  <A extends Anchor, E extends Endpoint<"native">>(anchor: A, endpoint: E) =>
++  (text: string): Using<InvalidPath<"native">, Path<"native", A, E>> =>
++  ({ [service]: format }) =>
++    toEither(format.parseLenient(anchor, endpoint, text));
++/** Writes a path for the supplied system. */
++export const render =
++  (path: AnyPath<"native">): Using<RootFault, string> =>
++  ({ [service]: format }) =>
++    toEither(format.render(path));
++
++export const segment = /* @__PURE__ */ flow(native.segment, toEither);
++export const uploadSegment = /* @__PURE__ */ flow(
++  /* @__PURE__ */ upload.uploadSegment("native"),
++  toEither,
++);
++export const extension = /* @__PURE__ */ flow(readExtension, toEither);
++export const withExtension: Constructors<"native">["withExtension"] =
++  extendName<"native">;
++export const directoryFrom = /* @__PURE__ */ flow(
++  native.directoryFrom,
++  toEither,
++);
++export { directory, empty, file, rootOf } from "../../domain/native.ts";
++export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn(native);
+diff --git a/src/facade/fp-ts/posix.ts b/src/facade/fp-ts/posix.ts
+new file mode 100644
+index 0000000..4cee3f1
+--- /dev/null
++++ b/src/facade/fp-ts/posix.ts
+@@ -0,0 +1,38 @@
++import type { Constructors } from "../constructors.ts";
++import { flow } from "../../domain/flow.ts";
++import { readExtension } from "../../domain/extension.ts";
++import { withExtension as extendName } from "../../domain/segment.ts";
++import {
++  directory,
++  directoryFrom as directoryFromCore,
++  empty,
++  segment as segmentCore,
++} from "../../domain/posix.ts";
++import * as upload from "../../features/upload-segment.ts";
++import * as lenient from "../../format/posix-lenient.ts";
++import { parse as parseCore } from "../../format/posix-parse.ts";
++import { toEither } from "./either.ts";
++import { monoidDirectoryIn } from "./monoid.ts";
++
++export { directory, empty, file, root } from "../../domain/posix.ts";
++export { render } from "../../format/posix-render.ts";
++export { fromWin32 } from "../../features/from-win32.ts";
++
++export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
++export const uploadSegment = /* @__PURE__ */ flow(
++  /* @__PURE__ */ upload.uploadSegment("posix"),
++  toEither,
++);
++export const extension = /* @__PURE__ */ flow(readExtension, toEither);
++export const withExtension: Constructors<"posix">["withExtension"] =
++  extendName<"posix">;
++export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toEither);
++export const parse = /* @__PURE__ */ flow(parseCore, toEither);
++export const parseLenient = /* @__PURE__ */ flow(
++  lenient.parseLenient,
++  toEither,
++);
++export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn({
++  directory,
++  empty,
++});
+diff --git a/src/facade/fp-ts/url.ts b/src/facade/fp-ts/url.ts
+new file mode 100644
+index 0000000..2080755
+--- /dev/null
++++ b/src/facade/fp-ts/url.ts
+@@ -0,0 +1,37 @@
++import type { Constructors } from "../constructors.ts";
++import { flow } from "../../domain/flow.ts";
++import { readExtension } from "../../domain/extension.ts";
++import { withExtension as extendName } from "../../domain/segment.ts";
++import {
++  directory,
++  directoryFrom as directoryFromCore,
++  empty,
++  segment as segmentCore,
++} from "../../domain/url.ts";
++import * as upload from "../../features/upload-segment.ts";
++import * as lenient from "../../format/url-lenient.ts";
++import { parse as parseCore } from "../../format/url-parse.ts";
++import { toEither } from "./either.ts";
++import { monoidDirectoryIn } from "./monoid.ts";
++
++export { directory, empty, file, root } from "../../domain/url.ts";
++export { render } from "../../format/url-render.ts";
++
++export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
++export const uploadSegment = /* @__PURE__ */ flow(
++  /* @__PURE__ */ upload.uploadSegment("url"),
++  toEither,
++);
++export const extension = /* @__PURE__ */ flow(readExtension, toEither);
++export const withExtension: Constructors<"url">["withExtension"] =
++  extendName<"url">;
++export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toEither);
++export const parse = /* @__PURE__ */ flow(parseCore, toEither);
++export const parseLenient = /* @__PURE__ */ flow(
++  lenient.parseLenient,
++  toEither,
++);
++export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn({
++  directory,
++  empty,
++});
+diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
+new file mode 100644
+index 0000000..4147277
+--- /dev/null
++++ b/src/facade/fp-ts/win32.ts
+@@ -0,0 +1,39 @@
++import type { Constructors } from "../constructors.ts";
++import { flow } from "../../domain/flow.ts";
++import { readExtension } from "../../domain/extension.ts";
++import { withExtension as extendName } from "../../domain/segment.ts";
++import {
++  directory,
++  directoryFrom as directoryFromCore,
++  empty,
++  share as shareCore,
++} from "../../domain/win32.ts";
++import { segment as segmentCore } from "../../domain/win32-names.ts";
++import * as upload from "../../features/upload-segment.ts";
++import * as lenient from "../../format/win32-lenient.ts";
++import { parse as parseCore } from "../../format/win32-parse.ts";
++import { toEither } from "./either.ts";
++import { monoidDirectoryIn } from "./monoid.ts";
++
++export { directory, drive, empty, file, rootOf } from "../../domain/win32.ts";
++export { render } from "../../format/win32-render.ts";
++
++export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
++export const uploadSegment = /* @__PURE__ */ flow(
++  /* @__PURE__ */ upload.uploadSegment("win32"),
++  toEither,
++);
++export const extension = /* @__PURE__ */ flow(readExtension, toEither);
++export const withExtension: Constructors<"win32">["withExtension"] =
++  extendName<"win32">;
++export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toEither);
++export const parse = /* @__PURE__ */ flow(parseCore, toEither);
++export const parseLenient = /* @__PURE__ */ flow(
++  lenient.parseLenient,
++  toEither,
++);
++export const share = /* @__PURE__ */ flow(shareCore, toEither);
++export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn({
++  directory,
++  empty,
++});
+diff --git a/src/facade/index-shared.ts b/src/facade/index-shared.ts
+new file mode 100644
+index 0000000..77abe9e
+--- /dev/null
++++ b/src/facade/index-shared.ts
+@@ -0,0 +1,13 @@
++/** What every entry exports unchanged, because it cannot fail. */
++export type { AnyPath, Path } from "../domain/path.ts";
++export {
++  anchorOf,
++  endpointOf,
++  equals,
++  segmentsOf,
++  targetOf,
++} from "../domain/path.ts";
++export type { Extension } from "../domain/extension.ts";
++export type { Segment } from "../domain/segment.ts";
++export { textOf } from "../domain/segment.ts";
++export { append } from "../features/append.ts";
+diff --git a/src/facade/neverthrow/index.ts b/src/facade/neverthrow/index.ts
+new file mode 100644
+index 0000000..5fd4441
+--- /dev/null
++++ b/src/facade/neverthrow/index.ts
+@@ -0,0 +1,6 @@
++export type { NativePaths } from "./native.ts";
++export { posixPaths, win32Paths } from "./native.ts";
++export * from "../index-shared.ts";
++export * as posix from "./posix.ts";
++export * as url from "./url.ts";
++export * as win32 from "./win32.ts";
+diff --git a/src/facade/neverthrow/native.ts b/src/facade/neverthrow/native.ts
+new file mode 100644
+index 0000000..dc394ac
+--- /dev/null
++++ b/src/facade/neverthrow/native.ts
+@@ -0,0 +1,56 @@
++import type { Result } from "neverthrow";
++import { flow } from "../../domain/flow.ts";
++import type { AnyPath, Path } from "../../domain/path.ts";
++import type { Segment } from "../../domain/segment.ts";
++import type { Anchor, Endpoint } from "../../domain/target.ts";
++import type {
++  InvalidExtension,
++  InvalidPath,
++  InvalidSegment,
++  InvalidText,
++  InvalidUploadSegment,
++  UnwritablePath,
++} from "../../format/public-failure.ts";
++import type { Extension } from "../../domain/extension.ts";
++import * as core from "../native-paths.ts";
++import { toResult } from "./result.ts";
++import type { NativePaths as CorePaths } from "../native-paths.ts";
++
++/** `NativePaths` whose functions that can fail return neverthrow's Result. */
++export interface NativePaths extends Pick<
++  CorePaths,
++  "directory" | "empty" | "file" | "withExtension" | "rootOf"
++> {
++  readonly segment: (
++    text: string,
++  ) => Result<Segment<"native">, InvalidSegment<"native">>;
++  readonly uploadSegment: (
++    text: string,
++  ) => Result<Segment<"native">, InvalidUploadSegment>;
++  readonly extension: (text: string) => Result<Extension, InvalidExtension>;
++  readonly directoryFrom: (
++    texts: ReadonlyArray<string>,
++  ) => Result<Path<"native", "rel", "dir">, InvalidText<"native">>;
++  readonly parse: <A extends Anchor, E extends Endpoint<"native">>(
++    anchor: A,
++    endpoint: E,
++    text: string,
++  ) => Result<Path<"native", A, E>, InvalidPath<"native">>;
++  readonly render: (path: AnyPath<"native">) => Result<string, UnwritablePath>;
++}
++const adapt = (paths: CorePaths): NativePaths => ({
++  directory: paths.directory,
++  empty: paths.empty,
++  file: paths.file,
++  withExtension: paths.withExtension,
++  rootOf: paths.rootOf,
++  segment: flow(paths.safeSegment, toResult),
++  uploadSegment: flow(paths.safeUploadSegment, toResult),
++  extension: flow(paths.safeExtension, toResult),
++  directoryFrom: flow(paths.safeDirectoryFrom, toResult),
++  parse: (anchor, endpoint, text) =>
++    toResult(paths.safeParse(anchor, endpoint, text)),
++  render: flow(paths.safeRender, toResult),
++});
++export const posixPaths = adapt(core.posixPaths);
++export const win32Paths = adapt(core.win32Paths);
+diff --git a/src/facade/neverthrow/posix.ts b/src/facade/neverthrow/posix.ts
+new file mode 100644
+index 0000000..22e8a9c
+--- /dev/null
++++ b/src/facade/neverthrow/posix.ts
+@@ -0,0 +1,40 @@
++import { flow } from "../../domain/flow.ts";
++import type { Path } from "../../domain/path.ts";
++import type { Anchor, Endpoint } from "../../domain/target.ts";
++import type { InvalidPath } from "../../format/public-failure.ts";
++import type { Result } from "neverthrow";
++import * as core from "../posix.ts";
++import { toResult } from "./result.ts";
++
++export {
++  directory,
++  empty,
++  file,
++  fromWin32,
++  render,
++  root,
++  withExtension,
++} from "../posix.ts";
++
++export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
++export const uploadSegment = /* @__PURE__ */ flow(
++  core.safeUploadSegment,
++  toResult,
++);
++export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
++export const directoryFrom = /* @__PURE__ */ flow(
++  core.safeDirectoryFrom,
++  toResult,
++);
++export const parse = <A extends Anchor, E extends Endpoint<"posix">>(
++  anchor: A,
++  endpoint: E,
++  text: string,
++): Result<Path<"posix", A, E>, InvalidPath<"posix">> =>
++  toResult(core.safeParse(anchor, endpoint, text));
++export const parseLenient = <A extends Anchor, E extends Endpoint<"posix">>(
++  anchor: A,
++  endpoint: E,
++  text: string,
++): Result<Path<"posix", A, E>, InvalidPath<"posix">> =>
++  toResult(core.safeParseLenient(anchor, endpoint, text));
+diff --git a/src/facade/neverthrow/result.ts b/src/facade/neverthrow/result.ts
+new file mode 100644
+index 0000000..8808e64
+--- /dev/null
++++ b/src/facade/neverthrow/result.ts
+@@ -0,0 +1,9 @@
++import type { Result } from "neverthrow";
++import { err, ok } from "neverthrow";
++import type { SafeResult } from "../safe-result.ts";
++
++/** Turns a public result into neverthrow's `Result`, with the same failure. */
++export const toResult = <Data, Failure>(
++  result: SafeResult<Data, Failure>,
++): Result<Data, Failure> =>
++  result.success ? ok(result.data) : err(result.error);
+diff --git a/src/facade/neverthrow/url.ts b/src/facade/neverthrow/url.ts
+new file mode 100644
+index 0000000..9bc1ca1
+--- /dev/null
++++ b/src/facade/neverthrow/url.ts
+@@ -0,0 +1,32 @@
++import { flow } from "../../domain/flow.ts";
++import type { Path } from "../../domain/path.ts";
++import type { Anchor, Endpoint } from "../../domain/target.ts";
++import type { InvalidPath } from "../../format/public-failure.ts";
++import type { Result } from "neverthrow";
++import * as core from "../url.ts";
++import { toResult } from "./result.ts";
++
++export { directory, empty, file, render, root, withExtension } from "../url.ts";
++
++export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
++export const uploadSegment = /* @__PURE__ */ flow(
++  core.safeUploadSegment,
++  toResult,
++);
++export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
++export const directoryFrom = /* @__PURE__ */ flow(
++  core.safeDirectoryFrom,
++  toResult,
++);
++export const parse = <A extends Anchor, E extends Endpoint<"url">>(
++  anchor: A,
++  endpoint: E,
++  text: string,
++): Result<Path<"url", A, E>, InvalidPath<"url">> =>
++  toResult(core.safeParse(anchor, endpoint, text));
++export const parseLenient = <A extends Anchor, E extends Endpoint<"url">>(
++  anchor: A,
++  endpoint: E,
++  text: string,
++): Result<Path<"url", A, E>, InvalidPath<"url">> =>
++  toResult(core.safeParseLenient(anchor, endpoint, text));
+diff --git a/src/facade/neverthrow/win32.ts b/src/facade/neverthrow/win32.ts
+new file mode 100644
+index 0000000..72926d1
+--- /dev/null
++++ b/src/facade/neverthrow/win32.ts
+@@ -0,0 +1,41 @@
++import { flow } from "../../domain/flow.ts";
++import type { Path } from "../../domain/path.ts";
++import type { Anchor, Endpoint } from "../../domain/target.ts";
++import type { InvalidPath } from "../../format/public-failure.ts";
++import type { Result } from "neverthrow";
++import * as core from "../win32.ts";
++import { toResult } from "./result.ts";
++
++export {
++  directory,
++  drive,
++  empty,
++  file,
++  render,
++  rootOf,
++  withExtension,
++} from "../win32.ts";
++
++export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
++export const uploadSegment = /* @__PURE__ */ flow(
++  core.safeUploadSegment,
++  toResult,
++);
++export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
++export const directoryFrom = /* @__PURE__ */ flow(
++  core.safeDirectoryFrom,
++  toResult,
++);
++export const share = /* @__PURE__ */ flow(core.safeShare, toResult);
++export const parse = <A extends Anchor, E extends Endpoint<"win32">>(
++  anchor: A,
++  endpoint: E,
++  text: string,
++): Result<Path<"win32", A, E>, InvalidPath<"win32">> =>
++  toResult(core.safeParse(anchor, endpoint, text));
++export const parseLenient = <A extends Anchor, E extends Endpoint<"win32">>(
++  anchor: A,
++  endpoint: E,
++  text: string,
++): Result<Path<"win32", A, E>, InvalidPath<"win32">> =>
++  toResult(core.safeParseLenient(anchor, endpoint, text));
+diff --git a/src/format/native-systems.ts b/src/format/native-systems.ts
+new file mode 100644
+index 0000000..e39599f
+--- /dev/null
++++ b/src/format/native-systems.ts
+@@ -0,0 +1,23 @@
++import { nativeFormat } from "./native.ts";
++import { respell as respellPosix } from "./posix-lenient.ts";
++import { locate as locatePosix } from "./posix-parse.ts";
++import { spelling as posixSpelling } from "./posix-syntax.ts";
++import { respell as respellWindows } from "./win32-lenient.ts";
++import { locate as locateWindows } from "./win32-parse.ts";
++import { spelling as windowsSpelling } from "./win32-syntax.ts";
++
++/** Native paths as POSIX writes them. */
++export const posixNative = /* @__PURE__ */ nativeFormat(
++  "posix",
++  posixSpelling,
++  locatePosix,
++  respellPosix,
++);
++
++/** Native paths as Windows writes them. */
++export const win32Native = /* @__PURE__ */ nativeFormat(
++  "win32",
++  windowsSpelling,
++  locateWindows,
++  respellWindows,
++);
+diff --git a/src/format/native.ts b/src/format/native.ts
+index 191ff53..653d1f6 100644
+--- a/src/format/native.ts
++++ b/src/format/native.ts
+@@ -23,7 +23,7 @@ type Locate<T extends NativeTarget> = (
+ type Respell = (endpoint: Endpoint<"native">) => (text: string) => string;
+ 
+ /** The reader and writer for one spelling of native paths. */
+-interface NativeFormat {
++export interface NativeFormat {
+   readonly parse: Reader<"native">;
+   readonly parseLenient: Reader<"native">;
+   readonly render: (path: AnyPath<"native">) => Result<string, RootFault>;
+diff --git a/test/facade/adapters.test.ts b/test/facade/adapters.test.ts
+new file mode 100644
+index 0000000..0b28051
+--- /dev/null
++++ b/test/facade/adapters.test.ts
+@@ -0,0 +1,105 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as fc from "fast-check";
++import * as hodos from "../../src/facade/index.ts";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++
++/** One answer in a common form: a value, or a failure with public codes. */
++type Answer = { readonly data: unknown } | { readonly error: unknown };
++
++/** Writes each `_tag` as `code`, as the main entry does. */
++const coded = (failure: unknown): unknown => {
++  if (typeof failure !== "object" || failure === null) return failure;
++  const rename = ([key, value]: [string, unknown]) =>
++    [key === "_tag" ? "code" : key, coded(value)] as const;
++  return Object.fromEntries(Object.entries(failure).map(rename));
++};
++
++const fromMain = (result: hodos.SafeResult<unknown, unknown>): Answer =>
++  result.success ? { data: result.data } : { error: result.error };
++const fromEffect = (
++  result: ReturnType<typeof forEffect.posix.segment> | object,
++): Answer =>
++  "success" in result
++    ? { data: result.success }
++    : { error: coded("failure" in result ? result.failure : result) };
++const fromFpTs = (result: object): Answer =>
++  "right" in result
++    ? { data: result.right }
++    : { error: coded("left" in result ? result.left : result) };
++const fromNeverthrow = (result: object): Answer =>
++  "value" in result
++    ? { data: result.value }
++    : { error: "error" in result ? result.error : result };
++
++const texts = fc.oneof(
++  fc.string({ unit: "binary", maxLength: 12 }),
++  fc.constantFrom(
++    "",
++    ".",
++    "..",
++    "a",
++    "a/b",
++    "/a/",
++    "C:\\a\\",
++    "NUL",
++    "%2e",
++    "json",
++  ),
++);
++const ends = { posix: "dir", win32: "dir", url: "trailingSlash" } as const;
++
++const agree = (text: string, main: Answer, others: ReadonlyArray<Answer>) => {
++  for (const other of others) assert.deepEqual(other, main, text);
++};
++
++await test("every adapter gives the answers of the main entry", async () => {
++  const check = (text: string) => {
++    for (const target of ["posix", "win32", "url"] as const) {
++      for (const [safe, plain] of [
++        ["safeSegment", "segment"],
++        ["safeUploadSegment", "uploadSegment"],
++        ["safeExtension", "extension"],
++      ] as const)
++        agree(text, fromMain(hodos[target][safe](text)), [
++          fromEffect(forEffect[target][plain](text)),
++          fromFpTs(forFpTs[target][plain](text)),
++          fromNeverthrow(forNeverthrow[target][plain](text)),
++        ]);
++    }
++    const main = hodos.posix.safeParse("abs", ends.posix, text);
++    agree(text, fromMain(main), [
++      fromEffect(forEffect.posix.parse("abs", ends.posix, text)),
++      fromFpTs(forFpTs.posix.parse("abs", ends.posix, text)),
++      fromNeverthrow(forNeverthrow.posix.parse("abs", ends.posix, text)),
++    ]);
++  };
++  await fc.assert(fc.property(texts, check), { numRuns: 1000 });
++});
++
++await test("every adapter supplies the main entry's path service", async () => {
++  const systems = [
++    ["posixPaths", forFpTs.PosixPathsProvider],
++    ["win32Paths", forFpTs.Win32PathsProvider],
++  ] as const;
++  const check = (text: string) => {
++    for (const [system, provider] of systems) {
++      const main = hodos[system].safeParse("abs", "dir", text);
++      agree(text, fromMain(main), [
++        fromEffect(forEffect[system].parse("abs", "dir", text)),
++        fromFpTs(forFpTs.native.parse("abs", "dir")(text)(provider)),
++        fromNeverthrow(forNeverthrow[system].parse("abs", "dir", text)),
++      ]);
++      if (!main.success) continue;
++      for (const [writer, writes] of systems)
++        agree(text, fromMain(hodos[writer].safeRender(main.data)), [
++          fromEffect(forEffect[writer].render(main.data)),
++          fromFpTs(forFpTs.native.render(main.data)(writes)),
++          fromNeverthrow(forNeverthrow[writer].render(main.data)),
++        ]);
++    }
++  };
++  await fc.assert(fc.property(texts, check), { numRuns: 1000 });
++});
+diff --git a/test/facade/effect-adapter.test.ts b/test/facade/effect-adapter.test.ts
+new file mode 100644
+index 0000000..303781f
+--- /dev/null
++++ b/test/facade/effect-adapter.test.ts
+@@ -0,0 +1,287 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import {
++  Cause,
++  Effect,
++  Equal,
++  Exit,
++  Layer,
++  ManagedRuntime,
++  Reducer,
++  Result,
++  Schema,
++  pipe,
++} from "effect";
++import * as fc from "fast-check";
++import type {
++  Anchor,
++  AnyPath,
++  Constructors,
++  DirectoryEndpoint,
++  Endpoint,
++  FileEndpoint,
++  Path,
++  Segment,
++  Target,
++} from "../../src/facade/index.ts";
++import * as hodos from "../../src/facade/index.ts";
++import type { InvalidPath } from "../../src/format/invalid-path.ts";
++import type { PathFromString } from "../../src/facade/effect/index.ts";
++import {
++  append,
++  equals,
++  posix,
++  textOf,
++  url,
++  win32,
++} from "../../src/facade/effect/index.ts";
++import { rootedPartsOf } from "../domain/fixtures.ts";
++
++/** Whether each type is assignable to the other and neither is `any`. */
++type Same<A, B> = 0 extends (1 & A) | (1 & B)
++  ? false
++  : [A] extends [B]
++    ? [B] extends [A]
++      ? true
++      : false
++    : false;
++
++/** Compiles only when the two types are the same. */
++const sameType = <A, B>(same: Same<A, B>) => {
++  assert.ok(same);
++};
++
++const success = <A, E>(result: Result.Result<A, E>): A => {
++  assert.ok("success" in result, JSON.stringify(result));
++  return result.success;
++};
++
++/** The one place where these tests run an Effect. */
++const runtime = ManagedRuntime.make(Layer.empty);
++const run = <A, E>(effect: Effect.Effect<A, E>) => runtime.runSyncExit(effect);
++
++/** The type of each schema a caller can ask one target for. */
++type Asked<T extends Target> = <A extends Anchor, E extends Endpoint<T>>(
++  anchor: A,
++  endpoint: E,
++) => PathFromString<T, A, E>;
++
++/** Names of one target, from every kind of character that it accepts. */
++const segments = <T extends Target>({ safeSegment }: Constructors<T>) => {
++  const admitted = (text: string) => {
++    const result = safeSegment(text);
++    return result.success ? [result.data] : [];
++  };
++  const plain = fc.stringMatching(/^[a-z]{1,4}$/);
++  const text = fc.oneof(
++    plain,
++    fc.string({ unit: "grapheme", maxLength: 4 }),
++    fc.constantFrom("%2F", "a b", "\u00e9", "e\u0301", "...", "\u{1F600}"),
++  );
++  return fc.array(text, { maxLength: 5 }).map(texts => texts.flatMap(admitted));
++};
++
++const roundTrips = async <T extends Target>(
++  target: T,
++  constructors: Constructors<T>,
++  asked: Asked<T>,
++  ends: { readonly dir: DirectoryEndpoint<T>; readonly file: FileEndpoint<T> },
++  roots: ReadonlyArray<Path<T, "abs", DirectoryEndpoint<T>>>,
++) => {
++  const check = <A extends Anchor, E extends Endpoint<T>>(
++    anchor: A,
++    endpoint: E,
++    path: Path<T, A, E>,
++  ) => {
++    const schema = asked(anchor, endpoint);
++    const text = success(Schema.encodeResult(schema)(path));
++    const back = success(Schema.decodeResult(schema)(text));
++    assert.ok(hodos.equals(path, back));
++    assert.deepEqual(rootedPartsOf(back), rootedPartsOf(path));
++    assert.equal(success(Schema.encodeResult(schema)(back)), text);
++  };
++  const checkAll = (
++    root: Path<T, "abs", DirectoryEndpoint<T>>,
++    names: Array<Segment<T>>,
++  ) => {
++    const directory = constructors.directory(names);
++    check("rel", ends.dir, directory);
++    check("abs", ends.dir, append(root, directory));
++    for (const name of names.slice(0, 1)) {
++      const file = constructors.file(name);
++      check("rel", ends.file, append(directory, file));
++      check("abs", ends.file, append(append(root, directory), file));
++    }
++  };
++  await test(
++    target + " schemas decode what they encode to an equal path",
++    async () => {
++      await fc.assert(
++        fc.property(
++          fc.constantFrom(...roots),
++          segments(constructors),
++          checkAll,
++        ),
++        { numRuns: 500 },
++      );
++    },
++  );
++};
++
++const native = { dir: "dir", file: "file" } as const;
++/** Texts that the targets read differently from each other. */
++
++await roundTrips("posix", hodos.posix, posix.PathFromString, native, [
++  posix.root,
++]);
++await roundTrips("win32", hodos.win32, win32.PathFromString, native, [
++  win32.drive("C"),
++  success(win32.share("server", "docs")),
++]);
++await roundTrips(
++  "url",
++  hodos.url,
++  url.PathFromString,
++  { dir: "trailingSlash", file: "noTrailingSlash" },
++  [url.root],
++);
++
++await test("a schema has the exact types of its target, anchor and end", () => {
++  const File = posix.PathFromString("abs", "file");
++  sameType<typeof File.Type, Path<"posix", "abs", "file">>(true);
++  sameType<typeof File.Encoded, string>(true);
++  sameType<typeof File.DecodingServices, never>(true);
++  const Config = Schema.Struct({ output: File, name: win32.SegmentFromString });
++  sameType<
++    typeof Config.Type,
++    {
++      readonly output: Path<"posix", "abs", "file">;
++      readonly name: Segment<"win32">;
++    }
++  >(true);
++  const text = '{"output":"/srv/a","name":"b c"}';
++  const FromJson = Schema.fromJsonString(Config);
++  const config = success(Schema.decodeResult(FromJson)(text));
++  assert.equal(posix.render(config.output), "/srv/a");
++  assert.equal(textOf(config.name), "b c");
++  assert.equal(success(Schema.encodeResult(FromJson)(config)), text);
++});
++
++await test("a schema refuses other anchors, ends, spellings and values", () => {
++  const schema = posix.PathFromString("abs", "file");
++  const decode = Schema.decodeUnknownResult(schema);
++  for (const input of ["a", "/a/", "//a", "/a//b", "/a/../b", "/", "", 1]) {
++    assert.ok("failure" in decode(input), String(input));
++  }
++  const decodeUrl = Schema.decodeResult(
++    url.PathFromString("abs", "noTrailingSlash"),
++  );
++  const decodeWindows = Schema.decodeResult(
++    win32.PathFromString("abs", "file"),
++  );
++  assert.ok("failure" in decodeUrl("/%61") && "success" in decodeUrl("/a"));
++  assert.ok("failure" in decodeWindows("C:/a"));
++  assert.equal(posix.render(success(decode("/ a "))), "/ a ");
++  const encode = Schema.encodeUnknownResult(schema);
++  const name = success(posix.segment("a"));
++  const others = [
++    posix.root,
++    posix.file(name),
++    url.root,
++    win32.drive("C"),
++    name,
++    {},
++    null,
++    "/a",
++  ];
++  for (const other of others) assert.ok("failure" in encode(other));
++  const windowsFile = win32.file(success(win32.segment("a")));
++  assert.ok("failure" in encode(append(win32.drive("C"), windowsFile)));
++  const encodeName = Schema.encodeUnknownResult(posix.SegmentFromString);
++  assert.equal(success(encodeName(name)), "a");
++  const foreign = [success(url.segment("a")), posix.root, {}, null, "a"];
++  for (const other of foreign) assert.ok("failure" in encodeName(other));
++});
++
++await test("a schema failure names the fault and not the refused text", () => {
++  const schema = posix.PathFromString("rel", "file");
++  const exit = run(
++    pipe(
++      Schema.decodeEffect(schema)("secret/../b"),
++      Effect.catchTag("SchemaError", error => Effect.succeed(error.message)),
++    ),
++  );
++  assert.deepEqual(
++    exit,
++    Exit.succeed(
++      '{"_tag":"InvalidName","position":1,'
++        + '"reason":{"_tag":"DotSegment","text":".."}}',
++    ),
++  );
++});
++
++await test("one failure is caught by its tag and the others remain", () => {
++  const read = (text: string) =>
++    pipe(
++      Effect.fromResult(posix.parse("abs", "file", text)),
++      Effect.map(posix.render),
++      Effect.catchTag("WrongAnchor", ({ expected }) =>
++        Effect.succeed("needs " + expected),
++      ),
++    );
++  type Left = Exclude<InvalidPath<"posix">, { readonly _tag: "WrongAnchor" }>;
++  sameType<ReturnType<typeof read>, Effect.Effect<string, Left>>(true);
++  assert.deepEqual(run(read("a")), Exit.succeed("needs abs"));
++  assert.deepEqual(run(read("/a")), Exit.succeed("/a"));
++  assert.deepEqual(run(read("//a")), Exit.fail({ _tag: "InvalidRoot" }));
++});
++
++await test("a reducer joins relative directories as append does", async () => {
++  const { ReducerAppend } = posix;
++  const plain = Reducer.make<Path<"posix", "rel", "dir">>(
++    ReducerAppend.combine,
++    posix.empty,
++  );
++  const directories = fc.array(segments(hodos.posix).map(posix.directory));
++  const agrees = (paths: Array<Path<"posix", "rel", "dir">>) => {
++    const joined = ReducerAppend.combineAll(paths);
++    assert.ok(equals(joined, plain.combineAll(paths)));
++    assert.ok(equals(joined, ReducerAppend.combineAll(paths.values())));
++  };
++  await fc.assert(fc.property(directories, agrees));
++  assert.ok(equals(ReducerAppend.combineAll([]), posix.empty));
++  const parts = [["a"], ["b", "c"]].map(names =>
++    success(posix.directoryFrom(names)),
++  );
++  assert.equal(
++    posix.render(append(posix.root, ReducerAppend.combineAll(parts))),
++    "/a/b/c/",
++  );
++});
++
++await test("equals is an Equivalence, and Equal agrees with it", () => {
++  const read = (text: string): AnyPath<"posix"> =>
++    success(posix.parse("abs", "file", text));
++  const schema = posix.PathFromString("abs", "file");
++  const same = Schema.toEquivalence(Schema.Struct({ file: schema }));
++  for (const [left, right] of [
++    ["/a", "/a"],
++    ["/a", "/b"],
++    ["/a", "/a/b"],
++  ]) {
++    assert.ok(left !== undefined && right !== undefined);
++    const expected = left === right;
++    assert.equal(equals(read(left), read(right)), expected);
++    assert.equal(Equal.equals(read(left), read(right)), expected);
++    const decode = Schema.decodeResult(schema);
++    assert.equal(
++      same({ file: success(decode(left)) }, { file: success(decode(right)) }),
++      expected,
++    );
++  }
++});
++
++await test("a failure that nobody caught still prints its tag", () => {
++  const cause = Cause.fail({ _tag: "InvalidRoot" });
++  assert.match(Cause.pretty(cause), /InvalidRoot/);
++});
+diff --git a/test/tsconfig.json b/test/tsconfig.json
+index 9d9745f..0fb91a7 100644
+--- a/test/tsconfig.json
++++ b/test/tsconfig.json
+@@ -3,5 +3,6 @@
+   "compilerOptions": {
+     "types": ["node"]
+   },
+-  "include": ["../src/**/*.ts", "**/*.ts"]
++  "include": ["../src/**/*.ts", "**/*.ts"],
++  "exclude": []
+ }
+diff --git a/tools/gates/effect-bundle.test.ts b/tools/gates/effect-bundle.test.ts
+new file mode 100644
+index 0000000..73f7bf4
+--- /dev/null
++++ b/tools/gates/effect-bundle.test.ts
+@@ -0,0 +1,68 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import type { TestContext } from "node:test";
++import { test } from "node:test";
++import { facade, repository } from "./lint-fixtures.ts";
++
++/** The quoted absolute import paths of the two entry points. */
++const main = JSON.stringify(join(repository, facade));
++const adapter = JSON.stringify(join(repository, "src/facade/effect/index.ts"));
++
++/** Text in the identifiers that Effect gives its own types. */
++const effectMarker = "~effect/";
++/** The keys that seal paths and names, as they stand in a bundle. */
++const keys = ['Symbol("hodos/Path")', 'Symbol("hodos/Segment")'];
++
++/** Bundles one entry module as an application would, without minifying. */
++const bundle = (context: TestContext, code: string) => {
++  const root = realpathSync(mkdtempSync(join(tmpdir(), "hodos-effect-")));
++  const removeRoot = () => {
++    rmSync(root, { recursive: true, force: true });
++  };
++  context.after(removeRoot);
++  const entry = join(root, "entry.ts");
++  writeFileSync(entry, code);
++  const result = spawnSync("bun", ["build", entry, "--minify-syntax"], {
++    encoding: "utf8",
++    maxBuffer: 1e8,
++  });
++  assert.equal(result.status, 0, result.stderr);
++  return result.stdout;
++};
++
++await test("the main entry holds nothing of Effect", context => {
++  const whole = (entry: string) =>
++    bundle(context, `import * as all from ${entry}\nconsole.log(all)`);
++  const core = whole(main);
++  assert.ok(core.includes("directoryFrom"));
++  assert.equal(core.includes(effectMarker), false);
++  assert.equal(whole(adapter).includes(effectMarker), true);
++});
++
++await test("the adapter's names and reducers omit its schemas", context => {
++  const using = (member: string) =>
++    bundle(
++      context,
++      `import { posix } from ${adapter}\nconsole.log(posix.${member})`,
++    );
++  const schemaMarker = "SchemaTransformation";
++  assert.ok(using("PathFromString").includes(schemaMarker));
++  for (const member of ["segment", "parse", "ReducerAppend"]) {
++    const code = using(member);
++    assert.equal(code.includes(schemaMarker), false, member);
++    assert.equal(code.includes("CONIN"), false, member);
++  }
++});
++
++await test("the two entries share one private key for each value", context => {
++  const code = bundle(
++    context,
++    `import * as core from ${main}\n`
++      + `import * as adapter from ${adapter}\nconsole.log(core, adapter)`,
++  );
++  const copies = keys.map(key => code.split(key).length - 1);
++  assert.deepEqual(copies, [1, 1]);
++});
+diff --git a/tools/gates/layer-gate.test.ts b/tools/gates/layer-gate.test.ts
+index 88db062..6c3b820 100644
+--- a/tools/gates/layer-gate.test.ts
++++ b/tools/gates/layer-gate.test.ts
+@@ -169,3 +169,19 @@ for (const layer of Object.keys(valueVerdicts)) {
+     }
+   }
+ }
++
++await test("only an adapter's own files import the adapter", async context => {
++  const adapter = "src/facade/effect/target.ts";
++  const inside = "src/facade/effect/index.ts";
++  const entry = "src/facade/index.ts";
++  await checkProject(
++    context,
++    { [adapter]: targetCode, [inside]: 'import "./target.js"' },
++    [],
++  );
++  await checkProject(
++    context,
++    { [adapter]: targetCode, [entry]: 'import "./effect/target.js"' },
++    [edge("adapter-import", entry, adapter)],
++  );
++});
+diff --git a/tools/gates/layer-policy.ts b/tools/gates/layer-policy.ts
+index d5a1255..abd5bc7 100644
+--- a/tools/gates/layer-policy.ts
++++ b/tools/gates/layer-policy.ts
+@@ -12,6 +12,13 @@ export const layerNames = [
+ export const tablePath = "architecture.layers.json";
+ export const facadePath = "src/facade/index.ts";
+ 
++/** Each optional adapter: its folder, and the one package it may import. */
++const adapters = [
++  { folder: "src/facade/effect/", name: "effect" },
++  { folder: "src/facade/fp-ts/", name: "fp-ts" },
++  { folder: "src/facade/neverthrow/", name: "neverthrow" },
++];
++
+ export type LayerTable = ReadonlyMap<string, readonly string[]>;
+ export type Inventory = ReadonlyMap<string, string>;
+ export type Edge = Pick<
+@@ -96,6 +103,9 @@ function importRule(
+   const to = inventory.get(edge.resolved);
+   const test = path.startsWith("test/");
+   if (to !== undefined) {
++    if (!test && entersAdapter(path, edge.resolved)) {
++      return "adapter-import";
++    }
+     if (!test && edge.resolved.startsWith("test/")) {
+       return "forbidden-target";
+     }
+@@ -117,17 +127,33 @@ function importRule(
+   if (!test && from === "runtime" && edge.coreModule && isBuiltin(specifier)) {
+     return undefined;
+   }
+-  if (
+-    test
+-    && from === "facade"
+-    && (specifier === "effect" || specifier.startsWith("effect/"))
+-    && /(?:^|\/)node_modules\/effect\//.test(edge.resolved)
+-  ) {
++  if (permittedAdapterPackage(path, from, specifier, edge)) {
+     return undefined;
+   }
+   return "forbidden-target";
+ }
+ 
++/** Whether a source file outside an adapter imports a file of that adapter. */
++const entersAdapter = (path: string, resolved: string): boolean =>
++  adapters.some(
++    ({ folder }) => resolved.startsWith(folder) && !path.startsWith(folder),
++  );
++
++/** An adapter's package, in that adapter's files and in the facade tests. */
++const permittedAdapterPackage = (
++  path: string,
++  from: string,
++  specifier: string,
++  edge: Edge,
++): boolean =>
++  adapters.some(
++    ({ folder, name }) =>
++      (path.startsWith(folder)
++        || (path.startsWith("test/") && from === "facade"))
++      && (specifier === name || specifier.startsWith(name + "/"))
++      && ("/" + edge.resolved).includes("/node_modules/" + name + "/"),
++  );
++
+ /** Test-only packages, admitted by both specifier and resolved target. */
+ const permittedTestPackage = (specifier: string, edge: Edge): boolean => {
+   if (edge.coreModule) {
+diff --git a/tools/gates/lint-config.js b/tools/gates/lint-config.js
+index 9350f0b..f4dff77 100644
+--- a/tools/gates/lint-config.js
++++ b/tools/gates/lint-config.js
+@@ -103,11 +103,12 @@ const dynamicImportBan = ban(
+   "ImportExpression",
+   "Dynamic imports are forbidden.",
+ );
+-const sourceBans = [
+-  ban(
+-    "CallExpression > CallExpression.callee",
+-    "Use pipe to apply a curried function.",
+-  ),
++/** Effect's own signatures ask for such calls, as in `Effect.fn("name")(...)`. */
++const curriedCallBan = ban(
++  "CallExpression > CallExpression.callee",
++  "Use pipe to apply a curried function.",
++);
++const adapterSourceBans = [
+   dynamicImportBan,
+   ban(
+     "TSModuleDeclaration",
+@@ -122,6 +123,7 @@ const sourceBans = [
+     "Ambient variables are forbidden except unique symbol brands.",
+   ),
+ ];
++const sourceBans = [curriedCallBan, ...adapterSourceBans];
+ const coreBans = [
+   ban(
+     "MemberExpression[computed=false][property.name='_tag']:not(SwitchStatement > .discriminant)[optional=false]",
+@@ -236,6 +238,16 @@ export function adaptConfig(config, limits) {
+         ],
+       },
+     },
++    {
++      files: ["src/facade/effect/**/*.ts"],
++      rules: {
++        "no-restricted-syntax": [
++          ...baseSyntax,
++          ...adapterSourceBans,
++          ...guardTagBans(facadeGuardMessage),
++        ],
++      },
++    },
+     {
+       files: ["src/format/public-failure.ts"],
+       rules: {
+diff --git a/tools/gates/package.fixtures.ts b/tools/gates/package.fixtures.ts
+index 985f0e3..a915b29 100644
+--- a/tools/gates/package.fixtures.ts
++++ b/tools/gates/package.fixtures.ts
+@@ -27,6 +27,10 @@ const stagingFiles = [
+   "THIRD_PARTY_NOTICES.txt",
+   "tools/prose",
+ ];
++/** The libraries that an adapter needs and the main entry does not. */
++export const peers = ["effect", "fp-ts", "neverthrow"];
++const adapterEntry = (peer: string) => `src/facade/${peer}/index.ts`;
++const entries = [facade, ...peers.map(adapterEntry)];
+ const archiveName = "library.tgz";
+ const timeout = 60_000;
+ 
+@@ -64,6 +68,16 @@ export const install = (context: TestContext, archive: string): string => {
+   return consumer;
+ };
+ 
++/** Gives the project the libraries that its adapters need. */
++export const addPeers = (consumer: string): void => {
++  for (const peer of peers)
++    symlinkSync(
++      join(repository, "node_modules", peer),
++      join(consumer, "node_modules", peer),
++      "junction",
++    );
++};
++
+ /** Reads the archive's inventory before any package manager unpacks it. */
+ export const packedFiles = (archive: string): ReadonlyArray<string> => {
+   const listing = run("tar", ["-tf", archive], tmpdir());
+@@ -80,10 +94,12 @@ export const packedManifest = (archive: string): unknown =>
+  * source project so extra roots in the build config cannot affect the answer.
+  */
+ export const expectedFiles = (): ReadonlyArray<string> => {
+-  const { options } = projectConfig("tsconfig.json");
+-  const program = ts.createProgram([join(repository, facade)], options);
++  const { options } = projectConfig("test/tsconfig.json");
++  const entry = (path: string) => join(repository, path);
++  const program = ts.createProgram(entries.map(entry), options);
+   const isModule = (file: ts.SourceFile) =>
+-    !program.isSourceFileDefaultLibrary(file);
++    !program.isSourceFileDefaultLibrary(file)
++    && !file.fileName.includes("/node_modules/");
+   const outputFiles = (file: ts.SourceFile) => {
+     const source = pathFromRoot(join(repository, "src"), file.fileName);
+     assert.ok(source.endsWith(".ts"), source);
+diff --git a/tools/gates/package.test.ts b/tools/gates/package.test.ts
+index 7dca42a..48aecc5 100644
+--- a/tools/gates/package.test.ts
++++ b/tools/gates/package.test.ts
+@@ -4,11 +4,13 @@ import { join } from "node:path";
+ import { test } from "node:test";
+ import ts from "typescript";
+ import {
++  addPeers,
+   expectedFiles,
+   install,
+   pack,
+   packedFiles,
+   packedManifest,
++  peers,
+   run,
+   stagePackage,
+ } from "./package.fixtures.ts";
+@@ -16,12 +18,17 @@ import { slashPath } from "./system-path.ts";
+ 
+ const packageName = "hodos-path";
+ const deepFile = "dist/domain/path.js";
++const entryAt = (folder: string) => ({
++  types: `./dist/facade/${folder}index.d.ts`,
++  default: `./dist/facade/${folder}index.js`,
++});
++const adapterExport = (peer: string) => ["./" + peer, entryAt(peer + "/")];
+ const entryExports = {
+-  ".": { types: "./dist/facade/index.d.ts", default: "./dist/facade/index.js" },
++  ".": entryAt(""),
++  ...Object.fromEntries(peers.map(adapterExport)),
+ };
+ const dependencyFields = [
+   "dependencies",
+-  "peerDependencies",
+   "optionalDependencies",
+   "bundledDependencies",
+   "bundleDependencies",
+@@ -70,18 +77,29 @@ await test("packed npm package", async context => {
+     assert.deepEqual(packedFiles(archive), expectedFiles());
+   });
+ 
+-  await context.test("manifest has one typed entry and no dependencies", () => {
+-    const manifest = packedManifest(archive);
+-    assert.ok(typeof manifest === "object" && manifest !== null);
+-    assert.ok("exports" in manifest, "missing exports");
+-    assert.equal(
+-      JSON.stringify(manifest.exports),
+-      JSON.stringify(entryExports),
+-    );
+-    for (const field of dependencyFields) {
+-      assert.ok(!Object.hasOwn(manifest, field), "unexpected " + field);
+-    }
+-  });
++  await context.test(
++    "manifest has typed entries and only optional peers",
++    () => {
++      const manifest = packedManifest(archive);
++      assert.ok(typeof manifest === "object" && manifest !== null);
++      assert.ok("exports" in manifest, "missing exports");
++      assert.equal(
++        JSON.stringify(manifest.exports),
++        JSON.stringify(entryExports),
++      );
++      assert.ok("peerDependencies" in manifest);
++      assert.ok("peerDependenciesMeta" in manifest);
++      assert.deepEqual(Object.keys(Object(manifest.peerDependencies)), peers);
++      const optional = (peer: string) => [peer, { optional: true }];
++      assert.deepEqual(
++        manifest.peerDependenciesMeta,
++        Object.fromEntries(peers.map(optional)),
++      );
++      for (const field of dependencyFields) {
++        assert.ok(!Object.hasOwn(manifest, field), "unexpected " + field);
++      }
++    },
++  );
+ 
+   const consumer = install(context, archive);
+   const source = programLines.join("\n") + "\n";
+@@ -114,6 +132,17 @@ await test("packed npm package", async context => {
+     );
+   });
+ 
++  await context.test("an adapter without its library does not load", () => {
++    for (const peer of peers) {
++      const specifier = JSON.stringify(packageName + "/" + peer);
++      const probe =
++        'import assert from "node:assert/strict"\n'
++        + `await assert.rejects(import(${specifier}), `
++        + '{ code: "ERR_MODULE_NOT_FOUND" })';
++      run(process.execPath, ["--input-type=module", "--eval", probe], consumer);
++    }
++  });
++
+   for (const resolution of resolutions) {
+     const name = ts.ModuleResolutionKind[resolution.moduleResolution];
+     await context.test(name + " checks the installed declarations", () => {
+@@ -133,4 +162,22 @@ await test("packed npm package", async context => {
+       ]);
+     });
+   }
++
++  await context.test("every entry shares one core", () => {
++    addPeers(consumer);
++    const lines = [
++      'import { append, posixPaths } from "hodos-path"',
++      'import * as E from "hodos-path/effect"',
++      'import * as F from "hodos-path/fp-ts"',
++      'import * as N from "hodos-path/neverthrow"',
++      'const base = posixPaths.parse("abs", "dir", "/srv/")',
++      'const folder = E.posixPaths.directoryFrom(["a"]).success',
++      'const name = N.posixPaths.segment("b")._unsafeUnwrap()',
++      "const path = append(append(base, folder), F.native.file(name))",
++      "console.log(F.native.render(path)(F.PosixPathsProvider).right)",
++    ];
++    writeFileSync(join(consumer, "shared.mjs"), lines.join("\n") + "\n");
++    const flags = ["--preserve-symlinks", "shared.mjs"];
++    assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
++  });
+ });
+diff --git a/tsconfig.build.json b/tsconfig.build.json
+index 8cb35cf..dcc3544 100644
+--- a/tsconfig.build.json
++++ b/tsconfig.build.json
+@@ -5,8 +5,15 @@
+     "outDir": "./dist",
+     "noEmit": false,
+     "noEmitOnError": true,
+-    "declaration": true
++    "declaration": true,
++    "types": ["node"]
+   },
+-  "files": ["src/facade/index.ts"],
+-  "include": []
++  "files": [
++    "src/facade/index.ts",
++    "src/facade/effect/index.ts",
++    "src/facade/fp-ts/index.ts",
++    "src/facade/neverthrow/index.ts"
++  ],
++  "include": [],
++  "exclude": []
+ }
+diff --git a/tsconfig.json b/tsconfig.json
+index 100e49d..6a465be 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -24,5 +24,6 @@
+     "erasableSyntaxOnly": true,
+     "noEmit": true
+   },
+-  "include": ["src/**/*.ts"]
++  "include": ["src/**/*.ts"],
++  "exclude": ["src/facade/effect"]
+ }
