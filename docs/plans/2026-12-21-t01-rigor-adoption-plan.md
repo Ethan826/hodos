@@ -341,6 +341,11 @@ and two corrections, with each round tested through the temporary branch `probe/
 as finished on 2026-12-24, after six launches and two corrections, and landed under that approval
 ([record](2026-12-24-a04-session-record.md)).
 
+On 2026-12-24 the owner approved N01, the npm package: one Codex task review, then at most six
+paid launches, of which two may be corrections, with each round tested through the temporary
+branch `probe/n01`. It closed as finished that day, after five launches and both corrections, and
+landed with the owner's approval ([record](2026-12-24-n01-session-record.md)).
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
