@@ -190,7 +190,7 @@ await test("unresolved test imports and cycles are refused", async context => {
   );
 });
 
-await test("unreferenced tests are inventoried for the graph and lint", async context => {
+await test("the graph and lint both list unreferenced tests", async context => {
   const root = fixtureProject(context, { [testPath]: "export {}" });
   assert.deepEqual(await runGate(root), { findings: [], files: 2, edges: 0 });
   const expected = lintInventory(root);

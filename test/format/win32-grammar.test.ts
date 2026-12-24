@@ -166,7 +166,7 @@ const cases = () => {
   ];
 };
 
-await test("both Windows readers agree with independent grammar and precedence", () => {
+await test("both Windows readers agree with a separate grammar", () => {
   let accepted = 0;
   for (const text of cases()) {
     for (const anchor of anchors) {

@@ -186,7 +186,7 @@ const refusals: ReadonlyArray<Refusal> = [
   ["rel", "dir", ".\\C:\\", dotAt(0, ".")],
 ];
 
-await test("both readers refuse a bad Windows text for the exact reason", () => {
+await test("both readers refuse bad Windows text for the exact reason", () => {
   for (const [anchor, endpoint, text, failure] of refusals) {
     for (const read of [parse, parseLenient]) {
       assert.deepEqual(

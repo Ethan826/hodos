@@ -1,10 +1,6 @@
 export type { Constructors, RootedConstructors } from "./constructors.ts";
-export type {
-  AbsoluteRoot,
-  DriveLetter,
-  NoRoot,
-  WindowsRoot,
-} from "../domain/start.ts";
+export type { DriveLetter } from "../domain/drive-letter.ts";
+export type { AbsoluteRoot, NoRoot, WindowsRoot } from "../domain/start.ts";
 export type { DotName } from "../domain/invalid-segment.ts";
 export type {
   InvalidPath,

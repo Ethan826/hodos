@@ -87,7 +87,7 @@ await test("nested POSIX joins preserve order and spelling of names", () => {
   }
 });
 
-await test("nested Windows joins preserve the order and spelling of names", () => {
+await test("nested Windows joins keep the order and spelling of names", () => {
   const first = win32.directory([win32.segment("first")]);
   const middle = win32.directory([win32.segment("middle")]);
   const lastName = win32.segment("last");

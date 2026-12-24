@@ -93,7 +93,7 @@ const countRows = (
 
 const noRows = 0;
 
-await test("every function that reads text meets every attack of its kind", () => {
+await test("each function that reads text meets every attack for it", () => {
   for (const kind of ["names", "posix", "win32", "url", "shares"] as const) {
     const attackCount = attacks[kind].reduce(countRows, noRows);
     assert.ok(attackCount > 0, kind);

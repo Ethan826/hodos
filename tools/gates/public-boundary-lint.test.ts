@@ -53,7 +53,7 @@ await test("throwing.ts refuses other throw expressions", async context => {
   );
 });
 
-await test("only public-failure.ts can switch on a tag in Format", async context => {
+await test("in Format only public-failure.ts reads tags", async context => {
   const format = "src/format/public-failure.ts";
   const sibling = "src/format/other.ts";
   const code = tagged + "export const read = (value: T) => value._tag";

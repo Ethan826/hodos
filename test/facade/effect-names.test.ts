@@ -64,7 +64,7 @@ const listsUpTo = (length: number): ReadonlyArray<ReadonlyArray<number>> => {
   return lists;
 };
 
-await test("all collects successes or gives the first failure, as Effect does", () => {
+await test("all collects successes or fails first, as Effect's does", () => {
   for (const list of listsUpTo(4)) {
     assertSame(all(list.map(ours)), EffectResult.all(list.map(theirs)));
   }
@@ -114,7 +114,7 @@ await test("fromOption fails only on an absent value, as Effect's does", () => {
   );
 });
 
-await test("fromNullishOr drops only null and undefined, as Effect's does", () => {
+await test("fromNullishOr drops null and undefined, as Effect's does", () => {
   for (const value of [...present, null, undefined]) {
     assertSameOption(
       Options.fromNullishOr(value),
@@ -162,7 +162,7 @@ await test("liftPredicate keeps what passes, as Effect's does", () => {
   assert.deepEqual(localCalls, effectCalls);
 });
 
-await test("firstSomeOf takes the first present value, as Effect's does", () => {
+await test("firstSomeOf takes the first present value, like Effect's", () => {
   const optional = (value: number) =>
     value > 0 ? Options.some(value) : Options.none();
   const theirOptional = (value: number) =>

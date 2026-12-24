@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { compose } from "../../src/domain/path.ts";
 import { rootWordsOf } from "../../src/format/root-words.ts";
 import type { Segment } from "../../src/domain/segment.ts";
-import type { DriveLetter } from "../../src/domain/start.ts";
+import type { DriveLetter } from "../../src/domain/drive-letter.ts";
 import { parseLenient } from "../../src/format/win32-lenient.ts";
 import { parse } from "../../src/format/win32-parse.ts";
 import { render } from "../../src/format/win32-render.ts";

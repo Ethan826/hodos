@@ -67,7 +67,7 @@ const appendLetter = (prefix: string) => {
   return alphabet.map(append);
 };
 
-await test("repeated ASCII decoding of accepted names adds no unsafe text", () => {
+await test("repeated decoding of accepted names adds no unsafe text", () => {
   const unsafe = /[./:\\]|(?=\p{ASCII})\p{Cc}/u;
   let names = ["a"];
   for (let length = 0; length <= 5; length += 1) {
@@ -87,7 +87,7 @@ const forms: ReadonlyArray<"NFC" | "NFD" | "NFKC" | "NFKD"> = [
   "NFKD",
 ];
 
-await test("normalizing admitted Unicode characters produces no path syntax", () => {
+await test("normalizing admitted characters produces no path syntax", () => {
   const unsafe = /[/\\]|^\.[ .]*$/u;
   for (let point = 0; point <= 0x10ffff; point += 1) {
     const character = String.fromCodePoint(point);

@@ -74,7 +74,7 @@ await test("no request for a start or end admits a refused POSIX path", () => {
   checkEveryRequest(readPosixPath, ["dir", "file"], attacks.posix);
 });
 
-await test("no request for a start or end admits a refused Windows path", () => {
+await test("no request for a start or end admits a bad Windows path", () => {
   checkEveryRequest(readWin32Path, ["dir", "file"], attacks.win32);
 });
 

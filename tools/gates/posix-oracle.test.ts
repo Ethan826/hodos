@@ -15,7 +15,7 @@ const nodeSpelling = (endpoint: Endpoint<"posix">, text: string) => {
   return endpoint === "dir" && !normal.endsWith("/") ? normal + "/" : normal;
 };
 
-await test("what parseLenient accepts, Node normalizes to the same text", () => {
+await test("what parseLenient accepts, Node normalizes the same way", () => {
   let level = [""];
   let accepted = 0;
   for (let size = 1; size <= 8; size += 1) {

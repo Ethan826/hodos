@@ -138,7 +138,7 @@ await test("the constructors refuse a text with its reason", () => {
   });
 });
 
-await test("posix reads strictly with parse and loosely with parseLenient", () => {
+await test("posix is strict in parse and loose in parseLenient", () => {
   const strict = posix.safeParse("abs", "file", "/a/b");
   assert.ok(strict.success);
   assert.deepEqual(readingOf(strict.data), {
@@ -160,7 +160,7 @@ await test("posix reads strictly with parse and loosely with parseLenient", () =
   assert.equal(posix.render(lenient.data), "src/lib");
 });
 
-await test("url reads strictly with parse and loosely with parseLenient", () => {
+await test("url is strict in parse and loose in parseLenient", () => {
   const strict = url.safeParse("abs", "noTrailingSlash", "/A%3FB%23C");
   assert.ok(strict.success);
   assert.deepEqual(readingOf(strict.data), {
@@ -178,7 +178,7 @@ await test("url reads strictly with parse and loosely with parseLenient", () => 
   assert.equal(url.render(lenient.data), "A");
 });
 
-await test("win32 reads strictly with parse and loosely with parseLenient", () => {
+await test("win32 is strict in parse and loose in parseLenient", () => {
   const strict = win32.safeParse("abs", "file", "C:\\a\\b");
   assert.ok(strict.success);
   assert.deepEqual(readingOf(strict.data), {

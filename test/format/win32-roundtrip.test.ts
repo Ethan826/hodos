@@ -33,7 +33,7 @@ const checkRoundTrip = (path: AnyPath<"win32">, spelling: string) => {
   assert.deepEqual(rootedPartsOf(result.success), rootedPartsOf(path));
 };
 
-await test("root spellings are distinct and survive composition and reading", () => {
+await test("root spellings are distinct and survive joins and reading", () => {
   const paths: Array<AnyPath<"win32">> = [
     win32.empty,
     directory(["a"]),
@@ -58,7 +58,7 @@ await test("root spellings are distinct and survive composition and reading", ()
   }
 });
 
-await test("rendering append joins the texts, with an empty word as identity", () => {
+await test("rendering append joins texts; the empty word is identity", () => {
   const rootPath = (item: (typeof roots)[number]) => item.value;
   const bases = [win32.empty, directory(["a"]), ...roots.map(rootPath)];
   const children = [win32.empty, directory(["x", "y"]), file("z")];

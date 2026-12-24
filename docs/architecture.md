@@ -233,10 +233,12 @@ also fail. Tests follow the bundle's rules for tests, which permit native
 promises and async functions. In tests, dynamic imports and dropped promises
 fail, including the promise of a fast-check assertion.
 
-A file may have 250 lines, and a line 80 Unicode code points. Both limits come
-from the Tarlatan bundle. A declaration in the source may have 30 lines, three
-nested decisions, eight counting branches and eight local bindings. Any ESLint
-diagnostic fails the check.
+A source file may have 250 lines, and a test file or a fixture 350, because
+Prettier gives each entry of a long table its own lines. A line may have 80
+Unicode code points. A declaration in the source may have 30 lines, three nested
+decisions, eight counting branches and eight local bindings. All of these limits
+come from the Tarlatan bundle, except the 350 lines, which Hodos sets. Any
+ESLint diagnostic fails the check.
 
 ### Recursion audit
 

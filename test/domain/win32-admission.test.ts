@@ -168,7 +168,7 @@ await test("all ASCII case mixtures of channel names are reserved", () => {
   }
 });
 
-await test("directoryFrom reports the first independent fault across holes", () => {
+await test("directoryFrom reports the first fault across holes", () => {
   const texts = new Array<string>(6);
   texts[1] = "a";
   texts[3] = "😀. ";

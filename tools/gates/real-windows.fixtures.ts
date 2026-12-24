@@ -198,7 +198,7 @@ await test("Windows lexical admission agrees with the declared names", () => {
   verifyNames();
 });
 
-await test("Windows creates, lists and opens the expected names", async context => {
+await test("Windows creates, lists and opens expected names", async context => {
   assert.equal(process.platform, "win32", "check:windows requires Windows");
   console.log("Node " + process.version);
   // A short fresh directory on C: leaves room for the 200-unit name.

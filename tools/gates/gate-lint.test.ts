@@ -150,7 +150,7 @@ await test("the check runs nested gate tests", context => {
   assert.equal(result.status, 1);
 });
 
-await test("gate lint verifies the vendored rules before it loads them", context => {
+await test("gate lint verifies the vendored rules before loading", context => {
   const root = gateProject(context, { "a.test.ts": clean });
   const rules = join(root, "tools/vendor/skills-lint/eslint.rules.js");
   writeFileSync(rules, readFileSync(rules, "utf8") + "\n");
@@ -159,7 +159,7 @@ await test("gate lint verifies the vendored rules before it loads them", context
   assert.equal(result.status, 1);
 });
 
-await test("the gate inventory separates files from everything else", context => {
+await test("the gate inventory separates files from all else", context => {
   const root = gateProject(context, {
     "b.test.ts": clean,
     "a.fixtures.ts": clean,

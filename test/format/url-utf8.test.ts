@@ -88,7 +88,7 @@ const check = (bytes: ReadonlyArray<number>) => {
   }
 };
 
-await test("UTF-8 readers agree with fatal TextDecoder at byte boundaries", () => {
+await test("UTF-8 readers agree with fatal TextDecoder at byte limits", () => {
   for (let byte = 0; byte <= 255; byte += 1) {
     check([byte]);
     check([byte, 0x80]);
@@ -115,7 +115,7 @@ await test("UTF-8 readers agree with fatal TextDecoder at byte boundaries", () =
   check([0xf4, 0x8f, 0xbf, 0xbf]);
 });
 
-await test("UTF-8 cannot be interrupted by raw letters or new first bytes", () => {
+await test("raw letters or new first bytes cannot interrupt UTF-8", () => {
   for (const text of [
     "%",
     "%G1",

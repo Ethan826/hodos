@@ -4,7 +4,7 @@ import * as EffectResult from "effect/Result";
 import type { Result } from "../../src/domain/result.ts";
 import { fail, filterOrFail, succeed } from "../../src/domain/result.ts";
 
-await test("filterOrFail preserves both errors and passes the refused value", () => {
+await test("filterOrFail keeps both errors and passes on the value", () => {
   const ours: ReadonlyArray<Result<number, number>> = [
     succeed(1),
     succeed(0),

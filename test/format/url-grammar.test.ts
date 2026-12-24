@@ -89,7 +89,7 @@ const expected = (
   return { target: "url", anchor, endpoint, texts };
 };
 
-await test("URL readers agree with an independent grammar and fault order", () => {
+await test("URL readers agree with a separate grammar and fault order", () => {
   const inputs = shortTexts(
     [
       "a",
@@ -163,7 +163,7 @@ const scalarName = (codes: ReadonlyArray<number>) =>
   "a" + String.fromCodePoint(...codes);
 const word = fc.array(scalar, { minLength: 1, maxLength: 12 }).map(scalarName);
 
-await test("URL round trips and injectivity over Unicode scalar names", async () => {
+await test("URL round trips and injectivity over Unicode names", async () => {
   const roundTrip = (
     prefix: ReadonlyArray<string>,
     first: string,

@@ -44,7 +44,7 @@ await test("all source, test and gate files have single blank lines", () => {
   assert.deepEqual(violations(repository, folders.flatMap(list)), []);
 });
 
-await test("blank line gate reports every folder including ordinary gates", context => {
+await test("blank line gate reports every folder, gates too", context => {
   const root = fixtureProject(context, {
     "src/domain/example.ts": "a\n\n",
     "test/domain/example.ts": "a\n\n\nb\n",

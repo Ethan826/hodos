@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { AnyPath } from "../../src/domain/path.ts";
 import { compose, equals } from "../../src/domain/path.ts";
 import { rootOf } from "../../src/domain/win32.ts";
-import type { DriveLetter } from "../../src/domain/start.ts";
+import type { DriveLetter } from "../../src/domain/drive-letter.ts";
 import { name, names, share, win32 } from "./fixtures.ts";
 
 const roots = [

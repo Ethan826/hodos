@@ -1,3 +1,4 @@
+import type { DriveLetter } from "./drive-letter.ts";
 import type { Anchor, Target } from "./target.ts";
 import { flow, pipe } from "./flow.ts";
 import type { InvalidSegment } from "./invalid-segment.ts";
@@ -7,35 +8,6 @@ import type { Result } from "./result.ts";
 import { fail, flatMap, map, mapError, succeed } from "./result.ts";
 import { textOf } from "./segment.ts";
 import { segment } from "./win32-names.ts";
-
-/** A single capital ASCII drive letter. */
-export type DriveLetter =
-  | "A"
-  | "B"
-  | "C"
-  | "D"
-  | "E"
-  | "F"
-  | "G"
-  | "H"
-  | "I"
-  | "J"
-  | "K"
-  | "L"
-  | "M"
-  | "N"
-  | "O"
-  | "P"
-  | "Q"
-  | "R"
-  | "S"
-  | "T"
-  | "U"
-  | "V"
-  | "W"
-  | "X"
-  | "Y"
-  | "Z";
 
 /** A Windows drive letter or the two names of a Windows share. */
 export type AbsoluteRoot =
@@ -123,12 +95,6 @@ const slashRoots: Pick<AbsoluteRoots, "posix" | "url"> = {
 };
 
 /**
- * Accepts exactly one ASCII capital letter from `A` through `Z` (`C`).
- * Refuses lowercase letters, digits and multiple letters (`c`, `1`, `CC`).
- */
-const driveLetter = /^[A-Z]$/u;
-
-/**
  * A server starts with an ASCII letter or digit, then zero or more ASCII
  * letters, digits, dots, underscores or hyphens. `a-b_1` and `7` pass.
  * `.server`, a space and an empty name fail. Hodos uses this restricted
@@ -155,10 +121,6 @@ export const relativeStart = <T extends Target>(target: T): Start<T, "rel"> =>
 export const singleRoot = <T extends Exclude<Target, "win32">>(
   target: T,
 ): Start<T, "abs"> => seal(target, "abs", slashRoots[target]);
-
-/** Whether a text is a single capital ASCII drive letter. */
-export const isDriveLetter = (text: string): text is DriveLetter =>
-  driveLetter.test(text);
 
 /** A fully qualified Windows drive. */
 export const driveStart = (letter: DriveLetter): Start<"win32", "abs"> =>

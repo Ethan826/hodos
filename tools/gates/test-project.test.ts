@@ -9,7 +9,7 @@ import { auditInventory } from "./recursion-audit.ts";
 import { checkResults } from "./lint-inventory.ts";
 import { pathFromRoot, slashPath } from "./system-path.ts";
 
-await test("the source and test compiler projects have different Node globals", () => {
+await test("source and test compiler projects differ in Node globals", () => {
   const source = projectConfig("tsconfig.json");
   const tests = projectConfig("test/tsconfig.json");
   const testRoot = slashPath(join(repository, "test")) + "/";

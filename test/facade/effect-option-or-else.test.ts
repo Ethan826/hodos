@@ -8,7 +8,7 @@ import { none, orElse, some } from "../../src/domain/option.ts";
 const valueOf = <A>(option: Option<A> | EffectOption.Option<A>) =>
   "value" in option ? option.value : undefined;
 
-await test("Option.orElse agrees with Effect and only falls back on None", () => {
+await test("Option.orElse falls back only on None, as Effect's does", () => {
   for (const hasFirst of [false, true]) {
     for (const hasFallback of [false, true]) {
       const first = hasFirst ? some(0) : none();

@@ -11,13 +11,10 @@ import {
   mapError,
   succeed,
 } from "../domain/result.ts";
-import type { DriveLetter, Start } from "../domain/start.ts";
-import {
-  driveStart,
-  isDriveLetter,
-  relativeStart,
-  shareStart,
-} from "../domain/start.ts";
+import type { DriveLetter } from "../domain/drive-letter.ts";
+import { isDriveLetter } from "../domain/drive-letter.ts";
+import type { Start } from "../domain/start.ts";
+import { driveStart, relativeStart, shareStart } from "../domain/start.ts";
 import { segment } from "../domain/win32-names.ts";
 import type { Located, Reader } from "./parse.ts";
 import { admitNameWith, capture, parseWith } from "./parse.ts";

@@ -52,7 +52,7 @@ await test("the facade exports exactly the approved values and types", () => {
   ]);
 });
 
-await test("constructors and inspectors have their exact public signatures", () => {
+await test("constructors and inspectors have exact public signatures", () => {
   const lines = [
     'import * as H from "../../src/facade/index.ts"',
     'import type { Exact } from "../../tools/gates/exact.ts"',

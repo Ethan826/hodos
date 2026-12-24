@@ -3,8 +3,8 @@ import type {
   InvalidName,
   InvalidPath as PathFault,
 } from "./invalid-path.ts";
-import type { InvalidSegment as SegmentFault } from "../domain/invalid-segment.ts";
-import type { InvalidUploadSegment as UploadSegmentFault } from "../features/invalid-upload-segment.ts";
+import type * as segment from "../domain/invalid-segment.ts";
+import type * as upload from "../features/invalid-upload-segment.ts";
 import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
 import type { InvalidShare as ShareFault } from "../domain/start.ts";
 import type { Target } from "../domain/target.ts";
@@ -26,14 +26,14 @@ type Coded<Fault> = {
  * (UTF-16) from zero. In `"\u{1F600}/"`, the slash is at index 2 because
  * the emoji occupies two units.
  */
-export type InvalidSegment<T extends Target> = Coded<SegmentFault<T>>;
+export type InvalidSegment<T extends Target> = Coded<segment.InvalidSegment<T>>;
 
 /**
  * Why an untrusted name was refused. An index counts UTF-16 units
  * from zero and a length counts bytes. A fault found in the normalized
  * text has no index.
  */
-export type InvalidUploadSegment = Coded<UploadSegmentFault>;
+export type InvalidUploadSegment = Coded<upload.InvalidUploadSegment>;
 
 /**
  * Why a text failed to give the requested path. A name position counts
@@ -54,7 +54,7 @@ export type InvalidShare = Coded<ShareFault>;
 
 /** Writes the name faults shared by POSIX, Windows and URL. */
 export const commonSegment = (
-  fault: SegmentFault<"posix">,
+  fault: segment.InvalidSegment<"posix">,
 ): InvalidSegment<"posix"> => {
   switch (fault._tag) {
     case "EmptySegment":
@@ -70,7 +70,7 @@ export const commonSegment = (
 
 /** Writes Windows name faults, including the shared name faults. */
 export const windowsSegment = (
-  fault: SegmentFault<"win32">,
+  fault: segment.InvalidSegment<"win32">,
 ): InvalidSegment<"win32"> => {
   switch (fault._tag) {
     case "TrailingDotOrSpace":
@@ -87,13 +87,13 @@ export const windowsSegment = (
 
 /** Writes the first fault found in an untrusted name. */
 export const uploadSegmentFailure = (
-  fault: UploadSegmentFault,
+  fault: upload.InvalidUploadSegment,
 ): InvalidUploadSegment =>
   "index" in fault ? indexedUpload(fault) : otherUpload(fault);
 
 /** Writes an upload fault with an index in the original text. */
 const indexedUpload = (
-  fault: Extract<UploadSegmentFault, { readonly index: number }>,
+  fault: Extract<upload.InvalidUploadSegment, { readonly index: number }>,
 ): InvalidUploadSegment => {
   switch (fault._tag) {
     case "DirectionMark":
@@ -115,7 +115,7 @@ const indexedUpload = (
 
 /** Writes an upload fault without a position in the original text. */
 const otherUpload = (
-  fault: Exclude<UploadSegmentFault, { readonly index: number }>,
+  fault: Exclude<upload.InvalidUploadSegment, { readonly index: number }>,
 ): InvalidUploadSegment => {
   switch (fault._tag) {
     case "NameTooLong":
@@ -135,7 +135,9 @@ const otherUpload = (
 
 /** Gives a name failure its public code and zero-based position. */
 const textWith =
-  <T extends Target>(convert: (reason: SegmentFault<T>) => InvalidSegment<T>) =>
+  <T extends Target>(
+    convert: (reason: segment.InvalidSegment<T>) => InvalidSegment<T>,
+  ) =>
   (fault: TextFault<T>): InvalidText<T> => ({
     code: "InvalidName",
     position: fault.position,

@@ -11,6 +11,12 @@ export const gateTestFiles = [
 ];
 const testFiles = ["test/**/*.ts", ...gateTestFiles];
 
+/**
+ * The lines that a test file may have. Prettier gives each entry of a table
+ * its own lines, so a table of cases needs more room than source code.
+ */
+const maxTestLines = 350;
+
 const core = ["domain", "features"];
 const coreFiles = core.map(layer => `src/${layer}/**/*.ts`);
 const tag = "MemberExpression[property.name='_tag']";
@@ -286,6 +292,15 @@ export function adaptConfig(config, limits) {
               : [],
         ),
       })),
+    {
+      files: testFiles,
+      rules: {
+        "max-lines": [
+          "error",
+          { max: maxTestLines, skipBlankLines: false, skipComments: false },
+        ],
+      },
+    },
   ];
 }
 

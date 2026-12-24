@@ -53,9 +53,15 @@ const bindings = (count: number) => {
 export const limitRows: ReadonlyArray<Row> = [
   {
     name: "file-lines",
-    places: both,
+    places: domain,
     bad: fileLines(251),
     good: fileLines(250),
+  },
+  {
+    name: "test-file-lines",
+    places: ["test"],
+    bad: fileLines(351),
+    good: fileLines(350),
   },
   { name: "width", places: both, bad: width(81), good: width(80) },
   {
@@ -76,6 +82,14 @@ export const limitDiagnostics: Record<string, ExpectedDiagnostics> = {
       251,
       "max-lines",
       "File has too many lines (251). Maximum allowed is 250.",
+      2,
+    ],
+  ],
+  "test-file-lines": [
+    [
+      351,
+      "max-lines",
+      "File has too many lines (351). Maximum allowed is 350.",
       2,
     ],
   ],
