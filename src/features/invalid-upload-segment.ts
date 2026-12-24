@@ -1,5 +1,5 @@
-import type { InvalidSegment } from "./invalid-segment.ts"
-import type { TaggedUnion } from "./tagged.ts"
+import type { InvalidSegment } from "../domain/invalid-segment.ts"
+import type { TaggedUnion } from "../domain/tagged.ts"
 
 /** Why an untrusted name failed a rule beyond Windows admission. */
 export type UploadFault = TaggedUnion<{

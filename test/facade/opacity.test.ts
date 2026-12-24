@@ -10,7 +10,8 @@ import {
 import {
   rootedPartsOf as partsOf, windowsRoots,
 } from "../domain/fixtures.ts"
-import { rootWordsOf, startOf } from "../../src/domain/path.ts"
+import { startOf } from "../../src/domain/path.ts"
+import { startRoot } from "../../src/domain/start.ts"
 
 /** Inspects a genuine opaque value's hidden record for the freeze promise. */
 const assertFrozen = (value: object) => {
@@ -44,7 +45,7 @@ const suite = async <T extends Target>(
       assertFrozen(path)
       assert.equal(Object.isFrozen(segmentsOf(path)), true)
       assertFrozen(startOf(path))
-      assert.equal(Object.isFrozen(rootWordsOf(path)), true)
+      assert.equal(Object.isFrozen(startRoot(startOf(path))), true)
     }
   })
 

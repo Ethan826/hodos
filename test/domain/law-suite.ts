@@ -1,10 +1,11 @@
+import { startRoot } from "../../src/domain/start.ts"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import * as fc from "fast-check"
 import type { Constructors } from "../../src/domain/constructors.ts"
 import type { Path } from "../../src/domain/path.ts"
 import {
-  endpointOf, makePath, rootWordsOf, segmentsOf, startOf, targetOf,
+  endpointOf, makePath, segmentsOf, startOf, targetOf,
 } from "../../src/domain/path.ts"
 import type {
   Anchor, DirectoryEndpoint, Endpoint, Target,
@@ -25,9 +26,9 @@ export const windowsWord = fc.array(fc.constantFrom(
   "a", "b", "é", "e\u0301", "%2F", " a",
 ))
 
-/** The label of a Windows root, spelled as a user would write it. */
+/** The label of a Windows root, with its letter or its two names. */
 export const labelOf = (root: typeof windowsRoots[number]) =>
-  "Windows " + rootWordsOf(root).join("\\") + "\\"
+  "Windows " + JSON.stringify(startRoot(startOf(root)))
 
 /** A base, a middle and a child that can be joined in that order. */
 export interface Composable<T extends Target> {

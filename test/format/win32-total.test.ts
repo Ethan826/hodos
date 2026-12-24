@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { compose, rootWordsOf } from "../../src/domain/path.ts"
+import { compose } from "../../src/domain/path.ts"
+import { rootWordsOf } from "../../src/format/root-words.ts"
 import type { Segment } from "../../src/domain/segment.ts"
 import type { DriveLetter } from "../../src/domain/start.ts"
 import { parseLenient } from "../../src/format/win32-lenient.ts"

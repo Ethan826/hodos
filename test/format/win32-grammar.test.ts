@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { InvalidPath } from "../../src/domain/invalid-path.ts"
+import type { InvalidPath } from "../../src/format/invalid-path.ts"
 import type { Result } from "../../src/domain/result.ts"
 import type { Anchor, Endpoint } from "../../src/domain/target.ts"
 import { parseLenient } from "../../src/format/win32-lenient.ts"
@@ -15,7 +15,7 @@ interface Parts {
   readonly target: "win32"
   readonly anchor: Anchor
   readonly endpoint: End
-  readonly root: ReadonlyArray<string>
+  readonly root: Root
   readonly texts: ReadonlyArray<string>
 }
 
@@ -24,24 +24,31 @@ const letters = capitals + capitals.toLowerCase()
 const anchors: ReadonlyArray<Anchor> = ["abs", "rel"]
 const endpoints: ReadonlyArray<End> = ["dir", "file"]
 
+/** The parts of a root, written here by hand and not taken from the source. */
+type Root = { readonly kind: "relative" }
+  | { readonly kind: "drive", readonly letter: string }
+  | { readonly kind: "share", readonly server: string, readonly share: string }
+
 /** Checks the root shape with string slices and word positions. */
-const rootIn = (text: string): { root: Array<string>, rest: string }
+const rootIn = (text: string): { root: Root, rest: string }
   | undefined => {
   if (text.startsWith("/")) return undefined
   if (text.charAt(1) === ":" && letters.includes(text.charAt(0))) {
     if (!capitals.includes(text.charAt(0)) || text.charAt(2) !== "\\") {
       return undefined
     }
-    return { root: [text.slice(0, 2)], rest: text.slice(3) }
+    return { root: { kind: "drive", letter: text.charAt(0) },
+      rest: text.slice(3) }
   }
   if (text.startsWith("\\\\")) {
     const [, , server, share, ...remaining] = text.split("\\")
     if (server === undefined || share === undefined || remaining.length === 0
       || shareFault(server, share) !== undefined) return undefined
-    return { root: ["", "", server, share], rest: remaining.join("\\") }
+    return { root: { kind: "share", server, share },
+      rest: remaining.join("\\") }
   }
   if (text.startsWith("\\")) return undefined
-  return { root: [], rest: text }
+  return { root: { kind: "relative" }, rest: text }
 }
 
 /** The canonical grammar, including the precise precedence of its failures. */
@@ -52,7 +59,7 @@ const strict = (anchor: Anchor, endpoint: End, text: string):
     return { _tag: "Failure", failure: { _tag: "InvalidRoot" } }
   }
   const { root, rest } = located
-  if ((root.length > 0 ? "abs" : "rel") !== anchor) {
+  if ((root.kind === "relative" ? "rel" : "abs") !== anchor) {
     return { _tag: "Failure",
       failure: { _tag: "WrongAnchor", expected: anchor } }
   }

@@ -20,7 +20,7 @@ const expectedEquality = <T extends Target>(
   const matches = (text: string, index: number) => text === second.texts[index]
   return first.target === second.target
     && first.anchor === second.anchor
-    && sameTexts(first.root, second.root)
+    && JSON.stringify(first.root) === JSON.stringify(second.root)
     && first.endpoint === second.endpoint
     && first.texts.length === second.texts.length
     && first.texts.every(matches)

@@ -1,10 +1,10 @@
 import type {
   CommonPathFault, InvalidName, InvalidPath as PathFault,
-} from "../domain/invalid-path.ts"
+} from "./invalid-path.ts"
 import type { InvalidSegment as SegmentFault } from
   "../domain/invalid-segment.ts"
 import type { InvalidUploadSegment as UploadSegmentFault } from
-  "../domain/invalid-upload-segment.ts"
+  "../features/invalid-upload-segment.ts"
 import type { InvalidText as TextFault } from "../domain/invalid-text.ts"
 import type { InvalidShare as ShareFault } from "../domain/start.ts"
 import type { Target } from "../domain/target.ts"

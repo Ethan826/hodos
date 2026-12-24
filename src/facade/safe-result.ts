@@ -1,5 +1,5 @@
 import { flow, pipe } from "../domain/flow.ts"
-import type { InvalidPath as PathFault } from "../domain/invalid-path.ts"
+import type { InvalidPath as PathFault } from "../format/invalid-path.ts"
 import type { Path } from "../domain/path.ts"
 import type { Result } from "../domain/result.ts"
 import { match } from "../domain/result.ts"

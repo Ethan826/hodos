@@ -1,9 +1,9 @@
-import type { InvalidPath } from "../domain/invalid-path.ts"
+import type { InvalidPath } from "./invalid-path.ts"
 import { flow, pipe } from "../domain/flow.ts"
 import { invalidTextAt } from "../domain/invalid-text.ts"
 import {
   invalidName, wrongAnchor, wrongEndpoint,
-} from "../domain/invalid-path.ts"
+} from "./invalid-path.ts"
 import { fromNullishOr, liftPredicate } from "../domain/option.ts"
 import type { Path } from "../domain/path.ts"
 import { makePath } from "../domain/path.ts"

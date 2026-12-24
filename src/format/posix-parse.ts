@@ -1,5 +1,5 @@
-import type { InvalidPath } from "../domain/invalid-path.ts"
-import { invalidRoot } from "../domain/invalid-path.ts"
+import type { InvalidPath } from "./invalid-path.ts"
+import { invalidRoot } from "./invalid-path.ts"
 import { segment } from "../domain/posix.ts"
 import type { Result } from "../domain/result.ts"
 import { fail, succeed } from "../domain/result.ts"

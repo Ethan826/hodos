@@ -45,6 +45,14 @@ The table below is for code that uses these functions.
 A wrapper such as the first is often there because a `const` is used before it
 is declared. Move the declaration up.
 
+**Name the question.** When a condition is a count, an index or a comparison of
+parts, give a function the name of the question that it answers.
+
+```ts
+return paths.length === 1 ? appending(...paths) : compose(...paths) // no
+return isPiped(paths) ? appending(...paths) : compose(...paths)     // yes
+```
+
 **Write each idea once.** When two types need the same function, write it once,
 over the type lambda if need be, as `ap` does for `Option` and `Result`. A
 helper that repeats part of another should call that other helper.

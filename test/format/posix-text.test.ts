@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { InvalidPath } from "../../src/domain/invalid-path.ts"
+import type { InvalidPath } from "../../src/format/invalid-path.ts"
 import type { AnyPath, Path } from "../../src/domain/path.ts"
 import { compose } from "../../src/domain/path.ts"
 import type { Result } from "../../src/domain/result.ts"

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { InvalidPath } from "../../src/domain/invalid-path.ts"
+import type { InvalidPath } from "../../src/format/invalid-path.ts"
 import type { Anchor, Endpoint } from "../../src/domain/target.ts"
 import * as posix from "../../src/domain/posix.ts"
 import { parseLenient } from "../../src/format/posix-lenient.ts"

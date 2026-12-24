@@ -1,5 +1,5 @@
 import { flow, pipe } from "../domain/flow.ts"
-import type { InvalidPath } from "../domain/invalid-path.ts"
+import type { InvalidPath } from "./invalid-path.ts"
 import type { Path } from "../domain/path.ts"
 import type { Result } from "../domain/result.ts"
 import type { Anchor, Endpoint } from "../domain/target.ts"

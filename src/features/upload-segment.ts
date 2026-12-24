@@ -1,18 +1,18 @@
-import { apply, pipe } from "./flow.ts"
-import { forbiddenCharacter } from "./invalid-segment.ts"
+import { apply, pipe } from "../domain/flow.ts"
+import { forbiddenCharacter } from "../domain/invalid-segment.ts"
 import type { InvalidUploadSegment } from "./invalid-upload-segment.ts"
 import {
   directionMark, escapedCharacter, invisibleCharacter, leadingCharacter,
   lookAlike, lookAlikeName, nameTooLong, privateCharacter, shortName,
 } from "./invalid-upload-segment.ts"
-import type { Option } from "./option.ts"
+import type { Option } from "../domain/option.ts"
 import {
   firstSomeOf, fromNullishOr, map, none, orElse, some,
-} from "./option.ts"
-import { admitChecked } from "./segment.ts"
-import { refuseMatch } from "./segment-rules.ts"
-import type { Target } from "./target.ts"
-import { windowsNameFault } from "./win32-names.ts"
+} from "../domain/option.ts"
+import { admitChecked } from "../domain/segment.ts"
+import { refuseMatch } from "../domain/segment-rules.ts"
+import type { Target } from "../domain/target.ts"
+import { windowsNameFault } from "../domain/win32-names.ts"
 
 type UploadRule = (text: string) => Option<InvalidUploadSegment>
 

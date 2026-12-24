@@ -1,18 +1,24 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { AnyPath } from "../../src/domain/path.ts"
-import { compose, equals, rootWordsOf } from "../../src/domain/path.ts"
+import { compose, equals } from "../../src/domain/path.ts"
+import { rootOf } from "../../src/domain/win32.ts"
 import type { DriveLetter } from "../../src/domain/start.ts"
 import { name, names, share, win32 } from "./fixtures.ts"
 
 const roots = [
-  { value: win32.drive("C"), words: ["C:"] },
-  { value: win32.drive("Z"), words: ["Z:"] },
-  { value: share("server", "docs"), words: ["", "", "server", "docs"] },
-  { value: share("Server", "docs"), words: ["", "", "Server", "docs"] },
-  { value: share("server", "Docs"), words: ["", "", "server", "Docs"] },
-  { value: share("server", "data"), words: ["", "", "server", "data"] },
-  { value: share("backup", "docs"), words: ["", "", "backup", "docs"] },
+  { value: win32.drive("C"), expected: { kind: "drive", letter: "C" } },
+  { value: win32.drive("Z"), expected: { kind: "drive", letter: "Z" } },
+  { value: share("server", "docs"),
+    expected: { kind: "share", server: "server", share: "docs" } },
+  { value: share("Server", "docs"),
+    expected: { kind: "share", server: "Server", share: "docs" } },
+  { value: share("server", "Docs"),
+    expected: { kind: "share", server: "server", share: "Docs" } },
+  { value: share("server", "data"),
+    expected: { kind: "share", server: "server", share: "data" } },
+  { value: share("backup", "docs"),
+    expected: { kind: "share", server: "backup", share: "docs" } },
 ]
 
 const directory = (texts: ReadonlyArray<string>) =>
@@ -24,12 +30,12 @@ await test("roots are distinct and survive composition",
     const paths: Array<AnyPath<"win32">> = [
       win32.empty, directory(["a"]), file("a"), file("A"),
     ]
-    for (const { value, words } of roots) {
-      assert.deepEqual(rootWordsOf(value), words)
+    for (const { value, expected } of roots) {
+      assert.deepEqual(rootOf(value), expected)
       const base = compose(value, directory(["a", "a"]))
       const child = compose(directory(["b"]), file("c"))
       const joined = compose(base, child)
-      assert.deepEqual(rootWordsOf(joined), words)
+      assert.deepEqual(rootOf(joined), expected)
       paths.push(value, base, joined)
     }
     for (const [index, first] of paths.entries()) {
@@ -45,7 +51,7 @@ await test("composition keeps the root of the base", () => {
   const children = [win32.empty, directory(["x", "y"]), file("z")]
   for (const base of bases) {
     for (const child of children) {
-      assert.deepEqual(rootWordsOf(compose(base, child)), rootWordsOf(base))
+      assert.deepEqual(rootOf(compose(base, child)), rootOf(base))
     }
   }
 })
@@ -70,7 +76,7 @@ await test("every drive letter constructs without throwing", () => {
   for (const letter of letters) {
     const check = () => {
       const drive = win32.drive(letter)
-      assert.deepEqual(rootWordsOf(drive), [letter + ":"])
+      assert.deepEqual(rootOf(drive), { kind: "drive", letter })
     }
     assert.doesNotThrow(check)
   }

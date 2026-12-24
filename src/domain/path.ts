@@ -1,9 +1,8 @@
-import { pipe } from "./flow.ts"
 import { withoutHoles } from "./holes.ts"
 import type { Segment } from "./segment.ts"
 import { textOf } from "./segment.ts"
 import type { Start } from "./start.ts"
-import { startAnchor, startTarget, startWords } from "./start.ts"
+import { sameRoot, startAnchor, startTarget } from "./start.ts"
 import type { Anchor, DirectoryEndpoint, Endpoint, Target } from "./target.ts"
 
 /** What a path is made of. */
@@ -103,8 +102,7 @@ export const equals: {
   left: AnyPath<T>,
   right: AnyPath<NoInfer<T>>,
 ): boolean =>
-  anchorOf(left) === anchorOf(right) &&
-  sameTexts(rootWordsOf(left), rootWordsOf(right)) &&
+  sameRoot(startOf(left), startOf(right)) &&
   endpointOf(left) === endpointOf(right) &&
   sameTexts(textsOf(left), textsOf(right))
 
@@ -122,11 +120,6 @@ export const anchorOf = <T extends Target, A extends Anchor>({
 export const startOf = <T extends Target, A extends Anchor>({
   [contents]: { start },
 }: Path<T, A, Endpoint<T>>): Start<T, A> => start
-
-/** The words derived from the stored root, used by rendering and equality. */
-export const rootWordsOf = <T extends Target>(
-  path: AnyPath<T>,
-): ReadonlyArray<string> => pipe(path, startOf, startWords)
 
 /** Whether a path ends at a directory or a file, in its target's terms. */
 export const endpointOf = <T extends Target, E extends Endpoint<T>>({

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import type { InvalidPath } from "../../src/domain/invalid-path.ts"
+import type { InvalidPath } from "../../src/format/invalid-path.ts"
 import type { InvalidSegment } from "../../src/domain/invalid-segment.ts"
 import type { AnyPath } from "../../src/domain/path.ts"
 import { compose, segmentsOf } from "../../src/domain/path.ts"
@@ -89,7 +89,7 @@ await test("parse accepts exactly the texts of the grammar, unchanged", () => {
           const parts = partsOf(reading.success)
           assert.equal(parts.anchor, anchor, label)
           assert.equal(parts.endpoint, endpoint, label)
-          assert.equal(parts.root.length > 0, anchor === "abs", label)
+          assert.equal(parts.root.kind !== "relative", anchor === "abs", label)
           assert.equal(render(reading.success), text, label)
           assert.deepEqual(parseLenient(anchor, endpoint, text), reading,
             label)

@@ -1,8 +1,9 @@
+import { startRoot } from "../../src/domain/start.ts"
 import assert from "node:assert/strict"
 import type { Constructors } from "../../src/domain/constructors.ts"
 import type { AnyPath, Path } from "../../src/domain/path.ts"
 import {
-  anchorOf, endpointOf, rootWordsOf, segmentsOf, targetOf,
+  anchorOf, endpointOf, segmentsOf, startOf, targetOf,
 } from "../../src/domain/path.ts"
 import type { Segment } from "../../src/domain/segment.ts"
 import { textOf } from "../../src/domain/segment.ts"
@@ -59,7 +60,7 @@ export const partsOf = <T extends Target>(path: AnyPath<T>) => ({
 /** Observes the sealed root directly as well as all other path parts. */
 export const rootedPartsOf = <T extends Target>(path: AnyPath<T>) => ({
   ...partsOf(path),
-  root: rootWordsOf(path),
+  root: startRoot(startOf(path)),
 })
 
 /** The Windows constructors. Their names come from a module of their own. */

@@ -1,5 +1,6 @@
 import type { AnyPath } from "../domain/path.ts"
-import { endpointOf, rootWordsOf, segmentsOf } from "../domain/path.ts"
+import { endpointOf, segmentsOf } from "../domain/path.ts"
+import { rootWordsOf } from "./root-words.ts"
 import type { Segment } from "../domain/segment.ts"
 import type {
   DirectoryEndpoint, FileEndpoint, Target,

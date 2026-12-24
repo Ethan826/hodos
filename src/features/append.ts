@@ -63,8 +63,13 @@ export function append<
   A extends Anchor,
   E extends Endpoint<T>,
 >(...paths: Piped<T, E> | Direct<T, A, E>) {
-  return paths.length === 1 ? appending(...paths) : compose(...paths)
+  return isPiped(paths) ? appending(...paths) : compose(...paths)
 }
+
+/** Whether `append` got the child alone and has to wait for the base. */
+const isPiped = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
+  paths: Piped<T, E> | Direct<T, A, E>,
+): paths is Piped<T, E> => paths.length === 1
 
 /** Fixes the child and waits for the base. */
 const appending =

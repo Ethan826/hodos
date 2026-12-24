@@ -16,7 +16,8 @@ const fileIn = (texts: ReadonlyArray<string>) =>
 
 await test("fromWin32 keeps the names and the end of a relative path", () => {
   for (const texts of words) {
-    const common = { target: "posix", root: [], anchor: "rel" }
+    const root = { kind: "relative" }
+    const common = { target: "posix", root, anchor: "rel" }
     assert.deepEqual(partsOf(fromWin32(directory(texts))),
       { ...common, endpoint: "dir", texts })
     assert.deepEqual(partsOf(fromWin32(fileIn(texts))),

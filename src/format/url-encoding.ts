@@ -1,6 +1,6 @@
-import type { InvalidPath } from "../domain/invalid-path.ts"
+import type { InvalidPath } from "./invalid-path.ts"
 import { pipe } from "../domain/flow.ts"
-import { invalidEncoding } from "../domain/invalid-path.ts"
+import { invalidEncoding } from "./invalid-path.ts"
 import type { Result } from "../domain/result.ts"
 import { fail, filterOrFail, succeed } from "../domain/result.ts"
 import { emptyText } from "./render.ts"

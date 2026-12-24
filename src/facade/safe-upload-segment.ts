@@ -1,6 +1,6 @@
 import { flow } from "../domain/flow.ts"
 import type { Target } from "../domain/target.ts"
-import { uploadSegment } from "../domain/upload-segment.ts"
+import { uploadSegment } from "../features/upload-segment.ts"
 import { uploadSegmentFailure } from "../format/public-failure.ts"
 import { toSafe } from "./safe-result.ts"
 

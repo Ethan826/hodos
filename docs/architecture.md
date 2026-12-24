@@ -11,9 +11,9 @@ import which, and the layer gate described below enforces it.
 
 | Layer | What goes in it | May import |
 | --- | --- | --- |
-| Domain | The types for paths and names, the words for roots and endpoints, the rules for names, and the typed errors. Domain also defines when two paths are equal, and the algebra of sequences | Domain |
-| Features | Operations a user would recognize, built from Domain and returning its tagged results. Today these are the two call styles of `append`, and the conversion of relative Windows paths to POSIX, which cannot fail | Domain, Features |
-| Format | The strict and lenient readers for native and URL text. Format also decides the canonical spelling, encodes names and decodes them. It calls Domain's rules and translates their failures to public codes and messages | Domain, Features result types, Format |
+| Domain | The types for paths and names, the words for roots and endpoints, the rules for names and roots, and the errors of a refused name or share. Domain also defines when two paths are equal, and the algebra of sequences | Domain |
+| Features | Operations a user would recognize, built from Domain and returning its tagged results. Today these are the two call styles of `append`, the conversion of relative Windows paths to POSIX, which cannot fail, and `uploadSegment`, the stricter check for untrusted names, with its errors | Domain, Features |
+| Format | The strict and lenient readers for native and URL text. Format also decides the canonical spelling, writes roots such as `C:\`, encodes names and decodes them. It has the errors of a text that is not the requested path. It calls Domain's rules and translates every failure to public codes and messages | Domain, Features result types, Format |
 | Runtime | Implementations, for Node and compatible systems, of the POSIX, Win32 and WHATWG URL capabilities that Domain declares | Domain, Runtime, platform APIs |
 | Program | The choice of an implementation for each target, where a platform capability is needed | Domain, Features, Format, Runtime, Program |
 | Facade | The public functions, including the safe and throwing forms of each one that can fail. It calls the other layers directly or through Program, and does not make decisions about paths | Domain, Features, Format, Program, Facade |
@@ -25,9 +25,10 @@ already cover both.
 ## How a path moves through the layers
 
 Domain and Features are the core. They import only the layers in the table and
-no packages. A rule that affects which names Hodos accepts, or which paths are
+no packages. A rule that affects which names a path can hold, or which paths are
 equal, is a product decision. Define it once, in Domain, with exact types and
-immutable data.
+immutable data. `uploadSegment` is a stricter check that a caller can choose. No
+path depends on it, so its rules are in Features.
 
 Format translates text into Domain's types and reports text that it cannot read.
 It must pass every `..` to Domain's rules, which refuse the name, and must never

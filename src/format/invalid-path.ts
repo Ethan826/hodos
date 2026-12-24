@@ -1,6 +1,6 @@
-import type { InvalidText } from "./invalid-text.ts"
-import type { TaggedUnion } from "./tagged.ts"
-import type { Anchor, Endpoint, Target } from "./target.ts"
+import type { InvalidText } from "../domain/invalid-text.ts"
+import type { TaggedUnion } from "../domain/tagged.ts"
+import type { Anchor, Endpoint, Target } from "../domain/target.ts"
 
 /**
  * Why a text is not the path that the caller asked for. `position` counts

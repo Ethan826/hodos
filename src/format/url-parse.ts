@@ -1,6 +1,6 @@
-import type { InvalidPath } from "../domain/invalid-path.ts"
+import type { InvalidPath } from "./invalid-path.ts"
 import { pipe } from "../domain/flow.ts"
-import { invalidRoot } from "../domain/invalid-path.ts"
+import { invalidRoot } from "./invalid-path.ts"
 import type { Result } from "../domain/result.ts"
 import { fail, flatMap, succeed } from "../domain/result.ts"
 import { relativeStart, singleRoot } from "../domain/start.ts"

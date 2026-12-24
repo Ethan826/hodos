@@ -86,15 +86,6 @@ export interface Start<out T extends Target, out A extends Anchor> {
 /** The private key of an admitted starting location. */
 const location: unique symbol = Symbol("hodos/Start")
 
-/** An empty word denotes the leading separator of an absolute start. */
-const emptyWord = ""
-
-/** The absence of root words in a relative start. */
-const noWords: ReadonlyArray<string> = /* @__PURE__ */ Object.freeze([])
-
-/** The root words of an absolute POSIX or URL path. */
-const slashWords = /* @__PURE__ */ Object.freeze([emptyWord])
-
 /** The root value shared by all relative starts. */
 const noRoot: NoRoot = /* @__PURE__ */ Object.freeze({ kind: "relative" })
 
@@ -175,17 +166,18 @@ export const startRoot = <T extends Target, A extends Anchor>(
   start: Start<T, A>,
 ): RootValue<T, A> => start[location].root
 
-/** The root words, used by the canonical renderer and equality. */
-export const startWords = (
-  start: Start<Target, Anchor>,
-): ReadonlyArray<string> => {
-  const root = startRoot(start)
-  switch (root.kind) {
-    case "relative": return noWords
-    case "slash": return slashWords
-    case "drive": return Object.freeze([root.letter + ":"])
-    case "share": return Object.freeze([emptyWord, emptyWord,
-      root.server, root.share])
+/** Whether two starts have the same root. Letter case matters. */
+export const sameRoot = (
+  left: Start<Target, Anchor>, right: Start<Target, Anchor>,
+): boolean => {
+  const [first, second] = [startRoot(left), startRoot(right)]
+  switch (first.kind) {
+    case "relative":
+    case "slash": return first.kind === second.kind
+    case "drive": return second.kind === "drive"
+      && first.letter === second.letter
+    case "share": return second.kind === "share"
+      && first.server === second.server && first.share === second.share
   }
 }
 
