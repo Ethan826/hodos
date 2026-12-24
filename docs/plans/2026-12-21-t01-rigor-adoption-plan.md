@@ -331,6 +331,11 @@ approval ([record](2026-12-23-a02-session-record.md)). The same day the owner mo
 adapters for Effect, fp-ts and neverthrow, and the full integration in the Skills
 repository, to after 1.0.
 
+On 2026-12-23 the owner approved A03: one Codex task review, then at most seven paid launches
+and two corrections, with each round tested through the temporary branch `probe/a03`. It closed
+as finished that day, after four launches and one correction, and landed under that approval
+([record](2026-12-23-a03-session-record.md)).
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
