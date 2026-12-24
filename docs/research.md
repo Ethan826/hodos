@@ -582,7 +582,7 @@ A credible version 0.1 should be a lexical path construction package for Node-ca
 4. Relative-directory empty and append, relative-file constructor, typed directory-to-relative append, equality, target-aware rendering and parsing.
 5. Algebraic proofs, property tests, static misuse tests, documented input grammar and limits. Ship the optional Effect Reducer, Combiner and Schema adapter using the same validator. Include PortableSegment and the separate strict and tolerant parsers.
 
-> Changed on 2026-12-22. Item 3 has no function that binds a path to an origin ("URL text"). Item 5 has no `PortableSegment` ("Portable names"). The release gains the public result, a way to tell a drive from a share, the known attacks and a stricter check for names from strangers.
+> Changed on 2026-12-22. Item 3 has no function that binds a path to an origin ("URL text"). Item 5 has no `PortableSegment` ("Portable names"). The release gains the public result, a way to tell a drive from a share, the known attacks and a stricter check for untrusted names.
 
 The following belong in later design work if required by actual clients: parent traversal and relative-to computation, filesystem access and symlink-aware containment, cwd resolution, device/extended namespace Windows paths, raw byte POSIX paths, glob evaluation, Git tree paths, arbitrary URL references/schemes, query/fragment algebra, URL-to-native conversions, literal-template or type-level path normalization, custom target plugins, and platform length checks that depend on a volume.
 
@@ -660,7 +660,7 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-22 | No platform adapters | 1.0 has no adapters to Node's path functions, because the renderers and readers need none. This replaces decision 11 in part: the library still runs on Node and Bun first. |
 | 2026-12-22 | Drives and shares | 1.0 lets a caller tell a Windows drive from a share, and refuses `IPC$` as the name of a share. Built on 2026-12-23, as `win32.rootOf`. |
 | 2026-12-22 | Known attacks | The known path attacks are part of the test suite of 1.0. Built on 2026-12-23. |
-| 2026-12-22 | Names from strangers | 1.0 has a stricter check for names that come from strangers. The caller chooses it, and the ordinary rules do not change. Not built yet. |
+| 2026-12-22 | Untrusted names | 1.0 has a stricter check for untrusted names, such as those of uploaded files. The caller chooses it, and the ordinary rules do not change. Built on 2026-12-24, as `uploadSegment`. The [design](plans/2026-12-23-a04-upload-segment-design.md) has its rules. |
 | 2026-12-22 | Tests on Windows | The Windows rules are tested on real Windows with GitHub Actions. Issues 1 to 6 of the public repository hold the work. Finished on 2026-12-23. [Windows names](windows-names.md) has the results. |
 | 2026-12-22 | Typed URL routes | After 1.0, Hodos does every job of @simspace/trout: typed URL routes with route and query parameters. In the owner's words, "It should do all the business functions." It need not copy that library's API or accept every input that it accepts. Query strings stay out of the first release. |
 | 2026-12-22 | Other work after 1.0 | An optional fp-ts adapter. Reading and writing the file name in a Content-Disposition header is a candidate, and other HTTP headers stay out. [Directions after 1.0](future-directions.md) has these and the candidates that the owner likes. |

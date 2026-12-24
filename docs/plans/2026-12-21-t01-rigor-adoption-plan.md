@@ -336,6 +336,11 @@ and two corrections, with each round tested through the temporary branch `probe/
 as finished that day, after four launches and one correction, and landed under that approval
 ([record](2026-12-23-a03-session-record.md)).
 
+On 2026-12-23 the owner approved A04: one Codex task review, then at most seven paid launches
+and two corrections, with each round tested through the temporary branch `probe/a04`. It closed
+as finished on 2026-12-24, after six launches and two corrections, and landed under that approval
+([record](2026-12-24-a04-session-record.md)).
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
