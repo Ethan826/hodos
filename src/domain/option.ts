@@ -6,6 +6,10 @@ import type { TaggedUnion } from "./tagged.ts";
  * below are those of Effect 4's `Option`, with Effect's definitions unless
  * a comment says otherwise. Each function takes the option last, so that
  * `flow` can join them. THIRD_PARTY_NOTICES.txt has Effect's license.
+ *
+ * They give Effect's answers for options made with `none` and `some`. Which
+ * object holds the answer can differ. For example, Effect returns the same
+ * `None` each time, and `none` here makes a new one.
  * @see https://github.com/Effect-TS/effect
  */
 export type Option<A> = TaggedUnion<{
@@ -87,6 +91,9 @@ export const firstSomeOf = <A>(options: ReadonlyArray<Option<A>>): Option<A> =>
 export const flatten = <A>(option: Option<Option<A>>): Option<A> =>
   pipe(option, flatMap(identity<Option<A>>));
 
-/** Whether a value is present. */
+/**
+ * Whether a value is present. Effect compares the `_tag`. The lint keeps
+ * `_tag` for `switch`, so this looks for the field that only `some` adds.
+ */
 export const isSome = <A>(option: Option<A>): option is Some<A> =>
   "value" in option;

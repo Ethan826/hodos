@@ -63,7 +63,12 @@ export const members = [
   {
     name: "posix.render",
     keeps: [...paths, start, ...posixSpelling],
-    drops: [...unrelated, '"trailingSlash"', ...windowsSpelling],
+    drops: [
+      "function pipe",
+      ...unrelated,
+      '"trailingSlash"',
+      ...windowsSpelling,
+    ],
   },
   {
     name: "posix.segment",
@@ -137,6 +142,7 @@ export const members = [
       '"trailingSlash"',
     ],
     drops: [
+      "function pipe",
       ...unrelated,
       ...windowsSpelling,
       '"dir"',
@@ -217,7 +223,7 @@ export const members = [
   {
     name: "win32.render",
     keeps: [...paths, start, ...windowsSpelling],
-    drops: [...unrelated, '"trailingSlash"', ...posixSpelling],
+    drops: ["function pipe", ...unrelated, '"trailingSlash"', ...posixSpelling],
   },
   {
     name: "win32.rootOf",

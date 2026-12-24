@@ -8,6 +8,10 @@ import type { TaggedUnion } from "./tagged.ts";
  * The `_tag` discriminates the two forms, as in Effect 4's `Result`. The
  * functions below have Effect's names, and its definitions unless a comment
  * says otherwise. THIRD_PARTY_NOTICES.txt has Effect's license.
+ *
+ * They give Effect's answers for results made with `succeed` and `fail`.
+ * Which object holds the answer can differ. For example, `flatMap` returns
+ * the failure that it was given, and Effect makes an equal one.
  * @see https://github.com/Effect-TS/effect
  */
 export type Result<A, E> = TaggedUnion<{
@@ -101,7 +105,8 @@ export const getFailure = <A, E>(result: Result<A, E>): Option<E> =>
  * Collects all successful values in order, or returns the first failure.
  * Effect adds each value to an array in a loop, and this project does not
  * change arrays in place. These array operations are linear too, so each
- * name is copied only a constant number of times when reading a path.
+ * name is copied only a constant number of times when reading a path. They
+ * look at every result, where Effect stops at the first failure.
  */
 export const all = <A, E>(
   results: ReadonlyArray<Result<A, E>>,
@@ -111,7 +116,10 @@ export const all = <A, E>(
   return pipe(firstFailure, fromOption(successes), flip);
 };
 
-/** Whether a result is a success. */
+/**
+ * Whether a result is a success. Effect compares the `_tag`. The lint keeps
+ * `_tag` for `switch`, so this looks for the field that only `succeed` adds.
+ */
 const isSuccess = <A, E>(result: Result<A, E>): result is Success<A> =>
   "success" in result;
 

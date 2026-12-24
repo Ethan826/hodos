@@ -70,7 +70,7 @@ export type InvalidShare = TaggedUnion<{
  * const anchorStart: Start<"win32", Anchor> = start
  * ```
  *
- * Readers such as `startWords` need both freedoms to inspect any start.
+ * Functions such as `sameRoot` need both freedoms to inspect any start.
  *
  * TypeScript infers these directions from the fields, so the annotations
  * state and check the intent.
