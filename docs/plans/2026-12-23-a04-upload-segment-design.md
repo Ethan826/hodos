@@ -22,17 +22,23 @@ It checks one name and not a whole path. For the entries of an archive, a caller
 | 4. Direction marks | the 12 characters with the Unicode property `Bidi_Control` | with U+202E after the `a`, the name `agpj.exe` can look as if it ends in `.jpg` | Arabic and Hebrew names with a U+200F mark inside. The letters themselves pass |
 | 5. Invisible characters | characters with the property `Default_Ignorable_Code_Point`, except where a script or an emoji needs them (see below) | U+200C inside `.git` was an attack on Git | see below |
 | 6. Private characters | private use characters and noncharacters | Cygwin stores a refused colon as U+F03A, so the character stands for the colon there | the Apple logo, and old fonts with their own Chinese characters |
-| 7. Look-alikes, by table | U+2044, U+2215 and U+2216, and the yen and won signs U+00A5, U+20A9, U+FFE5 and U+FFE6 | NFKC leaves these alone, but Windows can turn them into `/` or `\` for an older program | names with a yen or won sign, such as `請求¥5000.pdf` |
-| 8. Escaped characters | an escape, written with `%` or U+066A, of a dot, a separator, a colon, a control character, `%` itself, a digit or a letter from A to F. Also `%c0`, `%c1`, `%e0%80` to `%e0%9f`, and `%u` with four hexadecimal digits | however often a server decodes the name, no separator and no dot name comes out | a name that was escaped before it was sent, such as `50%25%20off.pdf`, and `5%10 net.txt`. `My%20File.pdf` and `50% off.pdf` pass |
+| 7. Look-alikes, by table | U+2044, U+2215 and U+2216, and the yen and won signs U+00A5, U+20A9, U+FFE5 and U+FFE6 | Windows can turn them into `/` or `\` for an older program. NFKC leaves the first five alone, and makes the fullwidth yen and won signs ordinary ones | names with a yen or won sign, such as `請求¥5000.pdf` |
+| 8. Escaped characters | an escape, written with `%` or U+066A, of a dot, a separator, a colon, a control character, `%` itself, a digit or a letter from A to F. Also `%c0`, `%c1`, `%e0%80` to `%e0%9f`, and `%u` with four hexadecimal digits | however often a server decodes such escapes, no separator, colon, ASCII control character or new dot comes out | a name that was escaped before it was sent, such as `50%25%20off.pdf`, and `5%10 net.txt`. `My%20File.pdf` and `50% off.pdf` pass |
 | 9. Look-alikes, by NFKC | a name whose NFKC form holds `/`, `\` or an escape of rule 8, or is dots with nothing but dots and spaces after them, or whose first character becomes one dot | another program may normalize the name after the check, and then read a folder or a dot name | the seven characters below, and a name that is only `…` |
 | 10. First character | a dot, a hyphen or any other dash, `~` or a space | options, home folders, and hidden names such as `.git`, `.htaccess`, `.env` and `..namedfork` | `.gitignore`, `– notes.txt` and Word's lock files `~$report.docx` |
 | 11. Windows short names | at most eight characters before the ending, with `~` and digits at the end of that part, such as `PROGRA~1` or `GIT~1.TXT` | Windows can take it for another file | `file~1.txt`. `final report~2.docx` passes |
+
+Three rules in exact terms, as the trial has them:
+
+- Rule 8 has one pattern, and rule 9 looks for the same one in the NFKC form. No other rule looks at the NFKC form. An ordinary dot at the start is left to rule 10, so `.htaccess` gives `LeadingCharacter`.
+- Rule 10: the dot is U+002E, the space is U+0020, and a dash is a character with the property `Dash_Punctuation`, or U+2212, the minus sign. A no-break space at the start passes.
+- Rule 11: the part before the ending is everything before the first dot. It has at most eight characters (an emoji is one), and ends in `~` and digits. A name with two dots, such as `FILE~1.tar.gz`, or with an ending of more than three characters is no short name, and passes.
 
 Rule 10 refuses every leading dot. A list of dangerous names would never be complete, and OWASP also advises restricting leading periods, hyphens and spaces.
 
 ## Scripts and emoji that need invisible characters
 
-Persian needs U+200C, and several Indic scripts need U+200C or U+200D. Refusing them would make correct spelling impossible. Rule 5 allows them only between two characters of the same group of scripts: Arabic, Syriac, N'Ko, Mongolian, Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam and Sinhala. UTS 39 section 3.1.1 describes a narrower rule. It needs the property `Joining_Type`, which JavaScript patterns do not offer, so following it exactly would mean shipping a Unicode table.
+Persian needs U+200C, and several Indic scripts need U+200C or U+200D. Refusing them would make correct spelling impossible. Rule 5 allows them only between two characters of the same group of scripts: Arabic, Syriac, N'Ko, Mongolian, Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam and Sinhala. A character belongs to a script if its `Script_Extensions` name it. In an emoji, U+200D may stand between two characters with the property `Extended_Pictographic`, with U+FE0F or a skin color after the first. U+FE0F may stand after such a character, and between a digit or `#` and U+20E3. UTS 39 section 3.1.1 describes a narrower rule. It needs the property `Joining_Type`, which JavaScript patterns do not offer, so following it exactly would mean shipping a Unicode table.
 
 | Name | Result |
 | --- | --- |
@@ -100,7 +106,7 @@ A new union type holds the reasons. It contains every reason of `InvalidSegment<
 | `LeadingCharacter` | none | 10 |
 | `ShortName` | none | 11 |
 
-Each index counts UTF-16 units of the text that was given. `LookAlikeName` has no index, because positions move under NFKC. No reason contains the text, as in the rest of the library. The new reasons do not join `InvalidSegment`, so no existing `switch` over that type changes.
+Each index counts UTF-16 units of the text that was given. `LookAlikeName` has no index, because positions move under NFKC. No reason contains the text, except for the fixed words `.` and `..` of `DotSegment`, as in the rest of the library. The new reasons do not join `InvalidSegment`, so no existing `switch` over that type changes.
 
 ## Where it lives
 
@@ -109,7 +115,7 @@ Each index counts UTF-16 units of the text that was given. `LookAlikeName` has n
 - `src/format/public-failure.ts` gives each reason its `code`.
 - The facade has the pair on each target. The type `InvalidUploadSegment` is exported.
 - It is pure and total. `normalize` and the Unicode properties come from the JavaScript engine, so an engine with an older Unicode can answer differently for a new character. No rule refuses unassigned characters, because a new emoji would then fail on an older engine.
-- The core has no `TextEncoder`. The length can be counted from the UTF-16 units: one byte below U+0080, two below U+0800, two for each half of a surrogate pair, and three for the rest.
+- The core has no `TextEncoder`. The length can be counted from the UTF-16 units: one byte below U+0080, two below U+0800, two for each half of a surrogate pair, also when it stands alone, and three for the rest.
 - A bundle that uses neither function stays the same size. One that prints a whole namespace, such as `posix`, now holds the Windows rules, because the check uses them.
 
 ## How to test it
@@ -127,6 +133,8 @@ These 23 of the 119 attack names pass.
 | Commands in a shell | `$HOME`, `%TEMP%`, `$(id)`, a command in backquotes, `a;id`, `[a-z]` | pass arguments as a list. Refusing the characters would refuse `Q&A (John's) $5.pdf` |
 | Look-alikes that lead to no folder | a fullwidth colon and quotation mark, U+2236, the fullwidth device `ＮＵＬ`, and U+00A0 inside a name | nothing is needed, unless a program normalizes the name. Then check the name that it makes |
 | Names that a program treats specially | `web.config`, `WEB-INF`, `__proto__`, `constructor`, `$MFT`, and `IPC$`, which is harmless as a file | store uploads in a folder of their own, under a name that you generate, and never use a name as a key of an object |
+
+Escapes of characters outside ASCII pass. `a%C2%9Bb` decodes to a name with U+009B, and `a%EF%BC%8Fb` to one with a fullwidth slash, which NFKC then turns into `/`. Refusing such escapes would refuse `%E0%A4%95.pdf` and every other escaped name that is not English. A program that decodes a name has a new name, and must check it again.
 
 It also cannot see links, a file exchanged after the check, dangerous contents, a dangerous ending such as `.php` or `.exe`, or a second upload with the same name. The safest use is to store a file under a generated name and to keep the checked name only for display.
 
@@ -149,7 +157,7 @@ It also cannot see links, a file exchanged after the check, dangerous contents, 
 - Decoding until nothing changes, on every string of up to six of nine characters: no accepted name of 597,870 became dangerous. The argument: one decoding can make a new escape only from a decoded `%` or hexadecimal digit, and those escapes are refused.
 - A trial in the library's source passed the lint, layer, recursion and type gates. It agreed with the measuring aid on 3.5 million texts for each target. 800,000 accents took 2 ms.
 - Minified, `posix.uploadSegment` alone is 5,147 bytes. The whole library grows from 11,244 to 14,120. `posix.parse` and `win32.segment` keep their size.
-- 46 weaker versions of the rules, one at a time: each changed the answer of a row in the two tables.
+- 59 changes to the rules, one at a time. 56 changed the answer of a row in the two tables. The other three swap parts of rule 9 with each other or with rule 10, and no text can show that.
 
 These checks are bounded, and are no proof. They used Node 26.6.0 with Unicode 17.
 
@@ -167,4 +175,6 @@ These checks are bounded, and are no proof. They used Node 26.6.0 with Unicode 1
 - Windows file systems and their limits: <https://learn.microsoft.com/en-us/windows/win32/fileio/filesystem-functionality-comparison>
 - ext4 directory entries: <https://docs.kernel.org/filesystems/ext4/directory.html>
 - APFS names: <https://eclecticlight.co/2024/03/25/apfs-directories-and-names/>
-- Windows short names: <https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file>
+- Windows short names, for the form of eight characters and three: <https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file>
+
+The coordinator opened each of these on 2026-12-23 and found the statement that it is cited for.
