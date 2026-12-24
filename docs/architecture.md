@@ -1,206 +1,264 @@
 # Decision-core architecture
 
-Hodos is a library following the decision-core architecture established in the
-Skills repository. Its public facade is the entry point for consumers. The
-core owns path semantics and all lexical admission decisions, with the
-platform implementation and external formats at explicit boundaries.
+Hodos follows the decision-core architecture of the Skills repository, the
+owner's collection of agent skills. In this architecture a core of plain
+functions makes every decision. These functions decide what a path means and
+which names Hodos accepts. Code outside the core translates text, calls the
+platform and presents the public functions.
 
-The layer table in [architecture.layers.json](../architecture.layers.json)
-records the dependency directions.
+[architecture.layers.json](../architecture.layers.json) lists which layer may
+import which, and the layer gate described below enforces it.
 
-| Layer | Responsibility | May import |
+| Layer | What goes in it | May import |
 | --- | --- | --- |
-| Domain | Exact path and segment values, root and endpoint vocabulary, validation policies, typed errors, equality and sequence algebra | Domain |
-| Features | User-recognizable operations built from Domain, including typed append, portable conversion and construction workflows; uses Domain's tagged results | Domain, Features |
-| Format | Strict canonical and tolerant native/URL input decoding, canonical spelling, component encoding and decoding; calls the shared Domain admission policies and translates failures to public codes and messages | Domain, Features result types, Format |
-| Runtime | Node-compatible POSIX, Win32 and WHATWG URL implementations of the platform capabilities declared in Domain | Domain, Runtime, platform APIs |
-| Program | Selects and wires target-specific implementations where a platform capability is needed | Domain, Features, Format, Runtime, Program |
-| Facade | Typed public entry points, including safe result and throwing forms of fallible functions. Delegates directly or through Program; owns no path policy | Domain, Features, Format, Program, Facade |
+| Domain | The types for paths and names, the words for roots and endpoints, the rules for names, and the typed errors. Domain also defines when two paths are equal, and the algebra of sequences | Domain |
+| Features | Operations a user would recognize, built from Domain and returning its tagged results. Today these are the two call styles of `append`, and the conversion of relative Windows paths to POSIX, which cannot fail | Domain, Features |
+| Format | The strict and lenient readers for native and URL text. Format also decides the canonical spelling, encodes names and decodes them. It calls Domain's rules and translates their failures to public codes and messages | Domain, Features result types, Format |
+| Runtime | Implementations, for Node and compatible systems, of the POSIX, Win32 and WHATWG URL capabilities that Domain declares | Domain, Runtime, platform APIs |
+| Program | The choice of an implementation for each target, where a platform capability is needed | Domain, Features, Format, Runtime, Program |
+| Facade | The public functions, including the safe and throwing forms of each one that can fail. It calls the other layers directly or through Program, and does not make decisions about paths | Domain, Features, Format, Program, Facade |
 
-The core comprises Domain and Features. It imports only its own permitted
-layers and has no runtime package dependencies. The target-specific rules
-that affect admission or equality are product decisions. Define them once in
-Domain, using exact types and immutable data. Format translates external
-syntax into those types and reports representation errors; it never
-normalizes away rejected traversal before admission.
+`src` has no Runtime or Program folder today, because Hodos does not call any
+platform function. Add either layer when it has a first job. The import rules
+already cover both.
 
-The facade can expose plain read-only data or opaque handles. Public
-constructors decode untrusted input once. Validated segments and paths carry
-their invariant into every subsequent operation. Within the core, invalid
-inputs return tagged errors. Format writes the tags as public codes and
-adds the `InvalidName` code when a directory construction fails. The
-public safe forms return `{ success: true, data }` or
-`{ success: false, error }`; the throwing forms unwrap those same results
-and throw a plain `Error` with the public failure as its cause. Total
-composition accepts only admitted values.
+## How a path moves through the layers
 
-Rendering uses the supplied target without ambient cwd or host inference.
-POSIX, Windows and URL use a shared renderer and reader with target-specific
-spelling, endpoint vocabulary, name encoding and admission, and root
-recognition. The renderer joins validated root and encoded name texts and
-adds the separators it needs.
-Domain seals starting locations so a relative path has no root and an
-absolute path has a root of its target. Windows supports fully qualified
-drive and share roots. Tests use Node platform operations as a reference. For a
-pure format operation that needs platform functionality, Program supplies a
-typed capability implemented by Runtime, following Effect Platform's
-separation of interface from implementation. Format remains responsible for
-canonical syntax. URL pathname decoding splits on literal slash, checks the
-UTF-8 and permitted raw characters of each name, decodes it once, checks the
-canonical spelling for strict reading and then applies the Domain name
-rules. This happens before WHATWG parsing can erase rejected dot
-segments. Origin, query and fragment are separate values.
+Domain and Features are the core. They import only the layers in the table and
+no packages. A rule that affects which names Hodos accepts, or which paths are
+equal, is a product decision. Define it once, in Domain, with exact types and
+immutable data.
 
-Hodos has no application shell or Native layer of its own. The Skills
-repository is its first external consumer. Optional adapters for Effect,
-fp-ts and neverthrow are planned for after 1.0. They belong in facade
-modules and may depend on their libraries without introducing them into
-Domain or Features. Any runtime-varying capabilities are ordinary records of
-functions. Higher-kinded abstractions belong where a real, lawful
-type-constructor interface requires them; an independent type-lambda
-encoding can be used there. `type-lambda.ts` holds that encoding and
-`type-classes.ts` the interfaces with their laws. The `*-instances.ts`
-modules hold the instances. They are not exported, and the tests run every
-law on them.
+Format translates text into Domain's types and reports text that it cannot read.
+It must pass every `..` to Domain's rules, which refuse the name, and must never
+resolve one first. The public constructors decode untrusted text once. After
+that a name or a path has a type that only valid values can have, so no later
+operation checks it again, and joining accepts only values that passed. The
+facade can return plain read-only data or opaque values.
+
+Inside the core, a function given bad input returns a tagged error. Format
+writes the tag as a public code, and adds the code `InvalidName` when building a
+directory from a list fails. The safe public functions return
+`{ success: true, data }` or `{ success: false, error }`. The throwing ones
+unwrap the same result and throw a plain `Error` with the public failure as its
+cause.
+
+The caller always gives the target, and Hodos never reads the current directory
+or guesses the system it runs on. POSIX, Windows and URL paths share one
+renderer and one reader. The targets differ in spelling, in the words for
+endpoints, in the rules for encoding and accepting names, and in how a root is
+recognized. The renderer joins the text of a checked root to the encoded names
+and adds the separators.
+
+The start of a path is a sealed value that only Domain can make, so a relative
+path has no root and an absolute path has a root of its own target. On Windows a
+root is a fully qualified drive or a share. The tests compare results with
+Node's path functions. If a pure format operation ever needs the platform,
+Domain declares the capability as a type, Runtime has the implementation, and
+Program passes the implementation in, as Effect Platform separates an interface
+from its implementation. Format still decides the canonical spelling.
+
+The URL reader works in this order:
+
+1. Split the text at each literal slash.
+2. Check that each name is valid UTF-8 and uses only permitted raw characters.
+3. Decode the name once.
+4. In the strict reader, check that the text has the canonical spelling.
+5. Apply Domain's rules for names.
+
+All five steps come before any WHATWG parsing, which would remove the dot
+segments that Hodos must refuse. The origin, the query and the fragment are
+separate values.
+
+The decision-core architecture also describes an application shell and a Native
+layer. Hodos has neither, because it is a library. The Skills repository is to
+be the first other project that uses Hodos.
+
+The optional adapters for Effect, fp-ts and neverthrow are planned for after 1.0
+and belong in facade modules. An adapter may depend on its library, but Domain
+and Features may not. If a capability has to vary at runtime, write it as an
+ordinary record of functions.
+
+Use a higher-kinded abstraction only where a real, lawful interface for type
+constructors needs one. `type-lambda.ts` defines an independent encoding of type
+constructors, `type-classes.ts` has the interfaces with their laws, and the
+`*-instances.ts` modules have the instances. The instances are not exported, and
+the tests run every law on them.
 
 ### Tree-shaking
 
-A bundle must hold only what an application imports and what its functions
-call. `package.json` declares that no module has side effects. `posix`,
-`win32` and `url` are module namespaces. Calls that initialize their individual
-constructors carry a `@__PURE__` mark.
+A bundle must include only the functions that an application imports and the
+code that those functions call. `package.json` declares that no module has side
+effects, and `posix`, `win32` and `url` are module namespaces. Each call that
+initializes one of their constructors is marked `@__PURE__`.
+
 `tools/gates/tree-shaking.test.ts` bundles single exports with Bun and checks
-what each keeps and leaves out. It tests no other bundler, and it does not
-notice a missing mark on the rules in `segment-rules.ts`, because Bun drops
-that whole module when nothing uses it.
+what each bundle includes and leaves out. It does not test any other bundler. It
+also cannot notice a missing mark on the rules in `segment-rules.ts`, because
+Bun drops that whole module when nothing uses it.
 
-## Verification before library implementation
+## Where the check runs
 
-The full `bun run check` runs on GitHub Actions on
-`ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025` and
-`windows-11-arm` for every pull request, push to `main` and manual dispatch.
-The `macos-26` runner runs weekly and by manual dispatch because GitHub
-often has no runner free. The full check runs locally on macOS before a
-change lands. GitHub disables a scheduled workflow in a public repository
-after 60 days without repository activity.
-See [GitHub's workflow trigger documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows).
-A Windows checkout needs `git config --global
-core.autocrlf false` before checkout, as the workflow sets it. Otherwise
-Git can write CRLF and the vendored files no longer match their digests.
-The checkout also needs symbolic links enabled.
+GitHub Actions runs the full `bun run check` on `ubuntu-24.04`,
+`ubuntu-24.04-arm`, `windows-2025` and `windows-11-arm` for every pull request,
+push to `main` and manual dispatch. On macOS the full check runs on the
+developer's machine before a change lands. The `macos-26` runner is often
+unavailable on GitHub, so it runs only weekly and by manual dispatch. The weekly
+run stops if the repository has no activity for 60 days, because GitHub then
+[disables a scheduled
+workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+in a public repository.
 
-The tools write paths from the project root with `/` on every system.
-At the system boundary they use `slashPath` to change only native
-separators, including in compiler filenames and link targets. A POSIX
-backslash in a name remains intact. `pathFromRoot` also refuses paths
-outside the root, including paths on another Windows drive. Filesystem
-calls use native paths and Node's module preload uses a file URL.
+On Windows, run `git config --global core.autocrlf false` before the checkout,
+as the workflow does. Otherwise Git can write CRLF line endings, and the
+vendored files no longer match their digests. The checkout also needs symbolic
+links enabled.
 
-Establish the import-direction and core import-allowlist gates from
-architecture.layers.json before adding substantive library modules. Enforce
-the same dependency directions for layer-local tests. Keep the facade
-contract checks, target vocabulary, typed error ownership, static misuse
-cases, algebraic proofs and fast-check properties in the normal check suite.
+The tools write paths from the project root with `/` on every system. They use
+`slashPath` to change only the separators of the system they run on, including
+those in compiler filenames and link targets, so a backslash in a POSIX name
+stays as it is. `pathFromRoot` refuses a path outside the root, including a path
+on another Windows drive. Filesystem calls use native paths, and Node's module
+preload uses a file URL.
 
-Domain holds targets, name admission, the path value and composition.
-Features holds the two call styles of `append` and the total conversion of
-relative Windows paths to POSIX. The Facade re-exports the
-public API. Introduce the other layers as their first responsibilities are
-implemented; the declared dependency directions apply from their first use.
+## What the check covers
+
+`bun run check` covers the direction of imports, for source and for tests, and
+the few imports that the core may have. Both rules come from
+architecture.layers.json. The check also covers the facade's contract, the words
+for each target, which layer defines each typed error, misuse that must not
+compile, the algebraic proofs and the fast-check properties.
 
 ### Layer gate
 
-`bun run check` type-checks the tooling and runs the layer gate and its
-tests. The gate inventories regular TypeScript implementation files in
-declared source layers, refuses hidden entries, symbolic links and other
-file kinds, and requires the facade entry point. A regular `.DS_Store`
-file is ignored. It compares the inventory with the dependency-cruiser
-source graph and checks every import edge against the layer table,
-including type imports. Runtime may import Node built-ins and Facade may
-import Effect and its subpaths. Other external targets, unresolved imports
-and cycles fail. Format may import Features through type-only imports and
-exports. All-inline type specifiers in a value declaration with a module
-specifier and triple-slash path references fail.
+`bun run check` type-checks the tools, then runs the layer gate and its tests.
+The gate lists the TypeScript files in the declared layers, compares that list
+with the import graph that dependency-cruiser builds, and checks every import
+against the layer table, type imports included.
 
-The gate does not distinguish Features result types from other Features
-types. Computed dynamic imports escape dependency-cruiser's analysis.
-The syntax check also refuses triple-slash `lib` and `types` references.
-The inventory and graph also cover `test/<layer>/`. Tests follow the same
-layer directions for both source and test imports, including the Format
-type-only restriction. Source modules cannot import tests. Tests may
-import `node:test`, `node:assert/strict` and `fast-check`, and Facade tests
-may import Effect and its subpaths. The test rules apply to Runtime tests
-as well. A regular `test/tsconfig.json` is the only additional inventory
-exception. The inventory requires at least one source file and the facade.
+It fails when it finds:
 
-The root TypeScript project compiles source without Node globals. The
-test project extends it with Node types. The check compiles both projects
-and runs the library tests with Node. Tests that need filesystem access
-or the TypeScript compiler API live in `tools/gates`.
+- a hidden entry, a symbolic link or another kind of file, except a regular
+  `.DS_Store`, which it ignores
+- no source file, or no facade entry point
+- an unresolved import or a cycle
+- an import of anything outside the layers, except Node's built-in modules in
+  Runtime, and Effect and its subpaths in Facade
+- an import from Features into Format that is not a type-only import or export.
+  Marking every name inline with `type` does not count, because the declaration
+  is still a value declaration
+- a triple-slash `path`, `lib` or `types` reference.
+
+The same rules cover `test/<layer>/`, including the type-only rule for Format,
+and the only other file allowed there is a regular `test/tsconfig.json`. Tests
+may also import `node:test`, `node:assert/strict` and `fast-check`, and Facade
+tests may import Effect and its subpaths. These test rules apply to Runtime
+tests as well. Source modules cannot import tests.
+
+Two kinds of forbidden import can pass the gate. Format can import any type from
+Features, because the gate cannot tell the result types from the others. A
+dynamic import whose name is computed also passes, because dependency-cruiser
+does not see it.
+
+The root TypeScript project compiles the source without Node's globals, and the
+test project adds Node's types. The check compiles both, and runs the library
+tests with Node. Tests that need the file system or the TypeScript compiler API
+are in `tools/gates`.
 
 ### Vendored skills
 
-`.claude/skills` holds four skills copied byte for byte from a Skills
-release, so that every agent in a checkout can read them. `.agents/skills`
-is a link to them for Codex. `VENDORED.json` names the release, its commit
-and the SHA-256 of each file. `bun run check` refuses a changed, missing,
-extra or linked file, and a Codex link that leads elsewhere. It cannot tell
-whether the manifest matches the release. To move to a new release, copy it
-again and rewrite the manifest in the same commit. The skills also mention
-effect-v4 and gate-integrity, which are not copied.
+`.claude/skills` contains four skills copied byte for byte from a Skills
+release, so that every agent in a checkout can read them. `.agents/skills` is a
+link to them for Codex. `VENDORED.json` records the release, its commit and the
+SHA-256 of each file. `bun run check` refuses a changed, missing, extra or linked
+file, and a Codex link that leads elsewhere. The check cannot tell whether the
+manifest matches the release.
 
-### Lint and recursion gates
+To move to a new release, copy its four skills and rewrite the manifest in the
+same commit. The skills also mention effect-v4 and gate-integrity, which are not
+copied.
 
-`bun run check` verifies the complete SHA-256 lock inventory of the two
-vendored bundles before loading them. ESLint applies the Skills strict
-typed, functional, syntax and recursion rules to TypeScript under
-`src` and `test`, with the dependency-free core adjustments. Domain and
-Features may use native methods, null checks and length, and may read
-`_tag` directly as a switch discriminant. Format's
-`src/format/public-failure.ts` has the same switch permission to translate
-the internal tags to public codes. Switches over unions must cover
-every case even when they have a default. All layers and tests refuse
-destructured and static computed reads of `_tag`. Outside the core,
-use a field guard such as `"success" in result` on the core's result.
-Read a public `SafeResult` with `if (result.success)`. Facade code and Facade
-tests may also use `Match.tag` or a guard such as `Schema.is`. Source code
-may throw only in `src/facade/throwing.ts`, and only using
-`throw new Error(message, { cause })`. The README
-example's syntax check allows direct switch discriminants only. Core code
-may not access `globalThis`, `eval`, `Function`, `Date`, `Math`, `Reflect`,
-`Intl` or mutable native collections. Core code also prohibits access to
-`localeCompare`, `toLocaleUpperCase`, `toLocaleLowerCase` and `toLocaleString`
-on any receiver through dotted access, static computed names or destructuring.
-Source code prohibits dynamic imports, namespaces
-and ambient declarations except unique symbol brand declarations.
-Inline-only type imports, floating promises including voided promises,
-type assertions and suppression comments fail. Test files retain the
-bundle's test rules with native promises and async functions permitted.
+### Lint gate
 
-The Tarlatan limits cap files at 250 lines and line width at 80 Unicode
-code points. Source declarations have budgets of 30 lines, three nested
-decisions, eight counting branches and eight local bindings.
-The independent recursion audit runs with an empty approvals manifest.
-The lint gate compares its scan with the whole layer inventory. The
-recursion audit compares its scan with the source portion. Both require
-the facade entry point. Any ESLint diagnostic fails. Dynamic imports and
-dropped promises, including fast-check assertions, also fail in tests.
+The lint uses two vendored bundles of rules, one from Skills and one from
+Tarlatan, the owner's supervisor for coding agents. `bun run check` compares
+both with a complete list of SHA-256 digests before it loads them. ESLint then
+applies the strict Skills rules for types, functional style, syntax and
+recursion to the TypeScript in `src` and `test`, adjusted for a core with no
+dependencies.
+
+These rules concern tagged values:
+
+- Domain and Features may use native methods, null checks and `length`, and may
+  switch directly on `_tag`. So may `src/format/public-failure.ts`, which
+  translates the internal tags to public codes.
+- A switch over a union must cover every case, even when it has a default.
+- No layer and no test may destructure `_tag` or read it with a static computed
+  name.
+- Outside the core, tell the core's results apart with a field, as in
+  `"success" in result`. Read a public `SafeResult` with `if (result.success)`.
+  Facade code and its tests may also use `Match.tag` or a guard such as
+  `Schema.is`.
+
+Source may throw only in `src/facade/throwing.ts`, and only with
+`throw new Error(message, { cause })`. The syntax check of the README's examples
+allows a switch only directly on a discriminant.
+
+Core code may not use:
+
+- `globalThis`, `eval`, `Function`, `Date`, `Math`, `Reflect`, `Intl` or the
+  mutable native collections
+- `WeakRef`, `FinalizationRegistry`, `SharedArrayBuffer`, `Atomics`,
+  `ArrayBuffer`, `DataView` or the typed arrays
+- `localeCompare`, `toLocaleUpperCase`, `toLocaleLowerCase` or `toLocaleString`
+  on any value, whether by a dot, a static computed name or destructuring.
+
+For the names in the first two items, the lint reports only a use as a value, so
+a type, such as a parameter of type `Map` or `Uint8Array`, passes.
+
+Source may not have dynamic imports, namespaces, or ambient declarations other
+than those of unique symbol brands. Type imports marked only inline, promises
+that nobody awaits (voided ones too), type assertions and suppression comments
+also fail. Tests follow the bundle's rules for tests, which permit native
+promises and async functions. In tests, dynamic imports and dropped promises
+fail, including the promise of a fast-check assertion.
+
+A file may have 250 lines, and a line 80 Unicode code points. Both limits come
+from the Tarlatan bundle. A declaration in the source may have 30 lines, three
+nested decisions, eight counting branches and eight local bindings. Any ESLint
+diagnostic fails the check.
+
+### Recursion audit
+
+The recursion audit refuses recursion that the owner has not approved, and no
+exception is approved today. It is separate from the lint. The lint gate
+compares the files it scanned with every file in the layers, and the audit
+compares the files that it scanned with those in the source. Both require the
+facade entry point.
+
+### Lint of the gate code
+
 The gate tests and their fixtures, `*.test.ts` and `*.fixtures.ts` under
-`tools/gates`, follow the rules of the files under `test`. Their lint
-compares its scan with a listing of the directory. It fails when it finds no
-gate test, fixtures alone included, and when it finds a link or a special file.
-The check runs gate tests in nested folders too. The other gate code is still outside the lint. It had 329 breaches
-in the coordinator's measurement on 2026-12-22, and T01c2 corrects them.
+`tools/gates`, follow the same rules as the files in `test`. Their lint compares
+the files it scanned with a listing of the directory. It fails when it finds no
+gate test, even if it finds fixtures, and when it finds a link or a special
+file. The check also runs gate tests in nested folders.
 
-The core also refuses `WeakRef`, `FinalizationRegistry`,
-`SharedArrayBuffer`, `Atomics`, `ArrayBuffer`, `DataView` and the typed
-arrays. These bans see a use as a value. They do not see a type, such as a
-parameter of type `Map` or `Uint8Array`.
+The rest of the gate code is not linted yet. A trial run on 2026-12-22 found 329
+breaches in it. Task T01c2 is to correct them, once the owner has decided
+whether that code uses Effect.
 
-Platform APIs beyond the named bans, access through a value passed in,
-computed member names whose strings are determined at runtime,
-mutable tuple types and classes assigning their own fields can escape
-the lint gate. The recursion audit covers its supported local call
-graph, with recursion outside that graph potentially escaping review.
-These checks provide evidence toward purity and termination, which
-remain properties to establish through the design and its proofs.
+### Code that the gates miss
+
+The lint gate does not report:
+
+- platform APIs that the bans do not list
+- platform access through a value passed in
+- a computed member name that is known only at runtime
+- mutable tuple types
+- a class that assigns its own fields.
+
+The recursion audit covers the calls between local functions that it supports,
+so recursion outside those calls can go unnoticed. The gates are therefore only
+evidence that the core is pure and always terminates. The design and its proofs
+have to establish both.

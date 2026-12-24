@@ -1,12 +1,12 @@
 # Code style in Hodos
 
-The owner's rules for `src`, from reading the library on 2026-12-22. Every
-example is from that reading. All of the code had passed its tests, its mutants
-and its reviews: those ask whether code is right, and these ask whether a person
-can follow it.
+These are the owner's rules for making `src` easy for a person to follow, from
+reading the library on 2026-12-22. Every example is from that reading. All of
+that code had passed its tests, its mutants (deliberate bugs that the tests must
+catch) and its reviews, and some of it was still hard to follow.
 
-Read this with the `readable-functional-code` skill. Where they differ, this
-governs.
+Read this page with the `readable-functional-code` skill. Where the two differ,
+follow this page.
 
 ## Code
 
@@ -20,13 +20,14 @@ return pipe(fault, fromOption(name), flip) // yes
 
 Use `flow` when there is no value yet and the result is a function.
 
-A call of a call is fine where Effect's own signature asks for it, as in
-`Effect.fn("name")(...)`. The lint bans it in `src`, which does not import
-Effect. The ban must not reach an Effect adapter, or tests that import Effect.
+A call of a call is fine where Effect's own signature requires one, as in
+`Effect.fn("name")(...)`. The lint bans such a call in `src`, which does not
+import Effect. Do not apply the ban to an Effect adapter, or to tests that
+import Effect.
 
-**Reduce first, and name what is left.** The skill asks for a name on every
-function that is passed on. Before inventing one, ask what the function already
-is. Look in Effect, and use its name and behavior.
+**Reduce first, and name what is left.** The skill says to name every function
+that is passed on. Before inventing a name, ask what the function already is.
+Look for the function in Effect, and use Effect's name and behavior.
 
 | Written by hand | What it is |
 | --- | --- |
@@ -39,13 +40,13 @@ is. Look in Effect, and use its name and behavior.
 A wrapper such as the first is often there because a `const` is used before it
 is declared. Move the declaration up.
 
-**Write each idea once.** Two types that need the same function get one, over
-the type lambda if need be, as `ap` does for `Option` and `Result`. A helper
-that repeats part of another calls it.
+**Write each idea once.** When two types need the same function, write it once,
+over the type lambda if need be, as `ap` does for `Option` and `Result`. A
+helper that repeats part of another should call that other helper.
 
-**Stop when the types get worse.** A shorter form that makes TypeScript infer
-`unknown`, or that needs its types spelled out, is not simpler. `flip(map)` is
-an example.
+**Stop when the types get worse.** A shorter form is not simpler if TypeScript
+then infers `unknown`, or if you have to spell the types out. `flip(map)` is an
+example.
 
 ## Comments
 
@@ -71,30 +72,32 @@ the term after it. Follow an abstract phrase with a small value: "one inside
 another (for example, `[[1], [2]]` or `Some(Some(2))`)".
 
 **One idea at a time.** What a higher-kinded type is and what a functor is are
-two explanations. When a comment turns to a second idea, it says so. That
-`flatMap` does not nest does not tell a reader that a failure skips the next
-step.
+two explanations. When a comment turns to a second idea, it should say so. For
+example, a comment that says `flatMap` does not nest has not yet told the reader
+that a failure skips the next step.
 
-**Choose the true word, and open it up.** "Container" is easy and wrong for a
+**Choose the true word, and explain it.** "Container" is easy and wrong for a
 monad. "Context" is right and says little by itself, so define it once: "a
 context (meaning a container, like an array or `Option`, or some other thing
 like a future result or an impure computation)".
 
-**Give the part it plays, then link out.** Say what the piece is and what it
-does in this library, in a few lines. Do not teach the subject. Link the
+**Say what the piece does here, then link out.** A few lines on what it is and
+what it does in this library are enough. Do not teach the subject. Link the
 clearest account that will last: a DOI if there is one, and an easier text
 beside it. Open a link before citing it, and state no outside fact without a
 source.
 
-**Keep the facts.** A function that wraps a documented one keeps its facts. The
-public `win32.share` once said only that it checks a server and a share name,
-while the function it wraps says which names are refused, and why. The reader of
-the public one never sees the other.
+**Keep the facts.** When a function wraps a documented one, its comment must
+repeat the facts of the one it wraps. The comment on the public `win32.share`
+once said only that the function checks a server and a share name. The comment on
+the function inside said which names are refused, and why, but someone who reads
+the public comment never sees the inner comment.
 
 **Leave out our paperwork.** The documentation of anything exported does not cite
 a ruling, a finding or a task, because its reader cannot look one up.
 
-## When a person finds something
+## When a person finds a problem
 
-Ask which rule or gate should have found it. If a machine can check it, add the
-gate, so that nobody has to find it twice. If not, it goes in this file.
+Ask which rule or gate should have found the problem. If a machine can check for
+it, add a gate, so that nobody has to find the same problem twice. If not, add a
+rule to this page.

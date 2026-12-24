@@ -1,81 +1,92 @@
-# Windows filesystem observations
+# What Windows did with 498 names
 
-On 2026-12-23, [GitHub run 51379301809](https://github.com/Ethan826/hodos/actions/runs/51379301809)
-tested NTFS on Windows Server 2025 (10.0.26100, `windows-2025`) and Windows 11
-on ARM (10.0.26200, `windows-11-arm`), with Node 26.6.0 and PowerShell 7.6.11.
-Both runners returned the same results for the 498 names. Each was tried by
-full path in a fresh directory as a file and as a directory, using .NET
-and Node.
+Windows created 405 of the 406 names that Hodos accepted in this trial, exactly
+as written. It refused the other one, which has 300 characters.
 
-Of 406 names that Hodos admits, 405 received success from all four
-creation calls and Node listed them exactly as requested.
-`Path.GetFullPath` preserved their spelling.
-The 300-character name was refused by Windows. It exceeded both the
-single-name and whole-path limits, so the trial could not distinguish
-which limit caused the refusal. Hodos admits lexical names independently
-of the filesystem's length limits.
+We tried 498 names on two versions of Windows on 2026-12-23, to compare what
+Hodos accepts with what Windows does. [GitHub run
+51379301809](https://github.com/Ethan826/hodos/actions/runs/51379301809) tested
+NTFS on Windows Server 2025 (10.0.26100, `windows-2025`) and Windows 11 on ARM
+(10.0.26200, `windows-11-arm`), with Node 26.6.0 and PowerShell 7.6.11. Each
+name was created by its full path in a new directory, as a file and as a
+directory, through .NET and through Node, so there were four calls for each
+name. Both machines gave the same results for all 498 names.
 
-## Refused names
+For each of the 405 names, all four calls succeeded, Node listed the name
+exactly as requested, and `Path.GetFullPath` kept its spelling.
 
-The [trial table](plans/2026-12-23-w02-trial-results.md) records each of the
-92 refused names, the error reported by each creation call, and the listing
-returned by Node for both creation APIs. The reasons for keeping Hodos's
-refusals are grouped below.
+The trial does not show why Windows refused the name with 300 characters,
+because it is over the limit for one name and also over the limit for a whole
+path. Hodos accepts such a name because it does not check the length limits of a
+file system.
 
-| Names | Observations on the two tested versions | Reason Hodos refuses |
+## The names that Hodos refuses
+
+The [trial table](plans/2026-12-23-w02-trial-results.md) lists each of the 92
+refused names, with the error from each call and what Node listed after that
+call. Here the names are grouped by what happened:
+
+| Names | What happened on the two versions | Why Hodos refuses them |
 | --- | --- | --- |
-| `.`, `..`, `../x`, `..\x`, `a\..\..\b`, empty name | Some calls reported success without an entry in the listing. | A name must represent one child, without traversal or an empty component. |
-| `a.php.`, `a.php `, `a.php. . `, `static..`, `a.`, `a ` | .NET listed the shortened name. Node listed the requested name. | A final dot or space can change the name that a program opens. |
-| `...`, `....`, `.. `, `. .` | Node created and listed these as requested. .NET file creation failed and directory creation reported success with no new entry. | Final dots and spaces can resolve to another location. |
-| U+0000–U+001F, forbidden punctuation, `C:` | The calls refused these names. | Windows name syntax excludes these characters, including the colon. |
-| `a/b`, `a\b` | .NET directory creation returned success and listed `a`. The other calls refused them. | A separator introduces another path component. |
-| `C:x`, `a.txt:b`, `a.php::$DATA`, `javascript:alert(1)`, `a:b` | File calls reported success and listed the part before the colon. Directory calls refused them. | A colon can introduce an alternate data stream, a separate data attribute of a file. |
-| `.git::$INDEX_ALLOCATION`, `admin:$I30:$INDEX_ALLOCATION` | .NET file creation refused them. Node file creation refused them and listed a directory. Both directory calls listed a directory with the part before the colon. | A colon can designate a directory index stream. |
-| `NUL`, `NUL:` | .NET file creation reported success with nothing listed. .NET directory creation refused both. Node created and listed `NUL`, and refused `NUL:`. | A device name can direct an operation to a device. |
-| `nul.txt`, `NUL.txt`, `NUL .txt`, `CON`, `CONIN$`, `conout$`, `CONOUT$`, `PRN`, `aux.h`, `COM1`, `COM¹`, `lpt9.log`, `LPT²` | All four calls created and listed the names as requested. | Microsoft reserves device names, including with an extension. Hodos retains that rule. |
-| Lone UTF-16 surrogate halves | The calls reported success. .NET's own listing of its creations returned the original UTF-16 units. Node's listing returned three replacement characters U+FFFD for each half created through .NET and one for each half created through Node. | A name must consist of Unicode scalar values, so it can be represented without losing characters. |
-| `:$i30:$bitmap` | The trial calls refused it. | This is an NTFS internal attribute. The repeat test excludes this name alone because Windows without the 2021 correction could mark a disk as damaged. |
+| `.`, `..`, `../x`, `..\x`, `a\..\..\b`, empty name | Some calls reported success, but the listing had no entry. | A name must stand for one child of the folder, so `..` and an empty name are refused. |
+| `a.php.`, `a.php `, `a.php. . `, `static..`, `a.`, `a ` | .NET listed the shortened name. Node listed the requested name. | With a dot or a space at the end, a program can open a file with another name. |
+| `...`, `....`, `.. `, `. .` | Node created and listed these as requested. In .NET, creating a file failed, and creating a directory reported success with no new entry. | Dots and spaces at the end can lead to another location. |
+| U+0000 to U+001F, forbidden punctuation, `C:` | Every call refused these names. | Windows does not allow these characters in a name, and the colon is one of them. |
+| `a/b`, `a\b` | In .NET, creating a directory reported success and listed `a`. The other calls refused the names. | A separator starts another name. |
+| `C:x`, `a.txt:b`, `a.php::$DATA`, `javascript:alert(1)`, `a:b` | The file calls reported success and listed what comes before the colon. The directory calls refused the names. | A colon can start the name of an alternate data stream, a second set of contents in the same file. |
+| `.git::$INDEX_ALLOCATION`, `admin:$I30:$INDEX_ALLOCATION` | Both file calls refused them, though Node's left a directory in the listing. Both directory calls listed a directory named by what comes before the colon. | A colon can start the name of a directory's index stream. |
+| `NUL`, `NUL:` | In .NET, creating a file reported success and listed nothing, and creating a directory was refused. Node created and listed `NUL`, and refused `NUL:`. | When a program uses the name of a device, Windows can send the operation to the device. |
+| `nul.txt`, `NUL.txt`, `NUL .txt`, `CON`, `CONIN$`, `conout$`, `CONOUT$`, `PRN`, `aux.h`, `COM1`, `COM¹`, `lpt9.log`, `LPT²` | All four calls created and listed the names as requested. | Microsoft reserves the names of devices, with an extension too, and Hodos keeps that rule. |
+| Half of a UTF-16 surrogate pair | The calls reported success. .NET listed the original UTF-16 units for the names it had created. Node listed U+FFFD, the replacement character, three times for each half created through .NET and once for each half created through Node. | A name must consist of whole Unicode characters (scalar values), so that no character is lost when the name is written in another encoding. |
+| `:$i30:$bitmap` | Every call refused it. | This is an internal attribute of NTFS. On a Windows without the 2021 correction, using the name could mark a disk as damaged, so the repeat test leaves it out. |
 
-Microsoft's [Naming Files, Paths, and Namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file),
-consulted on 2026-12-23, still instructs callers to avoid device names and
-says `NUL.txt` is equivalent to `NUL`. Although the two tested versions
-created `NUL.txt`, `CON` and `COM1` as ordinary files by full path, the
-owner decided on 2026-12-23 to retain the refusal. `NUL` alone still behaved
-as the device through .NET.
+Hodos keeps refusing the names of devices, with or without an extension, as the
+owner decided on 2026-12-23. Microsoft's [Naming Files, Paths, and
+Namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file),
+read on the same day, still says to avoid the names of devices, and that
+`NUL.txt` is equivalent to `NUL`. The two tested versions created `NUL.txt`,
+`CON` and `COM1` as ordinary files by full path, but `NUL` alone was still the
+device through .NET.
 
-## Path spelling and current directory
+## How Windows read the paths
 
-The trial read a file through rendered drive paths on C: and D: and through
-`\\localhost\C$` and `\\localhost\D$` using both .NET and Node.
-`Path.GetFullPath` returned the same four texts. `C:docs` and `\docs`
-resolved differently when the current directory changed.
+Windows read the paths that Hodos writes as we meant them. Through .NET and
+Node, we opened one file on C: and one on D:, by the path for the drive and by
+the path for `\\localhost\C$` or `\\localhost\D$`, and `Path.GetFullPath` left
+all four paths unchanged. Hodos refuses `C:docs` and `\docs`, which led to
+different places when the current directory changed.
 
-In [run 51378919084](https://github.com/Ethan826/hodos/actions/runs/51378919084),
-the temporary directory path contained the existing short name `RUNNER~1`.
-`Path.GetFullPath` wrote it out as `runneradmin`. Hodos admits a short name
-and preserves its spelling.
+In [run
+51378919084](https://github.com/Ethan826/hodos/actions/runs/51378919084), the
+path of the temporary directory contained the short name `RUNNER~1`.
+`Path.GetFullPath` wrote that name out as `runneradmin`. Hodos accepts a short
+name and keeps its spelling.
 
-## Repeatable check
+## Running the test again
 
-`bun run check:windows` exercises the A01 attack-name table, fixed edge
-cases and 300 seeded generated names on the two Windows runners. It uses
-isolated directories, compares the returned UTF-16 units, entry kind,
-operation outcome and file content. It compares Node's listing of the .NET
-creations with the trial, and checks .NET's own listing too. It reads two
-independently made files through rendered drive and local
-administrative-share paths. It also compares `Path.GetFullPath` results
-under different current directories and drives. For the 300-character
-name, .NET returned `IOException` for
-both file and directory creation, and Node returned `ENOENT` for file
-creation and `EINVAL` for directory creation. All four listings were empty.
-The sole safety exclusion is `:$i30:$bitmap`.
+`bun run check:windows` repeats the trial on the two Windows machines of GitHub
+Actions. It tries the names from the known attacks, a fixed list of edge cases
+and 300 names generated from a seed, in directories of their own. For each name
+it compares the UTF-16 units that Windows returned, whether the entry is a file
+or a directory, whether the call succeeded, and the contents of the file. For
+the entries that .NET created, the test compares Node's listing with the one
+from the trial, and checks .NET's own listing too.
+
+The test also reads two files, made without Hodos, through the paths that Hodos
+writes for a drive and for a local administrative share, and it compares the
+results of `Path.GetFullPath` under different current directories and drives.
+
+For the name with 300 characters, .NET returned `IOException` for a file and for
+a directory. Node returned `ENOENT` for a file and `EINVAL` for a directory.
+Nothing was listed after any of the four calls. The only name that the test
+leaves out is `:$i30:$bitmap`, because of the risk to the disk.
 
 On 2026-12-23, Windows Server 2025 (10.0.26100) and Windows 11 on ARM
-(10.0.26200), with Node 26.6.0 and PowerShell 7.6.11, each passed all
-2,984 tests with none failed or skipped in
-[run 51390552215](https://github.com/Ethan826/hodos/actions/runs/51390552215).
+(10.0.26200), with Node 26.6.0 and PowerShell 7.6.11, each passed all 2,984
+tests, with none skipped, in [run
+51390552215](https://github.com/Ethan826/hodos/actions/runs/51390552215).
 
-These tests report the behavior of the .NET and Node calls and their
-returned listings. Their scope excludes other filesystems, Explorer,
-cmd, older versions, other servers, and device names supplied without a
-preceding folder.
+The results apply only to the .NET and Node calls that we made, and to what
+those calls listed. We did not test other file systems, Explorer, cmd, older
+versions of Windows, other servers, or the name of a device without a folder in
+front of it.
