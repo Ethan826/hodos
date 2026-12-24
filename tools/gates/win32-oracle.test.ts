@@ -41,10 +41,10 @@ await test("what win32.parseLenient accepts, Node spells the same way", () => {
   for (const text of textsUpTo(5)) {
     for (const anchor of anchors) {
       for (const endpoint of endpoints) {
-        const reading = win32.parseLenient(anchor, endpoint, text)
-        if ("success" in reading) {
+        const reading = win32.safeParseLenient(anchor, endpoint, text)
+        if (reading.success) {
           accepted += 1
-          assert.equal(win32.render(reading.success),
+          assert.equal(win32.render(reading.data),
             nodeSpelling(endpoint, text), JSON.stringify(text))
           assert.equal(path.win32.isAbsolute(text), anchor === "abs", text)
         }

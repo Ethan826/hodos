@@ -86,7 +86,7 @@ export const verifyNames = () => {
   assert.equal(new Set(names.map(textOf)).size, names.length)
   for (const name of names) {
     const label = JSON.stringify(name.text)
-    assert.equal("success" in win32.segment(name.text), name.accepted, label)
+    assert.equal(win32.safeSegment(name.text).success, name.accepted, label)
     if (!name.accepted) {
       const matches = (row: typeof refusalRows[number]) =>
         row.name === name.text

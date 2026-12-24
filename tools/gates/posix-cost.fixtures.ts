@@ -8,35 +8,36 @@ import { measureWork } from "./cost-measurement.fixtures.ts"
 /** Drives all public text operations and both targets' name admission. */
 const manyNames = (size: number) => {
   const names = Array<string>(size).fill("a")
-  const directory = posix.directoryFrom(names)
-  const decoded = url.directoryFrom(names)
-  assert.ok("success" in directory)
-  assert.ok("success" in decoded)
-  assert.equal(segmentsOf(decoded.success).length, size)
-  const absolute = append(posix.root, directory.success)
+  const directory = posix.safeDirectoryFrom(names)
+  const decoded = url.safeDirectoryFrom(names)
+  assert.ok(directory.success)
+  assert.ok(decoded.success)
+  assert.equal(segmentsOf(decoded.data).length, size)
+  const absolute = append(posix.root, directory.data)
   const text = posix.render(absolute)
-  const strict = posix.parse("abs", "dir", text)
-  const lenient = posix.parseLenient("abs", "dir", text.replaceAll("a/", "a//"))
-  assert.ok("success" in strict)
-  assert.ok("success" in lenient)
-  assert.equal(segmentsOf(strict.success).length, size)
-  assert.equal(posix.render(lenient.success) === text, true)
+  const strict = posix.safeParse("abs", "dir", text)
+  const lenient = posix.safeParseLenient("abs", "dir",
+    text.replaceAll("a/", "a//"))
+  assert.ok(strict.success)
+  assert.ok(lenient.success)
+  assert.equal(segmentsOf(strict.data).length, size)
+  assert.equal(posix.render(lenient.data) === text, true)
 }
 
 /** Checks exact text and the index of a fault at the end of a long name. */
 const checkAdmission = <T extends Target>(
   target: Constructors<T>, text: string,
 ) => {
-  const admitted = target.segment(text)
-  assert.ok("success" in admitted)
-  assert.equal(textOf(admitted.success) === text, true)
-  const refused = target.segment(text + "\ud800")
-  assert.ok("failure" in refused)
-  assert.deepEqual(refused.failure,
-    { _tag: "UnpairedSurrogate", index: text.length })
-  const directory = target.directoryFrom([text])
-  assert.ok("success" in directory)
-  const segments = segmentsOf(directory.success)
+  const admitted = target.safeSegment(text)
+  assert.ok(admitted.success)
+  assert.equal(textOf(admitted.data) === text, true)
+  const refused = target.safeSegment(text + "\ud800")
+  assert.ok(!refused.success)
+  assert.deepEqual(refused.error,
+    { code: "UnpairedSurrogate", index: text.length })
+  const directory = target.safeDirectoryFrom([text])
+  assert.ok(directory.success)
+  const segments = segmentsOf(directory.data)
   assert.equal(segments.length, 1)
   const first = segments[0]
   assert.ok(first !== undefined)
@@ -48,12 +49,12 @@ const longName = (size: number) => {
   const text = "a".repeat(size)
   checkAdmission(posix, text)
   checkAdmission(url, text)
-  const strict = posix.parse("rel", "file", text)
-  const lenient = posix.parseLenient("rel", "dir", text)
-  assert.ok("success" in strict)
-  assert.ok("success" in lenient)
-  assert.equal(posix.render(strict.success) === text, true)
-  assert.equal(posix.render(lenient.success) === text + "/", true)
+  const strict = posix.safeParse("rel", "file", text)
+  const lenient = posix.safeParseLenient("rel", "dir", text)
+  assert.ok(strict.success)
+  assert.ok(lenient.success)
+  assert.equal(posix.render(strict.data) === text, true)
+  assert.equal(posix.render(lenient.data) === text + "/", true)
 }
 
 const [workload, rawSize, repetitions] = process.argv.slice(2)

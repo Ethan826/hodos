@@ -14,22 +14,22 @@ const locations = ["first", "second"]
 
 /** Two different contents expose a render that points at the other file. */
 export const makeReadings = (root: string): ReadonlyArray<Reading> => {
-  const share = win32.share("localhost", "C$")
-  assert.ok("success" in share)
-  const file = win32.segment(fileName)
-  assert.ok("success" in file)
+  const share = win32.safeShare("localhost", "C$")
+  assert.ok(share.success)
+  const file = win32.safeSegment(fileName)
+  assert.ok(file.success)
   const make = (location: string) => {
     const directory = root + "\\" + location
     mkdirSync(directory)
     writeFileSync(directory + "\\" + fileName, location)
-    const names = win32.directoryFrom(directory.slice(3).split("\\"))
-    assert.ok("success" in names)
-    const relative = append(names.success, win32.file(file.success))
+    const names = win32.safeDirectoryFrom(directory.slice(3).split("\\"))
+    assert.ok(names.success)
+    const relative = append(names.data, win32.file(file.data))
     return [
       { id: location + "-drive", content: location,
         text: win32.render(append(win32.drive("C"), relative)) },
       { id: location + "-share", content: location,
-        text: win32.render(append(share.success, relative)) },
+        text: win32.render(append(share.data, relative)) },
     ]
   }
   return locations.flatMap(make)

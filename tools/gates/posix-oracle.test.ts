@@ -3,7 +3,7 @@ import path from "node:path"
 import { test } from "node:test"
 import type { Anchor, Endpoint } from "../../src/facade/index.ts"
 import { append, posix } from "../../src/facade/index.ts"
-import { name, names, partsOf } from "../../test/domain/fixtures.ts"
+import { partsOf } from "../../test/domain/fixtures.ts"
 
 const anchors: ReadonlyArray<Anchor> = ["rel", "abs"]
 const endpoints: ReadonlyArray<Endpoint<"posix">> = ["file", "dir"]
@@ -28,10 +28,10 @@ await test("what parseLenient accepts, Node normalizes to the same text",
       for (const text of level) {
         for (const anchor of anchors) {
           for (const endpoint of endpoints) {
-            const reading = posix.parseLenient(anchor, endpoint, text)
-            if ("success" in reading) {
+            const reading = posix.safeParseLenient(anchor, endpoint, text)
+            if (reading.success) {
               accepted += 1
-              assert.equal(posix.render(reading.success),
+              assert.equal(posix.render(reading.data),
                 nodeSpelling(endpoint, text), JSON.stringify(text))
             }
           }
@@ -42,10 +42,10 @@ await test("what parseLenient accepts, Node normalizes to the same text",
   })
 
 const directory = (texts: ReadonlyArray<string>) =>
-  posix.directory(names(posix, texts))
+  posix.directory(texts.map(posix.segment))
 const absolute = (texts: ReadonlyArray<string>) =>
   append(posix.root, directory(texts))
-const file = (text: string) => posix.file(name(posix, text))
+const file = (text: string) => posix.file(posix.segment(text))
 
 await test("distinct anchors, endpoints and names render distinctly", () => {
   const words = ["a", "b", "é", "e\u0301", " ", "a\\b", "..."]

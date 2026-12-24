@@ -7,12 +7,19 @@ import type { Anchor, Endpoint, Target } from "./target.ts"
  * the names of the path from 0. URL encoding faults hold only that position.
  * A URL name fault's index counts UTF-16 units of its decoded name.
  */
-export type InvalidPath<T extends Target> = TaggedUnion<{
+export type InvalidPath<T extends Target> = CommonPathFault<T>
+  | (T extends "url" ? InvalidEncoding : never)
+
+/** The name failure shared by path readers and directory construction. */
+export type InvalidName<T extends Target> =
+  TaggedUnion<{ InvalidName: InvalidText<T> }>
+
+/** Path faults that every target can report. */
+export type CommonPathFault<T extends Target> = TaggedUnion<{
   InvalidRoot: object
   WrongAnchor: { expected: Anchor }
   WrongEndpoint: { expected: Endpoint<T> }
-  InvalidName: InvalidText<T>
-}> | (T extends "url" ? InvalidEncoding : never)
+}> | InvalidName<T>
 
 /** A malformed escape, invalid UTF-8 or unacceptable URL spelling. */
 type InvalidEncoding = TaggedUnion<{ InvalidEncoding: { position: number } }>

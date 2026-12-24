@@ -11,11 +11,11 @@ records the dependency directions.
 | Layer | Responsibility | May import |
 | --- | --- | --- |
 | Domain | Exact path and segment values, root and endpoint vocabulary, validation policies, typed errors, equality and sequence algebra | Domain |
-| Features | User-recognizable operations built from Domain, including typed append, portable conversion and construction workflows | Domain, Features |
-| Format | Strict canonical and tolerant native/URL input decoding, canonical spelling, component encoding and decoding; calls the shared Domain admission policies | Domain, Features result types, Format |
+| Features | User-recognizable operations built from Domain, including typed append, portable conversion and construction workflows; uses Domain's tagged results | Domain, Features |
+| Format | Strict canonical and tolerant native/URL input decoding, canonical spelling, component encoding and decoding; calls the shared Domain admission policies and translates failures to public codes and messages | Domain, Features result types, Format |
 | Runtime | Node-compatible POSIX, Win32 and WHATWG URL implementations of the platform capabilities declared in Domain | Domain, Runtime, platform APIs |
 | Program | Selects and wires target-specific implementations where a platform capability is needed | Domain, Features, Format, Runtime, Program |
-| Facade | Typed public entry points and optional Effect integration. Delegates directly or through Program; owns no path policy | Domain, Features, Format, Program, Facade |
+| Facade | Typed public entry points, including safe result and throwing forms of fallible functions. Delegates directly or through Program; owns no path policy | Domain, Features, Format, Program, Facade |
 
 The core comprises Domain and Features. It imports only its own permitted
 layers and has no runtime package dependencies. The target-specific rules
@@ -26,9 +26,13 @@ normalizes away rejected traversal before admission.
 
 The facade can expose plain read-only data or opaque handles. Public
 constructors decode untrusted input once. Validated segments and paths carry
-their invariant into every subsequent operation. Invalid inputs return
-tagged errors; total composition accepts only admitted values. Preserve
-error tags and add context only when it is missing.
+their invariant into every subsequent operation. Within the core, invalid
+inputs return tagged errors. Format writes the tags as public codes and
+adds the `InvalidName` code when a directory construction fails. The
+public safe forms return `{ success: true, data }` or
+`{ success: false, error }`; the throwing forms unwrap those same results
+and throw a plain `Error` with the public failure as its cause. Total
+composition accepts only admitted values.
 
 Rendering uses the supplied target without ambient cwd or host inference.
 POSIX, Windows and URL use a shared renderer and reader with target-specific
@@ -48,9 +52,10 @@ rules. This happens before WHATWG parsing can erase rejected dot
 segments. Origin, query and fragment are separate values.
 
 Hodos has no application shell or Native layer of its own. The Skills
-repository is its first external consumer. Optional Effect adapters are
-facade modules and may depend on Effect without introducing it into Domain
-or Features. Any runtime-varying capabilities are ordinary records of
+repository is its first external consumer. Optional adapters for Effect,
+fp-ts and neverthrow are planned for after 1.0. They belong in facade
+modules and may depend on their libraries without introducing them into
+Domain or Features. Any runtime-varying capabilities are ordinary records of
 functions. Higher-kinded abstractions belong where a real, lawful
 type-constructor interface requires them; an independent type-lambda
 encoding can be used there. `type-lambda.ts` holds that encoding and
@@ -151,11 +156,16 @@ vendored bundles before loading them. ESLint applies the Skills strict
 typed, functional, syntax and recursion rules to TypeScript under
 `src` and `test`, with the dependency-free core adjustments. Domain and
 Features may use native methods, null checks and length, and may read
-`_tag` directly as a switch discriminant. Switches over unions must cover
+`_tag` directly as a switch discriminant. Format's
+`src/format/public-failure.ts` has the same switch permission to translate
+the internal tags to public codes. Switches over unions must cover
 every case even when they have a default. All layers and tests refuse
 destructured and static computed reads of `_tag`. Outside the core,
-use a field guard such as `"success" in result`. Facade code and Facade
-tests may also use `Match.tag` or a guard such as `Schema.is`. The README
+use a field guard such as `"success" in result` on the core's result.
+Read a public `SafeResult` with `if (result.success)`. Facade code and Facade
+tests may also use `Match.tag` or a guard such as `Schema.is`. Source code
+may throw only in `src/facade/throwing.ts`, and only using
+`throw new Error(message, { cause })`. The README
 example's syntax check allows direct switch discriminants only. Core code
 may not access `globalThis`, `eval`, `Function`, `Date`, `Math`, `Reflect`,
 `Intl` or mutable native collections. Core code also prohibits access to

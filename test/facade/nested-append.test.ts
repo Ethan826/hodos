@@ -5,7 +5,7 @@ import type {
   Anchor, AnyPath, DirectoryEndpoint, Endpoint, Path, Target,
 } from "../../src/facade/index.ts"
 import { append, equals, posix, url, win32 } from "../../src/facade/index.ts"
-import { name, textsOf } from "../domain/fixtures.ts"
+import { textsOf } from "../domain/fixtures.ts"
 
 interface NestedCase<T extends Target> {
   readonly root: Path<T, Anchor, DirectoryEndpoint<T>>
@@ -26,9 +26,9 @@ const assertPaths = <T extends Target>(
 }
 
 await test("nested POSIX joins preserve order and spelling of names", () => {
-  const first = posix.directory([name(posix, "first")])
-  const middle = posix.directory([name(posix, "middle")])
-  const lastName = name(posix, "last")
+  const first = posix.directory([posix.segment("first")])
+  const middle = posix.directory([posix.segment("middle")])
+  const lastName = posix.segment("last")
   const rows = [
     { root: posix.empty, last: posix.file(lastName), anchor: "rel",
       end: "file", text: "first/middle/last" },
@@ -46,19 +46,19 @@ await test("nested POSIX joins preserve order and spelling of names", () => {
       append(append(append(root, first), middle), last),
       pipe(base, append(middle), append(last))], posix.render,
       ["first", "middle", "last"], text)
-    const same = posix.parse(anchor, end, text)
-    assert.ok("success" in same)
-    assert.equal(equals(append(append(base, middle), last), same.success), true)
-    assert.equal(equals(same.success, append(base, append(middle, last))), true)
+    const same = posix.safeParse(anchor, end, text)
+    assert.ok(same.success)
+    assert.equal(equals(append(append(base, middle), last), same.data), true)
+    assert.equal(equals(same.data, append(base, append(middle, last))), true)
     assert.equal(equals(append(base, last), append(middle, last)), false)
   }
 })
 
 await test("nested Windows joins preserve the order and spelling of names",
   () => {
-    const first = win32.directory([name(win32, "first")])
-    const middle = win32.directory([name(win32, "middle")])
-    const lastName = name(win32, "last")
+    const first = win32.directory([win32.segment("first")])
+    const middle = win32.directory([win32.segment("middle")])
+    const lastName = win32.segment("last")
     const rows = [
       { root: win32.empty, last: win32.file(lastName), anchor: "rel",
         end: "file", text: "first\\middle\\last" },
@@ -76,20 +76,20 @@ await test("nested Windows joins preserve the order and spelling of names",
         append(append(append(root, first), middle), last),
         pipe(base, append(middle), append(last))], win32.render,
         ["first", "middle", "last"], text)
-      const same = win32.parse(anchor, end, text)
-      assert.ok("success" in same)
-      assert.equal(equals(append(append(base, middle), last), same.success),
+      const same = win32.safeParse(anchor, end, text)
+      assert.ok(same.success)
+      assert.equal(equals(append(append(base, middle), last), same.data),
         true)
-      assert.equal(equals(same.success, append(base, append(middle, last))),
+      assert.equal(equals(same.data, append(base, append(middle, last))),
         true)
       assert.equal(equals(append(base, last), append(middle, last)), false)
     }
   })
 
 await test("nested URL joins preserve the order and spelling of names", () => {
-  const first = url.directory([name(url, "first")])
-  const middle = url.directory([name(url, "middle")])
-  const lastName = name(url, "last?")
+  const first = url.directory([url.segment("first")])
+  const middle = url.directory([url.segment("middle")])
+  const lastName = url.segment("last?")
   const rows = [
     { root: url.empty, last: url.file(lastName), anchor: "rel",
       end: "noTrailingSlash", text: "first/middle/last%3F" },
@@ -107,10 +107,10 @@ await test("nested URL joins preserve the order and spelling of names", () => {
       append(append(append(root, first), middle), last),
       pipe(base, append(middle), append(last))], url.render,
       ["first", "middle", "last?"], text)
-    const same = url.parse(anchor, end, text)
-    assert.ok("success" in same)
-    assert.equal(equals(append(append(base, middle), last), same.success), true)
-    assert.equal(equals(same.success, append(base, append(middle, last))), true)
+    const same = url.safeParse(anchor, end, text)
+    assert.ok(same.success)
+    assert.equal(equals(append(append(base, middle), last), same.data), true)
+    assert.equal(equals(same.data, append(base, append(middle, last))), true)
     assert.equal(equals(append(base, last), append(middle, last)), false)
   }
 })

@@ -6,7 +6,7 @@ const path = "test/facade/virtual.ts"
 const prelude = [
   'import { append, equals, posix, url, win32, targetOf, textOf }',
   '  from "../../src/facade/index.ts"',
-  'import type { InvalidPath, InvalidText, Path, Result, Segment }',
+  'import type { InvalidPath, InvalidText, Path, SafeResult, Segment }',
   '  from "../../src/facade/index.ts"',
   'import { pipe } from "effect"',
   'declare const posixName: Segment<"posix">',
@@ -67,7 +67,7 @@ const targetCases = (target: string, other: string): ReadonlyArray<Misuse> => {
       good: `${target}.directory([${target}Name])`, code: 2322 },
     { bad: `${target}.directoryFrom([${target}Name])`,
       good: `${target}.directoryFrom(["raw"])`, code: 2322 },
-    { bad: `append(${base}, ${target}.directoryFrom(["raw"]))`,
+    { bad: `append(${base}, ${target}.safeDirectoryFrom(["raw"]))`,
       good: `append(${base}, ${target}.directory([]))`, code: 2769 },
     { bad: `${target}.file([${target}Name])`, good: file, code: 2345 },
     { bad: `${target}.file(${other}Name)`, good: file, code: 2345 },
@@ -118,7 +118,7 @@ const textCases: ReadonlyArray<Misuse> = [
     good: 'posix.parse("abs", "dir", "/")', code: 2345 },
   { bad: 'posix.parse("root", "dir", "/")',
     good: 'posix.parse("abs", "dir", "/")', code: 2345 },
-  { bad: 'append(posix.root, posix.parse("rel", "dir", "a/"))',
+  { bad: 'append(posix.root, posix.safeParse("rel", "dir", "a/"))',
     good: "append(posix.root, posix.empty)", code: 2769 },
   { bad: 'win32.drive("c")', good: 'win32.drive("C")', code: 2345 },
   { bad: 'win32.drive("CC")', good: 'win32.drive("C")', code: 2345 },
@@ -181,15 +181,18 @@ const textTypes = (target: "posix" | "win32" | "url") => {
   const lines: Array<string> = []
   const endpoints = target === "url"
     ? ["noTrailingSlash", "trailingSlash"] : ["file", "dir"]
-  for (const reader of ["parse", "parseLenient"]) {
+  const readers = ["parse", "parseLenient", "safeParse", "safeParseLenient"]
+  for (const reader of readers) {
     for (const anchor of ["rel", "abs"]) {
       for (const endpoint of endpoints) {
         const variable = [target, reader, anchor, endpoint].join("_")
         const call = `${target}.${reader}("${anchor}", "${endpoint}", "a")`
         const path = `Path<"${target}", "${anchor}", "${endpoint}">`
+        const expected = reader.startsWith("safe")
+          ? `SafeResult<${path}, InvalidPath<"${target}">>` : path
         lines.push(`const ${variable} = ${call}`,
           `const check_${variable}: Exact<typeof ${variable}, `
-            + `Result<${path}, InvalidPath<"${target}">>> = true`)
+            + `${expected}> = true`)
       }
     }
   }
@@ -200,7 +203,10 @@ const exactCases = (target: string, file: string, directory: string) => {
   const lines = [
     `const ${target}_from = ${target}.directoryFrom(["raw"])`,
     `const check_${target}_from: Exact<typeof ${target}_from, `
-      + `Result<Path<"${target}", "rel", "${directory}">, `
+      + `Path<"${target}", "rel", "${directory}">> = true`,
+    `const ${target}_safe = ${target}.safeDirectoryFrom(["raw"])`,
+    `const check_${target}_safe: Exact<typeof ${target}_safe, `
+      + `SafeResult<Path<"${target}", "rel", "${directory}">, `
       + `InvalidText<"${target}">>> = true`,
   ]
   for (const [anchor, base] of [

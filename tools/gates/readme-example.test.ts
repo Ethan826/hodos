@@ -84,24 +84,37 @@ const forbiddenTagRead = (node: ts.Node): boolean => {
   return false
 }
 
-await test("README TypeScript example compiles and runs", () => {
-  const readme = readFileSync(join(repository, "README.md"), "utf8")
-  const examples = [...readme.matchAll(/^```ts\n([\s\S]*?)^```$/gm)]
-  assert.equal(examples.length, 1)
-  const example = examples[0]?.[1]
-  assert.ok(example !== undefined && example.length > 0)
-  assert.deepEqual(forbiddenTagReads(example), [])
-  assert.deepEqual(compileText(example, "readme-example.ts"), [])
-  const javascript = ts.transpile(example, {
-    module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022,
-  })
-  const result = spawnSync(process.execPath, [
-    "--input-type=module", "--eval", javascript,
-  ], { cwd: repository, encoding: "utf8" })
-  assert.equal(result.error, undefined)
-  assert.equal(result.status, 0, result.stderr)
-  assert.equal(result.stdout.trim(), "/srv/data.txt")
+const readme = readFileSync(join(repository, "README.md"), "utf8")
+const examples = [...readme.matchAll(/^```ts\n([\s\S]*?)^```$/gm)]
+const withOutputs = [...readme.matchAll(
+  /^```ts\n([\s\S]*?)^```\n\n```text\n([\s\S]*?)^```$/gm,
+)]
+
+await test("every README TypeScript example has a text output", () => {
+  assert.ok(examples.length > 0)
+  assert.deepEqual(withOutputs.map(match => match[1]),
+    examples.map(match => match[1]))
 })
+
+for (const [index, match] of withOutputs.entries()) {
+  await test("README TypeScript example " + String(index + 1)
+    + " compiles and prints its output", () => {
+    const [, example, output] = match
+    assert.ok(example !== undefined && example.length > 0)
+    assert.ok(output !== undefined)
+    assert.deepEqual(forbiddenTagReads(example), [])
+    assert.deepEqual(compileText(example, "readme-example.ts"), [])
+    const javascript = ts.transpile(example, {
+      module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022,
+    })
+    const result = spawnSync(process.execPath, [
+      "--input-type=module", "--eval", javascript,
+    ], { cwd: repository, encoding: "utf8" })
+    assert.equal(result.error, undefined)
+    assert.equal(result.status, 0, result.stderr)
+    assert.equal(result.stdout, output)
+  })
+}
 
 const tagReadControls = [
   { title: "member read", code: 'const tag = result._tag' },

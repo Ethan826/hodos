@@ -71,13 +71,16 @@ const pathOutcome = <T extends Target>(answer: PathAnswer<T>): Outcome =>
 /** Runs both path readers of one target. */
 const judgePath = <T extends Target>(read: (
   anchor: Anchor, endpoint: Endpoint<T>, text: string,
-) => Readonly<Record<"strict" | "lenient", Reading>>): Judge<PathAttack<T>> =>
+) => Readonly<Record<"strict" | "lenient", ReadonlyArray<Reading>>>):
+  Judge<PathAttack<T>> =>
   ({ attack, anchor, endpoint, text, strict, lenient }) => {
     const row = `${attack} ${JSON.stringify([anchor, endpoint, text])}`
     const readings = read(anchor, endpoint, text)
     return [
-      judged(row, readings.strict, pathOutcome(strict)),
-      judged(row, readings.lenient, pathOutcome(lenient)),
+      ...readings.strict.map(reading =>
+        judged(row, reading, pathOutcome(strict))),
+      ...readings.lenient.map(reading =>
+        judged(row, reading, pathOutcome(lenient))),
     ]
   }
 
@@ -90,12 +93,13 @@ const judgeShare: Judge<ShareAttack> = ({ attack, server, share, answer }) => {
   const row = `${attack} ${JSON.stringify(root)}`
   const { strict, lenient } = readWin32Path("abs", "file", root + inside)
   const refused = "refused" in answer
-  const inPath: Outcome = refused ? { refused: { _tag: "InvalidRoot" } }
+  const inPath: Outcome = refused ? { refused: { code: "InvalidRoot" } }
     : { names: [inside], written: root + inside }
   return [
-    judged(row, readShare(server, share), refused
-      ? { refused: answer.refused } : { names: [], written: root }),
-    judged(row, strict, inPath), judged(row, lenient, inPath),
+    ...readShare(server, share).map(reading => judged(row, reading, refused
+      ? { refused: answer.refused } : { names: [], written: root })),
+    ...strict.map(reading => judged(row, reading, inPath)),
+    ...lenient.map(reading => judged(row, reading, inPath)),
   ]
 }
 

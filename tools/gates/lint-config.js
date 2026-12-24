@@ -13,6 +13,7 @@ const testFiles = ["test/**/*.ts", ...gateTestFiles]
 const core = ["domain", "features"]
 const coreFiles = core.map(layer => `src/${layer}/**/*.ts`)
 const tag = "MemberExpression[property.name='_tag']"
+const throwStatement = "ThrowStatement"
 const length = "MemberExpression[property.name='length']:not(CallExpression > .callee)"
 const asyncSelectors = [
   "NewExpression[callee.name='Promise']",
@@ -81,12 +82,30 @@ const coreBans = [
   ban(destructuredTag, tagMessage),
 ]
 
+const allowedThrow = [
+  "[argument.type='NewExpression']",
+  "[argument.callee.type='Identifier'][argument.callee.name='Error']",
+  "[argument.arguments.length=2]",
+  "[argument.arguments.0.type='Identifier'][argument.arguments.0.name='message']",
+  "[argument.arguments.1.type='ObjectExpression']",
+  "[argument.arguments.1.properties.length=1]",
+  "[argument.arguments.1.properties.0.type='Property']",
+  "[argument.arguments.1.properties.0.computed=false]",
+  "[argument.arguments.1.properties.0.shorthand=true]",
+  "[argument.arguments.1.properties.0.key.name='cause']",
+  "[argument.arguments.1.properties.0.value.name='cause']",
+].join("")
+
 export function adaptConfig(config, limits) {
   const removed = exactlyOne(config, item => item.rules && Object.hasOwn(item.rules, "no-restricted-properties"), "native properties object")
   const base = exactlyOne(config, item => item.files?.includes("**/*.ts") && item.rules?.["no-restricted-syntax"], "base syntax object")
   const tests = exactlyOne(config, item => item.files?.includes("test/**/*.ts") && item.rules?.["no-restricted-syntax"], "test syntax object")
   const baseSyntax = base.rules["no-restricted-syntax"]
   const coreSyntax = withoutSelectors(baseSyntax, [tag, length])
+  const formatSyntax = withoutSelectors(baseSyntax, [tag])
+  const throwingSyntax = withoutSelectors(baseSyntax, [throwStatement])
+  const throwMessage = exactlyOne(baseSyntax,
+    item => item.selector === throwStatement, throwStatement).message
   const testSyntax = withoutSelectors(tests.rules["no-restricted-syntax"], asyncSelectors)
   return [
     ...config.filter(item => item !== removed).map(item => item === tests
@@ -107,6 +126,16 @@ export function adaptConfig(config, limits) {
     { files: ["src/facade/**/*.ts"], rules: {
       "no-restricted-syntax": [
         ...baseSyntax, ...sourceBans, ...guardTagBans(facadeGuardMessage),
+      ],
+    } },
+    { files: ["src/format/public-failure.ts"], rules: {
+      "no-restricted-syntax": [...formatSyntax, ...sourceBans, ...coreBans],
+    } },
+    { files: ["src/facade/throwing.ts"], rules: {
+      "functional/no-throw-statements": "off",
+      "no-restricted-syntax": [
+        ...throwingSyntax, ...sourceBans, ...guardTagBans(facadeGuardMessage),
+        ban(throwStatement + ":not(" + allowedThrow + ")", throwMessage),
       ],
     } },
     { files: ["test/facade/**/*.ts"], rules: {

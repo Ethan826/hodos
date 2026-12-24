@@ -2,15 +2,14 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import type { AnyPath, DriveLetter } from "../../src/facade/index.ts"
 import { append, equals, win32 } from "../../src/facade/index.ts"
-import { name } from "../domain/fixtures.ts"
 
 const letters: ReadonlyArray<DriveLetter> = [
   "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
   "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
 ]
 
-const directory = win32.directory([name(win32, "docs")])
-const file = win32.file(name(win32, "report"))
+const directory = win32.directory([win32.segment("docs")])
+const file = win32.file(win32.segment("report"))
 
 const assertRoot = (path: AnyPath<"win32">, expected: object) => {
   const root = win32.rootOf(path)
@@ -19,23 +18,23 @@ const assertRoot = (path: AnyPath<"win32">, expected: object) => {
 }
 
 const share = (server: string, folder: string) => {
-  const result = win32.share(server, folder)
-  assert.ok("success" in result)
-  return result.success
+  const result = win32.safeShare(server, folder)
+  assert.ok(result.success)
+  return result.data
 }
 
 const assertRead = (
   anchor: "abs" | "rel", end: "dir" | "file", canonical: string,
   lenient: string, expected: object,
 ) => {
-  const strict = win32.parse(anchor, end, canonical)
-  const tolerant = win32.parseLenient(anchor, end, lenient)
-  assert.ok("success" in strict, canonical)
-  assert.ok("success" in tolerant, lenient)
-  assertRoot(strict.success, expected)
-  assertRoot(tolerant.success, expected)
-  assert.equal(win32.render(strict.success), canonical)
-  assert.equal(win32.render(tolerant.success), canonical)
+  const strict = win32.safeParse(anchor, end, canonical)
+  const tolerant = win32.safeParseLenient(anchor, end, lenient)
+  assert.ok(strict.success, canonical)
+  assert.ok(tolerant.success, lenient)
+  assertRoot(strict.data, expected)
+  assertRoot(tolerant.data, expected)
+  assert.equal(win32.render(strict.data), canonical)
+  assert.equal(win32.render(tolerant.data), canonical)
 }
 
 for (const letter of letters) {

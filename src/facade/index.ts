@@ -1,12 +1,13 @@
 export type {
   Constructors, RootedConstructors,
-} from "../domain/constructors.ts"
+} from "./constructors.ts"
 export type {
-  AbsoluteRoot, DriveLetter, InvalidShare, NoRoot, WindowsRoot,
+  AbsoluteRoot, DriveLetter, NoRoot, WindowsRoot,
 } from "../domain/start.ts"
-export type { DotName, InvalidSegment } from "../domain/invalid-segment.ts"
-export type { InvalidPath } from "../domain/invalid-path.ts"
-export type { InvalidText } from "../domain/invalid-text.ts"
+export type { DotName } from "../domain/invalid-segment.ts"
+export type {
+  InvalidPath, InvalidSegment, InvalidShare, InvalidText,
+} from "../format/public-failure.ts"
 export type { AnyPath, Path } from "../domain/path.ts"
 export {
   anchorOf,
@@ -15,7 +16,7 @@ export {
   segmentsOf,
   targetOf,
 } from "../domain/path.ts"
-export type { Result } from "../domain/result.ts"
+export type { SafeResult } from "./safe-result.ts"
 export type { Segment } from "../domain/segment.ts"
 export { textOf } from "../domain/segment.ts"
 export type {

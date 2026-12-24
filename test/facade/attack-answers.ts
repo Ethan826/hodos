@@ -6,54 +6,54 @@ import type {
 } from "./attack-types.ts"
 
 /** Every target refuses an empty name. */
-export const empty = { refused: { _tag: "EmptySegment" } } as const
+export const empty = { refused: { code: "EmptySegment" } } as const
 
 /** The name denotes the current or parent directory. */
 export const dot = (text: DotName) =>
-  ({ refused: { _tag: "DotSegment", text } }) as const
+  ({ refused: { code: "DotSegment", text } }) as const
 
 /** The name contains an unpaired UTF-16 surrogate at this index. */
 export const half = (index: number) =>
-  ({ refused: { _tag: "UnpairedSurrogate", index } }) as const
+  ({ refused: { code: "UnpairedSurrogate", index } }) as const
 
 /** The name contains a forbidden character at this index. */
 export const forbidden = (index: number) =>
-  ({ refused: { _tag: "ForbiddenCharacter", index } }) as const
+  ({ refused: { code: "ForbiddenCharacter", index } }) as const
 
 /** A Windows name ends in a dot or space, starting at this index. */
 export const trailing = (index: number) =>
-  ({ refused: { _tag: "TrailingDotOrSpace", index } }) as const
+  ({ refused: { code: "TrailingDotOrSpace", index } }) as const
 
 /** A Windows name is reserved. */
-export const reserved = { refused: { _tag: "ReservedName" } } as const
+export const reserved = { refused: { code: "ReservedName" } } as const
 
 /** The root of a path is invalid. */
-export const badRoot = { refused: { _tag: "InvalidRoot" } } as const
+export const badRoot = { refused: { code: "InvalidRoot" } } as const
 
 /** The name at this position in a URL path has invalid encoding. */
 export const badEscape = (position: number) =>
-  ({ refused: { _tag: "InvalidEncoding", position } }) as const
+  ({ refused: { code: "InvalidEncoding", position } }) as const
 
 /** The caller asked for a different anchor. */
 export const notAnchor = (expected: Anchor) =>
-  ({ refused: { _tag: "WrongAnchor", expected } }) as const
+  ({ refused: { code: "WrongAnchor", expected } }) as const
 
 /** The caller asked for a different endpoint. */
 export const notEnd = <E extends Endpoint<Target>>(expected: E) =>
-  ({ refused: { _tag: "WrongEndpoint", expected } }) as const
+  ({ refused: { code: "WrongEndpoint", expected } }) as const
 
 /** The refusal of the name at a position in a path. */
 export const at = <Reason>(
   position: number, { refused: reason }: { readonly refused: Reason },
-) => ({ refused: { _tag: "InvalidName", position, reason } }) as const
+) => ({ refused: { code: "InvalidName", position, reason } }) as const
 
 /** The refusal of a share name, for the reason that its text has. */
 export const badShare = <Reason>(
   { refused: reason }: { readonly refused: Reason },
-) => ({ refused: { _tag: "InvalidShareName", reason } }) as const
+) => ({ refused: { code: "InvalidShareName", reason } }) as const
 
 /** The server name is invalid. */
-export const badServer = { refused: { _tag: "InvalidServer" } } as const
+export const badServer = { refused: { code: "InvalidServer" } } as const
 
 /** An accepted name keeps its text exactly. */
 export const accepted = (because: Because): Accepted => ({ accepted: because })

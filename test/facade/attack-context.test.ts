@@ -10,7 +10,7 @@ import { attacks } from "./attacks.ts"
 
 type PathReadings<T extends Target> = (
   anchor: Anchor, endpoint: Endpoint<T>, text: string,
-) => Readonly<Record<"strict" | "lenient", Reading>>
+) => Readonly<Record<"strict" | "lenient", ReadonlyArray<Reading>>>
 
 const anchors: ReadonlyArray<Anchor> = ["abs", "rel"]
 
@@ -36,16 +36,19 @@ const checkEveryRequest = <T extends Target>(
   }> = []
   for (const { anchor, endpoint, text } of groups.flatMap(rowsOf)) {
     for (const reader of ["strict", "lenient"] as const) {
-      const first = read(anchor, endpoint, text)[reader]
-      if (hasOwnFault(first.outcome)) {
-        for (const start of anchors) {
-          for (const end of endpoints) {
-            const { outcome } = read(start, end, text)[reader]
-            checks.push({
-              outcome,
-              description: `${first.reader} accepts `
-                + JSON.stringify([start, end, text, outcome]),
-            })
+      for (const first of read(anchor, endpoint, text)[reader]) {
+        if (hasOwnFault(first.outcome)) {
+          for (const start of anchors) {
+            for (const end of endpoints) {
+              for (const { reader: name, outcome } of read(start, end,
+                text)[reader]) {
+                checks.push({
+                  outcome,
+                  description: `${name} accepts `
+                    + JSON.stringify([start, end, text, outcome]),
+                })
+              }
+            }
           }
         }
       }
@@ -76,7 +79,7 @@ const checkReadBack = (
   anchor: Anchor, written: string, names: ReadonlyArray<string>,
 ) => {
   const readings = readUrlPath(anchor, "noTrailingSlash", written)
-  for (const { reader, outcome } of Object.values(readings)) {
+  for (const { reader, outcome } of Object.values(readings).flat()) {
     assert.deepEqual(outcome, { names, written }, `${reader} ${written}`)
   }
 }
@@ -107,7 +110,7 @@ await test("an accepted URL name stays one name on the same site", () => {
 await test("an accepted URL path stays on the same site and folder", () => {
   for (const { anchor, endpoint, text } of attacks.url.flatMap(rowsOf)) {
     const readings = readUrlPath(anchor, endpoint, text)
-    for (const { outcome } of Object.values(readings)) {
+    for (const { outcome } of Object.values(readings).flat()) {
       if ("written" in outcome) {
         checkReadBack(anchor, outcome.written, outcome.names)
         checkStandardUrl(anchor, outcome.written)

@@ -76,6 +76,7 @@ await test("configuration adjustments require exact matches", async () => {
   const config = await buildLintConfig(repository)
   assert.ok(config.length > 0)
   const tags = [
+    "ThrowStatement",
     "MemberExpression[property.name='_tag']",
     "MemberExpression[property.name='length']:not(CallExpression > .callee)",
   ]

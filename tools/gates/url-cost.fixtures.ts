@@ -36,22 +36,22 @@ const measureResult = <A>(call: () => A) => {
   return { cost, result }
 }
 
-const checkReading = (result: ReturnType<typeof url.parse>,
+const checkReading = (result: ReturnType<typeof url.safeParse>,
   expected: string) => {
   const rejected = ["percent", "slashes", "dots", "partial", "late",
     "plainBad"].includes(workload)
   if (rejected) {
-    assert.ok("failure" in result, "refused workload was accepted")
+    assert.ok(!result.success, "refused workload was accepted")
     const failure = workload === "slashes" ? {
-      _tag: "InvalidName", position: 1, reason: { _tag: "EmptySegment" },
-    } : { _tag: "InvalidEncoding", position: 0 }
-    assert.deepEqual(result.failure, failure)
+      code: "InvalidName", position: 1, reason: { code: "EmptySegment" },
+    } : { code: "InvalidEncoding", position: 0 }
+    assert.deepEqual(result.error, failure)
   } else {
-    assert.ok("success" in result, "accepted workload was refused")
+    assert.ok(result.success, "accepted workload was refused")
     if (workload === "names") {
-      assert.equal(returns(() => segmentsOf(result.success)).length, size + 1)
+      assert.equal(returns(() => segmentsOf(result.data)).length, size + 1)
     } else {
-      const first = returns(() => segmentsOf(result.success))[0]
+      const first = returns(() => segmentsOf(result.data))[0]
       assert.ok(first !== undefined)
       assert.equal(returns(() => textOf(first)) === expected, true)
     }
@@ -59,7 +59,7 @@ const checkReading = (result: ReturnType<typeof url.parse>,
 }
 
 const reading = (text: string) => {
-  const read = operation === "parse" ? url.parse : url.parseLenient
+  const read = operation === "parse" ? url.safeParse : url.safeParseLenient
   const expected = workload === "encoded" ? "é".repeat(size) :
     workload === "needless" ? "A".repeat(size) : text
   const call = () => read("rel", "noTrailingSlash", text)
@@ -71,9 +71,9 @@ const reading = (text: string) => {
 const rendering = (text: string) => {
   const decoded = workload === "encoded" ? ["é".repeat(size)] :
     text.split("/")
-  const directory = returns(() => url.directoryFrom(decoded))
-  assert.ok("success" in directory)
-  const path = directory.success
+  const directory = returns(() => url.safeDirectoryFrom(decoded))
+  assert.ok(directory.success)
+  const path = directory.data
   const expected = text + "/"
   const call = () => url.render(path)
   const { cost, result } = measureResult(call)

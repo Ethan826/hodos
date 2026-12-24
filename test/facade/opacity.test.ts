@@ -8,7 +8,7 @@ import {
   append, posix, url, win32, segmentsOf, textOf,
 } from "../../src/facade/index.ts"
 import {
-  name, rootedPartsOf as partsOf, windowsRoots,
+  rootedPartsOf as partsOf, windowsRoots,
 } from "../domain/fixtures.ts"
 import { rootWordsOf, startOf } from "../../src/domain/path.ts"
 
@@ -29,11 +29,12 @@ const suite = async <T extends Target>(
   roots: ReadonlyArray<Path<T, "abs", DirectoryEndpoint<T>>>,
 ) => {
   await test(label + " freezes every constructor and appended path", () => {
-    const segment = name(constructors, "a")
+    const segment = constructors.segment("a")
     const directory = constructors.directory([segment])
     const file = constructors.file(segment)
-    assert.equal(Reflect.set(constructors, "segment", name), false)
-    assert.equal(Reflect.set(constructors, "added", name), false)
+    const replacement = () => segment
+    assert.equal(Reflect.set(constructors, "segment", replacement), false)
+    assert.equal(Reflect.set(constructors, "added", replacement), false)
     assertFrozen(segment)
     const paths = [
       constructors.empty, ...roots, directory, file, append(directory, file),
@@ -48,7 +49,7 @@ const suite = async <T extends Target>(
   })
 
   await test(label + " copies still read their hidden records", () => {
-    const segment = name(constructors, "a")
+    const segment = constructors.segment("a")
     const path = constructors.directory([segment])
     assert.deepEqual(Object.getOwnPropertyNames(segment), [])
     assert.deepEqual(Object.getOwnPropertyNames(path), [])
@@ -78,14 +79,17 @@ await test("the public runtime surface is exact", () => {
   ])
   const shared = [
     "directory", "directoryFrom", "empty", "file", "root", "segment",
+    "safeDirectoryFrom", "safeSegment",
   ]
-  const texts = ["parse", "parseLenient", "render"]
+  const texts = ["parse", "parseLenient", "render",
+    "safeParse", "safeParseLenient"]
   assert.deepEqual(Object.getOwnPropertyNames(posix).sort(),
     [...shared, ...texts, "fromWin32"].sort())
   assert.deepEqual(Object.getOwnPropertyNames(url).sort(),
     [...shared, ...texts].sort())
   assert.deepEqual(Object.getOwnPropertyNames(win32).sort(),
     [...shared.filter(member => member !== "root"), ...texts, "drive", "share",
+      "safeShare",
       "rootOf"]
       .sort())
   for (const constructors of [posix, url, win32]) {
