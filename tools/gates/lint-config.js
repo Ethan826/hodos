@@ -1,20 +1,22 @@
-import { readFileSync, realpathSync } from "node:fs"
-import { join } from "node:path"
-import { pathToFileURL } from "node:url"
-import { parseLayerTable, tablePath } from "./layer-policy.ts"
-import { verifyLock } from "./vendor-lock.ts"
+import { readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseLayerTable, tablePath } from "./layer-policy.ts";
+import { verifyLock } from "./vendor-lock.ts";
 
 /** The gate tests and their fixtures, which follow the rules of `test`. */
 export const gateTestFiles = [
-  "tools/gates/**/*.test.ts", "tools/gates/**/*.fixtures.ts",
-]
-const testFiles = ["test/**/*.ts", ...gateTestFiles]
+  "tools/gates/**/*.test.ts",
+  "tools/gates/**/*.fixtures.ts",
+];
+const testFiles = ["test/**/*.ts", ...gateTestFiles];
 
-const core = ["domain", "features"]
-const coreFiles = core.map(layer => `src/${layer}/**/*.ts`)
-const tag = "MemberExpression[property.name='_tag']"
-const throwStatement = "ThrowStatement"
-const length = "MemberExpression[property.name='length']:not(CallExpression > .callee)"
+const core = ["domain", "features"];
+const coreFiles = core.map(layer => `src/${layer}/**/*.ts`);
+const tag = "MemberExpression[property.name='_tag']";
+const throwStatement = "ThrowStatement";
+const length =
+  "MemberExpression[property.name='length']:not(CallExpression > .callee)";
 const asyncSelectors = [
   "NewExpression[callee.name='Promise']",
   "MemberExpression[object.name='Promise']",
@@ -23,64 +25,112 @@ const asyncSelectors = [
   "FunctionDeclaration[async=true]",
   "FunctionExpression[async=true]",
   "ArrowFunctionExpression[async=true]",
-]
+];
 
 /** The platform state, mutable collections and memory the core refuses. */
 const restrictedGlobals = [
-  "globalThis", "eval", "Function", "Date", "Math", "Reflect", "Intl",
-  "Set", "Map", "WeakSet", "WeakMap", "WeakRef", "FinalizationRegistry",
-  "SharedArrayBuffer", "Atomics", "ArrayBuffer", "DataView",
-  "Int8Array", "Uint8Array", "Uint8ClampedArray", "Int16Array",
-  "Uint16Array", "Int32Array", "Uint32Array", "Float16Array",
-  "Float32Array", "Float64Array", "BigInt64Array", "BigUint64Array",
-]
+  "globalThis",
+  "eval",
+  "Function",
+  "Date",
+  "Math",
+  "Reflect",
+  "Intl",
+  "Set",
+  "Map",
+  "WeakSet",
+  "WeakMap",
+  "WeakRef",
+  "FinalizationRegistry",
+  "SharedArrayBuffer",
+  "Atomics",
+  "ArrayBuffer",
+  "DataView",
+  "Int8Array",
+  "Uint8Array",
+  "Uint8ClampedArray",
+  "Int16Array",
+  "Uint16Array",
+  "Int32Array",
+  "Uint32Array",
+  "Float16Array",
+  "Float32Array",
+  "Float64Array",
+  "BigInt64Array",
+  "BigUint64Array",
+];
 
 function exactlyOne(items, predicate, label) {
-  const matches = items.filter(predicate)
-  if (matches.length !== 1) throw new Error(`Expected one ${label}, got ${matches.length}`)
-  return matches[0]
+  const matches = items.filter(predicate);
+  if (matches.length !== 1)
+    throw new Error(`Expected one ${label}, got ${matches.length}`);
+  return matches[0];
 }
 
 function withoutSelectors(setting, selectors) {
   for (const selector of selectors) {
-    exactlyOne(setting, entry => entry.selector === selector, selector)
+    exactlyOne(setting, entry => entry.selector === selector, selector);
   }
-  return setting.filter(entry => !selectors.includes(entry.selector))
+  return setting.filter(entry => !selectors.includes(entry.selector));
 }
 
-const ban = (selector, message) => ({ selector, message })
-const tagMessage = "Read _tag only as the discriminant of a switch."
+const ban = (selector, message) => ({ selector, message });
+const tagMessage = "Read _tag only as the discriminant of a switch.";
 const fieldGuardMessage =
-  'Do not read _tag; use a field guard such as "success" in result'
-const guardMessage = fieldGuardMessage + "."
-const facadeGuardMessage = fieldGuardMessage
-  + ", Match.tag or a guard such as Schema.is."
-const computedTag = "MemberExpression[computed=true]:matches("
+  'Do not read _tag; use a field guard such as "success" in result';
+const guardMessage = fieldGuardMessage + ".";
+const facadeGuardMessage =
+  fieldGuardMessage + ", Match.tag or a guard such as Schema.is.";
+const computedTag =
+  "MemberExpression[computed=true]:matches("
   + "[property.value='_tag'], [property.type='TemplateLiteral']"
-  + "[property.expressions.length=0][property.quasis.0.value.cooked='_tag'])"
-const destructuredTag = "ObjectPattern > Property:matches("
+  + "[property.expressions.length=0][property.quasis.0.value.cooked='_tag'])";
+const destructuredTag =
+  "ObjectPattern > Property:matches("
   + "[key.name='_tag'], [key.value='_tag'], [key.type='TemplateLiteral']"
-  + "[key.expressions.length=0][key.quasis.0.value.cooked='_tag'])"
-const guardTagBans = (message) => [
+  + "[key.expressions.length=0][key.quasis.0.value.cooked='_tag'])";
+const guardTagBans = message => [
   ban(computedTag, message),
   ban(destructuredTag, message),
-]
-const dynamicImportBan = ban("ImportExpression", "Dynamic imports are forbidden.")
+];
+const dynamicImportBan = ban(
+  "ImportExpression",
+  "Dynamic imports are forbidden.",
+);
 const sourceBans = [
-  ban("CallExpression > CallExpression.callee", "Use pipe to apply a curried function."),
+  ban(
+    "CallExpression > CallExpression.callee",
+    "Use pipe to apply a curried function.",
+  ),
   dynamicImportBan,
-  ban("TSModuleDeclaration", "Ambient modules, global declarations and namespaces are forbidden."),
-  ban(":matches(TSDeclareFunction[declare=true], ClassDeclaration[declare=true], TSEnumDeclaration[declare=true])",
-    "Ambient declarations are forbidden."),
-  ban("VariableDeclaration[declare=true] > VariableDeclarator:not(VariableDeclaration[kind='const'] > VariableDeclarator[id.type='Identifier'][id.typeAnnotation.typeAnnotation.type='TSTypeOperator'][id.typeAnnotation.typeAnnotation.operator='unique'][id.typeAnnotation.typeAnnotation.typeAnnotation.type='TSSymbolKeyword'])",
-    "Ambient variables are forbidden except unique symbol brands."),
-]
+  ban(
+    "TSModuleDeclaration",
+    "Ambient modules, global declarations and namespaces are forbidden.",
+  ),
+  ban(
+    ":matches(TSDeclareFunction[declare=true], ClassDeclaration[declare=true], TSEnumDeclaration[declare=true])",
+    "Ambient declarations are forbidden.",
+  ),
+  ban(
+    "VariableDeclaration[declare=true] > VariableDeclarator:not(VariableDeclaration[kind='const'] > VariableDeclarator[id.type='Identifier'][id.typeAnnotation.typeAnnotation.type='TSTypeOperator'][id.typeAnnotation.typeAnnotation.operator='unique'][id.typeAnnotation.typeAnnotation.typeAnnotation.type='TSSymbolKeyword'])",
+    "Ambient variables are forbidden except unique symbol brands.",
+  ),
+];
 const coreBans = [
-  ban("MemberExpression[computed=false][property.name='_tag']:not(SwitchStatement > .discriminant)[optional=false]", tagMessage),
-  ban("MemberExpression[computed=false][property.name='_tag'][optional=true]", tagMessage),
-  ban("MemberExpression[computed=true]:matches([property.name='_tag'], [property.value='_tag'], [property.type='TemplateLiteral'][property.expressions.length=0][property.quasis.0.value.cooked='_tag'])", tagMessage),
+  ban(
+    "MemberExpression[computed=false][property.name='_tag']:not(SwitchStatement > .discriminant)[optional=false]",
+    tagMessage,
+  ),
+  ban(
+    "MemberExpression[computed=false][property.name='_tag'][optional=true]",
+    tagMessage,
+  ),
+  ban(
+    "MemberExpression[computed=true]:matches([property.name='_tag'], [property.value='_tag'], [property.type='TemplateLiteral'][property.expressions.length=0][property.quasis.0.value.cooked='_tag'])",
+    tagMessage,
+  ),
   ban(destructuredTag, tagMessage),
-]
+];
 
 const allowedThrow = [
   "[argument.type='NewExpression']",
@@ -94,84 +144,176 @@ const allowedThrow = [
   "[argument.arguments.1.properties.0.shorthand=true]",
   "[argument.arguments.1.properties.0.key.name='cause']",
   "[argument.arguments.1.properties.0.value.name='cause']",
-].join("")
+].join("");
 
 export function adaptConfig(config, limits) {
-  const removed = exactlyOne(config, item => item.rules && Object.hasOwn(item.rules, "no-restricted-properties"), "native properties object")
-  const base = exactlyOne(config, item => item.files?.includes("**/*.ts") && item.rules?.["no-restricted-syntax"], "base syntax object")
-  const tests = exactlyOne(config, item => item.files?.includes("test/**/*.ts") && item.rules?.["no-restricted-syntax"], "test syntax object")
-  const baseSyntax = base.rules["no-restricted-syntax"]
-  const coreSyntax = withoutSelectors(baseSyntax, [tag, length])
-  const formatSyntax = withoutSelectors(baseSyntax, [tag])
-  const throwingSyntax = withoutSelectors(baseSyntax, [throwStatement])
-  const throwMessage = exactlyOne(baseSyntax,
-    item => item.selector === throwStatement, throwStatement).message
-  const testSyntax = withoutSelectors(tests.rules["no-restricted-syntax"], asyncSelectors)
+  const removed = exactlyOne(
+    config,
+    item => item.rules && Object.hasOwn(item.rules, "no-restricted-properties"),
+    "native properties object",
+  );
+  const base = exactlyOne(
+    config,
+    item =>
+      item.files?.includes("**/*.ts") && item.rules?.["no-restricted-syntax"],
+    "base syntax object",
+  );
+  const tests = exactlyOne(
+    config,
+    item =>
+      item.files?.includes("test/**/*.ts")
+      && item.rules?.["no-restricted-syntax"],
+    "test syntax object",
+  );
+  const baseSyntax = base.rules["no-restricted-syntax"];
+  const coreSyntax = withoutSelectors(baseSyntax, [tag, length]);
+  const formatSyntax = withoutSelectors(baseSyntax, [tag]);
+  const throwingSyntax = withoutSelectors(baseSyntax, [throwStatement]);
+  const throwMessage = exactlyOne(
+    baseSyntax,
+    item => item.selector === throwStatement,
+    throwStatement,
+  ).message;
+  const testSyntax = withoutSelectors(
+    tests.rules["no-restricted-syntax"],
+    asyncSelectors,
+  );
   return [
-    ...config.filter(item => item !== removed).map(item => item === tests
-      ? { ...item, rules: { ...item.rules, "no-restricted-syntax": [
-        ...testSyntax, dynamicImportBan, ...guardTagBans(guardMessage),
-      ] } }
-      : item),
-    { files: ["src/**/*.ts", ...testFiles], rules: {
-      "@typescript-eslint/switch-exhaustiveness-check": ["error", { considerDefaultExhaustiveForUnions: false }],
-      "@typescript-eslint/no-floating-promises": ["error", { ignoreVoid: false }],
-      "@typescript-eslint/no-import-type-side-effects": "error",
-    } },
-    { files: ["src/**/*.ts"], rules: {
-      "no-restricted-syntax": [
-        ...baseSyntax, ...sourceBans, ...guardTagBans(guardMessage),
-      ],
-    } },
-    { files: ["src/facade/**/*.ts"], rules: {
-      "no-restricted-syntax": [
-        ...baseSyntax, ...sourceBans, ...guardTagBans(facadeGuardMessage),
-      ],
-    } },
-    { files: ["src/format/public-failure.ts"], rules: {
-      "no-restricted-syntax": [...formatSyntax, ...sourceBans, ...coreBans],
-    } },
-    { files: ["src/facade/throwing.ts"], rules: {
-      "functional/no-throw-statements": "off",
-      "no-restricted-syntax": [
-        ...throwingSyntax, ...sourceBans, ...guardTagBans(facadeGuardMessage),
-        ban(throwStatement + ":not(" + allowedThrow + ")", throwMessage),
-      ],
-    } },
-    { files: ["test/facade/**/*.ts"], rules: {
-      "no-restricted-syntax": [
-        ...testSyntax, dynamicImportBan, ...guardTagBans(facadeGuardMessage),
-      ],
-    } },
-    { files: coreFiles, rules: {
-      "no-restricted-syntax": [...coreSyntax, ...sourceBans, ...coreBans],
-      "no-restricted-globals": ["error", ...restrictedGlobals],
-      "no-restricted-properties": ["error", ...[
-        "localeCompare", "toLocaleUpperCase", "toLocaleLowerCase", "toLocaleString",
-      ].map(property => ({ property }))],
-    } },
-    ...limits.filter(item => item.files).map(item => ({
-      ...item,
-      files: item.files.flatMap(file => file.startsWith("test/")
-        ? [file, ...gateTestFiles] : file.startsWith("src/") ? [file] : []),
-    })),
-  ]
+    ...config
+      .filter(item => item !== removed)
+      .map(item =>
+        item === tests
+          ? {
+              ...item,
+              rules: {
+                ...item.rules,
+                "no-restricted-syntax": [
+                  ...testSyntax,
+                  dynamicImportBan,
+                  ...guardTagBans(guardMessage),
+                ],
+              },
+            }
+          : item,
+      ),
+    {
+      files: ["src/**/*.ts", ...testFiles],
+      rules: {
+        "@typescript-eslint/switch-exhaustiveness-check": [
+          "error",
+          { considerDefaultExhaustiveForUnions: false },
+        ],
+        "@typescript-eslint/no-floating-promises": [
+          "error",
+          { ignoreVoid: false },
+        ],
+        "@typescript-eslint/no-import-type-side-effects": "error",
+      },
+    },
+    {
+      files: ["src/**/*.ts"],
+      rules: {
+        "no-restricted-syntax": [
+          ...baseSyntax,
+          ...sourceBans,
+          ...guardTagBans(guardMessage),
+        ],
+      },
+    },
+    {
+      files: ["src/facade/**/*.ts"],
+      rules: {
+        "no-restricted-syntax": [
+          ...baseSyntax,
+          ...sourceBans,
+          ...guardTagBans(facadeGuardMessage),
+        ],
+      },
+    },
+    {
+      files: ["src/format/public-failure.ts"],
+      rules: {
+        "no-restricted-syntax": [...formatSyntax, ...sourceBans, ...coreBans],
+      },
+    },
+    {
+      files: ["src/facade/throwing.ts"],
+      rules: {
+        "functional/no-throw-statements": "off",
+        "no-restricted-syntax": [
+          ...throwingSyntax,
+          ...sourceBans,
+          ...guardTagBans(facadeGuardMessage),
+          ban(throwStatement + ":not(" + allowedThrow + ")", throwMessage),
+        ],
+      },
+    },
+    {
+      files: ["test/facade/**/*.ts"],
+      rules: {
+        "no-restricted-syntax": [
+          ...testSyntax,
+          dynamicImportBan,
+          ...guardTagBans(facadeGuardMessage),
+        ],
+      },
+    },
+    {
+      files: coreFiles,
+      rules: {
+        "no-restricted-syntax": [...coreSyntax, ...sourceBans, ...coreBans],
+        "no-restricted-globals": ["error", ...restrictedGlobals],
+        "no-restricted-properties": [
+          "error",
+          ...[
+            "localeCompare",
+            "toLocaleUpperCase",
+            "toLocaleLowerCase",
+            "toLocaleString",
+          ].map(property => ({ property })),
+        ],
+      },
+    },
+    ...limits
+      .filter(item => item.files)
+      .map(item => ({
+        ...item,
+        files: item.files.flatMap(file =>
+          file.startsWith("test/")
+            ? [file, ...gateTestFiles]
+            : file.startsWith("src/")
+              ? [file]
+              : [],
+        ),
+      })),
+  ];
 }
 
 export async function buildLintConfig(projectRoot, vendorRoot = projectRoot) {
-  verifyLock(vendorRoot)
-  const layers = parseLayerTable(readFileSync(join(projectRoot, tablePath), "utf8"))
-  if (!layers) throw new Error("Invalid architecture layer table")
-  const vendor = join(vendorRoot, "tools/vendor")
-  const { buildConfig } = await import(pathToFileURL(join(vendor, "skills-lint/eslint.rules.js")).href)
-  const { buildLimitsConfig } = await import(pathToFileURL(join(vendor, "tarlatan-limits/eslint.limits.rules.js")).href)
-  return adaptConfig(buildConfig({
-    tsconfigRootDir: realpathSync(projectRoot),
-    layers: Object.fromEntries(layers),
-    coreLayers: core,
-    testFiles,
-    project: [
-      "./tsconfig.json", "./test/tsconfig.json", "./tools/gates/tsconfig.json",
-    ],
-  }), buildLimitsConfig())
+  verifyLock(vendorRoot);
+  const layers = parseLayerTable(
+    readFileSync(join(projectRoot, tablePath), "utf8"),
+  );
+  if (!layers) throw new Error("Invalid architecture layer table");
+  const vendor = join(vendorRoot, "tools/vendor");
+  const { buildConfig } = await import(
+    pathToFileURL(join(vendor, "skills-lint/eslint.rules.js")).href
+  );
+  const { buildLimitsConfig } = await import(
+    pathToFileURL(join(vendor, "tarlatan-limits/eslint.limits.rules.js")).href
+  );
+  return adaptConfig(
+    buildConfig({
+      tsconfigRootDir: realpathSync(projectRoot),
+      layers: Object.fromEntries(layers),
+      coreLayers: core,
+      testFiles,
+      project: [
+        "./tsconfig.json",
+        "./test/tsconfig.json",
+        "./tools/gates/tsconfig.json",
+      ],
+    }),
+    buildLimitsConfig(),
+  );
 }

@@ -1,7 +1,7 @@
-import { flow } from "../domain/flow.ts"
-import { textOf } from "../domain/segment.ts"
-import { renderWith } from "./render.ts"
-import { spelling } from "./url-syntax.ts"
+import { flow } from "../domain/flow.ts";
+import { textOf } from "../domain/segment.ts";
+import { renderWith } from "./render.ts";
+import { spelling } from "./url-syntax.ts";
 
 /**
  * Writes the unique URL pathname spelling, encoding each name once
@@ -11,5 +11,6 @@ import { spelling } from "./url-syntax.ts"
  * The rendered text must fit in a JavaScript string.
  */
 export const render = /* @__PURE__ */ renderWith<"url">(
-  spelling, /* @__PURE__ */ flow(textOf<"url">, encodeURIComponent),
-)
+  spelling,
+  /* @__PURE__ */ flow(textOf<"url">, encodeURIComponent),
+);

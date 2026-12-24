@@ -1,15 +1,15 @@
-import { withoutHoles } from "./holes.ts"
-import type { Segment } from "./segment.ts"
-import { textOf } from "./segment.ts"
-import type { Start } from "./start.ts"
-import { sameRoot, startAnchor, startTarget } from "./start.ts"
-import type { Anchor, DirectoryEndpoint, Endpoint, Target } from "./target.ts"
+import { withoutHoles } from "./holes.ts";
+import type { Segment } from "./segment.ts";
+import { textOf } from "./segment.ts";
+import type { Start } from "./start.ts";
+import { sameRoot, startAnchor, startTarget } from "./start.ts";
+import type { Anchor, DirectoryEndpoint, Endpoint, Target } from "./target.ts";
 
 /** What a path is made of. */
 interface Parts<T extends Target, A extends Anchor, E extends Endpoint<T>> {
-  readonly start: Start<T, A>
-  readonly endpoint: E
-  readonly segments: ReadonlyArray<Segment<T>>
+  readonly start: Start<T, A>;
+  readonly endpoint: E;
+  readonly segments: ReadonlyArray<Segment<T>>;
 }
 
 /**
@@ -46,14 +46,14 @@ export interface Path<
   out A extends Anchor,
   out E extends Endpoint<T>,
 > {
-  readonly [contents]: Parts<T, A, E>
+  readonly [contents]: Parts<T, A, E>;
 }
 
 /** Any path of one target. */
-export type AnyPath<T extends Target> = Path<T, Anchor, Endpoint<T>>
+export type AnyPath<T extends Target> = Path<T, Anchor, Endpoint<T>>;
 
 /** The key that a path's data sits behind, private as in `Segment`. */
-const contents: unique symbol = Symbol("hodos/Path")
+const contents: unique symbol = Symbol("hodos/Path");
 
 /** Makes a path from its parts, keeping its own copy of the names. */
 export const makePath = <
@@ -63,9 +63,9 @@ export const makePath = <
 >(
   parts: Parts<T, A, E>,
 ): Path<T, A, E> => {
-  const segments = Object.freeze(withoutHoles(parts.segments))
-  return Object.freeze({ [contents]: Object.freeze({ ...parts, segments }) })
-}
+  const segments = Object.freeze(withoutHoles(parts.segments));
+  return Object.freeze({ [contents]: Object.freeze({ ...parts, segments }) });
+};
 
 /**
  * Joins a relative path to a directory. The result starts where the base
@@ -84,7 +84,7 @@ export const compose = <
     start: startOf(base),
     endpoint: endpointOf(child),
     segments: segmentsOf(base).concat(segmentsOf(child)),
-  })
+  });
 
 /**
  * Whether two paths of one target have the same root, the same endpoint
@@ -94,52 +94,49 @@ export const compose = <
  * nested append. The last signature supports a caller with a type parameter.
  */
 export const equals: {
-  (left: AnyPath<"posix">, right: AnyPath<"posix">): boolean
-  (left: AnyPath<"win32">, right: AnyPath<"win32">): boolean
-  (left: AnyPath<"url">, right: AnyPath<"url">): boolean
-  <T extends Target>(left: AnyPath<T>, right: AnyPath<NoInfer<T>>): boolean
-} = <T extends Target>(
-  left: AnyPath<T>,
-  right: AnyPath<NoInfer<T>>,
-): boolean =>
-  sameRoot(startOf(left), startOf(right)) &&
-  endpointOf(left) === endpointOf(right) &&
-  sameTexts(textsOf(left), textsOf(right))
+  (left: AnyPath<"posix">, right: AnyPath<"posix">): boolean;
+  (left: AnyPath<"win32">, right: AnyPath<"win32">): boolean;
+  (left: AnyPath<"url">, right: AnyPath<"url">): boolean;
+  <T extends Target>(left: AnyPath<T>, right: AnyPath<NoInfer<T>>): boolean;
+} = <T extends Target>(left: AnyPath<T>, right: AnyPath<NoInfer<T>>): boolean =>
+  sameRoot(startOf(left), startOf(right))
+  && endpointOf(left) === endpointOf(right)
+  && sameTexts(textsOf(left), textsOf(right));
 
 /** The target whose rules a path follows. */
 export const targetOf = <T extends Target>({
   [contents]: { start },
-}: AnyPath<T>): T => startTarget(start)
+}: AnyPath<T>): T => startTarget(start);
 
 /** Where a path starts. */
 export const anchorOf = <T extends Target, A extends Anchor>({
   [contents]: { start },
-}: Path<T, A, Endpoint<T>>): A => startAnchor(start)
+}: Path<T, A, Endpoint<T>>): A => startAnchor(start);
 
 /** The sealed starting location, for internal construction. */
 export const startOf = <T extends Target, A extends Anchor>({
   [contents]: { start },
-}: Path<T, A, Endpoint<T>>): Start<T, A> => start
+}: Path<T, A, Endpoint<T>>): Start<T, A> => start;
 
 /** Whether a path ends at a directory or a file, in its target's terms. */
 export const endpointOf = <T extends Target, E extends Endpoint<T>>({
   [contents]: { endpoint },
-}: Path<T, Anchor, E>): E => endpoint
+}: Path<T, Anchor, E>): E => endpoint;
 
 /** The names along a path, in order. */
 export const segmentsOf = <T extends Target>({
   [contents]: { segments },
-}: AnyPath<T>): ReadonlyArray<Segment<T>> => segments
+}: AnyPath<T>): ReadonlyArray<Segment<T>> => segments;
 
 /** The texts of the names along a path, in order. */
 const textsOf = <T extends Target>(path: AnyPath<T>): ReadonlyArray<string> =>
-  segmentsOf(path).map(textOf)
+  segmentsOf(path).map(textOf);
 
 /** Whether two lists hold the same texts in the same order. */
 const sameTexts = (
   left: ReadonlyArray<string>,
   right: ReadonlyArray<string>,
 ): boolean => {
-  const matchesRight = (text: string, index: number) => text === right[index]
-  return left.length === right.length && left.every(matchesRight)
-}
+  const matchesRight = (text: string, index: number) => text === right[index];
+  return left.length === right.length && left.every(matchesRight);
+};

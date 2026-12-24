@@ -1,7 +1,7 @@
-import { flow, pipe } from "./flow.ts"
-import type { Option } from "./option.ts"
-import * as Options from "./option.ts"
-import type { TaggedUnion } from "./tagged.ts"
+import { flow, pipe } from "./flow.ts";
+import type { Option } from "./option.ts";
+import * as Options from "./option.ts";
+import type { TaggedUnion } from "./tagged.ts";
 
 /**
  * A `Success` with a `success` value or a `Failure` with a `failure` reason.
@@ -11,30 +11,30 @@ import type { TaggedUnion } from "./tagged.ts"
  * @see https://github.com/Effect-TS/effect
  */
 export type Result<A, E> = TaggedUnion<{
-  Success: { success: A }
-  Failure: { failure: E }
-}>
+  Success: { success: A };
+  Failure: { failure: E };
+}>;
 
 /** The successful form of a result. */
-type Success<A> = Extract<Result<A, never>, { readonly _tag: "Success" }>
+type Success<A> = Extract<Result<A, never>, { readonly _tag: "Success" }>;
 
 /** What to make of a success and of a failure. */
 interface Cases<A, E, B, C> {
-  readonly onSuccess: (success: A) => B
-  readonly onFailure: (failure: E) => C
+  readonly onSuccess: (success: A) => B;
+  readonly onFailure: (failure: E) => C;
 }
 
 /** A result that succeeded with a value. */
 export const succeed = <A>(success: A): Result<A, never> => ({
   _tag: "Success",
   success,
-})
+});
 
 /** A result that failed for a reason. */
 export const fail = <E>(failure: E): Result<never, E> => ({
   _tag: "Failure",
   failure,
-})
+});
 
 /** Makes one value from either form of a result. */
 export const match =
@@ -42,17 +42,17 @@ export const match =
   (result: Result<A, E>): B | C => {
     switch (result._tag) {
       case "Success":
-        return onSuccess(result.success)
+        return onSuccess(result.success);
       case "Failure":
-        return onFailure(result.failure)
+        return onFailure(result.failure);
     }
-  }
+  };
 
 /** Succeeds with a present value, or fails with what `onNone` makes. */
 export const fromOption =
   <E>(onNone: () => E) =>
   <A>(option: Option<A>): Result<A, E> =>
-    Options.isSome(option) ? succeed(option.value) : fail(onNone())
+    Options.isSome(option) ? succeed(option.value) : fail(onNone());
 
 /**
  * Runs the next step on success. A failure skips it and comes out unchanged.
@@ -60,42 +60,42 @@ export const fromOption =
 export const flatMap =
   <A, B, E>(change: (success: A) => Result<B, E>) =>
   <F>(result: Result<A, F>): Result<B, E | F> =>
-    isSuccess(result) ? change(result.success) : result
+    isSuccess(result) ? change(result.success) : result;
 
 /** Changes the value of a success and leaves a failure as it is. */
 export const map =
   <A, B>(change: (success: A) => B) =>
   <E>(result: Result<A, E>): Result<B, E> =>
-    isSuccess(result) ? succeed(change(result.success)) : result
+    isSuccess(result) ? succeed(change(result.success)) : result;
 
 /** Changes the reason of a failure and leaves a success as it is. */
 export const mapError =
   <E, F>(change: (failure: E) => F) =>
   <A>(result: Result<A, E>): Result<A, F> =>
-    isSuccess(result) ? result : fail(change(result.failure))
+    isSuccess(result) ? result : fail(change(result.failure));
 
 /**
  * Runs the predicate once, returning the original value as a success when
  * it passes. Calls `orFailWith` only when the predicate returns false.
  */
-export const liftPredicate = <A, E>(
-  predicate: (value: A) => boolean, orFailWith: (value: A) => E,
-) => (value: A): Result<A, E> =>
-  predicate(value) ? succeed(value) : fail(orFailWith(value))
+export const liftPredicate =
+  <A, E>(predicate: (value: A) => boolean, orFailWith: (value: A) => E) =>
+  (value: A): Result<A, E> =>
+    predicate(value) ? succeed(value) : fail(orFailWith(value));
 
 /**
  * Checks the value of an existing success using the predicate. A previous
  * failure skips the check, and a new failure carries `orFailWith`'s reason.
  */
-export const filterOrFail = /* @__PURE__ */ flow(liftPredicate, flatMap)
+export const filterOrFail = /* @__PURE__ */ flow(liftPredicate, flatMap);
 
 /** Swaps success and failure. */
 export const flip = <A, E>(result: Result<A, E>): Result<E, A> =>
-  isSuccess(result) ? fail(result.success) : succeed(result.failure)
+  isSuccess(result) ? fail(result.success) : succeed(result.failure);
 
 /** The reason of a failure, if the result is one. */
 export const getFailure = <A, E>(result: Result<A, E>): Option<E> =>
-  isSuccess(result) ? Options.none() : Options.some(result.failure)
+  isSuccess(result) ? Options.none() : Options.some(result.failure);
 
 /**
  * Collects all successful values in order, or returns the first failure.
@@ -106,14 +106,14 @@ export const getFailure = <A, E>(result: Result<A, E>): Option<E> =>
 export const all = <A, E>(
   results: ReadonlyArray<Result<A, E>>,
 ): Result<ReadonlyArray<A>, E> => {
-  const successes = () => results.filter(isSuccess).map(successOf)
-  const firstFailure = Options.firstSomeOf(results.map(getFailure))
-  return pipe(firstFailure, fromOption(successes), flip)
-}
+  const successes = () => results.filter(isSuccess).map(successOf);
+  const firstFailure = Options.firstSomeOf(results.map(getFailure));
+  return pipe(firstFailure, fromOption(successes), flip);
+};
 
 /** Whether a result is a success. */
 const isSuccess = <A, E>(result: Result<A, E>): result is Success<A> =>
-  "success" in result
+  "success" in result;
 
 /** The value of a result already known to be a success. */
-const successOf = <A>({ success }: Success<A>): A => success
+const successOf = <A>({ success }: Success<A>): A => success;

@@ -1,7 +1,7 @@
-import assert from "node:assert/strict"
-import { test } from "node:test"
-import { runGate } from "./layer-gate.ts"
-import type { Pairs } from "./layer-gate.fixtures.ts"
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runGate } from "./layer-gate.ts";
+import type { Pairs } from "./layer-gate.fixtures.ts";
 import {
   checkProject,
   domain,
@@ -12,22 +12,22 @@ import {
   packageFiles,
   project,
   targetCode,
-} from "./layer-gate.fixtures.ts"
+} from "./layer-gate.fixtures.ts";
 
-const featureSpecifier = "../features/target.js"
+const featureSpecifier = "../features/target.js";
 const typeSpellings = [
   `import type { T } from "${featureSpecifier}"; export type Result = T`,
   `export type { T } from "${featureSpecifier}"`,
   `export type * from "${featureSpecifier}"`,
   `export type Result = import("${featureSpecifier}").T`,
-]
+];
 for (const statement of typeSpellings) {
   await test(`Format accepts ${statement}`, async context => {
     await checkProject(
       context,
       { [format]: statement, [features]: targetCode },
       [],
-    )
+    );
     await checkProject(
       context,
       {
@@ -35,24 +35,24 @@ for (const statement of typeSpellings) {
         [features]: targetCode,
       },
       [edge("type-only-edge", format, features)],
-    )
-  })
+    );
+  });
 }
 
 await test(
-  "type expression followed by literal dynamic import of the " +
-    "same Features module",
+  "type expression followed by literal dynamic import of the "
+    + "same Features module",
   async context => {
     await checkProject(
       context,
       {
         [format]:
-          `export type Result = import("${featureSpecifier}").T; void ` +
-          `import("${featureSpecifier}")`,
+          `export type Result = import("${featureSpecifier}").T; void `
+          + `import("${featureSpecifier}")`,
         [features]: targetCode,
       },
       [edge("type-only-edge", format, features)],
-    )
+    );
     await checkProject(
       context,
       {
@@ -60,9 +60,9 @@ await test(
         [features]: targetCode,
       },
       [],
-    )
+    );
   },
-)
+);
 
 for (const [statement, corrected] of [
   [
@@ -87,13 +87,13 @@ for (const [statement, corrected] of [
       context,
       { [domain]: statement, "src/domain/target.ts": targetCode },
       [edge("inline-type-only", domain, "./target.js")],
-    )
+    );
     await checkProject(
       context,
       { [domain]: corrected, "src/domain/target.ts": targetCode },
       [],
-    )
-  })
+    );
+  });
 }
 
 await test(
@@ -103,14 +103,14 @@ await test(
       context,
       { [domain]: "type T = string; export { type T }" },
       [],
-    )
+    );
     await checkProject(
       context,
       { [domain]: "type T = string; export type { T }" },
       [],
-    )
+    );
   },
-)
+);
 
 await test(
   "inline types mixed with value specifiers are allowed on value " + "edges",
@@ -124,10 +124,10 @@ await test(
         context,
         { [domain]: statement, "src/domain/target.ts": targetCode },
         [],
-      )
+      );
     }
   },
-)
+);
 
 for (const statement of [
   `import value, { type T } from "${featureSpecifier}"`,
@@ -141,7 +141,7 @@ for (const statement of [
         context,
         { [format]: statement, [features]: targetCode },
         [edge("type-only-edge", format, features)],
-      )
+      );
       await checkProject(
         context,
         {
@@ -149,9 +149,9 @@ for (const statement of [
           [features]: targetCode,
         },
         [],
-      )
+      );
     },
-  )
+  );
 }
 
 for (const statement of [
@@ -166,7 +166,7 @@ for (const statement of [
   await test(`Domain cannot use Facade via ${statement}`, async context => {
     await checkProject(context, { [domain]: statement }, [
       edge("forbidden-layer", domain, facade),
-    ])
+    ]);
     await checkProject(
       context,
       {
@@ -174,18 +174,18 @@ for (const statement of [
         "src/domain/target.ts": targetCode,
       },
       [],
-    )
-  })
+    );
+  });
 }
 
 await test("comments and strings are not imports", async context => {
   const root = project(context, {
     [domain]:
-      '// import "../facade/index.js"\nexport const text = \'import ' +
-      '"../facade/index.js"\'',
-  })
-  assert.deepEqual(await runGate(root), { findings: [], files: 2, edges: 0 })
-})
+      '// import "../facade/index.js"\nexport const text = \'import '
+      + '"../facade/index.js"\'',
+  });
+  assert.deepEqual(await runGate(root), { findings: [], files: 2, edges: 0 });
+});
 
 for (const [specifier, target, code] of [
   ["../../tools/target.js", "tools/target.ts", targetCode],
@@ -199,12 +199,12 @@ for (const [specifier, target, code] of [
   await test(
     "relative import outside " + `inventory: ${specifier}`,
     async context => {
-      const path = "src/facade/example.ts"
+      const path = "src/facade/example.ts";
       await checkProject(
         context,
         { ...packageFiles, [path]: `import "${specifier}"`, [target]: code },
         [edge("forbidden-target", path, target)],
-      )
+      );
       await checkProject(
         context,
         {
@@ -212,7 +212,7 @@ for (const [specifier, target, code] of [
           "src/domain/target.ts": targetCode,
         },
         [],
-      )
+      );
     },
-  )
+  );
 }

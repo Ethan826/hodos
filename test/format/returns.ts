@@ -1,17 +1,19 @@
-import assert from "node:assert/strict"
+import assert from "node:assert/strict";
 
 /** What a call gave back, or what it threw. */
-type Outcome<A> = { readonly success: A } | { readonly failure: unknown }
+type Outcome<A> = { readonly success: A } | { readonly failure: unknown };
 
 /** Asserts normal return and makes the returned value available to a test. */
 export const returns = <A>(call: () => A): A => {
-  const outcomes: Array<{ readonly success: A }> = []
-  const run = () => { outcomes.push({ success: call() }) }
-  assert.doesNotThrow(run, "public function must return normally")
-  const [outcome] = outcomes
-  assert.ok(outcome !== undefined)
-  return outcome.success
-}
+  const outcomes: Array<{ readonly success: A }> = [];
+  const run = () => {
+    outcomes.push({ success: call() });
+  };
+  assert.doesNotThrow(run, "public function must return normally");
+  const [outcome] = outcomes;
+  assert.ok(outcome !== undefined);
+  return outcome.success;
+};
 
 /**
  * Runs a platform function that may throw, such as `decodeURIComponent`, and
@@ -21,17 +23,17 @@ export const returns = <A>(call: () => A): A => {
  * outcome is then the one that counts.
  */
 export const attempt = <A>(call: () => A): Outcome<A> => {
-  const outcomes: Array<Outcome<A>> = []
+  const outcomes: Array<Outcome<A>> = [];
   const run = () => {
-    outcomes.push({ success: call() })
-    assert.fail("the call returned")
-  }
+    outcomes.push({ success: call() });
+    assert.fail("the call returned");
+  };
   const keepFailure = (failure: unknown) => {
-    outcomes.push({ failure })
-    return true
-  }
-  assert.throws(run, keepFailure)
-  const [outcome] = outcomes
-  assert.ok(outcome !== undefined)
-  return outcome
-}
+    outcomes.push({ failure });
+    return true;
+  };
+  assert.throws(run, keepFailure);
+  const [outcome] = outcomes;
+  assert.ok(outcome !== undefined);
+  return outcome;
+};

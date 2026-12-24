@@ -12,9 +12,9 @@ export const runGateCommand = async (
   gate: () => void | Promise<void>,
 ): Promise<void> => {
   try {
-    await gate()
+    await gate();
   } catch (error) {
-    console.error(error)
-    process.exitCode = 1
+    console.error(error);
+    process.exitCode = 1;
   }
-}
+};

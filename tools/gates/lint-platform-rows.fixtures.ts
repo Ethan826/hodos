@@ -1,4 +1,4 @@
-import type { Row } from "./lint-places.fixtures.ts"
+import type { Row } from "./lint-places.fixtures.ts";
 import {
   both,
   common,
@@ -10,7 +10,7 @@ import {
   restrictedGlobals,
   sourcePair,
   switches,
-} from "./lint-places.fixtures.ts"
+} from "./lint-places.fixtures.ts";
 
 /** Breaches of the rules on cases, declarations, globals and promises. */
 export const platformRows: ReadonlyArray<Row> = [
@@ -18,21 +18,21 @@ export const platformRows: ReadonlyArray<Row> = [
     name: "missing-case",
     places: switches,
     bad:
-      'export const f = (t: "A" | "B") => {\n switch (t) {\n case ' +
-      '"A": return true\n }\n}',
+      'export const f = (t: "A" | "B") => {\n switch (t) {\n case '
+      + '"A": return true\n }\n}',
     good:
-      'export const f = (t: "A" | "B") => {\n switch (t) {\n case ' +
-      '"A": return true\n case "B": return false\n }\n}',
+      'export const f = (t: "A" | "B") => {\n switch (t) {\n case '
+      + '"A": return true\n case "B": return false\n }\n}',
   },
   {
     name: "missing-default",
     places: switches,
     bad:
-      'export const f = (t: "A" | "B") => {\n switch (t) {\n case ' +
-      '"A": return true\n default: return false\n }\n}',
+      'export const f = (t: "A" | "B") => {\n switch (t) {\n case '
+      + '"A": return true\n default: return false\n }\n}',
     good:
-      'export const f = (t: "A" | "B") => {\n switch (t) {\n case ' +
-      '"A": return true\n case "B": return false\n }\n}',
+      'export const f = (t: "A" | "B") => {\n switch (t) {\n case '
+      + '"A": return true\n case "B": return false\n }\n}',
   },
   {
     name: "dynamic",
@@ -44,16 +44,16 @@ export const platformRows: ReadonlyArray<Row> = [
     name: "global",
     places: sourcePair,
     bad:
-      "declare global { interface HodosFixture { readonly x: string " +
-      "} }\nexport {}",
+      "declare global { interface HodosFixture { readonly x: string "
+      + "} }\nexport {}",
     good: common,
   },
   {
     name: "module",
     places: sourcePair,
     bad:
-      "declare module './target.js' { interface HodosFixture { " +
-      "readonly x: string } }",
+      "declare module './target.js' { interface HodosFixture { "
+      + "readonly x: string } }",
     good: common,
   },
   {
@@ -169,8 +169,8 @@ export const platformRows: ReadonlyArray<Row> = [
       name: name + "-template",
       places: core,
       bad:
-        "export const f = (s: string) => " +
-        `s[\`${name}\`](${localeArgs(name)})`,
+        "export const f = (s: string) => "
+        + `s[\`${name}\`](${localeArgs(name)})`,
       good: common,
     },
     {
@@ -204,4 +204,4 @@ export const platformRows: ReadonlyArray<Row> = [
     bad: "export const f = (x: unknown) => x as string\nthrow new Error('bad')",
     good: common,
   },
-]
+];

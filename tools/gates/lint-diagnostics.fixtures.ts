@@ -17,13 +17,13 @@ import {
   locale,
   unbound,
   floating,
-} from "./lint-messages.fixtures.ts"
-import type { Diagnostic } from "./lint-places.fixtures.ts"
-import { localeMembers, restrictedGlobals } from "./lint-places.fixtures.ts"
+} from "./lint-messages.fixtures.ts";
+import type { Diagnostic } from "./lint-places.fixtures.ts";
+import { localeMembers, restrictedGlobals } from "./lint-places.fixtures.ts";
 
 /** What a row reports, which may depend on where its code is. */
 export type ExpectedDiagnostics =
-  ReadonlyArray<Diagnostic> | ((place: string) => ReadonlyArray<Diagnostic>)
+  ReadonlyArray<Diagnostic> | ((place: string) => ReadonlyArray<Diagnostic>);
 /** Every diagnostic that each row must report, by row name. */
 export const diagnosticsByName: Record<string, ExpectedDiagnostics> = {
   "curried-call": [syntax(2, "Use pipe to apply a curried function.")],
@@ -58,23 +58,23 @@ export const diagnosticsByName: Record<string, ExpectedDiagnostics> = {
   effect: [
     syntax(
       2,
-      "Core code builds Effects; running them belongs to Program or " +
-        "the entrypoint. Use Effect.tryPromise, not Effect.promise.",
+      "Core code builds Effects; running them belongs to Program or "
+        + "the entrypoint. Use Effect.tryPromise, not Effect.promise.",
     ),
   ],
   schema: [
     syntax(
       2,
-      "Schema.decode and the Sync, Promise and asserts forms throw " +
-        "or reject or are v3 names; use decodeUnknownEffect / " +
-        "decodeUnknownResult / decodeUnknownOption.",
+      "Schema.decode and the Sync, Promise and asserts forms throw "
+        + "or reject or are v3 names; use decodeUnknownEffect / "
+        + "decodeUnknownResult / decodeUnknownOption.",
     ),
   ],
   literals: [
     syntax(
       2,
-      "Schema.Literals takes a named `as const` tuple, not inline " +
-        "literals; define a closed vocabulary once with Schema.Enum.",
+      "Schema.Literals takes a named `as const` tuple, not inline "
+        + "literals; define a closed vocabulary once with Schema.Enum.",
     ),
   ],
   magic: [typed(1, "no-magic-numbers", "No magic number: 41.")],
@@ -82,25 +82,25 @@ export const diagnosticsByName: Record<string, ExpectedDiagnostics> = {
     typed(
       1,
       "no-unnecessary-condition",
-      "Unnecessary conditional, expected left-hand side of `??` " +
-        "operator to be possibly null or undefined.",
+      "Unnecessary conditional, expected left-hand side of `??` "
+        + "operator to be possibly null or undefined.",
     ),
   ],
   "ts-comment": [
     typed(
       1,
       "ban-ts-comment",
-      'Use "@ts-expect-error" instead of "@ts-ignore", as ' +
-        '"@ts-ignore" will do nothing if the following line is ' +
-        "error-free.",
+      'Use "@ts-expect-error" instead of "@ts-ignore", as '
+        + '"@ts-ignore" will do nothing if the following line is '
+        + "error-free.",
     ),
   ],
   inline: [
     [
       1,
       null,
-      "'/* eslint-disable */' has no effect because you have " +
-        "'noInlineConfig' setting in your config.",
+      "'/* eslint-disable */' has no effect because you have "
+        + "'noInlineConfig' setting in your config.",
       1,
     ],
   ],
@@ -128,8 +128,8 @@ export const diagnosticsByName: Record<string, ExpectedDiagnostics> = {
   "outer-length": [
     syntax(
       1,
-      "Use Array.isReadonlyArrayEmpty / " +
-        "Array.isReadonlyArrayNonEmpty / Array.length.",
+      "Use Array.isReadonlyArrayEmpty / "
+        + "Array.isReadonlyArrayNonEmpty / Array.length.",
     ),
   ],
   "missing-case": [missing],
@@ -200,13 +200,13 @@ export const diagnosticsByName: Record<string, ExpectedDiagnostics> = {
     typed(
       1,
       "no-import-type-side-effects",
-      "TypeScript will only remove the inline type specifiers which " +
-        "will leave behind a side effect import at runtime. Convert " +
-        "this to a top-level type qualifier to properly remove the " +
-        "entire import.",
+      "TypeScript will only remove the inline type specifiers which "
+        + "will leave behind a side effect import at runtime. Convert "
+        + "this to a top-level type qualifier to properly remove the "
+        + "entire import.",
     ),
   ],
   floating: [floating],
   void: [floating],
   "test-throw-cast": [cast(1), ...thrown(2)],
-}
+};

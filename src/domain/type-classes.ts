@@ -14,8 +14,8 @@
  * @see Wadler and Blott, How to make ad-hoc polymorphism less ad hoc (1989)
  * https://doi.org/10.1145/75277.75283
  */
-import type { Kind, TypeClass, TypeLambda } from "./type-lambda.ts"
-import { pipe } from "./flow.ts"
+import type { Kind, TypeClass, TypeLambda } from "./type-lambda.ts";
+import { pipe } from "./flow.ts";
 
 /**
  * A context you can map over, called a functor.
@@ -30,7 +30,7 @@ import { pipe } from "./flow.ts"
 export interface Functor<F extends TypeLambda> extends TypeClass<F> {
   readonly map: <A, B>(
     change: (value: A) => B,
-  ) => <X>(fa: Kind<F, X, A>) => Kind<F, X, B>
+  ) => <X>(fa: Kind<F, X, A>) => Kind<F, X, B>;
 }
 
 /**
@@ -48,10 +48,10 @@ export interface Functor<F extends TypeLambda> extends TypeClass<F> {
  * https://www.staff.city.ac.uk/~ross/papers/Applicative.pdf
  */
 export interface Applicative<F extends TypeLambda> extends Functor<F> {
-  readonly of: <X, A>(value: A) => Kind<F, X, A>
+  readonly of: <X, A>(value: A) => Kind<F, X, A>;
   readonly ap: <X, A>(
     fa: Kind<F, X, A>,
-  ) => <B>(fab: Kind<F, X, (value: A) => B>) => Kind<F, X, B>
+  ) => <B>(fab: Kind<F, X, (value: A) => B>) => Kind<F, X, B>;
 }
 
 /**
@@ -75,7 +75,7 @@ export interface Applicative<F extends TypeLambda> extends Functor<F> {
 export interface Monad<F extends TypeLambda> extends Applicative<F> {
   readonly flatMap: <X, A, B>(
     change: (value: A) => Kind<F, X, B>,
-  ) => (fa: Kind<F, X, A>) => Kind<F, X, B>
+  ) => (fa: Kind<F, X, A>) => Kind<F, X, B>;
 }
 
 /**
@@ -86,14 +86,16 @@ export interface Monad<F extends TypeLambda> extends Applicative<F> {
  * function is returned, since it is looked at first. For Option, either
  * absence gives `None`.
  */
-export const apFrom = <F extends TypeLambda>(
-  { map, flatMap }: Pick<Monad<F>, "map" | "flatMap">,
-): Applicative<F>["ap"] =>
+export const apFrom =
+  <F extends TypeLambda>({
+    map,
+    flatMap,
+  }: Pick<Monad<F>, "map" | "flatMap">): Applicative<F>["ap"] =>
   <X, A>(argument: Kind<F, X, A>) =>
   <B>(change: Kind<F, X, (value: A) => B>): Kind<F, X, B> => {
-    const transform = (fn: (value: A) => B) => pipe(argument, map(fn))
-    return pipe(change, flatMap<X, (value: A) => B, B>(transform))
-  }
+    const transform = (fn: (value: A) => B) => pipe(argument, map(fn));
+    return pipe(change, flatMap<X, (value: A) => B, B>(transform));
+  };
 
 /**
  * Joins two values of one type (relative directories `a/` and `b/` give
@@ -103,7 +105,7 @@ export const apFrom = <F extends TypeLambda>(
  * https://doi.org/10.1145/2364506.2364520
  */
 export interface Semigroup<A> {
-  readonly combine: (first: A, second: A) => A
+  readonly combine: (first: A, second: A) => A;
 }
 
 /**
@@ -113,7 +115,7 @@ export interface Semigroup<A> {
  * https://doi.org/10.1145/2364506.2364520
  */
 export interface Monoid<A> extends Semigroup<A> {
-  readonly initialValue: A
+  readonly initialValue: A;
 }
 
 /**
@@ -124,8 +126,8 @@ export interface Monoid<A> extends Semigroup<A> {
  * https://doi.org/10.1145/2364506.2364520
  */
 export interface Action<Subject, Move> {
-  readonly monoid: Monoid<Move>
-  readonly act: (subject: Subject, move: Move) => Subject
+  readonly monoid: Monoid<Move>;
+  readonly act: (subject: Subject, move: Move) => Subject;
 }
 
 /**
@@ -136,11 +138,14 @@ export interface Action<Subject, Move> {
  * @see Fong and Spivak, Seven Sketches in Compositionality (2018), def. 3.6
  * https://arxiv.org/abs/1803.05316
  */
-export interface Category<F extends TypeLambda, Start, End>
-  extends TypeClass<F> {
-  readonly identity: Kind<F, Start, End>
+export interface Category<
+  F extends TypeLambda,
+  Start,
+  End,
+> extends TypeClass<F> {
+  readonly identity: Kind<F, Start, End>;
   readonly compose: <A, B>(
     first: Kind<F, A, End>,
     second: Kind<F, Start, B>,
-  ) => Kind<F, A, B>
+  ) => Kind<F, A, B>;
 }

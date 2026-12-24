@@ -4,5 +4,5 @@
  * part of Effect's `Data.TaggedEnum` without the dependency.
  */
 export type TaggedUnion<Variants extends Record<string, object>> = {
-  readonly [Tag in keyof Variants]: Readonly<{ _tag: Tag } & Variants[Tag]>
-}[keyof Variants]
+  readonly [Tag in keyof Variants]: Readonly<{ _tag: Tag } & Variants[Tag]>;
+}[keyof Variants];

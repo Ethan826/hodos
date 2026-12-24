@@ -1,39 +1,40 @@
-import type { InvalidPath } from "./invalid-path.ts"
-import { invalidRoot } from "./invalid-path.ts"
-import { segment } from "../domain/posix.ts"
-import type { Result } from "../domain/result.ts"
-import { fail, succeed } from "../domain/result.ts"
-import { relativeStart, singleRoot } from "../domain/start.ts"
-import type { Located, Reader } from "./parse.ts"
-import { admitNameWith, parseWith } from "./parse.ts"
-import { spelling } from "./posix-syntax.ts"
+import type { InvalidPath } from "./invalid-path.ts";
+import { invalidRoot } from "./invalid-path.ts";
+import { segment } from "../domain/posix.ts";
+import type { Result } from "../domain/result.ts";
+import { fail, succeed } from "../domain/result.ts";
+import { relativeStart, singleRoot } from "../domain/start.ts";
+import type { Located, Reader } from "./parse.ts";
+import { admitNameWith, parseWith } from "./parse.ts";
+import { spelling } from "./posix-syntax.ts";
 
 /** The target that this module reads. */
-type Posix = "posix"
+type Posix = "posix";
 
 /** The first root fault or an admitted start and its remaining text. */
-type Location = Result<Located<Posix>, InvalidPath<Posix>>
+type Location = Result<Located<Posix>, InvalidPath<Posix>>;
 
 /** The two initial separators with reserved meaning in POSIX. */
-const reservedRoot = "//"
+const reservedRoot = "//";
 
 /**
  * Refuses `//` because POSIX.1-2024 section 4.16 permits special meaning
  * there. Recognizes a single leading slash as the root.
  */
 const locate = (text: string): Location => {
-  if (text.startsWith(reservedRoot)) return fail(invalidRoot())
+  if (text.startsWith(reservedRoot)) return fail(invalidRoot());
   return text.startsWith(spelling.separator)
-    ? locateAbsolute(text) : locateRelative(text)
-}
+    ? locateAbsolute(text)
+    : locateRelative(text);
+};
 
 /** The single POSIX root and the text past its separator. */
 const locateAbsolute = (text: string): Location =>
-  succeed({ start: singleRoot("posix"), rest: text.slice(1) })
+  succeed({ start: singleRoot("posix"), rest: text.slice(1) });
 
 /** A relative POSIX text has no root prefix to remove. */
 const locateRelative = (text: string): Location =>
-  succeed({ start: relativeStart("posix"), rest: text })
+  succeed({ start: relativeStart("posix"), rest: text });
 
 /**
  * Reads exactly the canonical POSIX texts that `posix.render` writes.
@@ -41,5 +42,7 @@ const locateRelative = (text: string): Location =>
  * type on success, or the first root, anchor, endpoint or name failure.
  */
 export const parse: Reader<Posix> = /* @__PURE__ */ parseWith<Posix>({
-  spelling, readName: /* @__PURE__ */ admitNameWith(segment), locate,
-})
+  spelling,
+  readName: /* @__PURE__ */ admitNameWith(segment),
+  locate,
+});

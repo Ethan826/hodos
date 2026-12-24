@@ -38,26 +38,26 @@
  */
 export interface TypeLambda {
   /** The slot that the functions of an instance leave alone. */
-  readonly Fixed: unknown
+  readonly Fixed: unknown;
   /** The slot that they change. */
-  readonly Value: unknown
+  readonly Value: unknown;
 }
 
 /**
  * Lets TypeScript infer which context an instance describes.
  */
 export interface TypeClass<F extends TypeLambda> {
-  readonly [URI]?: F
+  readonly [URI]?: F;
 }
 
 /**
  * Fills the two blanks in a type lambda and reads its answer.
  */
 export type Kind<F extends TypeLambda, Fixed, Value> = F extends {
-  readonly type: unknown
+  readonly type: unknown;
 }
   ? (F & { readonly Fixed: Fixed; readonly Value: Value })["type"]
-  : never
+  : never;
 
 /** The key that ties an instance to its type for inference. It has no value. */
-declare const URI: unique symbol
+declare const URI: unique symbol;

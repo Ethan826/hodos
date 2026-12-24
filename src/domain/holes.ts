@@ -4,7 +4,7 @@
  */
 export const withoutHoles = <Item>(
   items: ReadonlyArray<Item>,
-): ReadonlyArray<Item> => items.filter(isPresent)
+): ReadonlyArray<Item> => items.filter(isPresent);
 
 /** Keeps every element that `filter` visits, which is every one but a hole. */
-const isPresent = (): boolean => true
+const isPresent = (): boolean => true;

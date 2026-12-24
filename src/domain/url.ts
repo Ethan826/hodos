@@ -15,23 +15,27 @@
  * (the server, as in `//example.test/docs`). The query (`?q=1`), fragment
  * (`#top`) and server belong outside this path type.
  */
-import type { RootedConstructors, Vocabulary } from "./constructors.ts"
+import type { RootedConstructors, Vocabulary } from "./constructors.ts";
 import {
-  directoryFromIn, directoryIn, emptySegments, fileIn, rootIn,
-} from "./constructors.ts"
-import { admit } from "./segment.ts"
-import { urlRefusedCharacter } from "./segment-rules.ts"
-import { singleRoot } from "./start.ts"
+  directoryFromIn,
+  directoryIn,
+  emptySegments,
+  fileIn,
+  rootIn,
+} from "./constructors.ts";
+import { admit } from "./segment.ts";
+import { urlRefusedCharacter } from "./segment-rules.ts";
+import { singleRoot } from "./start.ts";
 
 /** The constructors that this module makes one by one. */
-type Url = RootedConstructors<"url">
+type Url = RootedConstructors<"url">;
 
 /** The words of this target for the two ends of a path. */
 export const vocabulary: Vocabulary<"url"> = {
   target: "url",
   directory: "trailingSlash",
   file: "noTrailingSlash",
-}
+};
 
 /**
  * Checks decoded text and makes it a URL name (`é`, for example). Refuses
@@ -39,28 +43,31 @@ export const vocabulary: Vocabulary<"url"> = {
  * character codes U+0000–U+001F and U+007F. A valid name
  * gives no protection against servers that decode a URL more than once.
  */
-export const segment: Url["segment"] =
-  /* @__PURE__ */ admit("url", urlRefusedCharacter)
+export const segment: Url["segment"] = /* @__PURE__ */ admit(
+  "url",
+  urlRefusedCharacter,
+);
 
 /** The relative directory reached through the names, in order. */
 export const directory: Url["directory"] =
-  /* @__PURE__ */ directoryIn(vocabulary)
+  /* @__PURE__ */ directoryIn(vocabulary);
 
 /**
  * The relative directory with no names. Appending it changes nothing.
  */
-export const empty: Url["empty"] = /* @__PURE__ */ directory(emptySegments)
+export const empty: Url["empty"] = /* @__PURE__ */ directory(emptySegments);
 
 /**
  * Makes an absolute directory from the URL start.
  */
-const rootAt = /* @__PURE__ */ rootIn(vocabulary)
+const rootAt = /* @__PURE__ */ rootIn(vocabulary);
 
 /**
  * The absolute directory with no names.
  */
-export const root: Url["root"] =
-  /* @__PURE__ */ rootAt(/* @__PURE__ */ singleRoot("url"))
+export const root: Url["root"] = /* @__PURE__ */ rootAt(
+  /* @__PURE__ */ singleRoot("url"),
+);
 
 /**
  * Checks each text as `segment` does and makes the relative directory
@@ -68,7 +75,7 @@ export const root: Url["root"] =
  * list makes `empty`.
  */
 export const directoryFrom: Url["directoryFrom"] =
-  /* @__PURE__ */ directoryFromIn(vocabulary, segment)
+  /* @__PURE__ */ directoryFromIn(vocabulary, segment);
 
 /** The relative file with one name. Append it to a directory. */
-export const file: Url["file"] = /* @__PURE__ */ fileIn(vocabulary)
+export const file: Url["file"] = /* @__PURE__ */ fileIn(vocabulary);

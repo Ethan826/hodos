@@ -1,11 +1,11 @@
-import type { InvalidSegment } from "./invalid-segment.ts"
-import { pipe } from "./flow.ts"
-import type { Option } from "./option.ts"
-import type { Result } from "./result.ts"
-import { flip, fromOption } from "./result.ts"
-import { firstFault } from "./segment-rules.ts"
-import type { Rule } from "./segment-rules.ts"
-import type { Target } from "./target.ts"
+import type { InvalidSegment } from "./invalid-segment.ts";
+import { pipe } from "./flow.ts";
+import type { Option } from "./option.ts";
+import type { Result } from "./result.ts";
+import { flip, fromOption } from "./result.ts";
+import { firstFault } from "./segment-rules.ts";
+import type { Rule } from "./segment-rules.ts";
+import type { Target } from "./target.ts";
 
 /**
  * One valid name in a path of the target `T`. It holds the target and text.
@@ -19,29 +19,28 @@ import type { Target } from "./target.ts"
  * preserving the name rules of the target when building a path.
  */
 export interface Segment<in out T extends Target> {
-  readonly [contents]: { readonly target: T; readonly text: string }
+  readonly [contents]: { readonly target: T; readonly text: string };
 }
 
 /**
  * The key that a name's data sits behind. It is not exported, so no other
  * module can build a name or change what one holds.
  */
-const contents: unique symbol = Symbol("hodos/Segment")
+const contents: unique symbol = Symbol("hodos/Segment");
 
 /** The additional rules for a target with only common faults. */
-const commonOnly: ReadonlyArray<Rule<never>> = []
+const commonOnly: ReadonlyArray<Rule<never>> = [];
 
 /**
  * Admits a name by checking text against a target's rules. A valid name
  * keeps its text exactly, including letter case and Unicode form.
  */
-export const admit =
-  <T extends Target>(
-    target: T,
-    refusedCharacter: RegExp,
-    extraRules: ReadonlyArray<Rule<NoInfer<T>>> = commonOnly,
-  ): ((text: string) => Result<Segment<T>, InvalidSegment<T>>) =>
-    admitChecked(target, firstFault<T>(refusedCharacter, extraRules))
+export const admit = <T extends Target>(
+  target: T,
+  refusedCharacter: RegExp,
+  extraRules: ReadonlyArray<Rule<NoInfer<T>>> = commonOnly,
+): ((text: string) => Result<Segment<T>, InvalidSegment<T>>) =>
+  admitChecked(target, firstFault<T>(refusedCharacter, extraRules));
 
 /**
  * Makes a name with the exact input text when the caller's check finds
@@ -50,23 +49,24 @@ export const admit =
  */
 export const admitChecked =
   <T extends Target, Fault>(
-    target: T, check: (text: string) => Option<Fault>,
+    target: T,
+    check: (text: string) => Option<Fault>,
   ) =>
   (text: string): Result<Segment<T>, Fault> => {
-    const name = () => seal(target, text)
-    return pipe(text, check, fromOption(name), flip)
-  }
+    const name = () => seal(target, text);
+    return pipe(text, check, fromOption(name), flip);
+  };
 
 /**
  * Converts a checked Windows name to POSIX, whose name rules it also meets.
  */
 export const toPosix = (name: Segment<"win32">): Segment<"posix"> =>
-  seal("posix", textOf(name))
+  seal("posix", textOf(name));
 
 /** The exact text of a name. */
 export const textOf = <T extends Target>({
   [contents]: { text },
-}: Segment<T>): string => text
+}: Segment<T>): string => text;
 
 /**
  * Stores the target and text behind a private symbol. Freezing both
@@ -74,4 +74,4 @@ export const textOf = <T extends Target>({
  * relies on its callers in this module to supply a checked name.
  */
 const seal = <T extends Target>(target: T, text: string): Segment<T> =>
-  Object.freeze({ [contents]: Object.freeze({ target, text }) })
+  Object.freeze({ [contents]: Object.freeze({ target, text }) });

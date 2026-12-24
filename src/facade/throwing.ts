@@ -1,9 +1,9 @@
-import { pipe } from "../domain/flow.ts"
-import type { Path } from "../domain/path.ts"
-import type { Anchor, Endpoint, Target } from "../domain/target.ts"
-import type { FailureCodes } from "../format/failure-message.ts"
-import { failureMessage } from "../format/failure-message.ts"
-import type { SafeReader, SafeResult } from "./safe-result.ts"
+import { pipe } from "../domain/flow.ts";
+import type { Path } from "../domain/path.ts";
+import type { Anchor, Endpoint, Target } from "../domain/target.ts";
+import type { FailureCodes } from "../format/failure-message.ts";
+import { failureMessage } from "../format/failure-message.ts";
+import type { SafeReader, SafeResult } from "./safe-result.ts";
 
 /**
  * A text reader that returns a path retaining the requested anchor and
@@ -11,8 +11,13 @@ import type { SafeReader, SafeResult } from "./safe-result.ts"
  * a plain Error with the safe reader's failure as its cause.
  */
 export type ThrowingReader<T extends Target> = <
-  A extends Anchor, E extends Endpoint<T>,
->(anchor: A, endpoint: E, text: string) => Path<T, A, E>
+  A extends Anchor,
+  E extends Endpoint<T>,
+>(
+  anchor: A,
+  endpoint: E,
+  text: string,
+) => Path<T, A, E>;
 
 /**
  * Returns the admitted value or throws a plain Error with the safe result's
@@ -25,19 +30,19 @@ export type ThrowingReader<T extends Target> = <
  */
 export const dataOrThrow = <Data>(
   result: SafeResult<Data, FailureCodes>,
-): Data => result.success ? result.data : refuse(result.error)
+): Data => (result.success ? result.data : refuse(result.error));
 
 /**
  * Takes a safe reader and returns a reader with the same path type.
  * On refusal throws a plain Error with the safe reader's failure as its
  * cause and a message listing only the failure codes.
  */
-export const throwingReader = <T extends Target>(
-  read: SafeReader<T>,
-): ThrowingReader<T> =>
-  (anchor, endpoint, text) => pipe(read(anchor, endpoint, text), dataOrThrow)
+export const throwingReader =
+  <T extends Target>(read: SafeReader<T>): ThrowingReader<T> =>
+  (anchor, endpoint, text) =>
+    pipe(read(anchor, endpoint, text), dataOrThrow);
 
 const refuse = (cause: FailureCodes): never => {
-  const message = failureMessage(cause)
-  throw new Error(message, { cause })
-}
+  const message = failureMessage(cause);
+  throw new Error(message, { cause });
+};

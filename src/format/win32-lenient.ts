@@ -1,15 +1,15 @@
-import { flow, pipe } from "../domain/flow.ts"
-import type { Reader } from "./parse.ts"
-import { closeDirectory } from "./respell.ts"
-import { parse } from "./win32-parse.ts"
-import { alternateSeparator, drivePrefix, spelling } from "./win32-syntax.ts"
-import { emptyText } from "./render.ts"
+import { flow, pipe } from "../domain/flow.ts";
+import type { Reader } from "./parse.ts";
+import { closeDirectory } from "./respell.ts";
+import { parse } from "./win32-parse.ts";
+import { alternateSeparator, drivePrefix, spelling } from "./win32-syntax.ts";
+import { emptyText } from "./render.ts";
 
 /**
  * Matches runs of two or more backslashes after a character other than
  * backslash (`a\\b`). Initial backslashes stay as the share prefix.
  */
-const repeatedSeparators = /(?<=[^\\])\\{2,}/gu
+const repeatedSeparators = /(?<=[^\\])\\{2,}/gu;
 
 /**
  * Matches one `.\` with something after it. It stays before a drive, because
@@ -17,27 +17,30 @@ const repeatedSeparators = /(?<=[^\\])\\{2,}/gu
  * The empty relative directory `.\` stays as it is.
  */
 const leadingDot = /* @__PURE__ */ new RegExp(
-  String.raw`^\.\\(?=[^])(?!${drivePrefix})`, "u",
-)
+  String.raw`^\.\\(?=[^])(?!${drivePrefix})`,
+  "u",
+);
 
 /**
  * Matches the lowercase drive letter in `c:\docs`. The letter in `c:docs`
  * stays lowercase because the path lacks the drive's root separator.
  */
 const smallDrive = /* @__PURE__ */ new RegExp(
-  String.raw`^(?=${drivePrefix}\\)[a-z]`, "u",
-)
+  String.raw`^(?=${drivePrefix}\\)[a-z]`,
+  "u",
+);
 
 /**
  * The end of a text that has characters and no separator there. `C:` is left
  * alone, because it means the current directory of the drive and not `C:\`.
  */
 const openEnd = /* @__PURE__ */ new RegExp(
-  String.raw`(?<=[^\\])(?<!^${drivePrefix})$`, "u",
-)
+  String.raw`(?<=[^\\])(?<!^${drivePrefix})$`,
+  "u",
+);
 
 /** Ends a directory in a separator, and leaves a file alone. */
-const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator)
+const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator);
 
 /**
  * Reads the text of a path as `parse` does, and also accepts `/` for a
@@ -49,29 +52,29 @@ const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator)
  * has the requested anchor and endpoint in its type.
  */
 export const parseLenient: Reader<"win32"> = (anchor, endpoint, text) =>
-  parse(anchor, endpoint, pipe(text, respell, close(endpoint)))
+  parse(anchor, endpoint, pipe(text, respell, close(endpoint)));
 
 /** Writes every separator as a backslash. */
 const useBackslashes = (text: string): string =>
-  text.replaceAll(alternateSeparator, spelling.separator)
+  text.replaceAll(alternateSeparator, spelling.separator);
 
 /** Leaves one separator where there were more. */
 const joinSeparators = (text: string): string =>
-  text.replace(repeatedSeparators, spelling.separator)
+  text.replace(repeatedSeparators, spelling.separator);
 
 /** Removes one `.\` from the start. */
 const dropLeadingDot = (text: string): string =>
-  text.replace(leadingDot, emptyText)
+  text.replace(leadingDot, emptyText);
 
 /** Writes the letter of a drive as a capital. */
 const raiseDrive = (text: string): string =>
-  text.replace(smallDrive, toCapital)
+  text.replace(smallDrive, toCapital);
 
 /** The capital of a letter. */
-const toCapital = (letter: string): string => letter.toUpperCase()
+const toCapital = (letter: string): string => letter.toUpperCase();
 
 /** Rewrites the accepted spellings, but for the end, as `render` does. */
 const respell = /* @__PURE__ */ flow(
   /* @__PURE__ */ flow(useBackslashes, joinSeparators),
   /* @__PURE__ */ flow(dropLeadingDot, raiseDrive),
-)
+);

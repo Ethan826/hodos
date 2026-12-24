@@ -2,7 +2,7 @@ name: macOS check
 
 on:
   schedule:
-    - cron: '23 6 * * 1'
+    - cron: "23 6 * * 1"
   workflow_dispatch:
 
 permissions:

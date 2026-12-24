@@ -14,47 +14,53 @@
  * @see Microsoft, Naming Files, Paths, and Namespaces
  * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
  */
-import type { Constructors, Vocabulary } from "./constructors.ts"
-import { pipe } from "./flow.ts"
+import type { Constructors, Vocabulary } from "./constructors.ts";
+import { pipe } from "./flow.ts";
 import {
-  directoryFromIn, directoryIn, emptySegments, fileIn, rootIn,
-} from "./constructors.ts"
-import type { Path } from "./path.ts"
-import { startOf } from "./path.ts"
-import type { Result } from "./result.ts"
-import { map } from "./result.ts"
-import type { DriveLetter, InvalidShare, WindowsRoot } from "./start.ts"
-import { driveStart, shareStart, startRoot } from "./start.ts"
-import type { Anchor, Endpoint } from "./target.ts"
-import { segment } from "./win32-names.ts"
+  directoryFromIn,
+  directoryIn,
+  emptySegments,
+  fileIn,
+  rootIn,
+} from "./constructors.ts";
+import type { Path } from "./path.ts";
+import { startOf } from "./path.ts";
+import type { Result } from "./result.ts";
+import { map } from "./result.ts";
+import type { DriveLetter, InvalidShare, WindowsRoot } from "./start.ts";
+import { driveStart, shareStart, startRoot } from "./start.ts";
+import type { Anchor, Endpoint } from "./target.ts";
+import { segment } from "./win32-names.ts";
 
 /** The common Windows name and relative path constructors. */
-type Windows = Constructors<"win32">
+type Windows = Constructors<"win32">;
 
 /** The Windows target and its endpoint vocabulary. */
 export const vocabulary: Vocabulary<"win32"> = {
-  target: "win32", directory: "dir", file: "file",
-}
+  target: "win32",
+  directory: "dir",
+  file: "file",
+};
 
 /** The relative directory reached through the names, in order. */
 export const directory: Windows["directory"] =
-  /* @__PURE__ */ directoryIn(vocabulary)
+  /* @__PURE__ */ directoryIn(vocabulary);
 
 /**
  * The relative directory with no names.
  */
-export const empty: Windows["empty"] = /* @__PURE__ */ directory(emptySegments)
+export const empty: Windows["empty"] = /* @__PURE__ */ directory(emptySegments);
 
 /** The first name failure or the directory of the texts in order. */
 export const directoryFrom: Windows["directoryFrom"] =
-  /* @__PURE__ */ directoryFromIn(vocabulary, segment)
+  /* @__PURE__ */ directoryFromIn(vocabulary, segment);
 
 /** The relative file with one name. */
-export const file: Windows["file"] = /* @__PURE__ */ fileIn(vocabulary)
+export const file: Windows["file"] = /* @__PURE__ */ fileIn(vocabulary);
 
 /** Makes the root directory of a drive from one capital ASCII letter. */
 export const drive = (letter: DriveLetter): Path<"win32", "abs", "dir"> =>
-  rootAt(driveStart(letter))
+  rootAt(driveStart(letter));
 
 /**
  * Makes a share root, preserving the spelling of the server and share.
@@ -77,9 +83,10 @@ export const drive = (letter: DriveLetter): Path<"win32", "abs", "dir"> =>
  * https://support.microsoft.com/help/3034016
  */
 export const share = (
-  server: string, name: string,
+  server: string,
+  name: string,
 ): Result<Path<"win32", "abs", "dir">, InvalidShare> =>
-  pipe(shareStart(server, name), map(rootAt))
+  pipe(shareStart(server, name), map(rootAt));
 
 /**
  * Describes the root written in the path without consulting Windows.
@@ -106,7 +113,7 @@ export const share = (
  */
 export const rootOf = <A extends Anchor>(
   path: Path<"win32", A, Endpoint<"win32">>,
-): WindowsRoot<A> => pipe(path, startOf, startRoot)
+): WindowsRoot<A> => pipe(path, startOf, startRoot);
 
 /** Makes a root directory at an admitted Windows start. */
-const rootAt = /* @__PURE__ */ rootIn(vocabulary)
+const rootAt = /* @__PURE__ */ rootIn(vocabulary);

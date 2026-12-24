@@ -1,4 +1,4 @@
-import type { Row } from "./lint-places.fixtures.ts"
+import type { Row } from "./lint-places.fixtures.ts";
 import {
   all,
   common,
@@ -9,7 +9,7 @@ import {
   outsideCore,
   tagGood,
   tagged,
-} from "./lint-places.fixtures.ts"
+} from "./lint-places.fixtures.ts";
 
 /** Breaches of the rules on syntax and tags. */
 export const syntaxRows: ReadonlyArray<Row> = [
@@ -84,24 +84,24 @@ export const syntaxRows: ReadonlyArray<Row> = [
     name: "effect",
     places: domain,
     bad:
-      "const Effect = { runSync: () => 1 }\nexport const x = " +
-      "Effect.runSync()",
+      "const Effect = { runSync: () => 1 }\nexport const x = "
+      + "Effect.runSync()",
     good: "export const x = 1",
   },
   {
     name: "schema",
     places: domain,
     bad:
-      "const Schema = { decodeSync: () => 1 }\nexport const x = " +
-      "Schema.decodeSync()",
+      "const Schema = { decodeSync: () => 1 }\nexport const x = "
+      + "Schema.decodeSync()",
     good: "export const x = 1",
   },
   {
     name: "literals",
     places: domain,
     bad:
-      "const Schema = { Literals: (x: ReadonlyArray<string>) => x }\n" +
-      "export const x = Schema.Literals(['a'])",
+      "const Schema = { Literals: (x: ReadonlyArray<string>) => x }\n"
+      + "export const x = Schema.Literals(['a'])",
     good: "export const x = ['a']",
   },
   {
@@ -132,8 +132,8 @@ export const syntaxRows: ReadonlyArray<Row> = [
     name: "all-layers",
     places: all,
     bad:
-      "for (;;) { break }\nexport const f = (x: unknown) => x as " +
-      "string\nthrow new Error('bad')",
+      "for (;;) { break }\nexport const f = (x: unknown) => x as "
+      + "string\nthrow new Error('bad')",
     good: common,
   },
   {
@@ -146,9 +146,9 @@ export const syntaxRows: ReadonlyArray<Row> = [
     name: "nested-tag",
     places: core,
     bad:
-      tagged +
-      ('export const f = (t: T) => {\n switch (t._tag === "A") {\n ' +
-        "case true: return true\n case false: return false\n }\n}"),
+      tagged
+      + ('export const f = (t: T) => {\n switch (t._tag === "A") {\n '
+        + "case true: return true\n case false: return false\n }\n}"),
     good: tagGood,
   },
   {
@@ -213,4 +213,4 @@ export const syntaxRows: ReadonlyArray<Row> = [
     bad: "export const f = (s: string) => s.length",
     good: common,
   },
-]
+];

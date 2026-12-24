@@ -1,7 +1,7 @@
-import { reservedName, trailingDotOrSpace } from "./invalid-segment.ts"
-import type { Rule } from "./segment-rules.ts"
-import { firstFault, refuseMatch } from "./segment-rules.ts"
-import { admitChecked } from "./segment.ts"
+import { reservedName, trailingDotOrSpace } from "./invalid-segment.ts";
+import type { Rule } from "./segment-rules.ts";
+import { firstFault, refuseMatch } from "./segment-rules.ts";
+import { admitChecked } from "./segment.ts";
 
 /**
  * Refuses the nine characters `< > : " / \ | ? *` and U+0000 to U+001F.
@@ -11,7 +11,7 @@ import { admitChecked } from "./segment.ts"
  * @see Microsoft, Naming Files, Paths, and Namespaces
  * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
  */
-const refusedCharacter = /[<>:"/\\|?*]|(?!\u007f)(?=\p{ASCII})\p{Cc}/u
+const refusedCharacter = /[<>:"/\\|?*]|(?!\u007f)(?=\p{ASCII})\p{Cc}/u;
 
 /**
  * Refuses a name ending in a dot or space, which the Windows shell does
@@ -23,7 +23,7 @@ const refusedCharacter = /[<>:"/\\|?*]|(?!\u007f)(?=\p{ASCII})\p{Cc}/u
  * @see Microsoft, Naming Files, Paths, and Namespaces
  * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
  */
-const trailing = /(?<![ .])[ .]+$/u
+const trailing = /(?<![ .])[ .]+$/u;
 
 /**
  * Windows reserves certain names for devices, such as `NUL`. Refuse `CON`,
@@ -37,7 +37,7 @@ const trailing = /(?<![ .])[ .]+$/u
  * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
  */
 const device =
-  /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/iu
+  /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/iu;
 
 /**
  * Common faults come first, then trailing dots or spaces, then devices.
@@ -46,11 +46,13 @@ const device =
 const windowsRules: ReadonlyArray<Rule<"win32">> = [
   /* @__PURE__ */ refuseMatch(trailing, trailingDotOrSpace),
   /* @__PURE__ */ refuseMatch(device, reservedName),
-]
+];
 
 /** Reports the first Windows name fault, in Windows admission order. */
-export const windowsNameFault =
-  /* @__PURE__ */ firstFault<"win32">(refusedCharacter, windowsRules)
+export const windowsNameFault = /* @__PURE__ */ firstFault<"win32">(
+  refusedCharacter,
+  windowsRules,
+);
 
 /**
  * Checks a Windows name, keeping its original text. Empty names, dot
@@ -59,6 +61,4 @@ export const windowsNameFault =
  * case are different here. A valid name gives no protection against
  * symbolic links or file systems that ignore letter case or Unicode form.
  */
-export const segment = /* @__PURE__ */ admitChecked(
-  "win32", windowsNameFault,
-)
+export const segment = /* @__PURE__ */ admitChecked("win32", windowsNameFault);

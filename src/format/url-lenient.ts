@@ -1,16 +1,16 @@
-import type { Reader } from "./parse.ts"
-import { parseWith } from "./parse.ts"
-import { emptyText } from "./render.ts"
-import { decodeLenient } from "./url-encoding.ts"
-import { locate, readNameWith } from "./url-parse.ts"
-import { spelling } from "./url-syntax.ts"
+import type { Reader } from "./parse.ts";
+import { parseWith } from "./parse.ts";
+import { emptyText } from "./render.ts";
+import { decodeLenient } from "./url-encoding.ts";
+import { locate, readNameWith } from "./url-parse.ts";
+import { spelling } from "./url-syntax.ts";
 
 /**
  * Matches one leading `./` followed by a character other than slash.
  * `./a` becomes `a`, `././` becomes `./`, and `.//a` stays as it is so the
  * reader can refuse its dot name. The empty relative spelling `./` stays.
  */
-const urlLeadingDot = /^\.\/(?=[^/])/u
+const urlLeadingDot = /^\.\/(?=[^/])/u;
 
 /**
  * Reads a URL pathname with the requested start and end, accepting lowercase
@@ -20,11 +20,13 @@ const urlLeadingDot = /^\.\/(?=[^/])/u
  * dropped, and name indices count UTF-16 units of the decoded names.
  */
 export const parseLenient: Reader<"url"> = (anchor, endpoint, text) =>
-  read(anchor, endpoint, text.replace(urlLeadingDot, emptyText))
+  read(anchor, endpoint, text.replace(urlLeadingDot, emptyText));
 
 /**
  * Reads the remaining spelling after removal of the optional prefix.
  */
 const read = /* @__PURE__ */ parseWith<"url">({
-  spelling, readName: /* @__PURE__ */ readNameWith(decodeLenient), locate,
-})
+  spelling,
+  readName: /* @__PURE__ */ readNameWith(decodeLenient),
+  locate,
+});

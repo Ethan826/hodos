@@ -1,22 +1,27 @@
-import { flow } from "../domain/flow.ts"
-import { directoryFrom as readDirectory, share as readShare } from
-  "../domain/win32.ts"
-import { segment as readSegment } from "../domain/win32-names.ts"
-import { parse as readPath } from "../format/win32-parse.ts"
-import { parseLenient as readLenient } from "../format/win32-lenient.ts"
+import { flow } from "../domain/flow.ts";
 import {
-  windowsSegment, windowsText, windowsPath, shareFailure,
-} from "../format/public-failure.ts"
-import type { Constructors } from "./constructors.ts"
-import { safeReader, toSafe } from "./safe-result.ts"
-import { safeUploadFor } from "./safe-upload-segment.ts"
-import { dataOrThrow, throwingReader } from "./throwing.ts"
+  directoryFrom as readDirectory,
+  share as readShare,
+} from "../domain/win32.ts";
+import { segment as readSegment } from "../domain/win32-names.ts";
+import { parse as readPath } from "../format/win32-parse.ts";
+import { parseLenient as readLenient } from "../format/win32-lenient.ts";
+import {
+  windowsSegment,
+  windowsText,
+  windowsPath,
+  shareFailure,
+} from "../format/public-failure.ts";
+import type { Constructors } from "./constructors.ts";
+import { safeReader, toSafe } from "./safe-result.ts";
+import { safeUploadFor } from "./safe-upload-segment.ts";
+import { dataOrThrow, throwingReader } from "./throwing.ts";
 
-export { directory, drive, empty, file, rootOf } from "../domain/win32.ts"
-export { render } from "../format/win32-render.ts"
+export { directory, drive, empty, file, rootOf } from "../domain/win32.ts";
+export { render } from "../format/win32-render.ts";
 
 /** The constructors of this target. */
-type ThisTarget = Constructors<"win32">
+type ThisTarget = Constructors<"win32">;
 
 /**
  * Checks a Windows name, returning its original text as a name or its
@@ -38,16 +43,19 @@ type ThisTarget = Constructors<"win32">
  * @see Microsoft, Naming Files, Paths, and Namespaces
  * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
  */
-export const safeSegment: ThisTarget["safeSegment"] = /* @__PURE__ */
-  flow(readSegment, /* @__PURE__ */ toSafe(windowsSegment))
+export const safeSegment: ThisTarget["safeSegment"] =
+  /* @__PURE__ */
+  flow(readSegment, /* @__PURE__ */ toSafe(windowsSegment));
 
 /**
  * Makes a Windows name from text according to `safeSegment`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeSegment` and whose message lists only the failure codes.
  */
-export const segment: ThisTarget["segment"] =
-  /* @__PURE__ */ flow(safeSegment, dataOrThrow)
+export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+  safeSegment,
+  dataOrThrow,
+);
 
 /**
  * Checks an untrusted filename using the same rules on every target.
@@ -109,14 +117,16 @@ export const segment: ThisTarget["segment"] =
  * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
  */
 export const safeUploadSegment: ThisTarget["safeUploadSegment"] =
-  /* @__PURE__ */ safeUploadFor("win32")
+  /* @__PURE__ */ safeUploadFor("win32");
 
 /**
  * Makes a name according to `safeUploadSegment`. On refusal throws a plain
  * `Error` whose `cause` is the safe failure and whose message lists its code.
  */
-export const uploadSegment: ThisTarget["uploadSegment"] =
-  /* @__PURE__ */ flow(safeUploadSegment, dataOrThrow)
+export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+  safeUploadSegment,
+  dataOrThrow,
+);
 
 /**
  * Checks each text as `safeSegment` does and makes the relative directory
@@ -125,7 +135,7 @@ export const uploadSegment: ThisTarget["uploadSegment"] =
  * An empty list makes `empty`.
  */
 export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
-  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(windowsText))
+  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(windowsText));
 
 /**
  * Makes a relative directory from texts according to `safeDirectoryFrom`,
@@ -133,8 +143,10 @@ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeDirectoryFrom` and whose message lists only the failure codes.
  */
-export const directoryFrom: ThisTarget["directoryFrom"] =
-  /* @__PURE__ */ flow(safeDirectoryFrom, dataOrThrow)
+export const directoryFrom: ThisTarget["directoryFrom"] = /* @__PURE__ */ flow(
+  safeDirectoryFrom,
+  dataOrThrow,
+);
 
 /**
  * Reads exactly the Windows texts that `win32.render` writes, with
@@ -144,8 +156,10 @@ export const directoryFrom: ThisTarget["directoryFrom"] =
  * of that type on success, or the first root, anchor, endpoint or name
  * failure, in that order.
  */
-export const safeParse =
-  /* @__PURE__ */ safeReader<"win32">(readPath, windowsPath)
+export const safeParse = /* @__PURE__ */ safeReader<"win32">(
+  readPath,
+  windowsPath,
+);
 
 /**
  * Reads exactly the text that `win32.render` writes, keeping the requested
@@ -153,7 +167,7 @@ export const safeParse =
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParse` and whose message lists only the failure codes.
  */
-export const parse = /* @__PURE__ */ throwingReader<"win32">(safeParse)
+export const parse = /* @__PURE__ */ throwingReader<"win32">(safeParse);
 
 /**
  * Reads the text of a path as `safeParse` does, and also accepts `/` for a
@@ -164,8 +178,10 @@ export const parse = /* @__PURE__ */ throwingReader<"win32">(safeParse)
  * refused. On success the path has the requested anchor and endpoint
  * in its type.
  */
-export const safeParseLenient =
-  /* @__PURE__ */ safeReader<"win32">(readLenient, windowsPath)
+export const safeParseLenient = /* @__PURE__ */ safeReader<"win32">(
+  readLenient,
+  windowsPath,
+);
 
 /**
  * Reads Windows text with the extra spellings accepted by
@@ -175,7 +191,7 @@ export const safeParseLenient =
  * `safeParseLenient` and whose message lists only the failure codes.
  */
 export const parseLenient =
-  /* @__PURE__ */ throwingReader<"win32">(safeParseLenient)
+  /* @__PURE__ */ throwingReader<"win32">(safeParseLenient);
 
 /**
  * Returns a share root or the first failure, preserving the spelling
@@ -198,8 +214,10 @@ export const parseLenient =
  * @see Microsoft, IPC$ share and null session behavior in Windows
  * https://support.microsoft.com/help/3034016
  */
-export const safeShare =
-  /* @__PURE__ */ flow(readShare, /* @__PURE__ */ toSafe(shareFailure))
+export const safeShare = /* @__PURE__ */ flow(
+  readShare,
+  /* @__PURE__ */ toSafe(shareFailure),
+);
 
 /**
  * Makes a Windows share root with the server and share names accepted by
@@ -207,4 +225,4 @@ export const safeShare =
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeShare` and whose message lists only the failure codes.
  */
-export const share = /* @__PURE__ */ flow(safeShare, dataOrThrow)
+export const share = /* @__PURE__ */ flow(safeShare, dataOrThrow);
