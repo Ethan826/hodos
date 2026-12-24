@@ -22,7 +22,9 @@ export interface NativePaths extends Constructors<"native"> {
   readonly safeParse: SafeReader<"native">;
   readonly parseLenient: ThrowingReader<"native">;
   readonly safeParseLenient: SafeReader<"native">;
-  readonly render: (path: AnyPath<"native">) => string;
+  readonly safeRender: (
+    path: AnyPath<"native">,
+  ) => SafeResult<string, UnwritablePath>;
   readonly rootOf: <A extends Anchor>(
     path: Path<"native", A, Endpoint<"native">>,
   ) => NativeRoot<A>;
@@ -36,12 +38,17 @@ export interface NativePaths extends Constructors<"native"> {
 | --- | --- |
 | Which names are allowed? | Those of `win32.segment`, on both systems, because each is valid on POSIX too. `a:b` is refused on Linux. |
 | Which roots? | `posixPaths` reads `/`. `win32Paths` reads a drive or a share. Each refuses the absolute texts of the other. |
-| Who decides the spelling of an absolute path? | Its root. `/` gives slashes, and a drive or a share gives backslashes, whichever implementation writes the path. |
-| And of a relative path? | The implementation that writes it. |
+| Which paths can be written? | A relative path, by both. An absolute one only by the implementation that has its kind of root. For any other, `safeRender` gives `{ code: "InvalidRoot" }`. |
 | What does `rootOf` give? | `{ kind: "slash" }`, a drive, a share, or `{ kind: "relative" }`. |
 
-Both implementations have the same types, so a program could supply both and mix their paths. The two rules on spelling make that
-harmless. Every name is valid on both systems, and an absolute path takes its spelling from its root.
+Both implementations have the same types, so a program that supplies both can mix their paths, and the compiler will not notice.
+`append` keeps the root of the first path. If `posixPaths` wrote a path that starts at `C:\`, POSIX would take the text for a relative
+name. So `safeRender` refuses it. What an implementation writes, its strict reader reads back as an equal path.
+
+Writing can therefore fail, and the type says so. `NativePaths` has no throwing `render`, although other functions that can fail have a
+throwing form. In the owner's words on 2026-12-24: "If computation can fail, even if rare, it's a partial function. This is why
+JSON.stringify is a huge footgun." A caller expects writing to succeed, and would not learn from a throwing form that it can fail.
+`posix.render`, `win32.render` and `url.render` do not change. Their types admit only paths of their own target.
 
 ## Extensions
 
@@ -71,16 +78,19 @@ If that dot is in `n`, the pattern matches `n` too. If not, `n` is a device name
 because the name was checked before the suffix was added. No name of 495,696 tried on `posix`, `win32` and `url`, with five
 extensions each, was refused afterward.
 
-`uploadSegment` limits a name to 255 bytes, and an extension added later can pass that limit. The comment on `withExtension` must
-say so.
+The result is a valid name by the rules of `segment`. It may not pass `uploadSegment`, also when the first name did: 255 letters and
+`.txt` make 259 bytes, and the limit there is 255. The comment on `withExtension` must say so.
 
 ## What was tried
+
+The copy was changed on 2026-12-24 for the owner's decision that writing returns a result.
 
 - `src` passes the compiler, the lint, the layer gate and the recursion audit. It has no cast.
 - Four existing tests fail, all of them lists of the public surface. The rest of `test` passes, and so do the gates on bundles,
   types and the package that were run. The whole check was not run.
-- With random names, each implementation writes the text that `posix.render` or `win32.render` writes, and reads it back.
-- Mixing the implementations never changes an absolute text. The test fails when each implementation always writes its own separator.
+- With random names that Windows accepts, each implementation writes the text that `posix.render` or `win32.render` writes, and
+  reads it back.
+- A path whose parts came from both is written by the implementation that has its root, and refused by the other.
 - `process.platform === "win32" ? win32Paths : posixPaths` compiles.
 
 The trial has no comments fit to publish, no rows for bundles, and no run on Windows.
