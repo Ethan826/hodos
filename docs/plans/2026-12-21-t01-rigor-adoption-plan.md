@@ -346,6 +346,11 @@ paid launches, of which two may be corrections, with each round tested through t
 branch `probe/n01`. It closed as finished that day, after five launches and both corrections, and
 landed with the owner's approval ([record](2026-12-24-n01-session-record.md)).
 
+On 2026-12-24 the owner approved G01, how a refusing gate ends: no task review, and at most four paid
+launches, of which one may be a correction, with each round tested through the temporary branch
+`probe/g01`. It closed as finished that day, after four launches and the correction, and landed with
+the owner's approval ([record](2026-12-24-g01-session-record.md)).
+
 ## Cost
 
 Expect three to five launches a slice: a task review, an implementation,
