@@ -1,4 +1,5 @@
 import { flow } from "../domain/flow.ts";
+import { withExtension as extendName } from "../domain/segment.ts";
 import {
   directoryFrom as readDirectory,
   segment as readSegment,
@@ -21,6 +22,16 @@ export { fromWin32 } from "../features/from-win32.ts";
 
 /** The constructors of this target. */
 type ThisTarget = Constructors<"posix">;
+
+export { extension, safeExtension } from "./extensions.ts";
+
+/**
+ * Adds a dot and the extension to a checked POSIX name. The suffix adds
+ * only characters allowed in POSIX names and ends in a letter or digit,
+ * so it leaves no trailing dot or space.
+ * The result can exceed the 255-byte limit of `uploadSegment`.
+ */
+export const withExtension: ThisTarget["withExtension"] = extendName<"posix">;
 
 /**
  * Checks a text and returns a POSIX name or its failure. Refuses empty

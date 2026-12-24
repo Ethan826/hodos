@@ -79,11 +79,11 @@ export const parseWith =
   };
 
 /** Reads a required regex capture, without a fallback spelling. */
-export const capture = <T extends Target>(
+export const capture = <Fault>(
   match: RegExpExecArray,
   position: number,
-  failure: () => InvalidPath<T>,
-): Result<string, InvalidPath<T>> =>
+  failure: () => Fault,
+): Result<string, Fault> =>
   pipe(match[position], fromNullishOr, fromOption(failure));
 
 /** Adds a name's position to a segment admission failure. */

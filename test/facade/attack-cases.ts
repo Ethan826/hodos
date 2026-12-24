@@ -3,6 +3,8 @@ import type { FamilyName } from "./attack-families.ts";
 import type { Outcome, Reading } from "./attack-readers.ts";
 import {
   readPosixName,
+  readPosixNativeName,
+  readPosixNativePath,
   readPosixPath,
   readPosixUpload,
   readShare,
@@ -10,9 +12,15 @@ import {
   readUrlPath,
   readUrlUpload,
   readWin32Name,
+  readWindowsNativeName,
+  readWindowsNativePath,
+  readNativeUpload,
+  readExtensions,
   readWin32Path,
   readWin32Upload,
 } from "./attack-readers.ts";
+import { posixNativeAttacks } from "./attack-native-paths.ts";
+import { extensionCases } from "./attack-extensions.ts";
 import type {
   Accepted,
   Group,
@@ -90,9 +98,12 @@ const judgeName: Judge<NameAttack> = ({
   return [
     ...readPosixName(text).map(compare(nameOutcome(posix, text, text))),
     ...readWin32Name(text).map(compare(nameOutcome(win32, text, text))),
+    ...readPosixNativeName(text).map(compare(nameOutcome(win32, text, text))),
+    ...readWindowsNativeName(text).map(compare(nameOutcome(win32, text, text))),
     ...readUrlName(text).map(compare(nameOutcome(url, text, written))),
     ...readPosixUpload(text).map(compare(nameOutcome(upload, text, text))),
     ...readWin32Upload(text).map(compare(nameOutcome(upload, text, text))),
+    ...readNativeUpload(text).map(compare(nameOutcome(upload, text, text))),
     ...readUrlUpload(text).map(compare(nameOutcome(upload, text, written))),
   ];
 };
@@ -133,6 +144,7 @@ const judgeShare: Judge<ShareAttack> = ({ attack, server, share, answer }) => {
   const root = `\\\\${server}\\${share}\\`;
   const row = `${attack} ${JSON.stringify(root)}`;
   const { strict, lenient } = readWin32Path("abs", "file", root + inside);
+  const native = readWindowsNativePath("abs", "file", root + inside);
   const refused = "refused" in answer;
   const inPath: Outcome = refused
     ? { refused: { code: "InvalidRoot" } }
@@ -147,16 +159,33 @@ const judgeShare: Judge<ShareAttack> = ({ attack, server, share, answer }) => {
     ),
     ...strict.map(reading => judged(row, reading, inPath)),
     ...lenient.map(reading => judged(row, reading, inPath)),
+    ...native.strict.map(reading => judged(row, reading, inPath)),
+    ...native.lenient.map(reading => judged(row, reading, inPath)),
   ];
 };
 
 /** Every attack against every public function that reads its kind of text. */
 export const cases: Readonly<
-  Record<keyof typeof attacks, ReadonlyArray<Case>>
+  Record<
+    keyof typeof attacks | "posixNative" | "win32Native" | "extensions",
+    ReadonlyArray<Case>
+  >
 > = {
   names: casesIn(attacks.names, judgeName),
   posix: casesIn(attacks.posix, judgePath(readPosixPath)),
   win32: casesIn(attacks.win32, judgePath(readWin32Path)),
+  posixNative: casesIn(posixNativeAttacks, judgePath(readPosixNativePath)),
+  win32Native: casesIn(
+    attacks.win32,
+    judgePath<"native">(readWindowsNativePath),
+  ),
   url: casesIn(attacks.url, judgePath(readUrlPath)),
   shares: casesIn(attacks.shares, judgeShare),
+  extensions: extensionCases.flatMap(({ text, failure }) => {
+    const row = "extension " + JSON.stringify(text);
+    return readExtensions(text).map(reading => ({
+      family: "extension text",
+      ...judged(row, reading, { refused: failure }),
+    }));
+  }),
 };

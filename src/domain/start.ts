@@ -1,5 +1,5 @@
 import type { DriveLetter } from "./drive-letter.ts";
-import type { Anchor, Target } from "./target.ts";
+import type { Anchor, NativeTarget, Target } from "./target.ts";
 import { flow, pipe } from "./flow.ts";
 import type { InvalidSegment } from "./invalid-segment.ts";
 import { reservedName } from "./invalid-segment.ts";
@@ -29,6 +29,7 @@ interface AbsoluteRoots {
   readonly posix: SlashRoot;
   readonly win32: AbsoluteRoot;
   readonly url: SlashRoot;
+  readonly native: SlashRoot | AbsoluteRoot;
 }
 
 /** The root value depends on both the target and the anchor. */
@@ -39,6 +40,9 @@ type RootValue<T extends Target, A extends Anchor> = {
 
 /** The Windows root corresponding to the path's anchor. */
 export type WindowsRoot<A extends Anchor> = RootValue<"win32", A>;
+
+/** A slash, drive or share for an absolute path, or a relative start. */
+export type NativeRoot<A extends Anchor> = RootValue<"native", A>;
 
 /**
  * The first fault in a share root. A server fault takes precedence over a
@@ -118,9 +122,14 @@ export const relativeStart = <T extends Target>(target: T): Start<T, "rel"> =>
   seal(target, "rel", noRoot);
 
 /** POSIX and URL paths each have exactly one absolute start. */
-export const singleRoot = <T extends Exclude<Target, "win32">>(
+export const singleRoot = <T extends "posix" | "url">(
   target: T,
 ): Start<T, "abs"> => seal(target, "abs", slashRoots[target]);
+
+/** Keeps the root and anchor of a start already checked by either reader. */
+export const nativeStart = <A extends Anchor>(
+  start: Start<NativeTarget, A>,
+): Start<"native", A> => seal("native", startAnchor(start), startRoot(start));
 
 /** A fully qualified Windows drive. */
 export const driveStart = (letter: DriveLetter): Start<"win32", "abs"> =>

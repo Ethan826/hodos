@@ -39,7 +39,7 @@ export interface Constructors<T extends Target> {
 
 /** The constructors of a target with a single root. */
 export interface RootedConstructors<
-  T extends Exclude<Target, "win32">,
+  T extends "posix" | "url",
 > extends Constructors<T> {
   /** The absolute directory with no names. */
   readonly root: Path<T, "abs", DirectoryEndpoint<T>>;

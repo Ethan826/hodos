@@ -34,7 +34,13 @@ export const invalidEncoding = (position: number): InvalidEncoding => ({
 });
 
 /** The failure of a text whose root the target does not allow. */
-export const invalidRoot = (): InvalidPath<never> => ({ _tag: "InvalidRoot" });
+export const invalidRoot = (): RootFault => ({ _tag: "InvalidRoot" });
+
+/** The root is unsupported by the reader or writer. */
+export type RootFault = Extract<
+  CommonPathFault<never>,
+  { readonly _tag: "InvalidRoot" }
+>;
 
 /** The failure of a path that does not start where it was expected to. */
 export const wrongAnchor = (expected: Anchor): InvalidPath<never> => ({

@@ -41,7 +41,9 @@ export const parseLenient = <A extends Anchor, E extends Endpoint<"posix">>(
   parse(anchor, endpoint, pipe(text, respell(endpoint)));
 
 /** Applies the three respellings before strict reading. */
-const respell = (endpoint: Endpoint<"posix">): ((text: string) => string) =>
+export const respell = (
+  endpoint: Endpoint<"posix">,
+): ((text: string) => string) =>
   flow(flow(joinSeparators, dropLeadingDot), close(endpoint));
 
 /** Leaves one separator where there were more. */

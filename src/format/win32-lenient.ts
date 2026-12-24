@@ -1,5 +1,6 @@
 import { flow, pipe } from "../domain/flow.ts";
 import type { Reader } from "./parse.ts";
+import type { Endpoint } from "../domain/target.ts";
 import { closeDirectory } from "./respell.ts";
 import { parse } from "./win32-parse.ts";
 import { alternateSeparator, drivePrefix, spelling } from "./win32-syntax.ts";
@@ -52,7 +53,12 @@ const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator);
  * has the requested anchor and endpoint in its type.
  */
 export const parseLenient: Reader<"win32"> = (anchor, endpoint, text) =>
-  parse(anchor, endpoint, pipe(text, respell, close(endpoint)));
+  parse(anchor, endpoint, pipe(text, respell(endpoint)));
+
+/** Applies Windows respellings to the start, names and end of the text. */
+export const respell = (
+  endpoint: Endpoint<"win32">,
+): ((text: string) => string) => flow(respellStartAndNames, close(endpoint));
 
 /** Writes every separator as a backslash. */
 const useBackslashes = (text: string): string =>
@@ -74,7 +80,7 @@ const raiseDrive = (text: string): string =>
 const toCapital = (letter: string): string => letter.toUpperCase();
 
 /** Rewrites the accepted spellings, but for the end, as `render` does. */
-const respell = /* @__PURE__ */ flow(
+const respellStartAndNames = /* @__PURE__ */ flow(
   /* @__PURE__ */ flow(useBackslashes, joinSeparators),
   /* @__PURE__ */ flow(dropLeadingDot, raiseDrive),
 );

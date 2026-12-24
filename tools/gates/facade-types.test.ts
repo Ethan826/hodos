@@ -16,7 +16,7 @@ await test("the facade exports exactly the approved values and types", () => {
   assert.ok(module !== undefined);
   const exported = checker.getExportsOfModule(module);
   const name = (symbol: ts.Symbol) => symbol.getName();
-  assert.deepEqual(exported.map(name).sort(), [
+  const expected = [
     "AbsoluteRoot",
     "Anchor",
     "AnyPath",
@@ -25,12 +25,16 @@ await test("the facade exports exactly the approved values and types", () => {
     "DotName",
     "DriveLetter",
     "Endpoint",
+    "Extension",
     "FileEndpoint",
+    "InvalidExtension",
     "InvalidPath",
     "InvalidSegment",
     "InvalidShare",
     "InvalidText",
     "InvalidUploadSegment",
+    "NativePaths",
+    "NativeRoot",
     "NativeTarget",
     "NoRoot",
     "Path",
@@ -38,18 +42,22 @@ await test("the facade exports exactly the approved values and types", () => {
     "SafeResult",
     "Segment",
     "Target",
+    "UnwritablePath",
     "WindowsRoot",
     "anchorOf",
     "append",
     "endpointOf",
     "equals",
     "posix",
+    "posixPaths",
     "segmentsOf",
     "targetOf",
     "textOf",
     "url",
     "win32",
-  ]);
+    "win32Paths",
+  ];
+  assert.equal(exported.map(name).sort().join(", "), expected.join(", "));
 });
 
 await test("constructors and inspectors have exact public signatures", () => {
@@ -66,6 +74,11 @@ await test("constructors and inspectors have exact public signatures", () => {
     "    H.Segment<T>",
     "  readonly safeSegment: (text: string) =>",
     "    H.SafeResult<H.Segment<T>, H.InvalidSegment<T>>",
+    "  readonly extension: (text: string) => H.Extension",
+    "  readonly safeExtension: (text: string) =>",
+    "    H.SafeResult<H.Extension, H.InvalidExtension>",
+    "  readonly withExtension: (extension: H.Extension) =>",
+    "    (name: H.Segment<T>) => H.Segment<T>",
     "  readonly uploadSegment: (text: string) => H.Segment<T>",
     "  readonly safeUploadSegment: (text: string) =>",
     "    H.SafeResult<H.Segment<T>, H.InvalidUploadSegment>",

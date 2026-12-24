@@ -1,4 +1,5 @@
 import { flow } from "../domain/flow.ts";
+import { withExtension as extendName } from "../domain/segment.ts";
 import {
   directoryFrom as readDirectory,
   share as readShare,
@@ -22,6 +23,17 @@ export { render } from "../format/win32-render.ts";
 
 /** The constructors of this target. */
 type ThisTarget = Constructors<"win32">;
+
+export { extension, safeExtension } from "./extensions.ts";
+
+/**
+ * Adds a dot and the extension to a checked Windows name. The suffix adds
+ * only characters allowed in Windows names and ends in a letter or digit,
+ * so it leaves no trailing dot or space. The original name check would
+ * already have refused a Windows device name.
+ * The result can exceed the 255-byte limit of `uploadSegment`.
+ */
+export const withExtension: ThisTarget["withExtension"] = extendName<"win32">;
 
 /**
  * Checks a Windows name, returning its original text as a name or its

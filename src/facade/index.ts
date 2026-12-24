@@ -1,13 +1,23 @@
 export type { Constructors, RootedConstructors } from "./constructors.ts";
 export type { DriveLetter } from "../domain/drive-letter.ts";
-export type { AbsoluteRoot, NoRoot, WindowsRoot } from "../domain/start.ts";
+export type {
+  AbsoluteRoot,
+  NativeRoot,
+  NoRoot,
+  WindowsRoot,
+} from "../domain/start.ts";
+export type { Extension } from "../domain/extension.ts";
+export type { NativePaths } from "./native-paths.ts";
+export { posixPaths, win32Paths } from "./native-paths.ts";
 export type { DotName } from "../domain/invalid-segment.ts";
 export type {
+  InvalidExtension,
   InvalidPath,
   InvalidSegment,
   InvalidShare,
   InvalidText,
   InvalidUploadSegment,
+  UnwritablePath,
 } from "../format/public-failure.ts";
 export type { AnyPath, Path } from "../domain/path.ts";
 export {

@@ -1,4 +1,4 @@
-import type { InvalidPath } from "./invalid-path.ts";
+import type { RootFault } from "./invalid-path.ts";
 import { invalidRoot } from "./invalid-path.ts";
 import { segment } from "../domain/posix.ts";
 import type { Result } from "../domain/result.ts";
@@ -12,7 +12,7 @@ import { spelling } from "./posix-syntax.ts";
 type Posix = "posix";
 
 /** The first root fault or an admitted start and its remaining text. */
-type Location = Result<Located<Posix>, InvalidPath<Posix>>;
+type Location = Result<Located<Posix>, RootFault>;
 
 /** The two initial separators with reserved meaning in POSIX. */
 const reservedRoot = "//";
@@ -21,7 +21,7 @@ const reservedRoot = "//";
  * Refuses `//` because POSIX.1-2024 section 4.16 permits special meaning
  * there. Recognizes a single leading slash as the root.
  */
-const locate = (text: string): Location => {
+export const locate = (text: string): Location => {
   if (text.startsWith(reservedRoot)) return fail(invalidRoot());
   return text.startsWith(spelling.separator)
     ? locateAbsolute(text)

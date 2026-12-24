@@ -5,6 +5,8 @@ import { cases } from "./attack-cases.ts";
 import { families } from "./attack-families.ts";
 import { exported, roles } from "./attack-readers.ts";
 import { attacks } from "./attacks.ts";
+import { extensionCases } from "./attack-extensions.ts";
+import { posixNativeAttacks } from "./attack-native-paths.ts";
 
 const everyCase = Object.values(cases).flat();
 
@@ -54,7 +56,7 @@ await test("no attack is in the table twice", () => {
 
 /** The functions of one target that read a kind of text, by their role. */
 const readersOf = (
-  target: "posix" | "win32" | "url",
+  target: Exclude<keyof typeof roles, "top">,
   ...kinds: ReadonlyArray<string>
 ) => {
   const reads = ([, role]: readonly [string, string]) => kinds.includes(role);
@@ -67,18 +69,39 @@ const required = {
     ...readersOf("posix", "name"),
     ...readersOf("win32", "name"),
     ...readersOf("url", "name"),
+    ...readersOf("posixPaths", "name"),
+    ...readersOf("win32Paths", "name"),
   ],
   posix: readersOf("posix", "path"),
   win32: readersOf("win32", "path"),
+  posixNative: readersOf("posixPaths", "path"),
+  win32Native: readersOf("win32Paths", "path"),
   url: readersOf("url", "path"),
-  shares: readersOf("win32", "share", "path"),
+  shares: [
+    ...readersOf("win32", "share", "path"),
+    ...readersOf("win32Paths", "path"),
+  ],
+  extensions: [
+    ...readersOf("posix", "extension"),
+    ...readersOf("win32", "extension"),
+    ...readersOf("url", "extension"),
+    ...readersOf("posixPaths", "extension"),
+    ...readersOf("win32Paths", "extension"),
+  ],
 };
 
 await test("every public function has a stated kind of text", () => {
-  for (const place of ["posix", "win32", "url", "top"] as const) {
-    assert.deepEqual(
-      [...exported[place]].sort(),
-      Object.keys(roles[place]).sort(),
+  for (const place of [
+    "posix",
+    "win32",
+    "url",
+    "posixPaths",
+    "win32Paths",
+    "top",
+  ] as const) {
+    assert.equal(
+      [...exported[place]].sort().join(", "),
+      Object.keys(roles[place]).sort().join(", "),
       place,
     );
   }
@@ -94,8 +117,27 @@ const countRows = (
 const noRows = 0;
 
 await test("each function that reads text meets every attack for it", () => {
-  for (const kind of ["names", "posix", "win32", "url", "shares"] as const) {
-    const attackCount = attacks[kind].reduce(countRows, noRows);
+  const counts = {
+    names: attacks.names.reduce(countRows, noRows),
+    posix: attacks.posix.reduce(countRows, noRows),
+    win32: attacks.win32.reduce(countRows, noRows),
+    url: attacks.url.reduce(countRows, noRows),
+    shares: attacks.shares.reduce(countRows, noRows),
+    posixNative: posixNativeAttacks.reduce(countRows, noRows),
+    win32Native: attacks.win32.reduce(countRows, noRows),
+    extensions: extensionCases.length,
+  };
+  for (const kind of [
+    "names",
+    "posix",
+    "win32",
+    "url",
+    "shares",
+    "posixNative",
+    "win32Native",
+    "extensions",
+  ] as const) {
+    const attackCount = counts[kind];
     assert.ok(attackCount > 0, kind);
     for (const reader of required[kind]) {
       const ranIt = (item: Case) => item.reader === reader;

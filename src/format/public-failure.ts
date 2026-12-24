@@ -2,7 +2,9 @@ import type {
   CommonPathFault,
   InvalidName,
   InvalidPath as PathFault,
+  RootFault,
 } from "./invalid-path.ts";
+import type * as extension from "../domain/extension.ts";
 import type * as segment from "../domain/invalid-segment.ts";
 import type * as upload from "../features/invalid-upload-segment.ts";
 import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
@@ -52,6 +54,35 @@ export type InvalidText<T extends Target> = Coded<InvalidName<T>>;
 /** Why a Windows server or share name was refused. */
 export type InvalidShare = Coded<ShareFault>;
 
+/** An empty extension or a refused character at a zero-based UTF-16 index. */
+export type InvalidExtension = Coded<extension.InvalidExtension>;
+
+/** A root that the supplied path service cannot write. */
+export type UnwritablePath = Coded<RootFault>;
+
+/** Writes the reason an extension was refused. */
+export const extensionFailure = (
+  fault: extension.InvalidExtension,
+): InvalidExtension => {
+  switch (fault._tag) {
+    case "EmptyExtension":
+      return { code: "EmptyExtension" };
+    case "ForbiddenCharacter":
+      return forbiddenFailure(fault);
+  }
+};
+
+/** Writes the reason a root cannot be read or written. */
+export const rootFailure = (): UnwritablePath => ({ code: "InvalidRoot" });
+
+/** Writes a refused character's index in the original text. */
+const forbiddenFailure = (
+  fault: segment.ForbiddenCharacter,
+): Coded<segment.ForbiddenCharacter> => ({
+  code: "ForbiddenCharacter",
+  index: fault.index,
+});
+
 /** Writes the name faults shared by POSIX, Windows and URL. */
 export const commonSegment = (
   fault: segment.InvalidSegment<"posix">,
@@ -64,7 +95,7 @@ export const commonSegment = (
     case "UnpairedSurrogate":
       return { code: "UnpairedSurrogate", index: fault.index };
     case "ForbiddenCharacter":
-      return { code: "ForbiddenCharacter", index: fault.index };
+      return forbiddenFailure(fault);
   }
 };
 
@@ -153,13 +184,16 @@ export const urlText = /* @__PURE__ */ textWith<"url">(commonSegment);
 /** Writes a refused name in a Windows directory or path. */
 export const windowsText = /* @__PURE__ */ textWith<"win32">(windowsSegment);
 
+/** Writes a refused native name using the Windows name codes. */
+export const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
+
 /** Writes the path faults shared by all targets using their name converter. */
 const pathWith =
   <T extends Target>(convert: (fault: TextFault<T>) => InvalidText<T>) =>
   (fault: CommonPathFault<T>): Coded<CommonPathFault<T>> => {
     switch (fault._tag) {
       case "InvalidRoot":
-        return { code: "InvalidRoot" };
+        return rootFailure();
       case "WrongAnchor":
         return { code: "WrongAnchor", expected: fault.expected };
       case "WrongEndpoint":
@@ -174,6 +208,9 @@ export const posixPath = /* @__PURE__ */ pathWith<"posix">(posixText);
 
 /** Writes a fault found while reading a Windows path. */
 export const windowsPath = /* @__PURE__ */ pathWith<"win32">(windowsText);
+
+/** Writes a fault found while reading a native path. */
+export const nativePath = /* @__PURE__ */ pathWith<"native">(nativeText);
 
 const urlCommonPath = /* @__PURE__ */ pathWith<"url">(urlText);
 

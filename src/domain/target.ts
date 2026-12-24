@@ -1,10 +1,18 @@
-/** A kind of path, with its own rules for names. */
-export type Target = "posix" | "win32" | "url";
+/**
+ * `"posix"` is for POSIX file paths, with `/` as the absolute root.
+ * `"win32"` is for Windows file paths, with a drive or share as the root.
+ * `"url"` is for the path part of a URL.
+ * `"native"` is for paths built with `NativePaths`. Its names follow the
+ * Windows rules so they are valid on both systems, and its absolute root
+ * can be `/`, a drive or a share. The program supplies the implementation.
+ * Hodos never checks which system it is running on.
+ */
+export type Target = NativeTarget | "url" | "native";
 
 /**
- * A native target names files on a computer (POSIX or Windows).
+ * The two concrete file path targets, `"posix"` and `"win32"` only.
  */
-export type NativeTarget = Exclude<Target, "url">;
+export type NativeTarget = "posix" | "win32";
 
 /**
  * The anchor describes where a path starts. An absolute path (`abs`)
@@ -24,7 +32,8 @@ export type FileEndpoint<T extends Target> = T extends "url"
   : "file";
 
 /**
- * The endpoint describes how a path ends. For native paths this is `dir`
- * or `file`, and for URLs it is `trailingSlash` or `noTrailingSlash`.
+ * The endpoint describes how a path ends. For `"posix"`, `"win32"` and
+ * `"native"` it is `dir` or `file`. For `"url"` it is `trailingSlash` or
+ * `noTrailingSlash`.
  */
 export type Endpoint<T extends Target> = DirectoryEndpoint<T> | FileEndpoint<T>;

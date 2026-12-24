@@ -1,4 +1,6 @@
 import type { InvalidSegment } from "./invalid-segment.ts";
+import type { Extension } from "./extension.ts";
+import { extensionText } from "./extension.ts";
 import { pipe } from "./flow.ts";
 import type { Option } from "./option.ts";
 import type { Result } from "./result.ts";
@@ -62,6 +64,18 @@ export const admitChecked =
  */
 export const toPosix = (name: Segment<"win32">): Segment<"posix"> =>
   seal("posix", textOf(name));
+
+/**
+ * Adds a dot and the extension to a checked name. The suffix adds no
+ * character the target forbids and ends in a letter or digit, so it leaves
+ * no trailing dot or space. Where Windows name rules apply, a device name
+ * would already have been refused before the suffix was added.
+ * The result can exceed the 255-byte limit of `uploadSegment`.
+ */
+export const withExtension =
+  <T extends Target>(extension: Extension) =>
+  ({ [contents]: { target, text } }: Segment<T>): Segment<T> =>
+    seal(target, text + "." + extensionText(extension));
 
 /** The exact text of a name. */
 export const textOf = <T extends Target>({

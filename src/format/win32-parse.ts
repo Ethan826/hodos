@@ -1,4 +1,4 @@
-import type { InvalidPath } from "./invalid-path.ts";
+import type { RootFault } from "./invalid-path.ts";
 import { pipe } from "../domain/flow.ts";
 import { invalidRoot } from "./invalid-path.ts";
 import { fromNullishOr } from "../domain/option.ts";
@@ -29,7 +29,7 @@ import {
 type Windows = "win32";
 
 /** The first root fault or an admitted start and its remaining text. */
-type Location = Result<Located<Windows>, InvalidPath<Windows>>;
+type Location = Result<Located<Windows>, RootFault>;
 
 /**
  * Matches two initial backslashes, a nonempty server and share separated
@@ -60,7 +60,7 @@ const shareCapture = 2;
 const restCapture = 3;
 
 /** Distinguishes a drive, share, unsupported root and relative location. */
-const locate = (text: string): Location => {
+export const locate = (text: string): Location => {
   if (driveQualified.test(text)) return locateDrive(text);
   if (text.startsWith(sharePrefix)) return locateShare(text);
   if (
@@ -96,19 +96,13 @@ const locateShare = (text: string): Location =>
 /** Reads all three required captures without inventing missing values. */
 const admitMatch = (found: RegExpExecArray): Location => {
   const withServer = (server: string) =>
-    pipe(
-      capture<Windows>(found, shareCapture, invalidRoot),
-      flatMap(withShare(server)),
-    );
+    pipe(capture(found, shareCapture, invalidRoot), flatMap(withShare(server)));
   const withShare = (server: string) => (share: string) =>
     pipe(
-      capture<Windows>(found, restCapture, invalidRoot),
+      capture(found, restCapture, invalidRoot),
       flatMap(withStart(server, share)),
     );
-  return pipe(
-    capture<Windows>(found, serverCapture, invalidRoot),
-    flatMap(withServer),
-  );
+  return pipe(capture(found, serverCapture, invalidRoot), flatMap(withServer));
 };
 
 /** Admits the share through Domain and retains the rest for name admission. */

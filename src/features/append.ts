@@ -45,6 +45,11 @@ export function append<A extends Anchor, E extends Endpoint<"url">>(
   base: Path<"url", A, DirectoryEndpoint<"url">>,
   child: Path<"url", "rel", E>,
 ): Path<"url", A, E>;
+/** Appends a relative native path to a native directory. */
+export function append<A extends Anchor, E extends Endpoint<"native">>(
+  base: Path<"native", A, DirectoryEndpoint<"native">>,
+  child: Path<"native", "rel", E>,
+): Path<"native", A, E>;
 /** Appends the relative path `child` to a directory. It cannot fail. */
 export function append<
   T extends Target,

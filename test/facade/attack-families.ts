@@ -139,6 +139,10 @@ export const families = {
     weakness: "no weakness number",
     source: microsoft + "fileio/filesystem-functionality-comparison",
   },
+  "extension text": {
+    weakness: "no weakness number",
+    source: "docs/plans/2026-12-24-a05-native-paths-design.md",
+  },
 } satisfies Record<string, Family>;
 
 /** The name of one family in the table. */

@@ -87,30 +87,49 @@ await suite("POSIX", posix, [posix.root]);
 await suite("URL", url, [url.root]);
 await suite("Windows", win32, windowsRoots);
 
+/** Compares the complete list of own property names, ignoring order. */
+const hasExactly = (
+  value: object,
+  expected: ReadonlyArray<string>,
+): boolean => {
+  const actual = Object.getOwnPropertyNames(value).sort();
+  const matches = (name: string, index: number) => name === actual[index];
+  return (
+    expected.length === actual.length && [...expected].sort().every(matches)
+  );
+};
+
 await test("the public runtime surface is exact", () => {
-  assert.deepEqual(Object.getOwnPropertyNames(facade).sort(), [
-    "anchorOf",
-    "append",
-    "endpointOf",
-    "equals",
-    "posix",
-    "segmentsOf",
-    "targetOf",
-    "textOf",
-    "url",
-    "win32",
-  ]);
+  assert.ok(
+    hasExactly(facade, [
+      "anchorOf",
+      "append",
+      "endpointOf",
+      "equals",
+      "posix",
+      "posixPaths",
+      "segmentsOf",
+      "targetOf",
+      "textOf",
+      "url",
+      "win32",
+      "win32Paths",
+    ]),
+  );
   const shared = [
     "directory",
     "directoryFrom",
     "empty",
+    "extension",
     "file",
     "root",
     "segment",
     "safeDirectoryFrom",
+    "safeExtension",
     "safeSegment",
     "uploadSegment",
     "safeUploadSegment",
+    "withExtension",
   ];
   const texts = [
     "parse",
@@ -119,24 +138,18 @@ await test("the public runtime surface is exact", () => {
     "safeParse",
     "safeParseLenient",
   ];
-  assert.deepEqual(
-    Object.getOwnPropertyNames(posix).sort(),
-    [...shared, ...texts, "fromWin32"].sort(),
-  );
-  assert.deepEqual(
-    Object.getOwnPropertyNames(url).sort(),
-    [...shared, ...texts].sort(),
-  );
-  assert.deepEqual(
-    Object.getOwnPropertyNames(win32).sort(),
-    [
+  assert.ok(hasExactly(posix, [...shared, ...texts, "fromWin32"]), "posix");
+  assert.ok(hasExactly(url, [...shared, ...texts]), "url");
+  assert.ok(
+    hasExactly(win32, [
       ...shared.filter(member => member !== "root"),
       ...texts,
       "drive",
       "share",
       "safeShare",
       "rootOf",
-    ].sort(),
+    ]),
+    "win32",
   );
   for (const constructors of [posix, url, win32]) {
     assert.deepEqual(Object.getOwnPropertySymbols(constructors), [

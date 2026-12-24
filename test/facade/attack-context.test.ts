@@ -4,10 +4,13 @@ import type { Anchor, Endpoint, Target } from "../../src/facade/index.ts";
 import type { Outcome, Reading } from "./attack-readers.ts";
 import {
   readPosixPath,
+  readPosixNativePath,
   readUrlName,
   readUrlPath,
   readWin32Path,
+  readWindowsNativePath,
 } from "./attack-readers.ts";
+import { posixNativeAttacks } from "./attack-native-paths.ts";
 import type { Group, PathAttack } from "./attack-types.ts";
 import { attacks } from "./attacks.ts";
 
@@ -76,6 +79,22 @@ await test("no request for a start or end admits a refused POSIX path", () => {
 
 await test("no request for a start or end admits a bad Windows path", () => {
   checkEveryRequest(readWin32Path, ["dir", "file"], attacks.win32);
+});
+
+await test("all anchor and end requests refuse bad POSIX native paths", () => {
+  checkEveryRequest<"native">(
+    readPosixNativePath,
+    ["dir", "file"],
+    posixNativeAttacks,
+  );
+});
+
+await test("every anchor and end refuses bad Windows native paths", () => {
+  checkEveryRequest<"native">(
+    readWindowsNativePath,
+    ["dir", "file"],
+    attacks.win32,
+  );
 });
 
 const origin = "https://site.example";

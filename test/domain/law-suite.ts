@@ -87,7 +87,7 @@ export const checkTriples = async <T extends Target>(
   };
   check(["a"], ["b"], ["c"]);
   check([], [], []);
-  const words = targetOf(root) === "win32" ? windowsWord : word;
+  const words = wordsFor(targetOf(root));
   await fc.assert(fc.property(words, words, words, check));
 };
 
@@ -168,9 +168,12 @@ export const lawSuite = async <T extends Target>(
       const sameNamesAsFile = constructors.directory(segmentsOf(file));
       stripReassembly(join, constructors, sameNamesAsFile, file, false);
     };
-    const words = targetOf(root) === "win32" ? windowsWord : word;
+    const words = wordsFor(targetOf(root));
     await fc.assert(fc.property(words, words, check));
     assert.ok(matched > 0);
     assert.ok(unmatched > 0);
   });
 };
+
+const wordsFor = (target: Target) =>
+  target === "win32" || target === "native" ? windowsWord : word;

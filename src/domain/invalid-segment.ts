@@ -18,13 +18,19 @@ type WindowsFault = TaggedUnion<{
   ReservedName: object;
 }>;
 
+/** The failure of a text with a forbidden character at `index`. */
+export type ForbiddenCharacter = Extract<
+  CommonFault,
+  { readonly _tag: "ForbiddenCharacter" }
+>;
+
 /**
  * Why a text fails a target's name rules. Each `index` counts JavaScript
  * string units (UTF-16) from zero. In `"\u{1F600}/"`, the slash is at
  * index 2 because the emoji occupies two units.
  */
 export type InvalidSegment<T extends Target> =
-  CommonFault | (T extends "win32" ? WindowsFault : never);
+  CommonFault | (T extends "win32" | "native" ? WindowsFault : never);
 
 /** The failure of a text with no characters. */
 export const emptySegment: CommonFault = { _tag: "EmptySegment" };
@@ -42,7 +48,7 @@ export const unpairedSurrogate = (index: number): CommonFault => ({
 });
 
 /** The failure of a text with a character its target refuses at `index`. */
-export const forbiddenCharacter = (index: number): CommonFault => ({
+export const forbiddenCharacter = (index: number): ForbiddenCharacter => ({
   _tag: "ForbiddenCharacter",
   index,
 });

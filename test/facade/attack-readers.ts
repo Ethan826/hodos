@@ -29,6 +29,16 @@ type PathReader<T extends Target> = (
   text: string,
 ) => AnyPath<T>;
 
+/** Gives native writers the same observation interface as concrete writers. */
+const nativeLibrary = (paths: hodos.NativePaths): Library<"native"> => {
+  const render = (path: AnyPath<"native">) => {
+    const result = paths.safeRender(path);
+    assert.ok(result.success);
+    return result.data;
+  };
+  return { ...paths, render };
+};
+
 /** The functions of a target that read or write text. */
 interface Library<T extends Target> extends Constructors<T> {
   readonly safeParse: SafePathReader<T>;
@@ -46,7 +56,7 @@ const before = "a";
 
 /** Runs both forms of each name function of one target. */
 const nameReadingsOf =
-  <T extends Target>(target: T, library: Library<T>) =>
+  <T extends Target>(target: string, library: Library<T>) =>
   (text: string): ReadonlyArray<Reading> => [
     ...readingPair(
       target,
@@ -81,7 +91,7 @@ const writtenFile = <T extends Target>(
 
 /** Runs both forms of the upload name constructor. */
 const uploadReadingsOf =
-  <T extends Target>(target: T, library: Library<T>) =>
+  <T extends Target>(target: string, library: Library<T>) =>
   (text: string): ReadonlyArray<Reading> =>
     readingPair(
       target,
@@ -120,7 +130,7 @@ const reasonAt = <T extends Target>(
 
 /** Runs both forms of each path reader of one target. */
 const pathReadingsOf =
-  <T extends Target>(target: T, library: Library<T>) =>
+  <T extends Target>(target: string, library: Library<T>) =>
   (
     anchor: Anchor,
     endpoint: Endpoint<T>,
@@ -182,6 +192,72 @@ export const readWin32Path = pathReadingsOf("win32", hodos.win32);
 /** The outcomes of both URL path readers. */
 export const readUrlPath = pathReadingsOf("url", hodos.url);
 
+/** The outcomes of POSIX native name constructors. */
+export const readPosixNativeName = (text: string) =>
+  nameReadingsOf("posixPaths", nativeLibrary(hodos.posixPaths))(text);
+
+/** The outcomes of Windows native name constructors. */
+export const readWindowsNativeName = (text: string) =>
+  nameReadingsOf("win32Paths", nativeLibrary(hodos.win32Paths))(text);
+
+/** The outcomes of native upload name constructors on either system. */
+export const readNativeUpload = (text: string) => [
+  ...uploadReadingsOf("posixPaths", nativeLibrary(hodos.posixPaths))(text),
+  ...uploadReadingsOf("win32Paths", nativeLibrary(hodos.win32Paths))(text),
+];
+
+/** The outcomes of the POSIX native path readers. */
+export const readPosixNativePath: ReturnType<
+  typeof pathReadingsOf<"native">
+> = (anchor, endpoint, text) =>
+  pathReadingsOf("posixPaths", nativeLibrary(hodos.posixPaths))(
+    anchor,
+    endpoint,
+    text,
+  );
+
+/** The outcomes of the Windows native path readers. */
+export const readWindowsNativePath: ReturnType<
+  typeof pathReadingsOf<"native">
+> = (anchor, endpoint, text) =>
+  pathReadingsOf("win32Paths", nativeLibrary(hodos.win32Paths))(
+    anchor,
+    endpoint,
+    text,
+  );
+
+/** Observes an admitted extension by adding it to an ordinary name. */
+const extensionReadings = <T extends Target>(
+  target: string,
+  library: Constructors<T>,
+  text: string,
+) => {
+  const observe = (
+    outcome: SafeResult<hodos.Extension, hodos.InvalidExtension>,
+  ) => {
+    if (!outcome.success) return { refused: outcome.error };
+    const extend = library.withExtension(outcome.data);
+    const written = hodos.textOf(extend(library.segment(before)));
+    return { names: [written], written };
+  };
+  return readingPair(
+    target,
+    "extension",
+    () => library.safeExtension(text),
+    () => library.extension(text),
+    observe,
+  );
+};
+
+/** The outcomes of both extension constructors of every target. */
+export const readExtensions = (text: string) => [
+  ...extensionReadings("posix", hodos.posix, text),
+  ...extensionReadings("win32", hodos.win32, text),
+  ...extensionReadings("url", hodos.url, text),
+  ...extensionReadings("posixPaths", hodos.posixPaths, text),
+  ...extensionReadings("win32Paths", hodos.win32Paths, text),
+];
+
 /** Makes a share root from its two names, using both forms. */
 export const readShare = (server: string, share: string) =>
   readingPair(
@@ -198,67 +274,4 @@ export const readShare = (server: string, share: string) =>
         : { refused: made.error },
   );
 
-/** The kind of text a public function reads, if it reads any. */
-type Role = "name" | "path" | "share" | "no text";
-
-/** What each function of a target does with text. */
-type Roles<Module> = Readonly<Record<keyof Module, Role>>;
-
-/** The readers and constructors shared by every target. */
-const common = {
-  segment: "name",
-  directoryFrom: "name",
-  parse: "path",
-  parseLenient: "path",
-  safeSegment: "name",
-  safeDirectoryFrom: "name",
-  uploadSegment: "name",
-  safeUploadSegment: "name",
-  safeParse: "path",
-  safeParseLenient: "path",
-  directory: "no text",
-  empty: "no text",
-  file: "no text",
-  render: "no text",
-} as const;
-
-/**
- * The kind of text of every public function. A function that is added to
- * the library must be added here, and one that reads text must also run in
- * one of the readers above. `drive` takes one of 26 letters by its type.
- */
-export const roles: Readonly<{
-  posix: Roles<typeof hodos.posix>;
-  win32: Roles<typeof hodos.win32>;
-  url: Roles<typeof hodos.url>;
-  top: Roles<Omit<typeof hodos, "posix" | "win32" | "url">>;
-}> = {
-  posix: { ...common, root: "no text", fromWin32: "no text" },
-  win32: {
-    ...common,
-    drive: "no text",
-    share: "share",
-    safeShare: "share",
-    rootOf: "no text",
-  },
-  url: { ...common, root: "no text" },
-  top: {
-    anchorOf: "no text",
-    endpointOf: "no text",
-    equals: "no text",
-    segmentsOf: "no text",
-    targetOf: "no text",
-    textOf: "no text",
-    append: "no text",
-  },
-};
-
-const { posix, win32, url, ...top } = hodos;
-
-/** The names that the library exports now, for comparison with roles. */
-export const exported = {
-  posix: Object.keys(posix),
-  win32: Object.keys(win32),
-  url: Object.keys(url),
-  top: Object.keys(top),
-};
+export { exported, roles } from "./attack-roles.ts";

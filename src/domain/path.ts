@@ -97,6 +97,7 @@ export const equals: {
   (left: AnyPath<"posix">, right: AnyPath<"posix">): boolean;
   (left: AnyPath<"win32">, right: AnyPath<"win32">): boolean;
   (left: AnyPath<"url">, right: AnyPath<"url">): boolean;
+  (left: AnyPath<"native">, right: AnyPath<"native">): boolean;
   <T extends Target>(left: AnyPath<T>, right: AnyPath<NoInfer<T>>): boolean;
 } = <T extends Target>(left: AnyPath<T>, right: AnyPath<NoInfer<T>>): boolean =>
   sameRoot(startOf(left), startOf(right))
