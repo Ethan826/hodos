@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
+import { pathToFileURL } from "node:url"
 import { facade } from "./lint-fixtures.ts"
 import {
   markVerifier,
@@ -15,31 +16,43 @@ await test(
   context => {
     const root = processProject(context)
     const marker = markVerifier(root)
-    for (const gate of ["check-vendor", "check-lint", "check-recursion"]) {
+    const gates = [
+      "check-vendor", "check-lint", "check-recursion", "check-gate-lint",
+    ]
+    for (const gate of gates) {
       const result = runGateProcess(root, gate)
-      assert.equal(result.status, 1)
+      assert.equal(result.status, 1, result.stderr)
       assert.match(result.stderr, /vendor digest mismatch/)
+      assert.doesNotMatch(result.stderr, /^Node\.js v/mu)
       assert.throws(() => readFileSync(marker), { code: "ENOENT" })
     }
   },
 )
+
+const runStandaloneConfig = (root: string) => {
+  const config = pathToFileURL(join(root, "eslint.config.js")).href
+  const script = `try {
+  await import(${JSON.stringify(config)})
+} catch (error) {
+  console.error(error)
+  process.exitCode = 1
+}`
+  return spawnSync(
+    process.execPath,
+    ["--input-type=module", "--eval", script],
+    { cwd: root, encoding: "utf8" },
+  )
+}
 
 await test(
   "standalone ESLint configuration verifies the lock before " +
     "loading the verifier",
   context => {
     const root = processProject(context)
-    const config = join(root, "eslint.config.js")
-    const clean = spawnSync(process.execPath, [config], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const clean = runStandaloneConfig(root)
     assert.equal(clean.status, 0, clean.stderr)
     const marker = markVerifier(root)
-    const result = spawnSync(process.execPath, [config], {
-      cwd: root,
-      encoding: "utf8",
-    })
+    const result = runStandaloneConfig(root)
     assert.equal(result.status, 1, result.stderr)
     assert.ok(
       result.stderr.includes(
@@ -48,6 +61,7 @@ await test(
       ),
       result.stderr,
     )
+    assert.doesNotMatch(result.stderr, /^Node\.js v/mu)
     assert.throws(() => readFileSync(marker), { code: "ENOENT" })
   },
 )
