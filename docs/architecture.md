@@ -18,6 +18,9 @@ import which, and the layer gate described below enforces it.
 | Program | The choice of an implementation for each target, where a platform capability is needed | Domain, Features, Format, Runtime, Program |
 | Facade | The public functions, including the safe and throwing forms of each one that can fail. It calls the other layers directly or through Program, and does not make decisions about paths | Domain, Features, Format, Program, Facade |
 
+`posixPaths` and `win32Paths` are plain records of functions in the facade,
+because neither calls the platform.
+
 `src` has no Runtime or Program folder today, because Hodos does not call any
 platform function. Add either layer when it has a first job. The import rules
 already cover both.
@@ -45,11 +48,18 @@ unwrap the same result and throw a plain `Error` with the public failure as its
 cause.
 
 The caller always gives the target, and Hodos never reads the current directory
-or guesses the system it runs on. POSIX, Windows and URL paths share one
-renderer and one reader. The targets differ in spelling, in the words for
-endpoints, in the rules for encoding and accepting names, and in how a root is
-recognized. The renderer joins the text of a checked root to the encoded names
-and adds the separators.
+or guesses the system it runs on. A program that has to run on Linux and Windows
+depends on the interface `NativePaths`, and its setup supplies `posixPaths` or
+`win32Paths`. Both make paths of a fourth target, `"native"`, whose names follow
+the Windows rules, because those names are valid on both systems. One
+implementation can be given a path that starts at a root of the other system. It
+cannot write that path, so `safeRender` returns a result, and `NativePaths` has
+no `render` that throws.
+
+POSIX, Windows and URL paths share one renderer and one reader. The targets
+differ in spelling, in the words for endpoints, in the rules for encoding and
+accepting names, and in how a root is recognized. The renderer joins the text of
+a checked root to the encoded names and adds the separators.
 
 The start of a path is a sealed value that only Domain can make, so a relative
 path has no root and an absolute path has a root of its own target. On Windows a
@@ -75,10 +85,10 @@ The decision-core architecture also describes an application shell and a Native
 layer. Hodos has neither, because it is a library. The Skills repository is to
 be the first other project that uses Hodos.
 
-The optional adapters for Effect, fp-ts and neverthrow are planned for after 1.0
+The optional adapters for Effect, fp-ts and neverthrow are being built for 1.0
 and belong in facade modules. An adapter may depend on its library, but Domain
 and Features may not. If a capability has to vary at runtime, write it as an
-ordinary record of functions.
+ordinary record of functions, as `NativePaths` is.
 
 Use a higher-kinded abstraction only where a real, lawful interface for type
 constructors needs one. `type-lambda.ts` defines an independent encoding of type

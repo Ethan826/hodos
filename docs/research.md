@@ -464,6 +464,8 @@ append(root, "../other")
 
 If a filename is formed from a user name plus ".json", validate the completed name as a segment (or use a checked extension operation). A suffix operation can violate Windows device/name/length rules even when its constituent values are valid under some other type. The initial API only needs the single-segment constructor.
 
+> Settled on 2026-12-24 ("File extensions"). `withExtension` takes a name that was already checked, and an extension of ASCII letters and digits. The result then breaks no rule on characters, dots or devices. It can still be too long for a system.
+
 Git tree paths have a different root/context, separator grammar, byte domain and reserved-entry policies. A Git tree component should never acquire POSIX access semantics solely because both use /. Globs express patterns over names and must have their own parser/evaluator. Display formatting is a one-way presentation function. None may silently coerce to a native or URL path.
 
 ## 5. Effect 4 integration
@@ -668,7 +670,12 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-22 | What is thrown | A plain `Error` whose `cause` is the failure that the safe form returns. Its message lists the codes. Neither holds the caller's text, except for the fixed words `.` and `..`. One file may throw, and the lint refuses `throw` in the rest of `src`. Built on 2026-12-23. |
 | 2026-12-22 | Reading a public result | The type is `SafeResult`. `data` does not compile until `success` has been checked, which is stricter than Zod, where it compiles and gives `undefined`. Built on 2026-12-23. |
 | 2026-12-23 | Laws of equality | `equals` is a lawful equality for the paths of each target: reflexive, symmetric and transitive, and in agreement with `render` and `append`. Tests try each law on every path of at most two names from a small alphabet. |
-| 2026-12-23 | Adapters after 1.0 | 1.0 has the main entry only. The adapters for Effect, fp-ts and neverthrow ship together in the next release. This changes decision 2. |
+| 2026-12-23 | Adapters after 1.0 | 1.0 has the main entry only. The adapters for Effect, fp-ts and neverthrow ship together in the next release. This changes decision 2. Replaced on 2026-12-24 by "Adapters in 1.0" below. |
+| 2026-12-24 | Path service | A program takes its path functions from its environment and names no system. `NativePaths` is the interface, and `posixPaths` and `win32Paths` implement it. Decision 11 took Effect Platform as the model for this. "No platform adapters" had dropped it, for a reason that covers only Node's functions. Built on 2026-12-24. |
+| 2026-12-24 | Native names | A name of a native path must be valid on both systems, so it follows the Windows rules on Linux too. `posix` still accepts every POSIX name. |
+| 2026-12-24 | Writing a native path | A path can start at a root of the other system, so writing can fail, and its type says so: `safeRender` returns a result, and `NativePaths` has no `render` that throws. In the owner's words, "If computation can fail, even if rare, it's a partial function." |
+| 2026-12-24 | File extensions | `extension` checks one or more ASCII letters and digits, and `withExtension` adds it to a checked name. Adding cannot fail. A name is not pasted together from strings. The [design](plans/2026-12-24-a05-native-paths-design.md) has the proof. |
+| 2026-12-24 | Adapters in 1.0 | 1.0 has adapters for Effect, fp-ts and neverthrow, each at an entry point of its own. A failure has `_tag` for Effect and fp-ts, and `code` for neverthrow. This replaces "Adapters after 1.0". Being built. |
 
 ### First acceptance workflow in the Skills repository
 

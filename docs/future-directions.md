@@ -2,9 +2,9 @@
 
 These are ideas for later releases. The first were written down on
 2026-12-21 at the owner's request, and more were added on 2026-12-22 and
-2026-12-23. The owner has decided on two of them: the adapters (section 6) are
-the first release after 1.0, and typed URL routes (section 4) also come after
-1.0. Nobody has decided on the others or scheduled them. The
+2026-12-23. The owner has decided on two of them. The adapters (section 6) are now
+part of 1.0, and typed URL routes (section 4) come after it. Nobody has decided on
+the others or scheduled them. The
 [vision](../vision.md) excludes parent navigation and query strings from the
 initial release.
 
@@ -161,28 +161,8 @@ fit.
 
 ## 6. Adapters for Effect, fp-ts and neverthrow
 
-The owner decided on 2026-12-23 that the three adapters ship together, in the
-first release after 1.0. Each is an optional entry point with an optional peer
-dependency, and the main entry imports none of them. The Effect adapter was part
-of 1.0 until then.
-
-- [Effect 4](https://github.com/Effect-TS/effect): functions that return its
-  `Result`, schemas for paths and names, and a reducer that joins relative
-  directories.
-- [fp-ts](https://github.com/gcanti/fp-ts): functions that return an `Either`,
-  the monoid of relative directories as a `Monoid`, and `equals` as an `Eq`.
-- [neverthrow](https://github.com/supermacro/neverthrow): functions that return
-  its `Result`.
-
-The Effect adapter keeps the core's `_tag` on a failure. Settle whether the fp-ts
-and neverthrow adapters keep it too, or use the public `code`. All the entry
-points must share one copy of the core, because each copy has its own private
-keys and would refuse paths made by another.
-
-fp-ts finds its types through a global registry that each library adds to
-(see [research](research.md), section 4). The core and the main entry point must
-not add to it. Settle which types need an entry there, if any, and how a test
-shows that the main entry's declarations do not mention the registry.
+The owner moved the three adapters into 1.0 on 2026-12-24.
+[Research](research.md) has the decision, under "Adapters in 1.0".
 
 ## 7. Smaller additions, new targets and tools
 
