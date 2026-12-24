@@ -110,19 +110,11 @@ index 71f5ed9..e311302 100644
 +  typeof input === "object" && input !== null && contents in input;
 diff --git a/src/facade/effect/index.ts b/src/facade/effect/index.ts
 new file mode 100644
-index 0000000..794b250
+index 0000000..bc5d59d
 --- /dev/null
 +++ b/src/facade/effect/index.ts
-@@ -0,0 +1,20 @@
-+export {
-+  anchorOf,
-+  endpointOf,
-+  equals,
-+  segmentsOf,
-+  targetOf,
-+} from "../../domain/path.ts";
-+export { textOf } from "../../domain/segment.ts";
-+export { append } from "../../features/append.ts";
+@@ -0,0 +1,14 @@
++export * from "../index-shared.ts";
 +export type { PathFromString, SegmentFromString } from "./schema.ts";
 +
 +/** POSIX paths, with failures in Effect's `Result` and schemas. */
@@ -133,15 +125,17 @@ index 0000000..794b250
 +export * as win32 from "./win32.ts";
 +
 +export type { NativePaths } from "./native.ts";
-+export { Paths, posixPaths, win32Paths } from "./native.ts";
++export { posixPaths, win32Paths } from "./native.ts";
++export { Paths } from "./paths.ts";
++export type * from "../tagged-failures.ts";
 diff --git a/src/facade/effect/native.ts b/src/facade/effect/native.ts
 new file mode 100644
-index 0000000..49ffa18
+index 0000000..88bbe19
 --- /dev/null
 +++ b/src/facade/effect/native.ts
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,95 @@
 +import type { Reducer, Result } from "effect";
-+import { Context, Layer, flow } from "effect";
++import { flow } from "effect";
 +import {
 +  directory,
 +  directoryFrom as directoryFromCore,
@@ -235,6 +229,15 @@ index 0000000..49ffa18
 +export const posixPaths = /* @__PURE__ */ service(posixNative);
 +/** The path functions for Windows, as a value. */
 +export const win32Paths = /* @__PURE__ */ service(win32Native);
+diff --git a/src/facade/effect/paths.ts b/src/facade/effect/paths.ts
+new file mode 100644
+index 0000000..14bd37e
+--- /dev/null
++++ b/src/facade/effect/paths.ts
+@@ -0,0 +1,15 @@
++import { Context, Layer } from "effect";
++import type { NativePaths } from "./native.ts";
++import { posixPaths, win32Paths } from "./native.ts";
 +
 +/**
 + * The path functions of the system that a program runs on. The program asks
@@ -637,17 +640,27 @@ index 0000000..25cc248
 +  onSuccess: right,
 +  onFailure: left,
 +});
-diff --git a/src/facade/fp-ts/index.ts b/src/facade/fp-ts/index.ts
+diff --git a/src/facade/fp-ts/eq.ts b/src/facade/fp-ts/eq.ts
 new file mode 100644
-index 0000000..927f409
+index 0000000..12b5a11
 --- /dev/null
-+++ b/src/facade/fp-ts/index.ts
-@@ -0,0 +1,18 @@
++++ b/src/facade/fp-ts/eq.ts
+@@ -0,0 +1,9 @@
 +import type { Eq } from "fp-ts/lib/Eq.js";
 +import type { AnyPath } from "../../domain/path.ts";
 +import { equals } from "../../domain/path.ts";
 +import type { Target } from "../../domain/target.ts";
 +
++/** The equality of the paths of one target, as `equals` decides it. */
++export const eqPathOf = <T extends Target>(): Eq<AnyPath<T>> => ({
++  equals: (left, right) => equals<T>(left, right),
++});
+diff --git a/src/facade/fp-ts/index.ts b/src/facade/fp-ts/index.ts
+new file mode 100644
+index 0000000..8ab7063
+--- /dev/null
++++ b/src/facade/fp-ts/index.ts
+@@ -0,0 +1,10 @@
 +export * from "../index-shared.ts";
 +/** Paths for the system that the environment supplies. */
 +export * as native from "./paths-service.ts";
@@ -657,10 +670,7 @@ index 0000000..927f409
 +export * as url from "./url.ts";
 +export * as win32 from "./win32.ts";
 +
-+/** The equality of the paths of one target. */
-+export const getEq = <T extends Target>(): Eq<AnyPath<T>> => ({
-+  equals: (left, right) => equals<T>(left, right),
-+});
++export type * from "../tagged-failures.ts";
 diff --git a/src/facade/fp-ts/monoid.ts b/src/facade/fp-ts/monoid.ts
 new file mode 100644
 index 0000000..7716845
@@ -681,10 +691,10 @@ index 0000000..7716845
 +> => ({ concat: compose, empty });
 diff --git a/src/facade/fp-ts/paths-service.ts b/src/facade/fp-ts/paths-service.ts
 new file mode 100644
-index 0000000..368d258
+index 0000000..3cf535e
 --- /dev/null
 +++ b/src/facade/fp-ts/paths-service.ts
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,70 @@
 +import type { Constructors } from "../constructors.ts";
 +import type { ReaderEither } from "fp-ts/lib/ReaderEither.js";
 +import { flow } from "../../domain/flow.ts";
@@ -698,6 +708,7 @@ index 0000000..368d258
 +import type { NativeFormat } from "../../format/native.ts";
 +import { posixNative, win32Native } from "../../format/native-systems.ts";
 +import { toEither } from "./either.ts";
++import { eqPathOf } from "./eq.ts";
 +import { monoidDirectoryIn } from "./monoid.ts";
 +
 +const service: unique symbol = Symbol("hodos/PathsService");
@@ -710,10 +721,14 @@ index 0000000..368d258
 +/** Work that needs a `PathsService` and can fail. */
 +type Using<Failure, Value> = ReaderEither<PathsService, Failure, Value>;
 +
++const provide = (format: NativeFormat): PathsService => ({
++  [service]: format,
++});
++
 +/** Reads and writes paths as POSIX does. */
-+export const PosixPathsProvider: PathsService = { [service]: posixNative };
++export const PosixPathsProvider = /* @__PURE__ */ provide(posixNative);
 +/** Reads and writes paths as Windows does. */
-+export const Win32PathsProvider: PathsService = { [service]: win32Native };
++export const Win32PathsProvider = /* @__PURE__ */ provide(win32Native);
 +
 +/** Reads the text of a path as the supplied system writes it. */
 +export const parse =
@@ -747,12 +762,15 @@ index 0000000..368d258
 +);
 +export { directory, empty, file, rootOf } from "../../domain/native.ts";
 +export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn(native);
++
++/** The equality of native paths. */
++export const EqPath = /* @__PURE__ */ eqPathOf<"native">();
 diff --git a/src/facade/fp-ts/posix.ts b/src/facade/fp-ts/posix.ts
 new file mode 100644
-index 0000000..4cee3f1
+index 0000000..d9c5b4b
 --- /dev/null
 +++ b/src/facade/fp-ts/posix.ts
-@@ -0,0 +1,38 @@
+@@ -0,0 +1,42 @@
 +import type { Constructors } from "../constructors.ts";
 +import { flow } from "../../domain/flow.ts";
 +import { readExtension } from "../../domain/extension.ts";
@@ -767,6 +785,8 @@ index 0000000..4cee3f1
 +import * as lenient from "../../format/posix-lenient.ts";
 +import { parse as parseCore } from "../../format/posix-parse.ts";
 +import { toEither } from "./either.ts";
++import { readWith } from "./read.ts";
++import { eqPathOf } from "./eq.ts";
 +import { monoidDirectoryIn } from "./monoid.ts";
 +
 +export { directory, empty, file, root } from "../../domain/posix.ts";
@@ -782,21 +802,42 @@ index 0000000..4cee3f1
 +export const withExtension: Constructors<"posix">["withExtension"] =
 +  extendName<"posix">;
 +export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toEither);
-+export const parse = /* @__PURE__ */ flow(parseCore, toEither);
-+export const parseLenient = /* @__PURE__ */ flow(
++export const parse = /* @__PURE__ */ readWith<"posix">(parseCore);
++export const parseLenient = /* @__PURE__ */ readWith<"posix">(
 +  lenient.parseLenient,
-+  toEither,
 +);
 +export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn({
 +  directory,
 +  empty,
 +});
++
++/** The equality of the paths of this target. */
++export const EqPath = /* @__PURE__ */ eqPathOf<"posix">();
+diff --git a/src/facade/fp-ts/read.ts b/src/facade/fp-ts/read.ts
+new file mode 100644
+index 0000000..0812fd3
+--- /dev/null
++++ b/src/facade/fp-ts/read.ts
+@@ -0,0 +1,13 @@
++import type { Either } from "fp-ts/lib/Either.js";
++import type { Path } from "../../domain/path.ts";
++import type { Anchor, Endpoint, Target } from "../../domain/target.ts";
++import type { InvalidPath } from "../../format/invalid-path.ts";
++import type { Reader } from "../../format/parse.ts";
++import { toEither } from "./either.ts";
++
++/** Takes the text last, so that a pipe can supply it. */
++export const readWith =
++  <T extends Target>(read: Reader<T>) =>
++  <A extends Anchor, E extends Endpoint<T>>(anchor: A, endpoint: E) =>
++  (text: string): Either<InvalidPath<T>, Path<T, A, E>> =>
++    toEither(read(anchor, endpoint, text));
 diff --git a/src/facade/fp-ts/url.ts b/src/facade/fp-ts/url.ts
 new file mode 100644
-index 0000000..2080755
+index 0000000..69e603a
 --- /dev/null
 +++ b/src/facade/fp-ts/url.ts
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,41 @@
 +import type { Constructors } from "../constructors.ts";
 +import { flow } from "../../domain/flow.ts";
 +import { readExtension } from "../../domain/extension.ts";
@@ -811,6 +852,8 @@ index 0000000..2080755
 +import * as lenient from "../../format/url-lenient.ts";
 +import { parse as parseCore } from "../../format/url-parse.ts";
 +import { toEither } from "./either.ts";
++import { readWith } from "./read.ts";
++import { eqPathOf } from "./eq.ts";
 +import { monoidDirectoryIn } from "./monoid.ts";
 +
 +export { directory, empty, file, root } from "../../domain/url.ts";
@@ -825,21 +868,23 @@ index 0000000..2080755
 +export const withExtension: Constructors<"url">["withExtension"] =
 +  extendName<"url">;
 +export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toEither);
-+export const parse = /* @__PURE__ */ flow(parseCore, toEither);
-+export const parseLenient = /* @__PURE__ */ flow(
++export const parse = /* @__PURE__ */ readWith<"url">(parseCore);
++export const parseLenient = /* @__PURE__ */ readWith<"url">(
 +  lenient.parseLenient,
-+  toEither,
 +);
 +export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn({
 +  directory,
 +  empty,
 +});
++
++/** The equality of the paths of this target. */
++export const EqPath = /* @__PURE__ */ eqPathOf<"url">();
 diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
 new file mode 100644
-index 0000000..4147277
+index 0000000..0c77fcf
 --- /dev/null
 +++ b/src/facade/fp-ts/win32.ts
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,43 @@
 +import type { Constructors } from "../constructors.ts";
 +import { flow } from "../../domain/flow.ts";
 +import { readExtension } from "../../domain/extension.ts";
@@ -855,6 +900,8 @@ index 0000000..4147277
 +import * as lenient from "../../format/win32-lenient.ts";
 +import { parse as parseCore } from "../../format/win32-parse.ts";
 +import { toEither } from "./either.ts";
++import { readWith } from "./read.ts";
++import { eqPathOf } from "./eq.ts";
 +import { monoidDirectoryIn } from "./monoid.ts";
 +
 +export { directory, drive, empty, file, rootOf } from "../../domain/win32.ts";
@@ -869,22 +916,24 @@ index 0000000..4147277
 +export const withExtension: Constructors<"win32">["withExtension"] =
 +  extendName<"win32">;
 +export const directoryFrom = /* @__PURE__ */ flow(directoryFromCore, toEither);
-+export const parse = /* @__PURE__ */ flow(parseCore, toEither);
-+export const parseLenient = /* @__PURE__ */ flow(
++export const parse = /* @__PURE__ */ readWith<"win32">(parseCore);
++export const parseLenient = /* @__PURE__ */ readWith<"win32">(
 +  lenient.parseLenient,
-+  toEither,
 +);
 +export const share = /* @__PURE__ */ flow(shareCore, toEither);
 +export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn({
 +  directory,
 +  empty,
 +});
++
++/** The equality of the paths of this target. */
++export const EqPath = /* @__PURE__ */ eqPathOf<"win32">();
 diff --git a/src/facade/index-shared.ts b/src/facade/index-shared.ts
 new file mode 100644
-index 0000000..77abe9e
+index 0000000..1301f2a
 --- /dev/null
 +++ b/src/facade/index-shared.ts
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,29 @@
 +/** What every entry exports unchanged, because it cannot fail. */
 +export type { AnyPath, Path } from "../domain/path.ts";
 +export {
@@ -898,24 +947,114 @@ index 0000000..77abe9e
 +export type { Segment } from "../domain/segment.ts";
 +export { textOf } from "../domain/segment.ts";
 +export { append } from "../features/append.ts";
++export type { DriveLetter } from "../domain/drive-letter.ts";
++export type { DotName } from "../domain/invalid-segment.ts";
++export type {
++  AbsoluteRoot,
++  NativeRoot,
++  NoRoot,
++  WindowsRoot,
++} from "../domain/start.ts";
++export type {
++  Anchor,
++  DirectoryEndpoint,
++  Endpoint,
++  FileEndpoint,
++  NativeTarget,
++  Target,
++} from "../domain/target.ts";
+diff --git a/src/facade/native-paths.ts b/src/facade/native-paths.ts
+index 7fa1efd..3dc3878 100644
+--- a/src/facade/native-paths.ts
++++ b/src/facade/native-paths.ts
+@@ -11,10 +11,8 @@ import type { AnyPath, Path } from "../domain/path.ts";
+ import { withExtension } from "../domain/segment.ts";
+ import type { NativeRoot } from "../domain/start.ts";
+ import type { Anchor, Endpoint } from "../domain/target.ts";
+-import { nativeFormat } from "../format/native.ts";
+-import { respell as respellPosix } from "../format/posix-lenient.ts";
+-import { locate as locatePosix } from "../format/posix-parse.ts";
+-import { spelling as posixSpelling } from "../format/posix-syntax.ts";
++import type { NativeFormat } from "../format/native.ts";
++import { posixNative, win32Native } from "../format/native-systems.ts";
+ import type { UnwritablePath } from "../format/public-failure.ts";
+ import {
+   rootFailure,
+@@ -22,9 +20,6 @@ import {
+   nativeText,
+   windowsSegment,
+ } from "../format/public-failure.ts";
+-import { respell as respellWindows } from "../format/win32-lenient.ts";
+-import { locate as locateWindows } from "../format/win32-parse.ts";
+-import { spelling as windowsSpelling } from "../format/win32-syntax.ts";
+ import type { Constructors } from "./constructors.ts";
+ import { extension, safeExtension } from "./extensions.ts";
+ import type { SafeReader, SafeResult } from "./safe-result.ts";
+@@ -89,7 +84,7 @@ const constructors: Constructors<"native"> = {
+ };
+ 
+ /** Presents one format with safe and throwing readers and a safe writer. */
+-const service = (format: ReturnType<typeof nativeFormat>): NativePaths => {
++const service = (format: NativeFormat): NativePaths => {
+   const safeParse = safeReader<"native">(format.parse, nativePath);
+   const safeParseLenient = safeReader<"native">(
+     format.parseLenient,
+@@ -111,14 +106,7 @@ const service = (format: ReturnType<typeof nativeFormat>): NativePaths => {
+  * Lenient reading joins repeated separators after a name or dot, drops one
+  * leading `./` before more text, and adds a missing directory separator.
+  */
+-export const posixPaths: NativePaths = /* @__PURE__ */ service(
+-  /* @__PURE__ */ nativeFormat(
+-    "posix",
+-    posixSpelling,
+-    locatePosix,
+-    respellPosix,
+-  ),
+-);
++export const posixPaths: NativePaths = /* @__PURE__ */ service(posixNative);
+ 
+ /**
+  * Reads and writes drive roots, share roots and relative paths with
+@@ -127,11 +115,4 @@ export const posixPaths: NativePaths = /* @__PURE__ */ service(
+  * after a name or dot, one leading `.\` before nonempty text without a
+  * drive prefix, and a missing directory separator.
+  */
+-export const win32Paths: NativePaths = /* @__PURE__ */ service(
+-  /* @__PURE__ */ nativeFormat(
+-    "win32",
+-    windowsSpelling,
+-    locateWindows,
+-    respellWindows,
+-  ),
+-);
++export const win32Paths: NativePaths = /* @__PURE__ */ service(win32Native);
 diff --git a/src/facade/neverthrow/index.ts b/src/facade/neverthrow/index.ts
 new file mode 100644
-index 0000000..5fd4441
+index 0000000..9ad1127
 --- /dev/null
 +++ b/src/facade/neverthrow/index.ts
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,15 @@
 +export type { NativePaths } from "./native.ts";
 +export { posixPaths, win32Paths } from "./native.ts";
 +export * from "../index-shared.ts";
 +export * as posix from "./posix.ts";
 +export * as url from "./url.ts";
 +export * as win32 from "./win32.ts";
++export type {
++  InvalidExtension,
++  InvalidPath,
++  InvalidSegment,
++  InvalidShare,
++  InvalidText,
++  InvalidUploadSegment,
++  UnwritablePath,
++} from "../../format/public-failure.ts";
 diff --git a/src/facade/neverthrow/native.ts b/src/facade/neverthrow/native.ts
 new file mode 100644
-index 0000000..dc394ac
+index 0000000..5b43e62
 --- /dev/null
 +++ b/src/facade/neverthrow/native.ts
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,62 @@
 +import type { Result } from "neverthrow";
 +import { flow } from "../../domain/flow.ts";
 +import type { AnyPath, Path } from "../../domain/path.ts";
@@ -934,6 +1073,13 @@ index 0000000..dc394ac
 +import { toResult } from "./result.ts";
 +import type { NativePaths as CorePaths } from "../native-paths.ts";
 +
++/** Reads a path of the given anchor and end, or returns the first fault. */
++type Read = <A extends Anchor, E extends Endpoint<"native">>(
++  anchor: A,
++  endpoint: E,
++  text: string,
++) => Result<Path<"native", A, E>, InvalidPath<"native">>;
++
 +/** `NativePaths` whose functions that can fail return neverthrow's Result. */
 +export interface NativePaths extends Pick<
 +  CorePaths,
@@ -949,11 +1095,8 @@ index 0000000..dc394ac
 +  readonly directoryFrom: (
 +    texts: ReadonlyArray<string>,
 +  ) => Result<Path<"native", "rel", "dir">, InvalidText<"native">>;
-+  readonly parse: <A extends Anchor, E extends Endpoint<"native">>(
-+    anchor: A,
-+    endpoint: E,
-+    text: string,
-+  ) => Result<Path<"native", A, E>, InvalidPath<"native">>;
++  readonly parse: Read;
++  readonly parseLenient: Read;
 +  readonly render: (path: AnyPath<"native">) => Result<string, UnwritablePath>;
 +}
 +const adapt = (paths: CorePaths): NativePaths => ({
@@ -968,10 +1111,12 @@ index 0000000..dc394ac
 +  directoryFrom: flow(paths.safeDirectoryFrom, toResult),
 +  parse: (anchor, endpoint, text) =>
 +    toResult(paths.safeParse(anchor, endpoint, text)),
++  parseLenient: (anchor, endpoint, text) =>
++    toResult(paths.safeParseLenient(anchor, endpoint, text)),
 +  render: flow(paths.safeRender, toResult),
 +});
-+export const posixPaths = adapt(core.posixPaths);
-+export const win32Paths = adapt(core.win32Paths);
++export const posixPaths = /* @__PURE__ */ adapt(core.posixPaths);
++export const win32Paths = /* @__PURE__ */ adapt(core.win32Paths);
 diff --git a/src/facade/neverthrow/posix.ts b/src/facade/neverthrow/posix.ts
 new file mode 100644
 index 0000000..22e8a9c
@@ -1118,6 +1263,26 @@ index 0000000..72926d1
 +  text: string,
 +): Result<Path<"win32", A, E>, InvalidPath<"win32">> =>
 +  toResult(core.safeParseLenient(anchor, endpoint, text));
+diff --git a/src/facade/tagged-failures.ts b/src/facade/tagged-failures.ts
+new file mode 100644
+index 0000000..a390bbc
+--- /dev/null
++++ b/src/facade/tagged-failures.ts
+@@ -0,0 +1,14 @@
++import type * as upload from "../features/invalid-upload-segment.ts";
++
++/** The failures of the adapters whose failures have a `_tag`. */
++export type { InvalidExtension } from "../domain/extension.ts";
++export type { InvalidSegment } from "../domain/invalid-segment.ts";
++export type { InvalidText } from "../domain/invalid-text.ts";
++export type { InvalidShare } from "../domain/start.ts";
++export type {
++  InvalidPath,
++  RootFault as UnwritablePath,
++} from "../format/invalid-path.ts";
++
++/** Why an untrusted name was refused. */
++export type InvalidUploadSegment = upload.InvalidUploadSegment;
 diff --git a/src/format/native-systems.ts b/src/format/native-systems.ts
 new file mode 100644
 index 0000000..e39599f
@@ -1160,9 +1325,56 @@ index 191ff53..653d1f6 100644
    readonly parse: Reader<"native">;
    readonly parseLenient: Reader<"native">;
    readonly render: (path: AnyPath<"native">) => Result<string, RootFault>;
+diff --git a/test/facade/adapter-exports.test.ts b/test/facade/adapter-exports.test.ts
+new file mode 100644
+index 0000000..834b81a
+--- /dev/null
++++ b/test/facade/adapter-exports.test.ts
+@@ -0,0 +1,41 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++
++const names = (value: object) => Object.keys(value).sort().join(" ");
++const listed = (...groups: ReadonlyArray<string>) =>
++  groups.join(" ").split(" ").sort().join(" ");
++
++const shared = "anchorOf append endpointOf equals segmentsOf targetOf textOf";
++const targets = "posix url win32";
++const common =
++  "directory directoryFrom empty extension file parse parseLenient render "
++  + "segment uploadSegment withExtension";
++const only = {
++  posix: "fromWin32 root",
++  win32: "drive rootOf share",
++  url: "root",
++};
++const schemas = "PathFromString ReducerAppend SegmentFromString";
++const interfaces = "EqPath MonoidDirectory";
++
++await test("each adapter exports exactly the names of its design", () => {
++  const top = listed(shared, targets, "posixPaths win32Paths");
++  assert.equal(names(forNeverthrow), top);
++  assert.equal(names(forEffect), listed(top, "Paths"));
++  assert.equal(
++    names(forFpTs),
++    listed(shared, targets, "native PosixPathsProvider Win32PathsProvider"),
++  );
++});
++
++for (const target of ["posix", "win32", "url"] as const) {
++  await test(`each adapter has every function of ${target}`, () => {
++    const functions = listed(common, only[target]);
++    assert.equal(names(forNeverthrow[target]), functions);
++    assert.equal(names(forEffect[target]), listed(functions, schemas));
++    assert.equal(names(forFpTs[target]), listed(functions, interfaces));
++  });
++}
 diff --git a/test/facade/adapters.test.ts b/test/facade/adapters.test.ts
 new file mode 100644
-index 0000000..0b28051
+index 0000000..335ef87
 --- /dev/null
 +++ b/test/facade/adapters.test.ts
 @@ -0,0 +1,105 @@
@@ -1240,7 +1452,7 @@ index 0000000..0b28051
 +    const main = hodos.posix.safeParse("abs", ends.posix, text);
 +    agree(text, fromMain(main), [
 +      fromEffect(forEffect.posix.parse("abs", ends.posix, text)),
-+      fromFpTs(forFpTs.posix.parse("abs", ends.posix, text)),
++      fromFpTs(forFpTs.posix.parse("abs", ends.posix)(text)),
 +      fromNeverthrow(forNeverthrow.posix.parse("abs", ends.posix, text)),
 +    ]);
 +  };
@@ -1576,6 +1788,42 @@ index 9d9745f..0fb91a7 100644
 +  "include": ["../src/**/*.ts", "**/*.ts"],
 +  "exclude": []
  }
+diff --git a/tools/gates/adapter-bundles.test.ts b/tools/gates/adapter-bundles.test.ts
+new file mode 100644
+index 0000000..9baf0a6
+--- /dev/null
++++ b/tools/gates/adapter-bundles.test.ts
+@@ -0,0 +1,30 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import { repository } from "./lint-fixtures.ts";
++import { bundle } from "./tree-bundle.fixtures.ts";
++
++const posixReader = "reservedRoot";
++const windowsReader = "shareThenRest";
++const services = [
++  ["effect", "posixPaths", posixReader, windowsReader],
++  ["effect", "win32Paths", windowsReader, posixReader],
++  ["fp-ts", "PosixPathsProvider", posixReader, windowsReader],
++  ["fp-ts", "Win32PathsProvider", windowsReader, posixReader],
++  ["neverthrow", "posixPaths", posixReader, windowsReader],
++  ["neverthrow", "win32Paths", windowsReader, posixReader],
++] as const;
++
++const program = (adapter: string, name: string) => {
++  const entry = join(repository, "src/facade", adapter, "index.ts");
++  const source = JSON.stringify(entry);
++  return `import { ${name} } from ${source}\nconsole.log(${name})`;
++};
++
++for (const [adapter, name, kept, omitted] of services) {
++  await test(`${adapter}: ${name} bundles only its reader`, context => {
++    const code = bundle(context, program(adapter, name));
++    assert.ok(code.includes(kept), "keeps " + kept);
++    assert.ok(!code.includes(omitted), "omits " + omitted);
++  });
++}
 diff --git a/tools/gates/effect-bundle.test.ts b/tools/gates/effect-bundle.test.ts
 new file mode 100644
 index 0000000..73f7bf4
@@ -1838,7 +2086,7 @@ index 985f0e3..a915b29 100644
      const source = pathFromRoot(join(repository, "src"), file.fileName);
      assert.ok(source.endsWith(".ts"), source);
 diff --git a/tools/gates/package.test.ts b/tools/gates/package.test.ts
-index 7dca42a..48aecc5 100644
+index 7dca42a..e051e52 100644
 --- a/tools/gates/package.test.ts
 +++ b/tools/gates/package.test.ts
 @@ -4,11 +4,13 @@ import { join } from "node:path";
@@ -1855,7 +2103,7 @@ index 7dca42a..48aecc5 100644
    run,
    stagePackage,
  } from "./package.fixtures.ts";
-@@ -16,12 +18,17 @@ import { slashPath } from "./system-path.ts";
+@@ -16,12 +18,18 @@ import { slashPath } from "./system-path.ts";
  
  const packageName = "hodos-path";
  const deepFile = "dist/domain/path.js";
@@ -1863,7 +2111,8 @@ index 7dca42a..48aecc5 100644
 +  types: `./dist/facade/${folder}index.d.ts`,
 +  default: `./dist/facade/${folder}index.js`,
 +});
-+const adapterExport = (peer: string) => ["./" + peer, entryAt(peer + "/")];
++const adapterExport = (peer: string) =>
++  ["./" + peer, entryAt(peer + "/")] as const;
  const entryExports = {
 -  ".": { types: "./dist/facade/index.d.ts", default: "./dist/facade/index.js" },
 +  ".": entryAt(""),
@@ -1875,7 +2124,7 @@ index 7dca42a..48aecc5 100644
    "optionalDependencies",
    "bundledDependencies",
    "bundleDependencies",
-@@ -70,18 +77,29 @@ await test("packed npm package", async context => {
+@@ -70,18 +78,33 @@ await test("packed npm package", async context => {
      assert.deepEqual(packedFiles(archive), expectedFiles());
    });
  
@@ -1903,7 +2152,11 @@ index 7dca42a..48aecc5 100644
 +      );
 +      assert.ok("peerDependencies" in manifest);
 +      assert.ok("peerDependenciesMeta" in manifest);
-+      assert.deepEqual(Object.keys(Object(manifest.peerDependencies)), peers);
++      assert.ok(
++        typeof manifest.peerDependencies === "object"
++          && manifest.peerDependencies !== null,
++      );
++      assert.deepEqual(Object.keys(manifest.peerDependencies), peers);
 +      const optional = (peer: string) => [peer, { optional: true }];
 +      assert.deepEqual(
 +        manifest.peerDependenciesMeta,
@@ -1917,7 +2170,7 @@ index 7dca42a..48aecc5 100644
  
    const consumer = install(context, archive);
    const source = programLines.join("\n") + "\n";
-@@ -114,6 +132,17 @@ await test("packed npm package", async context => {
+@@ -114,6 +137,17 @@ await test("packed npm package", async context => {
      );
    });
  
@@ -1935,7 +2188,7 @@ index 7dca42a..48aecc5 100644
    for (const resolution of resolutions) {
      const name = ts.ModuleResolutionKind[resolution.moduleResolution];
      await context.test(name + " checks the installed declarations", () => {
-@@ -133,4 +162,22 @@ await test("packed npm package", async context => {
+@@ -133,4 +167,23 @@ await test("packed npm package", async context => {
        ]);
      });
    }
@@ -1949,9 +2202,10 @@ index 7dca42a..48aecc5 100644
 +      'import * as N from "hodos-path/neverthrow"',
 +      'const base = posixPaths.parse("abs", "dir", "/srv/")',
 +      'const folder = E.posixPaths.directoryFrom(["a"]).success',
-+      'const name = N.posixPaths.segment("b")._unsafeUnwrap()',
-+      "const path = append(append(base, folder), F.native.file(name))",
-+      "console.log(F.native.render(path)(F.PosixPathsProvider).right)",
++      "const write = name => F.native.render(",
++      "  append(append(base, folder), F.native.file(name)),",
++      ")(F.PosixPathsProvider).right",
++      'N.posixPaths.segment("b").map(write).map(text => console.log(text))',
 +    ];
 +    writeFileSync(join(consumer, "shared.mjs"), lines.join("\n") + "\n");
 +    const flags = ["--preserve-symlinks", "shared.mjs"];
