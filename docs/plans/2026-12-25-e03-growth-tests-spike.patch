@@ -1,3 +1,44 @@
+diff --git a/test/facade/name-arbitrary.test.ts b/test/facade/name-arbitrary.test.ts
+new file mode 100644
+index 0000000..1829b52
+--- /dev/null
++++ b/test/facade/name-arbitrary.test.ts
+@@ -0,0 +1,35 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as fc from "fast-check";
++import type { Constructors, Target } from "../../src/facade/index.ts";
++import { posix, posixPaths, url, win32 } from "../../src/facade/index.ts";
++import { nameOf } from "./name-arbitrary.ts";
++
++/** Fixed, so that every run of this test sees the same names. */
++const sample = { seed: 20_261_225, numRuns: 2_000 };
++const near = ["data", "report.txt", "NULL", "conx", "COM0", "COM10", "au"];
++
++const checkNames = async <T extends Target>(
++  target: string,
++  constructors: Constructors<T>,
++) => {
++  await test(`made names of ${target} are valid and varied`, async () => {
++    const made = new Set<string>();
++    const collect = (name: string) => {
++      assert.ok(constructors.safeSegment(name).success, JSON.stringify(name));
++      made.add(name);
++    };
++    await fc.assert(fc.property(nameOf(constructors), collect), sample);
++    for (const name of near) assert.ok(made.has(name), name);
++    const built = [...made].filter(name => !near.includes(name));
++    // Three units or more, so an `e` with a combining accent does not count.
++    assert.ok(built.some(name => /^[a-z][^a-z]./isu.test(name)));
++    assert.ok(built.some(name => /^[^a-z].*[a-z]/iu.test(name)));
++    assert.ok(built.some(name => /^[^a-z].*[. ]./iu.test(name)));
++  });
++};
++
++await checkNames("POSIX", posix);
++await checkNames("Windows", win32);
++await checkNames("URL", url);
++await checkNames("native", posixPaths);
 diff --git a/test/facade/name-arbitrary.ts b/test/facade/name-arbitrary.ts
 index 44540ab..ecbb8fb 100644
 --- a/test/facade/name-arbitrary.ts
@@ -52,8 +93,24 @@ index 44540ab..ecbb8fb 100644
 +    fc.tuple(start, inner, last).map(join),
 +  );
  };
+diff --git a/tools/gates/cost-measurement.fixtures.ts b/tools/gates/cost-measurement.fixtures.ts
+index 81d14ae..ce2fd53 100644
+--- a/tools/gates/cost-measurement.fixtures.ts
++++ b/tools/gates/cost-measurement.fixtures.ts
+@@ -15,8 +15,9 @@ export const minimumCpu = 160_000;
+ 
+ /**
+  * Measures one continuous interval of work, including every repetition.
+- * The smallest size determines the count for the other sizes. The caller's
+- * child-process time limit also bounds calibration if work fails to finish.
++ * Calibration repeats the work until it has used `minimumCpu`, and a number
++ * replays that many runs. The caller's child-process time limit also bounds
++ * calibration if work fails to finish.
+  */
+ export const measureWork = (
+   work: () => void,
 diff --git a/tools/gates/cost-sample.fixtures.ts b/tools/gates/cost-sample.fixtures.ts
-index fb98d76..691be01 100644
+index fb98d76..3737a02 100644
 --- a/tools/gates/cost-sample.fixtures.ts
 +++ b/tools/gates/cost-sample.fixtures.ts
 @@ -4,7 +4,16 @@ import type { Cost, Repetitions } from "./cost-measurement.fixtures.ts";
@@ -74,7 +131,7 @@ index fb98d76..691be01 100644
  
  /** Reads a fresh process's cost report and verifies its repetition count. */
  export const sampleCost = (
-@@ -39,41 +48,54 @@ export const sampleCost = (
+@@ -39,41 +48,55 @@ export const sampleCost = (
    };
  };
  
@@ -84,17 +141,20 @@ index fb98d76..691be01 100644
 +  readonly rss: number;
 +}
 +
++/** Measures a workload at one size. */
++type Measure = (size: number, repetitions: Repetitions) => Cost;
++
  /**
 - * Visits the three doubling sizes in order on each of three rounds. The
 - * first sample calibrates the repetition count for the other eight.
 + * Visits a size and one 16 times larger, in order, on each of three rounds.
-+ * Every sample calibrates its own repetition count, so a sample of the small
-+ * size takes no longer than the clock needs.
++ * Every sample chooses its own repetition count: it repeats the work until it
++ * has used `minimumCpu`, and the last run may go past that.
   */
- export const growthSamples = (
-   size: number,
-   measure: (size: number, repetitions: Repetitions) => Cost,
- ) => {
+-export const growthSamples = (
+-  size: number,
+-  measure: (size: number, repetitions: Repetitions) => Cost,
+-) => {
 -  const calibration = measure(size, "calibrate");
 -  const replay = (count: number) => {
 -    const sample = measure(count, calibration.repetitions);
@@ -105,23 +165,43 @@ index fb98d76..691be01 100644
 -    small,
 -    medium: replay(size * 2),
 -    large: replay(size * largestMultiplier),
-+  const round = () => ({
-+    small: measure(size, "calibrate"),
-+    large: measure(size * growthFactor, "calibrate"),
-   });
+-  });
 -  const first = round(calibration);
 -  const second = round(replay(size));
 -  const third = round(replay(size));
-+  const rounds = [round(), round(), round()];
++export const growthSamples = (size: number, measure: Measure) => {
++  const largeSize = size * growthFactor;
++  const firstSmall = measure(size, "calibrate");
++  const firstLarge = measure(largeSize, "calibrate");
++  const secondSmall = measure(size, "calibrate");
++  const secondLarge = measure(largeSize, "calibrate");
++  const thirdSmall = measure(size, "calibrate");
++  const thirdLarge = measure(largeSize, "calibrate");
    return {
 -    small: summarize(first.small, second.small, third.small),
 -    medium: summarize(first.medium, second.medium, third.medium),
 -    large: summarize(first.large, second.large, third.large),
-+    small: summarize(rounds.map(({ small }) => small)),
-+    large: summarize(rounds.map(({ large }) => large)),
++    small: summarize([firstSmall, secondSmall, thirdSmall]),
++    large: summarize([firstLarge, secondLarge, thirdLarge]),
    };
  };
  
++/** Prints the samples of a workload and refuses growth like quadratic work. */
++export const checkGrowth = (
++  workload: string,
++  size: number,
++  measure: Measure,
++): void => {
++  const { small, large } = growthSamples(size, measure);
++  const observations = JSON.stringify({ workload, size, small, large });
++  console.log(observations);
++  assert.ok(large.cpu <= small.cpu * cpuGrowthLimit, observations);
++  assert.ok(large.rss <= small.rss * memoryGrowthLimit, observations);
++};
++
++const cpuOfOneRun = ({ cpu, repetitions }: Cost): number => cpu / repetitions;
++const peakMemory = ({ rss }: Cost): number => rss;
++
  /**
 - * Keeps the fastest CPU time to limit the effect of an unusually slow
 - * process, and the largest peak RSS to retain evidence of memory growth.
@@ -132,32 +212,16 @@ index fb98d76..691be01 100644
 -  const fastestCpu = Math.min(first.cpu, second.cpu, third.cpu);
 -  const largestRss = Math.max(first.rss, second.rss, third.rss);
 -  return { cpu: fastestCpu, rss: largestRss, repetitions: first.repetitions };
-+const summarize = (costs: ReadonlyArray<Cost>): Growth => {
-+  const cpuOfOneRun = ({ cpu, repetitions }: Cost) => cpu / repetitions;
-+  const memory = ({ rss }: Cost) => rss;
-+  return {
-+    cpu: Math.min(...costs.map(cpuOfOneRun)),
-+    rss: Math.max(...costs.map(memory)),
-+  };
-+};
-+
-+/** Prints the samples of a workload and refuses growth like quadratic work. */
-+export const checkGrowth = (
-+  workload: string,
-+  size: number,
-+  measure: (size: number, repetitions: Repetitions) => Cost,
-+): void => {
-+  const { small, large } = growthSamples(size, measure);
-+  const observations = JSON.stringify({ workload, size, small, large });
-+  console.log(observations);
-+  assert.ok(large.cpu <= small.cpu * cpuGrowthLimit, observations);
-+  assert.ok(large.rss <= small.rss * memoryGrowthLimit, observations);
- };
+-};
++const summarize = (costs: ReadonlyArray<Cost>): Growth => ({
++  cpu: Math.min(...costs.map(cpuOfOneRun)),
++  rss: Math.max(...costs.map(peakMemory)),
++});
 diff --git a/tools/gates/cost-sample.test.ts b/tools/gates/cost-sample.test.ts
-index 478920f..728c27d 100644
+index 478920f..3a2a070 100644
 --- a/tools/gates/cost-sample.test.ts
 +++ b/tools/gates/cost-sample.test.ts
-@@ -1,46 +1,57 @@
+@@ -1,40 +1,51 @@
  import assert from "node:assert/strict";
  import { test } from "node:test";
  import type { Cost, Repetitions } from "./cost-measurement.fixtures.ts";
@@ -176,8 +240,8 @@ index 478920f..728c27d 100644
  };
  
 +/**
-+ * Imitates samples of the given CPU time for one run. The large size runs
-+ * twice and the small one seven times, as calibration would choose.
++ * Imitates samples of the given CPU time for one run. Each attempt has a count
++ * of runs of its own, so the samples rank differently by their total time.
 + */
  const measurements = (
    costFor: (size: number, attempt: number) => Omit<Cost, "repetitions">,
@@ -197,14 +261,13 @@ index 478920f..728c27d 100644
 -      repetitions: repetitions === "calibrate" ? 7 : repetitions,
 -    };
 +    calls.push({ size, requested });
-+    const repetitions = size === 10 ? 7 : 2;
++    const repetitions = (size === 10 ? 7 : 2) * attempt;
 +    const { cpu, rss } = costFor(size, attempt);
 +    return { cpu: cpu * repetitions, rss, repetitions };
    };
    return { measure, calls };
  };
  
--await test("one slow CPU sample at any size leaves growth unchanged", () => {
 +await test("growth compares one run of each size, whatever the count", () => {
 +  const { measure } = measurements(size => ({
 +    cpu: size * cpuPerUnit,
@@ -213,26 +276,54 @@ index 478920f..728c27d 100644
 +  assert.deepEqual(growthSamples(10, measure), normalCost);
 +});
 +
-+await test("two slow CPU samples at a size leave growth unchanged", () => {
+ await test("one slow CPU sample at any size leaves growth unchanged", () => {
    for (const slowSize of sizes) {
--    for (const slowAttempt of [1, 2, 3]) {
-+    for (const goodAttempt of [1, 2, 3]) {
+     for (const slowAttempt of [1, 2, 3]) {
        const costFor = (size: number, attempt: number) => {
--        const slow = size === slowSize && attempt === slowAttempt;
+         const slow = size === slowSize && attempt === slowAttempt;
 -        return { cpu: size * 20_000 + (slow ? 500_000 : 0), rss: 10_000 };
-+        const slow = size === slowSize && attempt !== goodAttempt;
 +        return { cpu: size * cpuPerUnit + (slow ? 500_000 : 0), rss: 10_000 };
        };
        const { measure } = measurements(costFor);
        assert.deepEqual(
-         growthSamples(10, measure),
-         normalCost,
--        JSON.stringify({ slowSize, slowAttempt }),
-+        JSON.stringify({ slowSize, goodAttempt }),
-       );
-     }
+@@ -46,28 +57,52 @@ await test("one slow CPU sample at any size leaves growth unchanged", () => {
    }
-@@ -50,24 +61,15 @@ await test("three slow CPU samples at a size raise its measured cost", () => {
+ });
+ 
++await test("the fastest run counts, and not the shortest sample", () => {
++  const costFor = (size: number, attempt: number) => ({
++    cpu: size * cpuPerUnit * (attempt === 3 ? 1 : 2),
++    rss: 10_000,
++  });
++  const { measure } = measurements(costFor);
++  const shortest = measure(10, "calibrate");
++  measure(10, "calibrate");
++  const fastest = measure(10, "calibrate");
++  assert.ok(shortest.cpu < fastest.cpu);
++  assert.deepEqual(
++    growthSamples(10, measurements(costFor).measure),
++    normalCost,
++  );
++});
++
++await test("two slow CPU samples at a size leave growth unchanged", () => {
++  for (const slowSize of sizes) {
++    for (const goodAttempt of [1, 2, 3]) {
++      const costFor = (size: number, attempt: number) => {
++        const slow = size === slowSize && attempt !== goodAttempt;
++        return { cpu: size * cpuPerUnit + (slow ? 500_000 : 0), rss: 10_000 };
++      };
++      const { measure } = measurements(costFor);
++      assert.deepEqual(
++        growthSamples(10, measure),
++        normalCost,
++        JSON.stringify({ slowSize, goodAttempt }),
++      );
++    }
++  }
++});
++
+ await test("three slow CPU samples at a size raise its measured cost", () => {
    for (const slowSize of sizes) {
      const costFor = (size: number, attempt: number) => {
        const extra = size === slowSize ? (4 - attempt) * 100_000 : 0;
@@ -261,7 +352,7 @@ index 478920f..728c27d 100644
    }
  });
  
-@@ -76,31 +78,27 @@ await test("growth keeps peak memory even from a slower CPU sample", () => {
+@@ -76,31 +111,27 @@ await test("growth keeps peak memory even from a slower CPU sample", () => {
      const costFor = (size: number, attempt: number) => {
        const peak = attempt === peakAttempt;
        return {
@@ -301,7 +392,7 @@ index 478920f..728c27d 100644
      };
      const { measure } = measurements(costFor);
      assert.deepEqual(
-@@ -111,19 +109,29 @@ await test("six consecutive slow samples leave CPU growth unchanged", () => {
+@@ -111,19 +142,29 @@ await test("six consecutive slow samples leave CPU growth unchanged", () => {
    }
  });
  
@@ -327,23 +418,23 @@ index 478920f..728c27d 100644
 +  assert.deepEqual(calls, [...pair, ...pair, ...pair]);
 +});
 +
++/** Fine enough to show a limit that is wrong by one part in a million. */
++const smallCost = { cpu: 1_000_000, rss: 1_000_000 };
 +const grows = (cpu: number, rss: number) => () => {
-+  const costFor = (size: number) =>
-+    size === 10 ? { cpu: 100, rss: 10 } : { cpu, rss };
++  const costFor = (size: number) => (size === 10 ? smallCost : { cpu, rss });
 +  checkGrowth("imitated", 10, measurements(costFor).measure);
 +};
++const refusal = { name: "AssertionError" };
 +
 +await test("the limits admit linear work and refuse quadratic work", () => {
-+  const linear = 16 * 100;
-+  const quadratic = 256 * 100;
-+  assert.doesNotThrow(grows(linear, 10));
-+  assert.throws(grows(quadratic, 10), { name: "AssertionError" });
++  assert.doesNotThrow(grows(16_000_000, 1_000_000));
++  assert.throws(grows(256_000_000, 1_000_000), refusal);
 +});
 +
 +await test("growth limits are 100 for CPU time and 9 for memory", () => {
-+  assert.doesNotThrow(grows(10_000, 90));
-+  assert.throws(grows(10_001, 90), { name: "AssertionError" });
-+  assert.throws(grows(10_000, 91), { name: "AssertionError" });
++  assert.doesNotThrow(grows(100_000_000, 9_000_000));
++  assert.throws(grows(100_000_001, 9_000_000), refusal);
++  assert.throws(grows(100_000_000, 9_000_001), refusal);
  });
 diff --git a/tools/gates/posix-cost.test.ts b/tools/gates/posix-cost.test.ts
 index 808b5eb..68a4a43 100644
@@ -478,6 +569,28 @@ index 078fb69..fa93e46 100644
 -  growth("parseLenient", "needless", 349_525);
 +  growth("parseLenient", "needless", 87_381);
  });
+diff --git a/tools/gates/win32-cost.fixtures.ts b/tools/gates/win32-cost.fixtures.ts
+index 8021192..0a37bdf 100644
+--- a/tools/gates/win32-cost.fixtures.ts
++++ b/tools/gates/win32-cost.fixtures.ts
+@@ -187,7 +187,7 @@ const longPaths = (size: number) => {
+   assert.equal(posix.render(converted) === name + "/" + name + "/", true);
+ };
+ 
+-/** Smaller doubling samples expose a quadratic scan before a timeout. */
++/** Smaller sizes expose a quadratic scan before a timeout. */
+ const backtracking = (size: number) => {
+   const text = "a" + ". ".repeat(size) + "b";
+   const reading = win32.safeParse("rel", "file", text);
+@@ -195,7 +195,7 @@ const backtracking = (size: number) => {
+   assert.equal(win32.render(reading.data) === text, true);
+ };
+ 
+-/** Smaller doubling samples expose a per-name list copy. */
++/** Smaller sizes expose a per-name list copy before a timeout. */
+ const copying = (size: number) => {
+   const name = win32.safeSegment("a");
+   assert.ok(name.success);
 diff --git a/tools/gates/win32-cost.test.ts b/tools/gates/win32-cost.test.ts
 index 5399668..ccc2d11 100644
 --- a/tools/gates/win32-cost.test.ts
