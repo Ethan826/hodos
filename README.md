@@ -230,18 +230,52 @@ Err { error: [ '../.ssh/key: InvalidName', '/etc/x: WrongAnchor' ] }
 neverthrow. It also shows the fp-ts adapter, where the service is one part of a
 `Reader`'s environment.
 
-## You can join the parts in any grouping
+## You can build the end of a path before you know its start
 
-In the Effect example, we joined the folder to `users` first and added the file
-to the result. You could also join `users` to the file first, in one part of
-your program, and put the folder in front in another. Either way, you get the
-same path.
+The code for profiles can build `users/ada.json` without knowing where the
+application keeps its data. The code that calls it can then put `/srv/app/data/`
+in front, or a temporary folder in a test. In the Effect example, we joined the
+data folder to `users` first and added the file last. `append` gives the same path
+either way.
 
-There is also an empty directory, `paths.empty`, which changes nothing when you
-append it. When a function has no folder to add, it can return the empty
-directory, and the code that calls the function needs no special case. The tests
-check both of these laws of `append` on generated paths. A [later
-section](#the-laws-behind-append) shows how the laws come from algebra.
+## A folder can be optional
+
+Suppose that some users belong to a team, and that each team's profiles go in a
+folder of their own. Ada's profile is `users/red/ada.json` if Ada is on the red
+team, and `users/ada.json` if Ada has no team. With strings, an empty team name
+gives `users//ada.json`, unless you remember to leave out the extra `/`.
+
+With Hodos, `teamFolder` returns `paths.empty` for a user without a team. That is
+a directory with no names in it, so appending it adds nothing to the path:
+
+```ts
+import { append, posixPaths } from "hodos-path";
+import type { NativePaths } from "hodos-path";
+
+const teamFolder = (paths: NativePaths, team: string | undefined) =>
+  team === undefined ? paths.empty : paths.directoryFrom([team]);
+
+const profileFile = (paths: NativePaths, filename: string, team?: string) => {
+  const users = paths.directoryFrom(["users"]);
+  const folder = append(users, teamFolder(paths, team));
+  const file = paths.file(paths.segment(filename));
+  return paths.safeRender(append(folder, file));
+};
+
+console.log(profileFile(posixPaths, "ada.json", "red"));
+console.log(profileFile(posixPaths, "ada.json"));
+```
+
+```text
+{ success: true, data: 'users/red/ada.json' }
+{ success: true, data: 'users/ada.json' }
+```
+
+`profileFile` appends the team's folder every time, and never has to ask whether
+there is one.
+
+[The laws behind `append`](#the-laws-behind-append) explains why you can group the
+parts as you like and why `paths.empty` adds nothing.
 
 ## Status and installation
 
