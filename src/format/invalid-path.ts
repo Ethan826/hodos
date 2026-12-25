@@ -56,4 +56,4 @@ export const wrongEndpoint = <T extends Target>(
 /** The failure of one name in the path. */
 export const invalidName = <T extends Target>(
   name: InvalidText<T>,
-): InvalidPath<T> => ({ _tag: "InvalidName", ...name });
+): InvalidName<T> => ({ _tag: "InvalidName", ...name });

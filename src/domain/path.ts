@@ -119,6 +119,24 @@ export const startOf = <T extends Target, A extends Anchor>({
   [contents]: { start },
 }: Path<T, A, Endpoint<T>>): Start<T, A> => start;
 
+/**
+ * Whether an unknown value is a path of exactly this target, anchor and
+ * endpoint. It looks for the private key, so a value that only looks like a
+ * path is refused. A path made by a second copy of Hodos is refused too,
+ * because each copy has its own key.
+ */
+export const isPath =
+  <T extends Target, A extends Anchor, E extends Endpoint<T>>(
+    target: T,
+    anchor: A,
+    endpoint: E,
+  ) =>
+  (input: unknown): input is Path<T, A, E> =>
+    isAnyPath(input)
+    && targetOf(input) === target
+    && anchorOf(input) === anchor
+    && endpointOf(input) === endpoint;
+
 /** Whether a path ends at a directory or a file, in its target's terms. */
 export const endpointOf = <T extends Target, E extends Endpoint<T>>({
   [contents]: { endpoint },
@@ -141,3 +159,7 @@ const sameTexts = (
   const matchesRight = (text: string, index: number) => text === right[index];
   return left.length === right.length && left.every(matchesRight);
 };
+
+/** Whether an unknown value holds the private key of a path. */
+const isAnyPath = (input: unknown): input is AnyPath<Target> =>
+  typeof input === "object" && input !== null && contents in input;

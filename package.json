@@ -14,6 +14,18 @@
     ".": {
       "types": "./dist/facade/index.d.ts",
       "default": "./dist/facade/index.js"
+    },
+    "./effect": {
+      "types": "./dist/facade/effect/index.d.ts",
+      "default": "./dist/facade/effect/index.js"
+    },
+    "./fp-ts": {
+      "types": "./dist/facade/fp-ts/index.d.ts",
+      "default": "./dist/facade/fp-ts/index.js"
+    },
+    "./neverthrow": {
+      "types": "./dist/facade/neverthrow/index.d.ts",
+      "default": "./dist/facade/neverthrow/index.js"
     }
   },
   "files": [
@@ -45,5 +57,21 @@
     "prettier": "3.10.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0"
+  },
+  "peerDependencies": {
+    "effect": "^4.2.1",
+    "fp-ts": "^2.16.0",
+    "neverthrow": "^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "effect": {
+      "optional": true
+    },
+    "fp-ts": {
+      "optional": true
+    },
+    "neverthrow": {
+      "optional": true
+    }
   }
 }

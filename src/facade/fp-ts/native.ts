@@ -1,0 +1,16 @@
+export {
+  EqPath,
+  MonoidDirectory,
+  directory,
+  directoryFrom,
+  empty,
+  extension,
+  file,
+  parse,
+  parseLenient,
+  render,
+  rootOf,
+  segment,
+  uploadSegment,
+  withExtension,
+} from "./paths-service.ts";

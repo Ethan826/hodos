@@ -23,7 +23,7 @@ type Locate<T extends NativeTarget> = (
 type Respell = (endpoint: Endpoint<"native">) => (text: string) => string;
 
 /** The reader and writer for one spelling of native paths. */
-interface NativeFormat {
+export interface NativeFormat {
   readonly parse: Reader<"native">;
   readonly parseLenient: Reader<"native">;
   readonly render: (path: AnyPath<"native">) => Result<string, RootFault>;

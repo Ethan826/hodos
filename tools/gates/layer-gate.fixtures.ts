@@ -46,7 +46,12 @@ export const project = (
     "package.json": JSON.stringify({
       name: "fixture",
       type: "module",
-      dependencies: { effect: "1.0.0", other: "1.0.0" },
+      dependencies: {
+        effect: "1.0.0",
+        "fp-ts": "1.0.0",
+        neverthrow: "1.0.0",
+        other: "1.0.0",
+      },
     }),
     ...(options.omitFacade ? {} : { [facade]: targetCode }),
     ...files,
@@ -83,6 +88,12 @@ export type Pairs = Array<[string, string]>;
 
 /** Packages installed in layer-gate fixtures. */
 export const packageFiles: Files = {
+  "node_modules/fp-ts/package.json":
+    '{"name":"fp-ts","version":"1.0.0","main":"./index.js"}',
+  "node_modules/fp-ts/index.js": targetCode,
+  "node_modules/neverthrow/package.json":
+    '{"name":"neverthrow","version":"1.0.0","main":"./index.js"}',
+  "node_modules/neverthrow/index.js": targetCode,
   "node_modules/effect/package.json": JSON.stringify({
     name: "effect",
     version: "1.0.0",

@@ -4,24 +4,35 @@ import { join } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import {
+  addPeer,
+  addPeers,
   expectedFiles,
   install,
   pack,
   packedFiles,
   packedManifest,
+  peers,
   run,
   stagePackage,
 } from "./package.fixtures.ts";
 import { slashPath } from "./system-path.ts";
+import { repository } from "./lint-fixtures.ts";
+import { consumers } from "./adapter-consumers.fixtures.ts";
 
 const packageName = "hodos-path";
 const deepFile = "dist/domain/path.js";
+const entryAt = (folder: string) => ({
+  types: `./dist/facade/${folder}index.d.ts`,
+  default: `./dist/facade/${folder}index.js`,
+});
+const adapterExport = (peer: string) =>
+  ["./" + peer, entryAt(peer + "/")] as const;
 const entryExports = {
-  ".": { types: "./dist/facade/index.d.ts", default: "./dist/facade/index.js" },
+  ".": entryAt(""),
+  ...Object.fromEntries(peers.map(adapterExport)),
 };
 const dependencyFields = [
   "dependencies",
-  "peerDependencies",
   "optionalDependencies",
   "bundledDependencies",
   "bundleDependencies",
@@ -70,18 +81,33 @@ await test("packed npm package", async context => {
     assert.deepEqual(packedFiles(archive), expectedFiles());
   });
 
-  await context.test("manifest has one typed entry and no dependencies", () => {
-    const manifest = packedManifest(archive);
-    assert.ok(typeof manifest === "object" && manifest !== null);
-    assert.ok("exports" in manifest, "missing exports");
-    assert.equal(
-      JSON.stringify(manifest.exports),
-      JSON.stringify(entryExports),
-    );
-    for (const field of dependencyFields) {
-      assert.ok(!Object.hasOwn(manifest, field), "unexpected " + field);
-    }
-  });
+  await context.test(
+    "manifest has typed entries and only optional peers",
+    () => {
+      const manifest = packedManifest(archive);
+      assert.ok(typeof manifest === "object" && manifest !== null);
+      assert.ok("exports" in manifest, "missing exports");
+      assert.equal(
+        JSON.stringify(manifest.exports),
+        JSON.stringify(entryExports),
+      );
+      assert.ok("peerDependencies" in manifest);
+      assert.ok("peerDependenciesMeta" in manifest);
+      assert.ok(
+        typeof manifest.peerDependencies === "object"
+          && manifest.peerDependencies !== null,
+      );
+      assert.deepEqual(Object.keys(manifest.peerDependencies), peers);
+      const optional = (peer: string) => [peer, { optional: true }];
+      assert.deepEqual(
+        manifest.peerDependenciesMeta,
+        Object.fromEntries(peers.map(optional)),
+      );
+      for (const field of dependencyFields) {
+        assert.ok(!Object.hasOwn(manifest, field), "unexpected " + field);
+      }
+    },
+  );
 
   const consumer = install(context, archive);
   const source = programLines.join("\n") + "\n";
@@ -114,6 +140,17 @@ await test("packed npm package", async context => {
     );
   });
 
+  await context.test("an adapter without its library does not load", () => {
+    for (const peer of peers) {
+      const specifier = JSON.stringify(packageName + "/" + peer);
+      const probe =
+        'import assert from "node:assert/strict"\n'
+        + `await assert.rejects(import(${specifier}), `
+        + '{ code: "ERR_MODULE_NOT_FOUND" })';
+      run(process.execPath, ["--input-type=module", "--eval", probe], consumer);
+    }
+  });
+
   for (const resolution of resolutions) {
     const name = ts.ModuleResolutionKind[resolution.moduleResolution];
     await context.test(name + " checks the installed declarations", () => {
@@ -127,10 +164,70 @@ await test("packed npm package", async context => {
       };
       writeFileSync(file, source);
       assert.deepEqual(diagnostics(file, options), []);
+      const program = ts.createProgram([file], options);
+      for (const declaration of program.getSourceFiles()) {
+        const path = slashPath(declaration.fileName);
+        const prefix = "/node_modules/hodos-path/dist/";
+        if (!path.includes(prefix)) continue;
+        const specifiers = ts.preProcessFile(declaration.text).importedFiles;
+        for (const peer of peers) {
+          assert.ok(!path.includes(prefix + "facade/" + peer + "/"), path);
+          assert.ok(
+            !specifiers.some(
+              ({ fileName }) =>
+                fileName === peer || fileName.startsWith(peer + "/"),
+            ),
+            path + " imports " + peer,
+          );
+        }
+      }
       writeFileSync(file, source + badAppend + "\n");
       assert.deepEqual(diagnostics(file, options), [
         { code: 2769, line: programLines.length + 1 },
       ]);
     });
   }
+
+  for (const { peer, source, output } of consumers) {
+    const isolated = install(context, archive);
+    addPeer(isolated, peer);
+    const file = slashPath(join(isolated, "adapter.mts"));
+    writeFileSync(file, source);
+    await context.test(peer + " loads with only its own peer", () => {
+      assert.equal(run(process.execPath, [file], isolated), output + "\n");
+    });
+    for (const resolution of resolutions) {
+      const name = ts.ModuleResolutionKind[resolution.moduleResolution];
+      await context.test(`${name} checks packed ${peer} declarations`, () => {
+        const options = {
+          ...resolution,
+          target: ts.ScriptTarget.ES2022,
+          types: ["node"],
+          typeRoots: [join(repository, "node_modules/@types")],
+          strict: true,
+          noEmit: true,
+        };
+        assert.deepEqual(diagnostics(file, options), []);
+      });
+    }
+  }
+
+  await context.test("every entry shares one core", () => {
+    addPeers(consumer);
+    const lines = [
+      'import { append, posixPaths } from "hodos-path"',
+      'import * as E from "hodos-path/effect"',
+      'import * as F from "hodos-path/fp-ts"',
+      'import * as N from "hodos-path/neverthrow"',
+      'const base = posixPaths.parse("abs", "dir", "/srv/")',
+      'const folder = E.posixPaths.directoryFrom(["a"]).success',
+      "const write = name => F.native.render(",
+      "  append(append(base, folder), F.native.file(name)),",
+      ")(F.PosixPathsProvider).right",
+      'N.posixPaths.segment("b").map(write).map(text => console.log(text))',
+    ];
+    writeFileSync(join(consumer, "shared.mjs"), lines.join("\n") + "\n");
+    const flags = ["--preserve-symlinks", "shared.mjs"];
+    assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
+  });
 });

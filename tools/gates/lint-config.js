@@ -103,11 +103,12 @@ const dynamicImportBan = ban(
   "ImportExpression",
   "Dynamic imports are forbidden.",
 );
-const sourceBans = [
-  ban(
-    "CallExpression > CallExpression.callee",
-    "Use pipe to apply a curried function.",
-  ),
+/** Effect's own signatures ask for such calls, as in `Effect.fn("name")(...)`. */
+const curriedCallBan = ban(
+  "CallExpression > CallExpression.callee",
+  "Use pipe to apply a curried function.",
+);
+const adapterSourceBans = [
   dynamicImportBan,
   ban(
     "TSModuleDeclaration",
@@ -122,6 +123,7 @@ const sourceBans = [
     "Ambient variables are forbidden except unique symbol brands.",
   ),
 ];
+const sourceBans = [curriedCallBan, ...adapterSourceBans];
 const coreBans = [
   ban(
     "MemberExpression[computed=false][property.name='_tag']:not(SwitchStatement > .discriminant)[optional=false]",
@@ -232,6 +234,16 @@ export function adaptConfig(config, limits) {
         "no-restricted-syntax": [
           ...baseSyntax,
           ...sourceBans,
+          ...guardTagBans(facadeGuardMessage),
+        ],
+      },
+    },
+    {
+      files: ["src/facade/effect/**/*.ts"],
+      rules: {
+        "no-restricted-syntax": [
+          ...baseSyntax,
+          ...adapterSourceBans,
           ...guardTagBans(facadeGuardMessage),
         ],
       },

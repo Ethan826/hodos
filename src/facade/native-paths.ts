@@ -11,10 +11,8 @@ import type { AnyPath, Path } from "../domain/path.ts";
 import { withExtension } from "../domain/segment.ts";
 import type { NativeRoot } from "../domain/start.ts";
 import type { Anchor, Endpoint } from "../domain/target.ts";
-import { nativeFormat } from "../format/native.ts";
-import { respell as respellPosix } from "../format/posix-lenient.ts";
-import { locate as locatePosix } from "../format/posix-parse.ts";
-import { spelling as posixSpelling } from "../format/posix-syntax.ts";
+import type { NativeFormat } from "../format/native.ts";
+import { posixNative, win32Native } from "../format/native-systems.ts";
 import type { UnwritablePath } from "../format/public-failure.ts";
 import {
   rootFailure,
@@ -22,9 +20,6 @@ import {
   nativeText,
   windowsSegment,
 } from "../format/public-failure.ts";
-import { respell as respellWindows } from "../format/win32-lenient.ts";
-import { locate as locateWindows } from "../format/win32-parse.ts";
-import { spelling as windowsSpelling } from "../format/win32-syntax.ts";
 import type { Constructors } from "./constructors.ts";
 import { extension, safeExtension } from "./extensions.ts";
 import type { SafeReader, SafeResult } from "./safe-result.ts";
@@ -89,7 +84,7 @@ const constructors: Constructors<"native"> = {
 };
 
 /** Presents one format with safe and throwing readers and a safe writer. */
-const service = (format: ReturnType<typeof nativeFormat>): NativePaths => {
+const service = (format: NativeFormat): NativePaths => {
   const safeParse = safeReader<"native">(format.parse, nativePath);
   const safeParseLenient = safeReader<"native">(
     format.parseLenient,
@@ -111,14 +106,7 @@ const service = (format: ReturnType<typeof nativeFormat>): NativePaths => {
  * Lenient reading joins repeated separators after a name or dot, drops one
  * leading `./` before more text, and adds a missing directory separator.
  */
-export const posixPaths: NativePaths = /* @__PURE__ */ service(
-  /* @__PURE__ */ nativeFormat(
-    "posix",
-    posixSpelling,
-    locatePosix,
-    respellPosix,
-  ),
-);
+export const posixPaths: NativePaths = /* @__PURE__ */ service(posixNative);
 
 /**
  * Reads and writes drive roots, share roots and relative paths with
@@ -127,11 +115,4 @@ export const posixPaths: NativePaths = /* @__PURE__ */ service(
  * after a name or dot, one leading `.\` before nonempty text without a
  * drive prefix, and a missing directory separator.
  */
-export const win32Paths: NativePaths = /* @__PURE__ */ service(
-  /* @__PURE__ */ nativeFormat(
-    "win32",
-    windowsSpelling,
-    locateWindows,
-    respellWindows,
-  ),
-);
+export const win32Paths: NativePaths = /* @__PURE__ */ service(win32Native);

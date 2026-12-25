@@ -5,8 +5,15 @@
     "outDir": "./dist",
     "noEmit": false,
     "noEmitOnError": true,
-    "declaration": true
+    "declaration": true,
+    "types": ["node"]
   },
-  "files": ["src/facade/index.ts"],
-  "include": []
+  "files": [
+    "src/facade/index.ts",
+    "src/facade/effect/index.ts",
+    "src/facade/fp-ts/index.ts",
+    "src/facade/neverthrow/index.ts"
+  ],
+  "include": [],
+  "exclude": []
 }

@@ -12,6 +12,13 @@ export const layerNames = [
 export const tablePath = "architecture.layers.json";
 export const facadePath = "src/facade/index.ts";
 
+/** Each optional adapter: its folder, and the one package it may import. */
+const adapters = [
+  { folder: "src/facade/effect/", name: "effect" },
+  { folder: "src/facade/fp-ts/", name: "fp-ts" },
+  { folder: "src/facade/neverthrow/", name: "neverthrow" },
+];
+
 export type LayerTable = ReadonlyMap<string, readonly string[]>;
 export type Inventory = ReadonlyMap<string, string>;
 export type Edge = Pick<
@@ -96,6 +103,9 @@ function importRule(
   const to = inventory.get(edge.resolved);
   const test = path.startsWith("test/");
   if (to !== undefined) {
+    if (!test && entersAdapter(path, edge.resolved)) {
+      return "adapter-import";
+    }
     if (!test && edge.resolved.startsWith("test/")) {
       return "forbidden-target";
     }
@@ -117,16 +127,32 @@ function importRule(
   if (!test && from === "runtime" && edge.coreModule && isBuiltin(specifier)) {
     return undefined;
   }
-  if (
-    test
-    && from === "facade"
-    && (specifier === "effect" || specifier.startsWith("effect/"))
-    && /(?:^|\/)node_modules\/effect\//.test(edge.resolved)
-  ) {
+  if (permittedAdapterPackage(path, from, specifier, edge)) {
     return undefined;
   }
   return "forbidden-target";
 }
+
+/** Whether a source file outside an adapter imports a file of that adapter. */
+const entersAdapter = (path: string, resolved: string): boolean =>
+  adapters.some(
+    ({ folder }) => resolved.startsWith(folder) && !path.startsWith(folder),
+  );
+
+/** An adapter's package, in that adapter's files and in the facade tests. */
+const permittedAdapterPackage = (
+  path: string,
+  from: string,
+  specifier: string,
+  edge: Edge,
+): boolean =>
+  adapters.some(
+    ({ folder, name }) =>
+      (path.startsWith(folder)
+        || (path.startsWith("test/") && from === "facade"))
+      && (specifier === name || specifier.startsWith(name + "/"))
+      && ("/" + edge.resolved).includes("/node_modules/" + name + "/"),
+  );
 
 /** Test-only packages, admitted by both specifier and resolved target. */
 const permittedTestPackage = (specifier: string, edge: Edge): boolean => {

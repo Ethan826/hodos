@@ -27,6 +27,10 @@ const stagingFiles = [
   "THIRD_PARTY_NOTICES.txt",
   "tools/prose",
 ];
+/** The libraries that an adapter needs and the main entry does not. */
+export const peers = ["effect", "fp-ts", "neverthrow"];
+const adapterEntry = (peer: string) => `src/facade/${peer}/index.ts`;
+const entries = [facade, ...peers.map(adapterEntry)];
 const archiveName = "library.tgz";
 const timeout = 60_000;
 
@@ -64,6 +68,20 @@ export const install = (context: TestContext, archive: string): string => {
   return consumer;
 };
 
+/** Gives the project the libraries that its adapters need. */
+export const addPeers = (consumer: string): void => {
+  for (const peer of peers) addPeer(consumer, peer);
+};
+
+/** Makes one locally installed peer available to a packed consumer. */
+export const addPeer = (consumer: string, peer: string): void => {
+  symlinkSync(
+    join(repository, "node_modules", peer),
+    join(consumer, "node_modules", peer),
+    "junction",
+  );
+};
+
 /** Reads the archive's inventory before any package manager unpacks it. */
 export const packedFiles = (archive: string): ReadonlyArray<string> => {
   const listing = run("tar", ["-tf", archive], tmpdir());
@@ -80,10 +98,12 @@ export const packedManifest = (archive: string): unknown =>
  * source project so extra roots in the build config cannot affect the answer.
  */
 export const expectedFiles = (): ReadonlyArray<string> => {
-  const { options } = projectConfig("tsconfig.json");
-  const program = ts.createProgram([join(repository, facade)], options);
+  const { options } = projectConfig("test/tsconfig.json");
+  const entry = (path: string) => join(repository, path);
+  const program = ts.createProgram(entries.map(entry), options);
   const isModule = (file: ts.SourceFile) =>
-    !program.isSourceFileDefaultLibrary(file);
+    !program.isSourceFileDefaultLibrary(file)
+    && !file.fileName.includes("/node_modules/");
   const outputFiles = (file: ts.SourceFile) => {
     const source = pathFromRoot(join(repository, "src"), file.fileName);
     assert.ok(source.endsWith(".ts"), source);

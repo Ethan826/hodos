@@ -77,6 +77,15 @@ export const withExtension =
   ({ [contents]: { target, text } }: Segment<T>): Segment<T> =>
     seal(target, text + "." + extensionText(extension));
 
+/**
+ * Whether an unknown value is a name of exactly this target. A name made by a
+ * second copy of Hodos is refused, because each copy has its own private key.
+ */
+export const isSegment =
+  <T extends Target>(target: T) =>
+  (input: unknown): input is Segment<T> =>
+    isAnySegment(input) && input[contents].target === target;
+
 /** The exact text of a name. */
 export const textOf = <T extends Target>({
   [contents]: { text },
@@ -89,3 +98,7 @@ export const textOf = <T extends Target>({
  */
 const seal = <T extends Target>(target: T, text: string): Segment<T> =>
   Object.freeze({ [contents]: Object.freeze({ target, text }) });
+
+/** Whether an unknown value holds the private key of a name. */
+const isAnySegment = (input: unknown): input is Segment<Target> =>
+  typeof input === "object" && input !== null && contents in input;

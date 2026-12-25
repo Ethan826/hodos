@@ -169,3 +169,19 @@ for (const layer of Object.keys(valueVerdicts)) {
     }
   }
 }
+
+await test("only an adapter's own files import the adapter", async context => {
+  const adapter = "src/facade/effect/target.ts";
+  const inside = "src/facade/effect/index.ts";
+  const entry = "src/facade/index.ts";
+  await checkProject(
+    context,
+    { [adapter]: targetCode, [inside]: 'import "./target.js"' },
+    [],
+  );
+  await checkProject(
+    context,
+    { [adapter]: targetCode, [entry]: 'import "./effect/target.js"' },
+    [edge("adapter-import", entry, adapter)],
+  );
+});

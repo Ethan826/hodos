@@ -29,6 +29,8 @@ const dependencyFree = [
   'export type U = import("../domain/target.js").T',
 ].join("\n");
 const passing: Record<string, string> = {
+  "src/facade/effect/curried-call.ts":
+    "const f = () => () => 1\nexport const x = f()()",
   "src/domain/target.ts": "export type T = string",
   // The compiler library of this project does not declare Float16Array yet.
   "fixture-types.d.ts":

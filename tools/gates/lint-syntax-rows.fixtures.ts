@@ -15,7 +15,7 @@ import {
 export const syntaxRows: ReadonlyArray<Row> = [
   {
     name: "curried-call",
-    places: all,
+    places: [...all, "src/facade/fp-ts", "src/facade/neverthrow"],
     bad: "const f = () => () => 1\nexport const x = f()()",
     good: "const f = () => () => 1\nconst g = f()\nexport const x = g()",
   },

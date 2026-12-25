@@ -1,0 +1,191 @@
+import { tagDirectoryFailure } from "../tagged-failures.ts";
+import type { Constructors } from "../constructors.ts";
+import { flow } from "effect";
+import { readExtension } from "../../domain/extension.ts";
+import { withExtension as extendName } from "../../domain/segment.ts";
+import * as upload from "../../features/upload-segment.ts";
+import {
+  directory,
+  directoryFrom as directoryFromCore,
+  empty,
+  segment as segmentCore,
+} from "../../domain/posix.ts";
+import * as lenient from "../../format/posix-lenient.ts";
+import { parse as parseCore } from "../../format/posix-parse.ts";
+import { render } from "../../format/posix-render.ts";
+import { reducerAppendIn } from "./reducer.ts";
+import { toResult } from "./result.ts";
+import { pathFromStringIn, segmentFromStringIn } from "./schema.ts";
+
+export { directory, empty, file, root } from "../../domain/posix.ts";
+export { fromWin32 } from "../../features/from-win32.ts";
+export { render } from "../../format/posix-render.ts";
+
+/**
+ * Checks a text and returns a POSIX name or its failure. Refuses empty
+ * text, `.` and `..`, slash, NUL (U+0000) and unpaired surrogates.
+ * A valid name gives no protection against symbolic links, or file systems
+ * that ignore letter case or Unicode form.
+ *
+ * Reports failures in Effect's `Result` with `_tag`.
+ */
+export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
+
+/**
+ * Checks each text as `segment` does and makes the relative directory
+ * reached through them, in order. Returns only the first failure, with
+ * tag `InvalidName`, its zero-based name position and the reason.
+ * An empty list makes `empty`.
+ *
+ * Reports failures in Effect's `Result` with `_tag`.
+ */
+export const directoryFrom = /* @__PURE__ */ flow(
+  directoryFromCore,
+  /* @__PURE__ */ tagDirectoryFailure<"posix">(),
+  toResult,
+);
+
+/**
+ * Reads exactly the POSIX text that `posix.render` writes. The caller
+ * specifies the anchor (absolute or relative) and endpoint (dir or file).
+ * On success the path has that anchor and endpoint in its type.
+ * Returns the first root, anchor, endpoint or name failure, in that order.
+ * Two leading slashes are refused because POSIX permits special meaning
+ * there.
+ *
+ * Reports failures in Effect's `Result` with `_tag`.
+ *
+ * @see POSIX.1-2024, Base Definitions, sections 3.146 and 4.16
+ * https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/
+ */
+export const parse = /* @__PURE__ */ flow(parseCore, toResult);
+
+/**
+ * Reads a path after joining repeated separators after a name or dot,
+ * removing one initial `./` if something follows it, and adding a missing
+ * directory separator. It then applies `parse` to the result, preserving
+ * the requested anchor and endpoint in the type of a successful path.
+ * It still refuses `..`, a dot between names, a separator after a file,
+ * two separators at the start, and empty text.
+ *
+ * Reports failures in Effect's `Result` with `_tag`.
+ */
+export const parseLenient = /* @__PURE__ */ flow(
+  lenient.parseLenient,
+  toResult,
+);
+
+/**
+ * Builds a schema for the requested anchor and endpoint. Decoding uses the
+ * strict `parse` format and reports the fields of its failure. Encoding
+ * accepts paths of the requested target, anchor and endpoint, including
+ * spread copies, and writes their canonical text.
+ */
+export const PathFromString = /* @__PURE__ */ pathFromStringIn({
+  target: "posix",
+  parse: parseCore,
+  render,
+});
+
+/**
+ * Decodes a name under the same rules as `segment`, reporting the fields
+ * of a refusal. Encoding accepts names of this target, including spread
+ * copies, and writes their exact original text.
+ */
+export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
+  "posix",
+  segmentCore,
+);
+
+/**
+ * Appends relative directories of this target in input order.
+ * An empty iterable produces `empty`, the identity on either side.
+ */
+export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+  directory,
+  empty,
+});
+
+/**
+ * Checks an untrusted filename using the same rules on every target.
+ * Keeps the exact text or reports the first fault in this order.
+ *
+ * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+ *    work of Unicode normalization.
+ * 2. Anything `win32.segment` refuses, such as devices, streams or
+ *    endings that Windows strips.
+ * 3. Controls from `U+007F` to `U+009F` and line and paragraph separators
+ *    `U+2028` and `U+2029`, which can affect terminals or break log lines.
+ * 4. Unicode direction marks such as `U+202E`, which can make `.exe`
+ *    appear to be `.jpg`.
+ * 5. Invisible characters can hide a difference in `.git`. Joiners
+ *    `U+200C` and `U+200D` can pass between characters in supported
+ *    scripts. In emoji, `U+200D` can join two pictographs, including
+ *    when the first has a skin tone or `U+FE0F`. The style selector
+ *    `U+FE0F` can follow a pictograph or appear between a digit or `#`
+ *    and the keycap mark `U+20E3`.
+ * 6. Private-use characters and noncharacters. Cygwin uses `U+F03A`
+ *    for a colon that Windows refuses in a filename.
+ * 7. `⁄`, `∕`, `∖`, and the yen and won signs `¥`, `￥`, `₩` and `￦`.
+ *    Windows can turn these into separators for older programs.
+ * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
+ *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
+ *    `%c0`, `%c1` and `%e0%80` through `%e0%9f` (overlong UTF-8 starts),
+ *    and `%u` followed by four hex digits.
+ *    Decoding a percent sign or hex digit can create another escape.
+ * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
+ *    or an escape from rule 8, or consists of dots and spaces starting
+ *    with a dot. A first character other than `.` that becomes `.` under
+ *    NFKC also fails. This catches path syntax another program could uncover.
+ * 10. An initial `.`, dash (including `−`), `~` or ASCII space. These can
+ *     introduce hidden names, command options or home folders.
+ * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+ *     most eight characters ending in `~` and ASCII digits, optionally
+ *     followed by one dot and one to three characters, can alias a file.
+ *
+ * Some harmless names fail, including `.gitignore`, names with yen or
+ * won signs, names with escaped percent signs, and Japanese names with
+ * variant selectors. The byte limit allows fewer letters in scripts that
+ * use several bytes per letter.
+ *
+ * The check looks only at the filename. The caller handles links, name
+ * collisions, file contents and endings such as `.php` and `.exe`.
+ * Escapes outside ASCII can pass. Check again after decoding or
+ * otherwise converting a name.
+ *
+ * Reports failures in Effect's `Result` with `_tag`.
+ *
+ * @see https://docs.kernel.org/filesystems/ext4/directory.html
+ * @see https://www.unicode.org/reports/tr9/
+ * @see https://www.unicode.org/reports/tr39/
+ * @see https://www.unicode.org/reports/tr51/
+ * @see https://cygwin.com/cygwin-ug-net/using-specialnames.html
+ * @see
+ * https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/
+ * @see https://www.unicode.org/reports/tr15/
+ * @see
+ * https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+ * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+ */
+export const uploadSegment = /* @__PURE__ */ flow(
+  /* @__PURE__ */ upload.uploadSegment("posix"),
+  toResult,
+);
+
+/**
+ * Checks an extension for one or more ASCII letters and digits, keeping
+ * its case. Reports an empty extension or the first forbidden character,
+ * with its zero-based UTF-16 index.
+ *
+ * Reports failures in Effect's `Result` with `_tag`.
+ */
+export const extension = /* @__PURE__ */ flow(readExtension, toResult);
+
+/**
+ * Adds a dot and the extension to a checked POSIX name. The suffix adds
+ * only characters allowed in POSIX names and ends in a letter or digit,
+ * so it leaves no trailing dot or space.
+ * The result can exceed the 255-byte limit of `uploadSegment`.
+ */
+export const withExtension: Constructors<"posix">["withExtension"] =
+  extendName<"posix">;
