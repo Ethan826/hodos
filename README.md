@@ -1,8 +1,8 @@
 # Hodos
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/artwork/the-roadmaker-dark.png">
-  <img src="docs/artwork/the-roadmaker.png" width="100%" alt="The Roadmaker: a small roadmaker in a red cap sets a stone in a winding path while a crow waits on a milestone.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Ethan826/hodos/main/docs/artwork/the-roadmaker-dark.png">
+  <img src="https://raw.githubusercontent.com/Ethan826/hodos/main/docs/artwork/the-roadmaker.png" width="100%" alt="The Roadmaker: a small roadmaker in a red cap sets a stone in a winding path while a crow waits on a milestone.">
 </picture>
 
 Hodos is a TypeScript library for building and reading file paths and URL paths.
@@ -109,7 +109,7 @@ Use Hodos when your program builds paths out of parts, and above all when some
 of the names come from users or the program runs on several systems.
 
 Stay with `node:path` for now if your program goes up with `..`. Hodos can't go
-up yet. [Directions after 1.0](docs/future-directions.md) has the plans for
+up yet. [Directions after 1.0](https://github.com/Ethan826/hodos/blob/main/docs/future-directions.md) has the plans for
 that, including zippers, which let a program move up and down in a tree of
 folders. Hodos also does not resolve a path against the current directory.
 
@@ -194,7 +194,7 @@ Err { error: { code: 'ForbiddenCharacter', index: 3 } }
 
 Hodos refused the second filename because of the `/` at index 3.
 
-[Examples](docs/examples.md) has eight tasks, each written with Effect and with
+[Examples](https://github.com/Ethan826/hodos/blob/main/docs/examples.md) has eight tasks, each written with Effect and with
 neverthrow. It also shows the fp-ts adapter, where the service is one part of a
 `Reader`'s environment.
 
@@ -246,25 +246,29 @@ parts as you like and why `paths.empty` adds nothing.
 
 ## Status and installation
 
-Hodos is in development and has no release yet. The package will be called
-`hodos-path`. **Do not install it from npm today**. We have reserved the name
-there, but the package, version 0.0.0, is empty.
-
-To try Hodos, clone the repository and build it. You need [Bun](https://bun.sh)
-and Node 24 or later. After the build, programs in the repository can import
-`hodos-path` by name, so you can run the examples on this page as they are. Save
-one as `try.ts` in the top folder:
+Hodos 1.0.0-rc.1 is a release candidate. We publish it so that people can try the
+package before 1.0. Install it with `@next`:
 
 ```sh
-git clone https://github.com/Ethan826/hodos.git
-cd hodos
-bun install
-bun run build
-node try.ts
+npm install hodos-path@next
 ```
 
-The library has no dependencies. `bun install` adds the compiler, and also
-Effect, neverthrow and fp-ts, which you need only for their adapters.
+Without `@next`, npm installs version 0.0.0, an empty package that we published
+to reserve the name.
+
+You need Node 24 or later, or [Bun](https://bun.sh). To compile your program, use
+TypeScript 5.4 or later. To run an example from this page, save it as `try.mts`
+in the folder where you installed Hodos:
+
+```sh
+node try.mts
+```
+
+The name ends in `.mts` because Node can refuse the `import` lines of a `.ts` file
+if your `package.json` does not say `"type": "module"`.
+
+The library has no dependencies. If you use its adapter for Effect, neverthrow or
+fp-ts, install that library too, for example with `npm install effect`.
 
 ## `parse` reads a path, and `render` writes it
 
@@ -587,7 +591,7 @@ has to deal with these dangers itself:
 | Dangerous contents in a file with a valid name | Check the contents and store uploads where nothing executes them. | [CWE-434](https://cwe.mitre.org/data/definitions/434.html) |
 | A program found through a search path | Start programs by their full path. | [CWE-427](https://cwe.mitre.org/data/definitions/427.html) |
 | A command built from text | Pass arguments as a list. | [CWE-78](https://cwe.mitre.org/data/definitions/78.html) |
-| A server or proxy that decodes a URL twice | Test the whole chain with the double-encoding rows in the [attack table](test/facade/attack-url-paths.ts). | [CWE-174](https://cwe.mitre.org/data/definitions/174.html) |
+| A server or proxy that decodes a URL twice | Test the whole chain with the double-encoding rows in the [attack table](https://github.com/Ethan826/hodos/blob/main/test/facade/attack-url-paths.ts). | [CWE-174](https://cwe.mitre.org/data/definitions/174.html) |
 | Two names that a filesystem treats as one, for example by ignoring case or Unicode normalization (`é` can be stored as one character or as two) | Create files so that an existing file is an error. | [CWE-178](https://cwe.mitre.org/data/definitions/178.html) |
 
 A system can still refuse a long name, because only `uploadSegment` limits the
@@ -646,17 +650,17 @@ list of names, and two are equal only if their lists are.
 An absolute directory is not part of that monoid, because it cannot be appended
 to anything. Relative directories *act* on absolute ones: when you append a
 relative directory to an absolute directory, you get an absolute directory below
-the same root. [Research](docs/research.md#2-algebra) has the definitions and
+the same root. [Research](https://github.com/Ethan826/hodos/blob/main/docs/research.md#2-algebra) has the definitions and
 proofs, and the tests check the laws on generated paths.
 
 ## Design
 
-- [Vision and release contract](vision.md)
-- [Decision-core architecture](docs/architecture.md)
-- [Research, algebraic laws and accepted decisions](docs/research.md)
-- [Original research brief](docs/brief.md)
-- [Directions after 1.0](docs/future-directions.md)
-- [The Roadmaker artwork and how to export it](docs/artwork/README.md)
+- [Vision and release contract](https://github.com/Ethan826/hodos/blob/main/vision.md)
+- [Decision-core architecture](https://github.com/Ethan826/hodos/blob/main/docs/architecture.md)
+- [Research, algebraic laws and accepted decisions](https://github.com/Ethan826/hodos/blob/main/docs/research.md)
+- [Original research brief](https://github.com/Ethan826/hodos/blob/main/docs/brief.md)
+- [Directions after 1.0](https://github.com/Ethan826/hodos/blob/main/docs/future-directions.md)
+- [The Roadmaker artwork and how to export it](https://github.com/Ethan826/hodos/blob/main/docs/artwork/README.md)
 
 ## Development
 
@@ -676,4 +680,4 @@ library.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/Ethan826/hodos/blob/main/LICENSE)

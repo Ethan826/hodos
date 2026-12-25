@@ -1,7 +1,6 @@
 {
   "name": "hodos-path",
-  "version": "0.0.0",
-  "private": true,
+  "version": "1.0.0-rc.1",
   "description": "Lawful path construction for TypeScript.",
   "license": "MIT",
   "repository": {

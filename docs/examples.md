@@ -1,8 +1,9 @@
 # Examples
 
-To run a program from this page, build Hodos as the
-[README](../README.md#status-and-installation) describes, and save the program as
-`try.ts` in the top folder.
+To run a program from this page, install Hodos and save the program as `try.mts`,
+as the [README](../README.md#status-and-installation) describes. A program that
+imports `hodos-path/effect`, `hodos-path/neverthrow` or `hodos-path/fp-ts` also
+needs that library.
 
 ## Put an uploaded file in its folder
 
