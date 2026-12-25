@@ -521,7 +521,7 @@ index c2aacb0..bec08e6 100644
   * Reports failures in Effect's `Result` with `_tag`.
   */
 diff --git a/src/facade/effect/win32.ts b/src/facade/effect/win32.ts
-index c1c75b8..64bec23 100644
+index c1c75b8..b0e8d22 100644
 --- a/src/facade/effect/win32.ts
 +++ b/src/facade/effect/win32.ts
 @@ -36,6 +36,7 @@ export { render } from "../../format/win32-render.ts";
@@ -542,7 +542,18 @@ index c1c75b8..64bec23 100644
   *
   * Reports failures in Effect's `Result` with `_tag`.
   */
-@@ -93,6 +95,7 @@ export const share = /* @__PURE__ */ flow(shareCore, toResult);
+@@ -73,7 +75,9 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * which Windows reaches the named pipes of a server. Hodos refuses these
+  * names as share roots because they identify message channels. `IPC$` stays
+  * a valid name for a file or directory.
+- * A server fault precedes a share name fault.
++ * A server fault precedes a share name fault. A server that is not text
++ * gives `InvalidServer`. A share that is not text gives `InvalidShareName`,
++ * whose reason has the tag `NotText`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  *
+@@ -93,6 +97,7 @@ export const share = /* @__PURE__ */ flow(shareCore, toResult);
   * (absolute or relative) and endpoint (dir or file) and receives a path
   * of that type on success, or the first root, anchor, endpoint or name
   * failure, in that order.
@@ -550,7 +561,7 @@ index c1c75b8..64bec23 100644
   *
   * Reports failures in Effect's `Result` with `_tag`.
   */
-@@ -147,6 +150,7 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+@@ -147,6 +152,7 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
  
  /**
   * Checks an untrusted filename using the same rules on every target.
@@ -558,7 +569,7 @@ index c1c75b8..64bec23 100644
   * Keeps the exact text or reports the first fault in this order.
   *
   * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
-@@ -214,7 +218,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+@@ -214,7 +220,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
  /**
   * Checks an extension for one or more ASCII letters and digits, keeping
   * its case. Reports an empty extension or the first forbidden character,
@@ -750,7 +761,7 @@ index 9f46cb1..e7029e0 100644
   * Give the anchor and endpoint first, then pass the text.
   * Reports failures in `Either` with `_tag` in its left value.
 diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
-index 7c37e66..93c0c02 100644
+index 7c37e66..b6125e0 100644
 --- a/src/facade/fp-ts/win32.ts
 +++ b/src/facade/fp-ts/win32.ts
 @@ -35,6 +35,7 @@ export { render } from "../../format/win32-render.ts";
@@ -796,6 +807,17 @@ index 7c37e66..93c0c02 100644
   *
   * Give the anchor and endpoint first, then pass the text.
   * Reports failures in `Either` with `_tag` in its left value.
+@@ -179,7 +183,9 @@ export const parseLenient = /* @__PURE__ */ readWith<"win32">(
+  * which Windows reaches the named pipes of a server. Hodos refuses these
+  * names as share roots because they identify message channels. `IPC$` stays
+  * a valid name for a file or directory.
+- * A server fault precedes a share name fault.
++ * A server fault precedes a share name fault. A server that is not text
++ * gives `InvalidServer`. A share that is not text gives `InvalidShareName`,
++ * whose reason has the tag `NotText`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  *
 diff --git a/src/facade/index.ts b/src/facade/index.ts
 index 5db2f8d..08c6ea9 100644
 --- a/src/facade/index.ts
@@ -1029,7 +1051,7 @@ index ffbbd12..c18747b 100644
   * Reports failures in neverthrow's `Result` with `code`.
   */
 diff --git a/src/facade/neverthrow/win32.ts b/src/facade/neverthrow/win32.ts
-index 8d697ae..dd9850f 100644
+index 8d697ae..f24d139 100644
 --- a/src/facade/neverthrow/win32.ts
 +++ b/src/facade/neverthrow/win32.ts
 @@ -1,7 +1,7 @@
@@ -1076,7 +1098,18 @@ index 8d697ae..dd9850f 100644
   *
   * Reports failures in neverthrow's `Result` with `code`.
   */
-@@ -157,6 +160,7 @@ export const share = /* @__PURE__ */ flow(core.safeShare, toResult);
+@@ -138,7 +141,9 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * which Windows reaches the named pipes of a server. Hodos refuses these
+  * names as share roots because they identify message channels. `IPC$` stays
+  * a valid name for a file or directory.
+- * A server fault precedes a share name fault.
++ * A server fault precedes a share name fault. A server that is not text
++ * gives `InvalidServer`. A share that is not text gives `InvalidShareName`,
++ * whose reason has the code `NotText`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  *
+@@ -157,6 +162,7 @@ export const share = /* @__PURE__ */ flow(core.safeShare, toResult);
   * (absolute or relative) and endpoint (dir or file) and receives a path
   * of that type on success, or the first root, anchor, endpoint or name
   * failure, in that order.
@@ -1254,7 +1287,7 @@ index 534adb8..1e4ddfb 100644
  export const safeParse = /* @__PURE__ */ safeReader<"url">(readPath, urlPath);
  
 diff --git a/src/facade/win32.ts b/src/facade/win32.ts
-index 70242b5..63e8d53 100644
+index 70242b5..4527de9 100644
 --- a/src/facade/win32.ts
 +++ b/src/facade/win32.ts
 @@ -9,9 +9,9 @@ import { parse as readPath } from "../format/win32-parse.ts";
@@ -1307,6 +1340,17 @@ index 70242b5..63e8d53 100644
   */
  export const safeParse = /* @__PURE__ */ safeReader<"win32">(
    readPath,
+@@ -218,7 +222,9 @@ export const parseLenient =
+  * which Windows reaches the named pipes of a server. Hodos refuses these
+  * names as share roots because they identify message channels. `IPC$` stays
+  * a valid name for a file or directory.
+- * A server fault precedes a share name fault.
++ * A server fault precedes a share name fault. A server that is not text
++ * gives `InvalidServer`. A share that is not text gives `InvalidShareName`,
++ * whose reason has the code `NotText`.
+  * @see Microsoft, Pipe Names
+  * https://learn.microsoft.com/en-us/windows/win32/ipc/pipe-names
+  * @see Microsoft, Mailslot Names
 diff --git a/src/features/invalid-upload-segment.ts b/src/features/invalid-upload.ts
 similarity index 100%
 rename from src/features/invalid-upload-segment.ts
@@ -1349,10 +1393,10 @@ index fb49f44..2e81c53 100644
  import { admitChecked } from "../domain/segment.ts";
 diff --git a/src/format/coded-failure.ts b/src/format/coded-failure.ts
 new file mode 100644
-index 0000000..8d2d616
+index 0000000..bbcb65b
 --- /dev/null
 +++ b/src/format/coded-failure.ts
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,76 @@
 +import type {
 +  CommonPathFault,
 +  InvalidList,
@@ -1421,7 +1465,10 @@ index 0000000..8d2d616
 +/** Why a Windows server or share name was refused. */
 +export type InvalidShare = Coded<ShareFault>;
 +
-+/** An empty extension or a refused character at a zero-based UTF-16 index. */
++/**
++ * Why a text is not an extension: it is empty, it is not text at all, or it
++ * has a refused character at a zero-based UTF-16 index.
++ */
 +export type InvalidExtension = Coded<extension.InvalidExtension>;
 +
 +/** A root that the supplied path service cannot write. */
@@ -1824,10 +1871,10 @@ index 317c5a8..7ecc444 100644
      position,
 diff --git a/test/facade/not-text.test.ts b/test/facade/not-text.test.ts
 new file mode 100644
-index 0000000..6bb0b95
+index 0000000..fed370a
 --- /dev/null
 +++ b/test/facade/not-text.test.ts
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,252 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import * as forEffect from "../../src/facade/effect/index.ts";
@@ -1884,28 +1931,58 @@ index 0000000..6bb0b95
 +  {},
 +  { length: 1, 0: "a" },
 +  { map: neverCalled },
++  Object.create(Array.prototype),
 +  new Set(["a"]),
 +  new Uint8Array(1),
 +  new String("ab"),
 +  () => ["a"],
 +];
 +
++/** The fields that a failure in this file can have. */
++interface Failure {
++  readonly code: string;
++  readonly position?: number;
++  readonly reason?: { readonly code: string; readonly text?: string };
++}
++
 +/** A call that must fail, and its failure in the main entry. */
 +interface Refusal {
 +  readonly input: ReadonlyArray<unknown>;
-+  readonly failure: object;
++  readonly failure: Failure;
 +}
 +
 +const notText = { code: "NotText" };
 +
 +const refusal =
-+  (failure: object, inputOf: (value: unknown) => ReadonlyArray<unknown>) =>
++  (failure: Failure, inputOf: (value: unknown) => ReadonlyArray<unknown>) =>
 +  (value: unknown): Refusal => ({ input: inputOf(value), failure });
 +
 +const alone = refusal(notText, value => [value]);
 +const inList = refusal(
 +  { code: "InvalidName", position: 1, reason: notText },
 +  value => [["a", value]],
++);
++/** Puts the value after a hole, which counts towards its position. */
++const afterHole = refusal(
++  { code: "InvalidName", position: 2, reason: notText },
++  value => {
++    const list: Array<unknown> = ["a"];
++    list[2] = value;
++    return [list];
++  },
++);
++/** The first fault wins, whichever of the two kinds it is. */
++const beforeDots = refusal(
++  { code: "InvalidName", position: 0, reason: notText },
++  value => [[value, ".."]],
++);
++const afterDots = refusal(
++  {
++    code: "InvalidName",
++    position: 0,
++    reason: { code: "DotSegment", text: ".." },
++  },
++  value => [["..", value]],
 +);
 +const asList = refusal({ code: "NotAList" }, value => [value]);
 +const asServer = refusal({ code: "InvalidServer" }, value => [value, "docs"]);
@@ -1914,16 +1991,31 @@ index 0000000..6bb0b95
 +  value => ["server", value],
 +);
 +
-+const lists = [...notTexts.map(inList), ...notLists.map(asList)];
++const lists = [
++  ...[inList, afterHole, beforeDots, afterDots].flatMap(row =>
++    notTexts.map(row),
++  ),
++  ...notLists.map(asList),
++];
 +const shares = [...notTexts.map(asServer), ...notTexts.map(asShare)];
 +const names = notTexts.map(alone);
 +
-+/** The endpoint of a directory, which `url` calls by another name. */
-+const directoryEnd = (target: string) =>
-+  target === "url" ? "trailingSlash" : "dir";
++/** The two ends of a path, which `url` calls by other names. */
++const endsOf = (target: string) =>
++  target === "url" ? ["trailingSlash", "noTrailingSlash"] : ["dir", "file"];
 +
++/** Each value in place of a path, for both starts and both ends. */
 +const paths = (target: string) =>
-+  notTexts.map(refusal(notText, value => ["rel", directoryEnd(target), value]));
++  ["abs", "rel"].flatMap(anchor =>
++    endsOf(target).flatMap(end =>
++      notTexts.map(refusal(notText, value => [anchor, end, value])),
++    ),
++  );
++
++/** The message lists the codes and nothing of the input. */
++const messageOf = ({ code, reason }: Failure) =>
++  "Hodos refused the input: "
++  + (reason === undefined ? code : `${code}, ${reason.code}`);
 +
 +/** The throwing form of each function that reads text, with its refusals. */
 +const readers = (target: Exclude<keyof typeof roles, "top">) => ({
@@ -1982,6 +2074,13 @@ index 0000000..6bb0b95
 +  },
 +};
 +
++/** The names of the functions that read text, by the table of roles. */
++const textReadersOf = (table: Readonly<Record<string, string>>) =>
++  Object.entries(table)
++    .filter(([, role]) => role !== "no text")
++    .map(([name]) => name)
++    .sort();
++
 +for (const target of [
 +  "posix",
 +  "win32",
@@ -1998,7 +2097,11 @@ index 0000000..6bb0b95
 +        const safe = call(hodos[target], safeName(name), input);
 +        assert.deepEqual(safe, { success: false, error: failure }, label);
 +        const plain = () => call(hodos[target], name, input);
-+        assert.throws(plain, { name: "Error", cause: failure }, label);
++        assert.throws(
++          plain,
++          { name: "Error", message: messageOf(failure), cause: failure },
++          label,
++        );
 +      }
 +    }
 +  });
@@ -2015,16 +2118,15 @@ index 0000000..6bb0b95
 +    }
 +  });
 +
-+  await test(target + " has a row for every function that reads text", () => {
-+    const readsText = ([name, role]: readonly [string, string]) =>
-+      role !== "no text" && !name.startsWith("safe");
-+    const expected = Object.entries(roles[target])
-+      .filter(readsText)
-+      .map(([name]) => name);
-+    const tested = refusals.map(([name]) => name);
-+    assert.deepEqual(tested.sort(), expected.sort());
++  await test(target + " has rows for every function that reads text", () => {
++    const tested = refusals.flatMap(([name]) => [name, safeName(name)]);
++    assert.deepEqual(tested.sort(), textReadersOf(roles[target]));
 +  });
 +}
++
++await test("no function outside the targets reads text", () => {
++  assert.deepEqual(textReadersOf(roles.top), []);
++});
 diff --git a/tools/gates/adapter-types.test.ts b/tools/gates/adapter-types.test.ts
 index e839a7a..a7ed602 100644
 --- a/tools/gates/adapter-types.test.ts
@@ -2046,10 +2148,10 @@ index e839a7a..a7ed602 100644
  const adapterFile = (adapter: string) =>
 diff --git a/tools/gates/declarations.test.ts b/tools/gates/declarations.test.ts
 new file mode 100644
-index 0000000..3adc73d
+index 0000000..1e00c0f
 --- /dev/null
 +++ b/tools/gates/declarations.test.ts
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,162 @@
 +import assert from "node:assert/strict";
 +import { realpathSync, writeFileSync } from "node:fs";
 +import { join } from "node:path";
@@ -2059,7 +2161,8 @@ index 0000000..3adc73d
 +import * as forFpTs from "../../src/facade/fp-ts/index.ts";
 +import * as hodos from "../../src/facade/index.ts";
 +import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
-+import { addPeers, install, pack, stagePackage } from "./package.fixtures.ts";
++import { addPeer, install, pack, stagePackage } from "./package.fixtures.ts";
++import { repository } from "./lint-fixtures.ts";
 +import { slashPath } from "./system-path.ts";
 +
 +/** The first characters of the name of a function that reads a path. */
@@ -2067,12 +2170,33 @@ index 0000000..3adc73d
 +/** The names of the functions that read one text. */
 +const textReader = /^(safe)?([Ss]egment|[Uu]ploadSegment|[Ee]xtension)$/;
 +
++/** Each entry, the library it needs, and its names for a result's fields. */
 +const entries = [
-+  { entry: "hodos-path", module: hodos, failure: "error" },
-+  { entry: "hodos-path/effect", module: forEffect, failure: "failure" },
-+  { entry: "hodos-path/fp-ts", module: forFpTs, failure: "left" },
-+  { entry: "hodos-path/neverthrow", module: forNeverthrow, failure: "error" },
++  { entry: "hodos-path", module: hodos, value: "data", failure: "error" },
++  {
++    entry: "hodos-path/effect",
++    peer: "effect",
++    module: forEffect,
++    value: "success",
++    failure: "failure",
++  },
++  {
++    entry: "hodos-path/fp-ts",
++    peer: "fp-ts",
++    module: forFpTs,
++    value: "right",
++    failure: "left",
++  },
++  {
++    entry: "hodos-path/neverthrow",
++    peer: "neverthrow",
++    module: forNeverthrow,
++    value: "value",
++    failure: "error",
++  },
 +];
++
++type Entry = (typeof entries)[number];
 +
 +const isGroup = (value: unknown): value is object =>
 +  typeof value === "object" && value !== null;
@@ -2090,24 +2214,24 @@ index 0000000..3adc73d
 +  return [group === "native" ? read + "(library.PosixPathsProvider)" : read];
 +};
 +
-+/** A result, its failure, and the parts of the failure, as functions. */
-+const viewsOf = (field: string) => (result: string) => {
-+  const failure =
++/** A result, its value, its failure, and the parts of the failure. */
++const viewsOf = (entry: Entry) => (result: string) => {
++  const reading = (field: string) =>
 +    `(() => { const result = ${result}; `
 +    + `return "${field}" in result ? result.${field} : undefined; })()`;
++  const failure = reading(entry.failure);
 +  const having = (part: string, answer: string) =>
 +    `() => { const failure = ${failure}; return failure !== undefined `
 +    + `&& "${part}" in failure ? ${answer} : undefined; }`;
 +  return [
 +    `() => ${result}`,
++    `() => ${reading(entry.value)}`,
 +    `() => ${failure}`,
 +    having("reason", "failure"),
 +    having("reason", "failure.reason"),
 +    having("index", "failure"),
 +  ];
 +};
-+
-+type Entry = (typeof entries)[number];
 +
 +/** Whether a call gives a path or a name, and throws instead of failing. */
 +const isThrowing = ({ module }: Entry, name: string) =>
@@ -2120,7 +2244,7 @@ index 0000000..3adc73d
 +    const calls = callsOf(entry.entry, group, name);
 +    const views = isThrowing(entry, name)
 +      ? calls.map(call => "() => " + call)
-+      : calls.flatMap(viewsOf(entry.failure));
++      : calls.flatMap(viewsOf(entry));
 +    return [`library.${group}.${name}`, ...views];
 +  });
 +};
@@ -2129,8 +2253,8 @@ index 0000000..3adc73d
 + * A program that exports a function of the library without writing its type.
 + * The compiler has to write that type into the program's declarations, and
 + * fails if it needs a type that no entry exports. If only another adapter
-+ * exports the type, the compiler names that adapter, whose library the
-+ * program may not have.
++ * exports the type, the compiler names that adapter, and the declarations
++ * need a library that the program does not have.
 + */
 +const programOf = (entry: Entry) => {
 +  const expressions = Object.entries(entry.module).flatMap(member =>
@@ -2144,41 +2268,49 @@ index 0000000..3adc73d
 +  ];
 +};
 +
++const compilerOptions: ts.CompilerOptions = {
++  strict: true,
++  target: ts.ScriptTarget.ES2022,
++  module: ts.ModuleKind.NodeNext,
++  moduleResolution: ts.ModuleResolutionKind.NodeNext,
++  types: ["node"],
++  typeRoots: [join(repository, "node_modules/@types")],
++};
++
++/** What the compiler reports, once for each different message. */
++const messagesOf = (diagnostics: ReadonlyArray<ts.Diagnostic>) => {
++  const messageOf = ({ messageText }: ts.Diagnostic) =>
++    ts.flattenDiagnosticMessageText(messageText, "\n");
++  return [...new Set(diagnostics.map(messageOf))];
++};
++
 +await test("a program can export every function", async context => {
-+  // On macOS the temporary folder is behind a link. The compiler cannot name
-+  // a type from a library that it finds under two different paths.
-+  const consumer = realpathSync(install(context, pack(stagePackage(context))));
-+  addPeers(consumer);
++  const archive = pack(stagePackage(context));
 +  for (const entry of entries) {
 +    await context.test(entry.entry, () => {
++      // On macOS the temporary folder is behind a link. The compiler cannot
++      // name a type from a library that it finds under two different paths.
++      const consumer = realpathSync(install(context, archive));
++      if (entry.peer !== undefined) addPeer(consumer, entry.peer);
 +      const lines = programOf(entry);
 +      assert.ok(lines.length > 40, "too few exports");
 +      const file = slashPath(join(consumer, "exports.ts"));
 +      writeFileSync(file, lines.join("\n") + "\n");
 +      const program = ts.createProgram([file], {
-+        strict: true,
++        ...compilerOptions,
 +        declaration: true,
 +        emitDeclarationOnly: true,
-+        outDir: join(consumer, "out"),
-+        target: ts.ScriptTarget.ES2022,
-+        module: ts.ModuleKind.NodeNext,
-+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
++        // The second program checks the library's own files.
 +        skipLibCheck: true,
-+        types: [],
 +      });
-+      const messageOf = ({ messageText }: ts.Diagnostic) =>
-+        ts.flattenDiagnosticMessageText(messageText, "\n");
-+      const written: Array<string> = [];
-+      const { diagnostics } = program.emit(undefined, (_, text) => {
-+        written.push(text);
-+      });
-+      const all = [...ts.getPreEmitDiagnostics(program), ...diagnostics];
-+      assert.deepEqual([...new Set(all.map(messageOf))], []);
-+      const named = written.join("").matchAll(/"(hodos-path[^"]*)"/g);
-+      const others = [...named]
-+        .map(([, name]) => name)
-+        .filter(name => name !== entry.entry && name !== "hodos-path");
-+      assert.deepEqual([...new Set(others)], []);
++      const { diagnostics } = program.emit();
++      const reported = [...ts.getPreEmitDiagnostics(program), ...diagnostics];
++      assert.deepEqual(messagesOf(reported), []);
++      const declarations = ts.createProgram(
++        [slashPath(join(consumer, "exports.d.ts"))],
++        { ...compilerOptions, noEmit: true },
++      );
++      assert.deepEqual(messagesOf(ts.getPreEmitDiagnostics(declarations)), []);
 +    });
 +  }
 +});
