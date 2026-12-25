@@ -2,7 +2,7 @@
 
 Hodos follows [Semantic Versioning](https://semver.org).
 
-## 1.0.0-rc.1 (not released)
+## 1.0.0-rc.1 (2026-12-25)
 
 The first release candidate.
 
