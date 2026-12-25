@@ -494,24 +494,25 @@ refuses the escaped dots. It also refuses an escaped slash, an empty name as in
 
 Consider a server that saves uploaded files in `/srv/uploads`. The person who
 sends a file can write anything as its name. Suppose someone sends
-`../../etc/passwd`, and the server adds it to the folder with Node's
+`../../root/.ssh/authorized_keys`, and the server adds it to the folder with Node's
 [`path.join`](https://nodejs.org/api/path.html#pathjoinpaths):
 
 ```ts
 import { posix } from "node:path";
 
-const filename = "../../etc/passwd";
+const filename = "../../root/.ssh/authorized_keys";
 console.log(posix.join("/srv/uploads", filename));
 ```
 
 ```text
-/etc/passwd
+/root/.ssh/authorized_keys
 ```
 
 We can't trust unsanitized input from users. Here, an attacker has fashioned
 a string that traverses directories in the filename position. `path.join` goes
 up one folder for each `..`, so the server leaves the upload folder and writes
-to `/etc/passwd`. This attack is called [path
+to `/root/.ssh/authorized_keys`. That file lists the keys that can log in to the
+server, so the attacker can now log in with their own. This attack is called [path
 traversal](https://cwe.mitre.org/data/definitions/22.html). A program that
 [unpacks archives](https://security.snyk.io/research/zip-slip-vulnerability) can
 be attacked in the same way, through the filenames in the archive.
@@ -536,7 +537,7 @@ const uploadPath = (
 
 const uploads = posixPaths.parse("abs", "dir", "/srv/uploads/");
 console.log(uploadPath(posixPaths, uploads, "report.pdf"));
-console.log(uploadPath(posixPaths, uploads, "../../etc/passwd"));
+console.log(uploadPath(posixPaths, uploads, "../../root/.ssh/authorized_keys"));
 ```
 
 ```text
