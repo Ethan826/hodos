@@ -32,80 +32,114 @@ index b9ce6f7..197c9c1 100644
    InvalidPath,
 diff --git a/src/facade/effect/native-schemas.ts b/src/facade/effect/native-schemas.ts
 new file mode 100644
-index 0000000..5cea3a4
+index 0000000..b874750
 --- /dev/null
 +++ b/src/facade/effect/native-schemas.ts
-@@ -0,0 +1,40 @@
-+import { Effect, flow } from "effect";
-+import type { Result } from "effect";
+@@ -0,0 +1,65 @@
++import { Effect, flow, pipe } from "effect";
++import type { Result, SchemaIssue } from "effect";
 +import { segment } from "../../domain/native.ts";
++import type { AnyPath } from "../../domain/path.ts";
++import type { Anchor, Endpoint } from "../../domain/target.ts";
 +import type { NativePaths } from "./native.ts";
 +import { Paths } from "./paths.ts";
 +import { issueOf, pathFromStringWith, segmentFromStringIn } from "./schema.ts";
 +
-+/** Asks the supplied `Paths` for a result, with its failure as an issue. */
-+const askPaths = <A, F extends object>(
-+  ask: (paths: NativePaths) => Result.Result<A, F>,
-+) =>
-+  Effect.flatMap(Paths, flow(ask, Effect.fromResult, Effect.mapError(issueOf)));
++/** Turns an answer of the service into work, with its failure as an issue. */
++const answered = <A, F extends object>(
++  answer: Result.Result<A, F>,
++): Effect.Effect<A, SchemaIssue.Issue> =>
++  pipe(answer, Effect.fromResult, Effect.mapError(issueOf));
++
++/** Reads a text with the strict reader of the supplied `Paths`. */
++const readText =
++  <A extends Anchor, E extends Endpoint<"native">>(anchor: A, endpoint: E) =>
++  (text: string) => {
++    const read = ({ parse }: NativePaths) => parse(anchor, endpoint, text);
++    return pipe(Paths, Effect.flatMap(flow(read, answered)));
++  };
++
++/** Writes a path with the writer of the supplied `Paths`. */
++const writePath = (path: AnyPath<"native">) => {
++  const write = ({ render }: NativePaths) => render(path);
++  return pipe(Paths, Effect.flatMap(flow(write, answered)));
++};
 +
 +/**
-+ * Builds a schema for a native path of the requested anchor and endpoint.
-+ * Decoding reads text with the strict `parse` of the `Paths` that the program
-+ * supplies, so one schema reads `/srv/data/` with `Paths.layerPosix` and
-+ * `C:\data\` with `Paths.layerWin32`. A program that decodes or encodes
-+ * without a layer does not compile.
++ * Builds a schema for a native path of the requested anchor and endpoint. Use
++ * it for a path in a settings file of a program that runs on several systems.
 + *
-+ * Encoding writes the path as the supplied system does. It fails when the path
-+ * starts at a root of the other system. Failures report their fields, which
-+ * contain no refused text except the names `.` and `..`.
++ * Decoding asks for the service `Paths` and reads the text with its strict
++ * `parse`. The same schema therefore reads `/srv/data/` when the program
++ * supplies `Paths.layerPosix`, and `C:\data\` when it supplies
++ * `Paths.layerWin32`. On both systems the names follow the Windows rules, so a
++ * path with a name such as `NUL` or `a:b` is refused. Other spellings that
++ * `parseLenient` accepts, such as `/srv/data` for a directory, are refused too.
++ *
++ * Encoding asks for `Paths` too, and writes the text as that system does. It
++ * fails with `InvalidRoot` when the path starts at a root of the other system.
++ *
++ * A failure reports its fields. They contain none of the refused text except
++ * the names `.` and `..`. A program that never supplies `Paths` does not
++ * compile.
 + */
 +export const PathFromString = /* @__PURE__ */ pathFromStringWith({
 +  target: "native",
-+  decode: (anchor, endpoint) => text =>
-+    askPaths(paths => paths.parse(anchor, endpoint, text)),
-+  encode: path => askPaths(paths => paths.render(path)),
++  decode: readText,
++  encode: writePath,
 +});
 +
 +/**
-+ * Decodes a name under the same rules as `segment` of `NativePaths`, which are
-+ * the Windows rules on both systems, so it needs no service. Encoding writes
-+ * the exact original text.
++ * Decodes one name of a native path and encodes its exact original text. It
++ * needs no service, because the names follow the Windows rules on both systems,
++ * as in `segment` of `NativePaths`. It refuses empty text, `.`, `..`, half of a
++ * surrogate pair, `< > : " / \ | ? *`, U+0000 to U+001F, a dot or space at
++ * the end, and device names such as `NUL` and `COM1.txt`. A failure reports its
++ * fields.
 + */
 +export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
 +  "native",
 +  segment,
 +);
 diff --git a/src/facade/effect/schema.ts b/src/facade/effect/schema.ts
-index dc4b419..0eb262b 100644
+index dc4b419..381c25d 100644
 --- a/src/facade/effect/schema.ts
 +++ b/src/facade/effect/schema.ts
-@@ -19,12 +19,22 @@ import type { Anchor, Endpoint, Target } from "../../domain/target.ts";
+@@ -17,14 +17,31 @@ import type { Segment } from "../../domain/segment.ts";
+ import { isSegment, textOf } from "../../domain/segment.ts";
+ import type { Anchor, Endpoint, Target } from "../../domain/target.ts";
  import type { Reader } from "../../format/parse.ts";
++import type { Paths } from "./paths.ts";
  import { toResult } from "./result.ts";
  
 -/** A schema whose decoded value is a path and whose encoded value is text. */
 +/**
++ * What a program must supply to read or write a path of a target. The text of
++ * a native path depends on the system, so it needs `Paths`. A POSIX, Windows or
++ * URL path has one spelling and needs nothing.
++ */
++type TextServices<T extends Target> = T extends "native" ? Paths : never;
++
++/**
 + * A schema whose decoded value is a path and whose encoded value is text.
-+ * `Services` lists what decoding and encoding need. A POSIX, Windows or URL
-+ * path needs nothing, and a native path needs `Paths`.
++ * A schema for a native path needs `Paths` in both directions, and this type
++ * says so, so a program that never supplies `Paths` does not compile.
 + */
  export type PathFromString<
    T extends Target,
    A extends Anchor,
    E extends Endpoint<T>,
 -> = Schema.decodeTo<Schema.declare<Path<T, A, E>>, Schema.String>;
-+  Services = never,
 +> = Schema.decodeTo<
 +  Schema.declare<Path<T, A, E>>,
 +  Schema.String,
-+  Services,
-+  Services
++  TextServices<T>,
++  TextServices<T>
 +>;
  
  /** A schema whose decoded value is one name and whose encoded value is text. */
  export type SegmentFromString<T extends Target> = Schema.decodeTo<
-@@ -39,30 +49,59 @@ interface TextFormat<T extends Target> {
+@@ -39,30 +56,55 @@ interface TextFormat<T extends Target> {
    readonly render: (path: AnyPath<T>) => string;
  }
  
@@ -113,33 +147,28 @@ index dc4b419..0eb262b 100644
 -export const pathFromStringIn =
 -  <T extends Target>({ target, parse, render }: TextFormat<T>) =>
 +/** Reads and writes text as work that can need services. */
-+interface TextCodec<T extends Target, Services> {
++interface TextCodec<T extends Target> {
 +  readonly target: T;
 +  readonly decode: <A extends Anchor, E extends Endpoint<T>>(
 +    anchor: A,
 +    endpoint: E,
 +  ) => (
 +    text: string,
-+  ) => Effect.Effect<Path<T, A, E>, SchemaIssue.Issue, Services>;
++  ) => Effect.Effect<Path<T, A, E>, SchemaIssue.Issue, TextServices<T>>;
 +  readonly encode: (
 +    path: AnyPath<T>,
-+  ) => Effect.Effect<string, SchemaIssue.Issue, Services>;
++  ) => Effect.Effect<string, SchemaIssue.Issue, TextServices<T>>;
 +}
 +
 +/** Makes the `PathFromString` of a target from a reader and a writer. */
 +export const pathFromStringWith =
-+  <T extends Target, Services>({
-+    target,
-+    decode,
-+    encode,
-+  }: TextCodec<T, Services>) =>
++  <T extends Target>({ target, decode, encode }: TextCodec<T>) =>
    <A extends Anchor, E extends Endpoint<T>>(
      anchor: A,
      endpoint: E,
--  ): PathFromString<T, A, E> => {
+   ): PathFromString<T, A, E> => {
 -    const isValue = isPath(target, anchor, endpoint);
 -    const value = Schema.declare(isValue, {
-+  ): PathFromString<T, A, E, Services> => {
 +    const value = Schema.declare(isPath(target, anchor, endpoint), {
        expected: [target, anchor, endpoint, "path"].join(" "),
      });
@@ -164,7 +193,7 @@ index dc4b419..0eb262b 100644
 +  parse,
 +  render,
 +}: TextFormat<T>) =>
-+  pathFromStringWith<T, never>({
++  pathFromStringWith<T>({
 +    target,
 +    decode: (anchor, endpoint) => text =>
 +      pipe(parse(anchor, endpoint, text), decoded),
@@ -174,7 +203,7 @@ index dc4b419..0eb262b 100644
  /** Makes the `SegmentFromString` of a target from its name rules. */
  export const segmentFromStringIn = <T extends Target>(
    target: T,
-@@ -93,5 +132,5 @@ const decoded = <A, T extends Target>(
+@@ -93,5 +135,5 @@ const decoded = <A, T extends Target>(
   * The failure as a schema issue. Its message holds the fields of the failure,
   * which hold no refused text except the names `.` and `..`.
   */
@@ -202,16 +231,70 @@ index cde5a90..03dec8b 100644
    for (const system of ["posixPaths", "win32Paths"] as const) {
      assert.equal(names(forEffect[system]), listed(native, "ReducerAppend"));
      assert.equal(names(forNeverthrow[system]), native);
-diff --git a/test/facade/native-schemas.test.ts b/test/facade/native-schemas.test.ts
+diff --git a/test/facade/effect-adapter.test.ts b/test/facade/effect-adapter.test.ts
+index 5b0ee0b..33b6917 100644
+--- a/test/facade/effect-adapter.test.ts
++++ b/test/facade/effect-adapter.test.ts
+@@ -26,7 +26,6 @@ import type {
+ } from "../../src/facade/index.ts";
+ import * as hodos from "../../src/facade/index.ts";
+ import type { InvalidPath } from "../../src/format/invalid-path.ts";
+-import type { PathFromString } from "../../src/facade/effect/index.ts";
+ import {
+   append,
+   equals,
+@@ -64,7 +63,7 @@ const run = <A, E>(effect: Effect.Effect<A, E>) => runtime.runSyncExit(effect);
+ type Asked<T extends Target> = <A extends Anchor, E extends Endpoint<T>>(
+   anchor: A,
+   endpoint: E,
+-) => PathFromString<T, A, E>;
++) => Schema.Codec<Path<T, A, E>, string>;
+ 
+ /** Names of one target, from every kind of character that it accepts. */
+ const segments = <T extends Target>({ safeSegment }: Constructors<T>) => {
+diff --git a/test/facade/long-windows-names.test.ts b/test/facade/long-windows-names.test.ts
 new file mode 100644
-index 0000000..6225a2c
+index 0000000..077a41c
 --- /dev/null
-+++ b/test/facade/native-schemas.test.ts
-@@ -0,0 +1,73 @@
++++ b/test/facade/long-windows-names.test.ts
+@@ -0,0 +1,24 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
-+import { Effect, Exit, ManagedRuntime, Schema, pipe } from "effect";
++import { posixPaths, win32 } from "../../src/facade/index.ts";
++
++/**
++ * V8 in Node 24 reads a text with a character above U+00FF in another way than
++ * a Latin-1 text. With the `u` flag, a pattern for the dots and spaces at the
++ * end of a name then used up the stack on a run of about eight million.
++ */
++const run = ". ".repeat(5_000_000);
++const readers = {
++  "win32.safeSegment": win32.safeSegment,
++  "NativePaths.safeSegment": posixPaths.safeSegment,
++};
++
++for (const [name, read] of Object.entries(readers)) {
++  await test(`${name} answers for a very long run of dots and spaces`, () => {
++    const admitted = read("\u8acb" + run + "b");
++    assert.ok(admitted.success);
++    const refused = read("\u8acb" + run);
++    assert.ok(!refused.success);
++    assert.deepEqual(refused.error, { code: "TrailingDotOrSpace", index: 1 });
++  });
++}
+diff --git a/test/facade/native-schemas.test.ts b/test/facade/native-schemas.test.ts
+new file mode 100644
+index 0000000..3dd05ec
+--- /dev/null
++++ b/test/facade/native-schemas.test.ts
+@@ -0,0 +1,146 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { Effect, Layer, ManagedRuntime, Result, Schema, pipe } from "effect";
++import * as fc from "fast-check";
++import * as hodos from "../../src/facade/index.ts";
 +import {
++  append,
 +  equals,
 +  native,
 +  Paths,
@@ -219,70 +302,140 @@ index 0000000..6225a2c
 +  win32Paths,
 +} from "../../src/facade/effect/index.ts";
 +
-+const Settings = Schema.Struct({
-+  dataFolder: native.PathFromString("abs", "dir"),
-+  report: native.PathFromString("rel", "file"),
-+});
-+const decode = Schema.decodeUnknownEffect(Settings);
-+const encode = Schema.encodeEffect(Settings);
-+const recoded = (input: unknown) => pipe(input, decode, Effect.flatMap(encode));
++const success = <A, E>(result: Result.Result<A, E>): A => {
++  assert.ok("success" in result, JSON.stringify(result));
++  return result.success;
++};
++const messageOf = <A, R>(
++  work: Effect.Effect<A, Schema.SchemaError, R>,
++): Effect.Effect<string, A, R> =>
++  pipe(
++    work,
++    Effect.flip,
++    Effect.map(error => error.message),
++  );
 +
 +const onPosix = ManagedRuntime.make(Paths.layerPosix);
 +const onWindows = ManagedRuntime.make(Paths.layerWin32);
++const Folder = native.PathFromString("abs", "dir");
++const File = native.PathFromString("rel", "file");
++const decodeFolder = Schema.decodeUnknownEffect(Folder);
++const decodeFile = Schema.decodeUnknownEffect(File);
++const encodeFolder = Schema.encodeEffect(Folder);
++const encodeFile = Schema.encodeEffect(File);
 +
 +const systems = [
 +  {
 +    name: "POSIX",
 +    runtime: onPosix,
-+    paths: posixPaths,
-+    texts: { dataFolder: "/srv/data/", report: "2026/sales.csv" },
-+    foreign: { dataFolder: "C:\\data\\", report: "2026/sales.csv" },
-+    lenient: { dataFolder: "/srv/data", report: "2026/sales.csv" },
++    main: hodos.posixPaths,
++    roots: ["/"],
++    foreign: "C:\\data\\",
++    lenient: ["/srv/data", "/srv//data/"],
 +  },
 +  {
 +    name: "Windows",
 +    runtime: onWindows,
-+    paths: win32Paths,
-+    texts: { dataFolder: "C:\\data\\", report: "2026\\sales.csv" },
-+    foreign: { dataFolder: "/srv/data/", report: "2026\\sales.csv" },
-+    lenient: { dataFolder: "c:/data/", report: "2026\\sales.csv" },
++    main: hodos.win32Paths,
++    roots: ["C:\\", "\\\\server\\docs\\"],
++    foreign: "/srv/data/",
++    lenient: ["C:\\data", "c:\\data\\", "C:/data/", "C:\\a\\\\b\\"],
 +  },
 +];
 +
-+for (const { name, runtime, paths, texts, foreign, lenient } of systems) {
-+  await test(`native schemas read and write text of ${name}`, () => {
-+    assert.deepEqual(runtime.runSync(recoded(texts)), texts);
-+    const { dataFolder } = runtime.runSync(decode(texts));
-+    const expected = paths.parse("abs", "dir", texts.dataFolder);
-+    assert.ok("success" in expected);
-+    assert.ok(equals(dataFolder, expected.success));
-+    for (const refused of [foreign, lenient]) {
-+      assert.ok(Exit.isFailure(runtime.runSyncExit(decode(refused))));
++const names = fc.array(
++  fc.string().filter(text => hodos.win32.safeSegment(text).success),
++  { minLength: 1, maxLength: 5 },
++);
++
++for (const { name, runtime, main, roots, foreign, lenient } of systems) {
++  await test(`native schemas match the main entry on ${name}`, async () => {
++    const written = (path: hodos.AnyPath<"native">) => {
++      const text = main.safeRender(path);
++      assert.ok(text.success);
++      return text.data;
++    };
++    const check = (root: string, texts: ReadonlyArray<string>) => {
++      const directory = main.directoryFrom(texts);
++      const folder = append(main.parse("abs", "dir", root), directory);
++      const last = main.file(main.segment(texts[0] ?? "a"));
++      const file = append(directory, last);
++      const folderText = runtime.runSync(encodeFolder(folder));
++      const fileText = runtime.runSync(encodeFile(file));
++      assert.equal(folderText, written(folder));
++      assert.equal(fileText, written(file));
++      assert.ok(equals(runtime.runSync(decodeFolder(folderText)), folder));
++      assert.ok(equals(runtime.runSync(decodeFile(fileText)), file));
++    };
++    await fc.assert(fc.property(fc.constantFrom(...roots), names, check));
++  });
++
++  await test(`native schemas read strictly on ${name}`, () => {
++    for (const text of lenient) {
++      assert.ok(main.safeParseLenient("abs", "dir", text).success, text);
++      const message = runtime.runSync(messageOf(decodeFolder(text)));
++      assert.match(message, /"_tag":"/, text);
++    }
++    const refusal = runtime.runSync(messageOf(decodeFolder(foreign)));
++    assert.match(refusal, /"_tag":"/);
++  });
++
++  await test(`native names follow the Windows rules on ${name}`, () => {
++    for (const refused of ["NUL", "a?b", "a."]) {
++      const message = runtime.runSync(messageOf(decodeFile(refused)));
++      assert.match(message, /"_tag":"InvalidName"/, refused);
 +    }
 +  });
 +}
 +
-+await test("encoding refuses a root of the other system", () => {
-+  const folder = win32Paths.parse("abs", "dir", "C:\\data\\");
-+  assert.ok("success" in folder);
-+  const encodeFolder = Schema.encodeEffect(native.PathFromString("abs", "dir"));
-+  const message = pipe(
-+    encodeFolder(folder.success),
-+    Effect.flip,
-+    Effect.map(error => error.message),
-+  );
-+  assert.match(onPosix.runSync(message), /InvalidRoot/);
++await test("native schemas use the service that the program supplies", () => {
++  const read = success(posixPaths.parse("abs", "dir", "/from/parse/"));
++  const custom = Layer.succeed(Paths, {
++    ...posixPaths,
++    parse: (anchor, endpoint) =>
++      posixPaths.parse(
++        anchor,
++        endpoint,
++        anchor === "abs" ? "/from/parse/" : "x",
++      ),
++    render: () => Result.succeed("from render"),
++  });
++  const runtime = ManagedRuntime.make(custom);
++  assert.ok(equals(runtime.runSync(decodeFolder("any text")), read));
++  assert.equal(runtime.runSync(encodeFolder(read)), "from render");
 +});
 +
-+await test("a native name has the same rules on both systems", () => {
-+  const decodeName = Schema.decodeUnknownEffect(native.SegmentFromString);
-+  for (const runtime of [onPosix, onWindows]) {
-+    assert.ok(Exit.isSuccess(runtime.runSyncExit(decodeName("a b"))));
-+    assert.ok(Exit.isFailure(runtime.runSyncExit(decodeName("NUL"))));
++await test("encoding refuses a root of the other system", () => {
++  const windows = success(win32Paths.parse("abs", "dir", "C:\\data\\"));
++  const slash = success(posixPaths.parse("abs", "dir", "/srv/"));
++  const expected = '{"_tag":"InvalidRoot"}';
++  assert.equal(onPosix.runSync(messageOf(encodeFolder(windows))), expected);
++  assert.equal(onWindows.runSync(messageOf(encodeFolder(slash))), expected);
++});
++
++await test("a native failure has every field and not the refused text", () => {
++  const message = onPosix.runSync(messageOf(decodeFile("secret/../b")));
++  assert.equal(
++    message,
++    '{"_tag":"InvalidName","position":1,'
++      + '"reason":{"_tag":"DotSegment","text":".."}}',
++  );
++});
++
++await test("a native name needs no service and keeps its exact text", () => {
++  const decode = Schema.decodeResult(native.SegmentFromString);
++  const encode = Schema.encodeResult(native.SegmentFromString);
++  for (const text of ["A b", "\u00e9", "e\u0301", ".x"]) {
++    const name = success(decode(text));
++    assert.equal(hodos.textOf(name), text);
++    assert.equal(success(encode(name)), text);
++  }
++  for (const refused of ["NUL", "com1.txt", "a:b", "a ", ".."]) {
++    assert.ok("failure" in decode(refused), refused);
 +  }
 +});
 diff --git a/tools/gates/adapter-types.test.ts b/tools/gates/adapter-types.test.ts
-index ceac25e..56b6582 100644
+index ceac25e..07947ba 100644
 --- a/tools/gates/adapter-types.test.ts
 +++ b/tools/gates/adapter-types.test.ts
 @@ -16,7 +16,8 @@ const shared =
@@ -295,39 +448,89 @@ index ceac25e..56b6582 100644
    "fp-ts": "PathsService PosixPathsProvider Win32PathsProvider native",
    neverthrow: "NativePaths posixPaths win32Paths",
  };
-@@ -227,3 +228,35 @@ await test("an fp-ts program needs both declared services when run", () => {
+@@ -227,3 +228,63 @@ await test("an fp-ts program needs both declared services when run", () => {
      [],
    );
  });
 +
-+await test("a native schema has its exact path type and needs Paths", () => {
++const nativeSchemaImports = [
++  'import { Effect, Schema, pipe } from "effect"',
++  `import type { PathFromString } from "${source}effect/index.ts"`,
++  `import { Paths, native } from "${source}effect/index.ts"`,
++];
++
++await test("native schemas have exact types and only paths need Paths", () => {
 +  const code = [
 +    ...imports,
-+    `import { native } from "${source}effect/index.ts"`,
-+    `import type { Paths } from "${source}effect/index.ts"`,
++    ...nativeSchemaImports,
 +    'const schema = native.PathFromString("abs", "file")',
++    check("typeof schema", 'PathFromString<"native", "abs", "file">'),
 +    check("typeof schema.Type", 'Main.Path<"native", "abs", "file">'),
 +    check("typeof schema.Encoded", "string"),
 +    check("typeof schema.DecodingServices", "Paths"),
 +    check("typeof schema.EncodingServices", "Paths"),
-+    check("typeof native.SegmentFromString.Type", 'Main.Segment<"native">'),
-+    check("typeof native.SegmentFromString.DecodingServices", "never"),
-+    "false satisfies Exact<typeof schema.DecodingServices, never>",
++    "const name = native.SegmentFromString",
++    check("typeof name.Type", 'Main.Segment<"native">'),
++    check("typeof name.Encoded", "string"),
++    check("typeof name.DecodingServices", "never"),
++    check("typeof name.EncodingServices", "never"),
 +  ].join("\n");
 +  assert.deepEqual(compileText(code, path), []);
 +});
 +
-+await test("decoding a native path without a layer does not compile", () => {
-+  const code = [
-+    'import { Effect, Schema, pipe } from "effect"',
-+    `import { Paths, native } from "${source}effect/index.ts"`,
-+    'const schema = native.PathFromString("abs", "dir")',
-+    'const work = Schema.decodeEffect(schema)("/srv/")',
-+    "await Effect.runPromise(pipe(work, Effect.provide(Paths.layerPosix)))",
-+    "await Effect.runPromise(work)",
-+  ].join("\n");
-+  assert.deepEqual(
-+    compileText(code, path).map(({ line }) => line),
-+    [6],
-+  );
++for (const annotation of ["", ': PathFromString<"native", "abs", "dir">']) {
++  const title = annotation === "" ? "an inferred" : "an annotated";
++  await test(title + " native schema does not run without Paths", () => {
++    const code = [
++      ...nativeSchemaImports,
++      `const schema${annotation} = native.PathFromString("abs", "dir")`,
++      'const decode = Schema.decodeEffect(schema)("/srv/")',
++      "const work = pipe(decode, Effect.flatMap(Schema.encodeEffect(schema)))",
++      "const encode = (path: typeof schema.Type) =>",
++      "  Schema.encodeEffect(schema)(path)",
++      "await Effect.runPromise(pipe(work, Effect.provide(Paths.layerPosix)))",
++      "await Effect.runPromise(decode)",
++      "export const run = (path: typeof schema.Type) =>",
++      "  Effect.runPromise(encode(path))",
++    ].join("\n");
++    const lines = compileText(code, path).map(({ line }) => line);
++    assert.deepEqual(lines, [10, 12]);
++  });
++}
++
++await test("the native namespace declares exactly two schemas", () => {
++  const { options } = projectConfig("test/tsconfig.json");
++  const file = join(repository, "src/facade/effect/native-schemas.ts");
++  const compiler = ts.createProgram([file], options);
++  const parsed = compiler.getSourceFile(file);
++  assert.ok(parsed);
++  const checker = compiler.getTypeChecker();
++  const module = checker.getSymbolAtLocation(parsed);
++  assert.ok(module);
++  const names = checker
++    .getExportsOfModule(module)
++    .map(symbol => symbol.getName());
++  assert.deepEqual(names.sort(), ["PathFromString", "SegmentFromString"]);
 +});
+diff --git a/tools/gates/effect-bundle.test.ts b/tools/gates/effect-bundle.test.ts
+index 73f7bf4..c5516cf 100644
+--- a/tools/gates/effect-bundle.test.ts
++++ b/tools/gates/effect-bundle.test.ts
+@@ -57,6 +57,17 @@ await test("the adapter's names and reducers omit its schemas", context => {
+   }
+ });
+ 
++await test("only the native schemas bring Schema into a bundle", context => {
++  const using = (member: string) =>
++    bundle(
++      context,
++      `import { ${member} } from ${adapter}\nconsole.log(${member})`,
++    );
++  const schemaMarker = "SchemaTransformation";
++  assert.ok(using("native").includes(schemaMarker));
++  assert.equal(using("Paths").includes(schemaMarker), false);
++});
++
+ await test("the two entries share one private key for each value", context => {
+   const code = bundle(
+     context,

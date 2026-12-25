@@ -22,17 +22,18 @@ checks on GitHub run only on 26.6.0, so nothing had shown it. The test "Windows 
 
 ## Start from the spike
 
-Run `git apply docs/plans/2026-12-25-e02-native-schemas-spike.patch`. It has working code and tests for the whole task, and the whole check passes with
-it on Node 26.6.0 and 24.0.0. Keep what is right, and finish it. You may change anything in it. Known to be unfinished:
+Run `git apply docs/plans/2026-12-25-e02-native-schemas-spike.patch`. It has working code and tests for the whole task. The task review found faults in
+the first spike, and the coordinator fixed them. The whole check passes with it on Node 26.6.0 and 24.0.0, with 1,783 tests.
 
-1. The comments in `native-schemas.ts` and `schema.ts` need the care of `docs/code-style.md`.
-2. The tests use fixed texts. Add a round trip with random names for both systems, as `effect-adapter.test.ts` has for the other targets.
+Read every line of it as a reviewer would, against `docs/code-style.md`, `readable-functional-code` and the table below. Correct what falls short, the
+comments included. You may change anything in it. If you find nothing to change, say so in the handoff. That is a complete result.
 
 ## Rulings
 
 1. (Owner, 2026-12-25) The schemas are `native.PathFromString` and `native.SegmentFromString`, exported by
    `hodos-path/effect` in a namespace `native`, the name that the fp-ts entry uses. The Effect entry gets no other new name.
-2. (Coordinator) `PathFromString` needs `Paths` to decode and to encode. It is not a member of `NativePaths`, because every program that uses
+2. (Coordinator) `PathFromString` needs `Paths` to decode and to encode. The public type says so by itself, with its three parameters, because a type
+   that hides the need lets a program compile and then fail. It is not a member of `NativePaths`, because every program that uses
    `Paths` would then bundle Effect's Schema.
 3. (Owner, 2026-12-22) A schema reads with `parse`, and never with `parseLenient`. Its message shows the fields of the failure.
 4. (Coordinator) `SegmentFromString` needs no service, because the rules for names are the same on both systems.
@@ -42,19 +43,20 @@ it on Node 26.6.0 and 24.0.0. Keep what is right, and finish it. You may change 
 
 ## Promises to test
 
-The coordinator made each change marked with a star on the spike, and a test failed each time.
+The coordinator made each change in the last column on the spike, one at a time, and a test failed each time. Do not make them again.
 
-| Promise | How the test shows it | Changes that must each make it fail |
+| Promise | How the test shows it | Change that makes it fail |
 | --- | --- | --- |
-| One schema reads and writes the text of the system that `Paths` supplies | Decode and encode one struct with each layer, with different exact texts | It always uses `posixPaths` * |
-| It reads strictly | The lenient spelling of each system is refused | It reads with `parseLenient` * |
-| It writes what the service writes, and fails for a root of the other system | A Windows folder encoded with the POSIX layer gives `InvalidRoot` | Encoding ignores the path * |
-| The message shows the fields of the failure | The text of the message | The failure is dropped * |
-| Names follow the Windows rules on both systems | `NUL` is refused with either layer | It uses the POSIX rules * |
-| The types are exact, and a program without a layer does not compile | Compiler fixtures in `adapter-types.test.ts` | The service has a default |
-| Each entry exports exactly the approved names | The lists in `adapter-exports.test.ts` and `adapter-types.test.ts` | A name is added |
-| A program that uses only `Paths` does not bundle Schema | A row in `effect-bundle.test.ts`, which the spike lacks | The schemas become members of the service |
-| No Windows name makes a reader throw | The existing cost test, on Node 24 | The `u` flag returns |
+| A schema reads and writes with the service that the program supplies | A layer whose `parse` and `render` give answers of their own, each direction apart | Reading, or writing, always uses `posixPaths` |
+| It agrees with the main entry on both systems | Random names below `/`, a drive and a share, built and written by the main entry | The same |
+| It reads strictly | Each lenient spelling apart. The main entry's lenient reader accepts it, and the schema refuses it | It reads with `parseLenient` |
+| It refuses a root of the other system, in both directions | The exact message for a Windows folder on POSIX, and the reverse | Writing always uses `posixPaths` |
+| A failure has all its fields and none of the refused text | The exact message for `secret/../b` | The message has only the tag |
+| Names follow the Windows rules on both systems, and need no service | Exact texts both ways without a layer, five refusals, and refused names inside a path on each system | It uses the POSIX rules |
+| The types are exact, and no program runs without `Paths` | Compiler fixtures for an inferred and an annotated schema, decoding and encoding | The type leaves `Paths` out |
+| Each entry, and the namespace, has exactly the approved names | Lists of values and of types | A type is added to the namespace |
+| A program that uses only `Paths` does not bundle Schema | Its bundle, and the bundle of `native` as the control | |
+| No Windows name makes a reader throw | Ten million dots and spaces beside `請`, admitted and refused, with the exact fault | The `u` flag returns, on Node 24 |
 
 ## Rules
 
@@ -68,8 +70,8 @@ The coordinator made each change marked with a star on the spike, and a test fai
 
 ## Done when
 
-Your work is complete when the two items under "Start from the spike" are done, every promise has a test, `bun run check` passes with more than 1,772 tests
-and none skipped, and the handoff is written. The spike is the starting point, so no test has to be seen failing before the code exists. Do not make
+Your work is complete when you have read the spike and corrected what falls short, every promise has a test, `bun run check` passes with at least as many
+tests as the spike has and none skipped, and the handoff is written. The spike is the starting point, so no test has to be seen failing before the code exists. Do not make
 the changes in the table: the coordinator makes them.
 
 The handoff is your final message. It lists what you changed from the spike and why, and each command with its exit code. Work left to the coordinator goes
@@ -80,4 +82,13 @@ under the heading "For the coordinator", and is no reason to write "Work incompl
 - Run the whole check on Node 24.0.0 before landing. That version prints a warning about TypeScript that some gate tests do not expect, so set
   `NODE_OPTIONS=--disable-warning=ExperimentalWarning`.
 - Land a GitHub job on Node 24.0.0 with this task and not before it, because the job fails without the fix.
-- Update `docs/architecture.md`, `docs/research.md`, the README and the configuration example, which uses URL paths today.
+- Push each round with `push-round.sh`, which adds a workflow that starts on `probe/e02`.
+- Say in the E01 design and in `docs/research.md` that E02 replaces the list of names and the sentence that there is no native schema. Update
+  `docs/architecture.md`, the README and the configuration example, which uses URL paths today.
+
+## Task review
+
+Codex reviewed this task and the first spike on 2026-12-25 (my2zb6qp-nvfywp) and made 11 findings. The coordinator reproduced F1: an annotated schema compiled
+without `Paths` and failed when it ran. The type in ruling 2 fixes it. F3, F4, F5, F6, F7 and F9 are fixed in the spike and in the table. F2 is right that the
+trigger needed a test of its own, which the spike now has. It is wrong that the cost test lacks the trigger: its last text ends in `\ud800`, and with the `u` flag it fails on Node 24.
+F8 is under "For the coordinator". F10 and F11 ask for nothing.
