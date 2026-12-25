@@ -1,0 +1,550 @@
+diff --git a/test/facade/name-arbitrary.ts b/test/facade/name-arbitrary.ts
+index 44540ab..ecbb8fb 100644
+--- a/test/facade/name-arbitrary.ts
++++ b/test/facade/name-arbitrary.ts
+@@ -12,15 +12,22 @@ const candidates = [...ascii, ...others];
+ /** Allowed inside a name, even where a target refuses the character alone. */
+ const innerOnly = [".", " "];
+ const maxInnerLength = 8;
+-const startsWithLetter = (text: string): boolean => /^[a-z]/iu.test(text);
++const isLetter = (text: string): boolean => /^[a-z]/iu.test(text);
++
++const join = (parts: ReadonlyArray<string>): string => parts.join("");
++
++/** Ordinary names, and names one step away from a Windows device name. */
++const nearNames = ["data", "report.txt", "NULL", "conx", "COM0", "COM10", "au"];
+ 
+ /**
+  * Makes names that a target accepts. Each name is built from parts that keep it
+  * valid, because a filter tries again without limit until a text passes.
+  *
+  * The target says once which characters are names by themselves. Such a
+- * character ends each name, so no name ends in a dot, which Windows refuses. A
+- * longer name does not start with a letter, as every Windows device name does.
++ * character ends each name, so no name ends in a dot, which Windows refuses.
++ * Every Windows device name starts with two letters, so a made name has another
++ * character in the first or second place. `nearNames` adds names that do start
++ * with two letters.
+  */
+ export const nameOf = <T extends Target>({
+   safeSegment,
+@@ -28,13 +35,18 @@ export const nameOf = <T extends Target>({
+   const isName = (text: string): boolean => safeSegment(text).success;
+   const lastUnits = candidates.filter(isName);
+   const innerUnits = [...lastUnits, ...innerOnly];
+-  const firstUnits = innerUnits.filter(unit => !startsWithLetter(unit));
++  const otherUnits = innerUnits.filter(unit => !isLetter(unit));
++  const other = fc.constantFrom(...otherUnits);
++  const letter = fc.constantFrom(...lastUnits.filter(isLetter));
++  const start = fc.oneof(other, fc.tuple(letter, other).map(join));
+   const inner = fc.string({
+     unit: fc.constantFrom(...innerUnits),
+     maxLength: maxInnerLength,
+   });
+-  const longName = fc
+-    .tuple(fc.constantFrom(...firstUnits), inner, fc.constantFrom(...lastUnits))
+-    .map(parts => parts.join(""));
+-  return fc.oneof(fc.constantFrom(...lastUnits), longName);
++  const last = fc.constantFrom(...lastUnits);
++  return fc.oneof(
++    last,
++    fc.constantFrom(...nearNames),
++    fc.tuple(start, inner, last).map(join),
++  );
+ };
+diff --git a/tools/gates/cost-sample.fixtures.ts b/tools/gates/cost-sample.fixtures.ts
+index fb98d76..691be01 100644
+--- a/tools/gates/cost-sample.fixtures.ts
++++ b/tools/gates/cost-sample.fixtures.ts
+@@ -4,7 +4,16 @@ import type { Cost, Repetitions } from "./cost-measurement.fixtures.ts";
+ import { minimumCpu } from "./cost-measurement.fixtures.ts";
+ 
+ const timeout = 12_000;
+-const largestMultiplier = 4;
++/** How many times larger the second size is. */
++const growthFactor = 16;
++/**
++ * Linear work takes about 16 times as long at the second size, and quadratic
++ * work about 256 times. The limit is between the two, with room on each side
++ * for the steps that an allocator or a compiler adds at one size.
++ */
++const cpuGrowthLimit = 100;
++/** Peak memory includes a fixed amount for Node, so it grows more slowly. */
++const memoryGrowthLimit = 9;
+ 
+ /** Reads a fresh process's cost report and verifies its repetition count. */
+ export const sampleCost = (
+@@ -39,41 +48,54 @@ export const sampleCost = (
+   };
+ };
+ 
++/** The CPU microseconds of one run, and the peak RSS in KiB. */
++export interface Growth {
++  readonly cpu: number;
++  readonly rss: number;
++}
++
+ /**
+- * Visits the three doubling sizes in order on each of three rounds. The
+- * first sample calibrates the repetition count for the other eight.
++ * Visits a size and one 16 times larger, in order, on each of three rounds.
++ * Every sample calibrates its own repetition count, so a sample of the small
++ * size takes no longer than the clock needs.
+  */
+ export const growthSamples = (
+   size: number,
+   measure: (size: number, repetitions: Repetitions) => Cost,
+ ) => {
+-  const calibration = measure(size, "calibrate");
+-  const replay = (count: number) => {
+-    const sample = measure(count, calibration.repetitions);
+-    assert.equal(sample.repetitions, calibration.repetitions);
+-    return sample;
+-  };
+-  const round = (small: Cost) => ({
+-    small,
+-    medium: replay(size * 2),
+-    large: replay(size * largestMultiplier),
++  const round = () => ({
++    small: measure(size, "calibrate"),
++    large: measure(size * growthFactor, "calibrate"),
+   });
+-  const first = round(calibration);
+-  const second = round(replay(size));
+-  const third = round(replay(size));
++  const rounds = [round(), round(), round()];
+   return {
+-    small: summarize(first.small, second.small, third.small),
+-    medium: summarize(first.medium, second.medium, third.medium),
+-    large: summarize(first.large, second.large, third.large),
++    small: summarize(rounds.map(({ small }) => small)),
++    large: summarize(rounds.map(({ large }) => large)),
+   };
+ };
+ 
+ /**
+- * Keeps the fastest CPU time to limit the effect of an unusually slow
+- * process, and the largest peak RSS to retain evidence of memory growth.
++ * Keeps the fastest CPU time of one run to limit the effect of an unusually
++ * slow process, and the largest peak RSS to retain evidence of memory growth.
+  */
+-const summarize = (first: Cost, second: Cost, third: Cost): Cost => {
+-  const fastestCpu = Math.min(first.cpu, second.cpu, third.cpu);
+-  const largestRss = Math.max(first.rss, second.rss, third.rss);
+-  return { cpu: fastestCpu, rss: largestRss, repetitions: first.repetitions };
++const summarize = (costs: ReadonlyArray<Cost>): Growth => {
++  const cpuOfOneRun = ({ cpu, repetitions }: Cost) => cpu / repetitions;
++  const memory = ({ rss }: Cost) => rss;
++  return {
++    cpu: Math.min(...costs.map(cpuOfOneRun)),
++    rss: Math.max(...costs.map(memory)),
++  };
++};
++
++/** Prints the samples of a workload and refuses growth like quadratic work. */
++export const checkGrowth = (
++  workload: string,
++  size: number,
++  measure: (size: number, repetitions: Repetitions) => Cost,
++): void => {
++  const { small, large } = growthSamples(size, measure);
++  const observations = JSON.stringify({ workload, size, small, large });
++  console.log(observations);
++  assert.ok(large.cpu <= small.cpu * cpuGrowthLimit, observations);
++  assert.ok(large.rss <= small.rss * memoryGrowthLimit, observations);
+ };
+diff --git a/tools/gates/cost-sample.test.ts b/tools/gates/cost-sample.test.ts
+index 478920f..728c27d 100644
+--- a/tools/gates/cost-sample.test.ts
++++ b/tools/gates/cost-sample.test.ts
+@@ -1,46 +1,57 @@
+ import assert from "node:assert/strict";
+ import { test } from "node:test";
+ import type { Cost, Repetitions } from "./cost-measurement.fixtures.ts";
+-import { growthSamples } from "./cost-sample.fixtures.ts";
++import { checkGrowth, growthSamples } from "./cost-sample.fixtures.ts";
+ 
+-const sizes = [10, 20, 40];
++const sizes = [10, 160];
++const cpuPerUnit = 20_000;
+ const normalCost = {
+-  small: { cpu: 200_000, rss: 10_000, repetitions: 7 },
+-  medium: { cpu: 400_000, rss: 10_000, repetitions: 7 },
+-  large: { cpu: 800_000, rss: 10_000, repetitions: 7 },
++  small: { cpu: 200_000, rss: 10_000 },
++  large: { cpu: 3_200_000, rss: 10_000 },
+ };
+ 
++/**
++ * Imitates samples of the given CPU time for one run. The large size runs
++ * twice and the small one seven times, as calibration would choose.
++ */
+ const measurements = (
+   costFor: (size: number, attempt: number) => Omit<Cost, "repetitions">,
+ ) => {
+   const calls: Array<{
+     readonly size: number;
+-    readonly repetitions: Repetitions;
++    readonly requested: Repetitions;
+   }> = [];
+-  const measure = (size: number, repetitions: Repetitions): Cost => {
++  const measure = (size: number, requested: Repetitions): Cost => {
+     const sameSize = (call: { readonly size: number }) => call.size === size;
+     const attempt = calls.filter(sameSize).length + 1;
+-    calls.push({ size, repetitions });
+-    return {
+-      ...costFor(size, attempt),
+-      repetitions: repetitions === "calibrate" ? 7 : repetitions,
+-    };
++    calls.push({ size, requested });
++    const repetitions = size === 10 ? 7 : 2;
++    const { cpu, rss } = costFor(size, attempt);
++    return { cpu: cpu * repetitions, rss, repetitions };
+   };
+   return { measure, calls };
+ };
+ 
+-await test("one slow CPU sample at any size leaves growth unchanged", () => {
++await test("growth compares one run of each size, whatever the count", () => {
++  const { measure } = measurements(size => ({
++    cpu: size * cpuPerUnit,
++    rss: 10_000,
++  }));
++  assert.deepEqual(growthSamples(10, measure), normalCost);
++});
++
++await test("two slow CPU samples at a size leave growth unchanged", () => {
+   for (const slowSize of sizes) {
+-    for (const slowAttempt of [1, 2, 3]) {
++    for (const goodAttempt of [1, 2, 3]) {
+       const costFor = (size: number, attempt: number) => {
+-        const slow = size === slowSize && attempt === slowAttempt;
+-        return { cpu: size * 20_000 + (slow ? 500_000 : 0), rss: 10_000 };
++        const slow = size === slowSize && attempt !== goodAttempt;
++        return { cpu: size * cpuPerUnit + (slow ? 500_000 : 0), rss: 10_000 };
+       };
+       const { measure } = measurements(costFor);
+       assert.deepEqual(
+         growthSamples(10, measure),
+         normalCost,
+-        JSON.stringify({ slowSize, slowAttempt }),
++        JSON.stringify({ slowSize, goodAttempt }),
+       );
+     }
+   }
+@@ -50,24 +61,15 @@ await test("three slow CPU samples at a size raise its measured cost", () => {
+   for (const slowSize of sizes) {
+     const costFor = (size: number, attempt: number) => {
+       const extra = size === slowSize ? (4 - attempt) * 100_000 : 0;
+-      return { cpu: size * 20_000 + extra, rss: 10_000 };
++      return { cpu: size * cpuPerUnit + extra, rss: 10_000 };
+     };
+     const { measure } = measurements(costFor);
+-    const actual = growthSamples(10, measure);
++    const { small, large } = growthSamples(10, measure);
+     const expected = {
+       small: slowSize === 10 ? 300_000 : 200_000,
+-      medium: slowSize === 20 ? 500_000 : 400_000,
+-      large: slowSize === 40 ? 900_000 : 800_000,
++      large: slowSize === 160 ? 3_300_000 : 3_200_000,
+     };
+-    assert.deepEqual(
+-      {
+-        small: actual.small.cpu,
+-        medium: actual.medium.cpu,
+-        large: actual.large.cpu,
+-      },
+-      expected,
+-      JSON.stringify({ slowSize }),
+-    );
++    assert.deepEqual({ small: small.cpu, large: large.cpu }, expected);
+   }
+ });
+ 
+@@ -76,31 +78,27 @@ await test("growth keeps peak memory even from a slower CPU sample", () => {
+     const costFor = (size: number, attempt: number) => {
+       const peak = attempt === peakAttempt;
+       return {
+-        cpu: size * 20_000 + (peak ? 500_000 : 0),
++        cpu: size * cpuPerUnit + (peak ? 500_000 : 0),
+         rss: peak ? size * 1_000 + 10_000 : 10_000,
+       };
+     };
+     const { measure } = measurements(costFor);
+-    const actual = growthSamples(10, measure);
++    const { small, large } = growthSamples(10, measure);
+     assert.deepEqual(
+-      {
+-        small: actual.small.rss,
+-        medium: actual.medium.rss,
+-        large: actual.large.rss,
+-      },
+-      { small: 20_000, medium: 30_000, large: 50_000 },
++      { small: small.rss, large: large.rss },
++      { small: 20_000, large: 170_000 },
+       JSON.stringify({ peakAttempt }),
+     );
+   }
+ });
+ 
+-await test("six consecutive slow samples leave CPU growth unchanged", () => {
+-  for (const firstSlowSample of [1, 2, 3, 4]) {
++await test("four consecutive slow samples leave CPU growth unchanged", () => {
++  for (const firstSlowSample of [1, 2, 3]) {
+     let sample = 0;
+     const costFor = (size: number) => {
+       sample += 1;
+-      const slow = sample >= firstSlowSample && sample < firstSlowSample + 6;
+-      return { cpu: size * (slow ? 50_000 : 20_000), rss: 10_000 };
++      const slow = sample >= firstSlowSample && sample < firstSlowSample + 4;
++      return { cpu: size * (slow ? 50_000 : cpuPerUnit), rss: 10_000 };
+     };
+     const { measure } = measurements(costFor);
+     assert.deepEqual(
+@@ -111,19 +109,29 @@ await test("six consecutive slow samples leave CPU growth unchanged", () => {
+   }
+ });
+ 
+-await test("growth takes nine samples with one calibration", () => {
+-  const costFor = (size: number) => ({ cpu: size * 20_000, rss: 10_000 });
++await test("growth calibrates six samples, the sizes in turn", () => {
++  const costFor = (size: number) => ({ cpu: size * cpuPerUnit, rss: 10_000 });
+   const { measure, calls } = measurements(costFor);
+-  assert.deepEqual(growthSamples(10, measure), normalCost);
+-  assert.deepEqual(calls, [
+-    { size: 10, repetitions: "calibrate" },
+-    { size: 20, repetitions: 7 },
+-    { size: 40, repetitions: 7 },
+-    { size: 10, repetitions: 7 },
+-    { size: 20, repetitions: 7 },
+-    { size: 40, repetitions: 7 },
+-    { size: 10, repetitions: 7 },
+-    { size: 20, repetitions: 7 },
+-    { size: 40, repetitions: 7 },
+-  ]);
++  growthSamples(10, measure);
++  const pair = sizes.map(size => ({ size, requested: "calibrate" }));
++  assert.deepEqual(calls, [...pair, ...pair, ...pair]);
++});
++
++const grows = (cpu: number, rss: number) => () => {
++  const costFor = (size: number) =>
++    size === 10 ? { cpu: 100, rss: 10 } : { cpu, rss };
++  checkGrowth("imitated", 10, measurements(costFor).measure);
++};
++
++await test("the limits admit linear work and refuse quadratic work", () => {
++  const linear = 16 * 100;
++  const quadratic = 256 * 100;
++  assert.doesNotThrow(grows(linear, 10));
++  assert.throws(grows(quadratic, 10), { name: "AssertionError" });
++});
++
++await test("growth limits are 100 for CPU time and 9 for memory", () => {
++  assert.doesNotThrow(grows(10_000, 90));
++  assert.throws(grows(10_001, 90), { name: "AssertionError" });
++  assert.throws(grows(10_000, 91), { name: "AssertionError" });
+ });
+diff --git a/tools/gates/posix-cost.test.ts b/tools/gates/posix-cost.test.ts
+index 808b5eb..68a4a43 100644
+--- a/tools/gates/posix-cost.test.ts
++++ b/tools/gates/posix-cost.test.ts
+@@ -1,9 +1,8 @@
+-import assert from "node:assert/strict";
+ import { join } from "node:path";
+ import { test } from "node:test";
+ import { repository } from "./lint-fixtures.ts";
+ import type { Repetitions } from "./cost-measurement.fixtures.ts";
+-import { growthSamples, sampleCost } from "./cost-sample.fixtures.ts";
++import { checkGrowth, sampleCost } from "./cost-sample.fixtures.ts";
+ 
+ /** A fresh process measures only one size, including its peak RSS. */
+ const measure = (workload: string, size: number, repetitions: Repetitions) => {
+@@ -11,33 +10,16 @@ const measure = (workload: string, size: number, repetitions: Repetitions) => {
+   return sampleCost(fixture, [workload, String(size)], repetitions);
+ };
+ 
+-/** CPU is in microseconds and maximum RSS in KiB, as reported by Node. */
+-const checkGrowth = (workload: string, size: number) => {
+-  const sizes = [size, size * 2, size * 4];
+-  const read = (count: number, repetitions: Repetitions) =>
+-    measure(workload, count, repetitions);
+-  const { small, medium, large } = growthSamples(size, read);
+-  const observations = JSON.stringify({
+-    workload,
+-    sizes,
+-    small,
+-    medium,
+-    large,
+-  });
+-  console.log(observations);
+-  // Allow fixed startup, allocator and collection costs. A quadratic
+-  // algorithm grows by sixteen across the fourfold increase in input.
+-  assert.ok(medium.cpu <= small.cpu * 3.5 + 20_000, observations);
+-  assert.ok(large.cpu <= medium.cpu * 3.5 + 20_000, observations);
+-  assert.ok(large.cpu <= small.cpu * 10 + 40_000, observations);
+-  assert.ok(medium.rss <= small.rss * 3, observations);
+-  assert.ok(large.rss <= medium.rss * 3, observations);
++const growth = (workload: string, size: number) => {
++  checkGrowth(workload, size, (count, repetitions) =>
++    measure(workload, count, repetitions),
++  );
+ };
+ 
+ await test("text costs grow with the number of names", () => {
+-  checkGrowth("names", 25_000);
++  growth("names", 6_250);
+ });
+ 
+ await test("text costs grow with the number of UTF-16 units", () => {
+-  checkGrowth("units", 1_048_576);
++  growth("units", 262_144);
+ });
+diff --git a/tools/gates/url-cost.test.ts b/tools/gates/url-cost.test.ts
+index 078fb69..fa93e46 100644
+--- a/tools/gates/url-cost.test.ts
++++ b/tools/gates/url-cost.test.ts
+@@ -1,8 +1,7 @@
+-import assert from "node:assert/strict";
+ import { join } from "node:path";
+ import { test } from "node:test";
+ import type { Repetitions } from "./cost-measurement.fixtures.ts";
+-import { growthSamples, sampleCost } from "./cost-sample.fixtures.ts";
++import { checkGrowth, sampleCost } from "./cost-sample.fixtures.ts";
+ import { repository } from "./lint-fixtures.ts";
+ 
+ const measure = (
+@@ -16,34 +15,16 @@ const measure = (
+ };
+ 
+ const growth = (operation: string, workload: string, size: number) => {
+-  const sample = (count: number, repetitions: Repetitions) =>
+-    measure(operation, workload, count, repetitions);
+-  const { small, medium, large } = growthSamples(size, sample);
+-  const observations = JSON.stringify({
+-    operation,
+-    workload,
+-    size,
+-    small,
+-    medium,
+-    large,
+-  });
+-  console.log(observations);
+-  assert.ok(medium.cpu <= small.cpu * 3.5 + 20_000, observations);
+-  assert.ok(large.cpu <= medium.cpu * 3.5 + 20_000, observations);
+-  assert.ok(large.cpu <= small.cpu * 10 + 40_000, observations);
+-  assert.ok(medium.rss <= small.rss * 3, observations);
+-  assert.ok(large.rss <= medium.rss * 3, observations);
++  checkGrowth(`${operation} ${workload}`, size, (count, repetitions) =>
++    measure(operation, workload, count, repetitions),
++  );
+ };
+ 
+ for (const operation of ["render", "parse", "parseLenient"]) {
+   for (const workload of ["names", "plain", "encoded"]) {
+     await test(operation + " grows linearly for " + workload, () => {
+       const size =
+-        workload === "names"
+-          ? 25_000
+-          : workload === "plain"
+-            ? 1_048_576
+-            : 174_762;
++        workload === "names" ? 6_250 : workload === "plain" ? 262_144 : 43_690;
+       growth(operation, workload, size);
+     });
+   }
+@@ -51,14 +32,14 @@ for (const operation of ["render", "parse", "parseLenient"]) {
+ for (const operation of ["parse", "parseLenient"]) {
+   for (const workload of ["percent", "slashes", "dots", "partial", "late"]) {
+     await test(operation + " refusal grows linearly for " + workload, () => {
+-      growth(operation, workload, 174_762);
++      growth(operation, workload, 43_690);
+     });
+   }
+   await test(operation + " scans dot runs without backtracking", () => {
+-    growth(operation, "dots", 8_000);
++    growth(operation, "dots", 2_000);
+   });
+   await test(operation + " reads many names without per-name copying", () => {
+-    growth(operation, "names", 6_000);
++    growth(operation, "names", 1_500);
+   });
+   for (const [workload, size] of [
+     ["plain", 16_777_216],
+@@ -72,5 +53,5 @@ for (const operation of ["parse", "parseLenient"]) {
+   }
+ }
+ await test("lenient needless escapes grow linearly", () => {
+-  growth("parseLenient", "needless", 349_525);
++  growth("parseLenient", "needless", 87_381);
+ });
+diff --git a/tools/gates/win32-cost.test.ts b/tools/gates/win32-cost.test.ts
+index 5399668..ccc2d11 100644
+--- a/tools/gates/win32-cost.test.ts
++++ b/tools/gates/win32-cost.test.ts
+@@ -1,9 +1,8 @@
+-import assert from "node:assert/strict";
+ import { join } from "node:path";
+ import { test } from "node:test";
+ import { repository } from "./lint-fixtures.ts";
+ import type { Repetitions } from "./cost-measurement.fixtures.ts";
+-import { growthSamples, sampleCost } from "./cost-sample.fixtures.ts";
++import { checkGrowth, sampleCost } from "./cost-sample.fixtures.ts";
+ 
+ /** Each sample measures a separate process, including peak RSS. */
+ const measure = (workload: string, size: number, repetitions: Repetitions) => {
+@@ -11,25 +10,10 @@ const measure = (workload: string, size: number, repetitions: Repetitions) => {
+   return sampleCost(fixture, [workload, String(size)], repetitions);
+ };
+ 
+-/** The growth limits and fixed costs are those of posix-cost. */
+-const checkGrowth = (workload: string, size: number) => {
+-  const sizes = [size, size * 2, size * 4];
+-  const read = (count: number, repetitions: Repetitions) =>
+-    measure(workload, count, repetitions);
+-  const { small, medium, large } = growthSamples(size, read);
+-  const observations = JSON.stringify({
+-    workload,
+-    sizes,
+-    small,
+-    medium,
+-    large,
+-  });
+-  console.log(observations);
+-  assert.ok(medium.cpu <= small.cpu * 3.5 + 20_000, observations);
+-  assert.ok(large.cpu <= medium.cpu * 3.5 + 20_000, observations);
+-  assert.ok(large.cpu <= small.cpu * 10 + 40_000, observations);
+-  assert.ok(medium.rss <= small.rss * 3, observations);
+-  assert.ok(large.rss <= medium.rss * 3, observations);
++const growth = (workload: string, size: number) => {
++  checkGrowth(workload, size, (count, repetitions) =>
++    measure(workload, count, repetitions),
++  );
+ };
+ 
+ for (const workload of [
+@@ -41,20 +25,20 @@ for (const workload of [
+   "convert",
+ ]) {
+   await test("Windows " + workload + " costs grow with names", () => {
+-    checkGrowth(workload, 25_000);
++    growth(workload, 6_250);
+   });
+ }
+ 
+ for (const workload of ["shares", "runs", "strictSeparators", "longPaths"]) {
+   await test("Windows " + workload + " costs grow with UTF-16 units", () => {
+-    checkGrowth(workload, 1_048_576);
++    growth(workload, 262_144);
+   });
+ }
+ 
+ await test("Windows scan growth is bounded on short large-run samples", () => {
+-  checkGrowth("backtracking", 8_000);
++  growth("backtracking", 2_000);
+ });
+ 
+ await test("Windows list growth is bounded on short many-name samples", () => {
+-  checkGrowth("copying", 6_000);
++  growth("copying", 1_500);
+ });
