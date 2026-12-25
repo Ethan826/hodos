@@ -90,6 +90,10 @@ and belong in facade modules. An adapter may depend on its library, but Domain
 and Features may not. If a capability has to vary at runtime, write it as an
 ordinary record of functions, as `NativePaths` is.
 
+In the Effect adapter, `native.PathFromString` is a schema for a native path. The
+spelling depends on the system, so decoding and encoding ask for the service
+`Paths`, and the type of the schema says so.
+
 Use a higher-kinded abstraction only where a real, lawful interface for type
 constructors needs one. `type-lambda.ts` defines an independent encoding of type
 constructors, `type-classes.ts` has the interfaces with their laws, and the

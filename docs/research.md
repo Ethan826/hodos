@@ -676,6 +676,7 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-24 | Writing a native path | A path can start at a root of the other system, so writing can fail, and its type says so: `safeRender` returns a result, and `NativePaths` has no `render` that throws. In the owner's words, "If computation can fail, even if rare, it's a partial function." |
 | 2026-12-24 | File extensions | `extension` checks one or more ASCII letters and digits, and `withExtension` adds it to a checked name. Adding cannot fail. A name is not pasted together from strings. The [design](plans/2026-12-24-a05-native-paths-design.md) has the proof. |
 | 2026-12-24 | Adapters in 1.0 | 1.0 has adapters for Effect, fp-ts and neverthrow, each at an entry point of its own. A failure has `_tag` for Effect and fp-ts, and `code` for neverthrow. This replaces "Adapters after 1.0". Built on 2026-12-25. |
+| 2026-12-25 | Schemas for native paths | The Effect entry has `native.PathFromString`, which asks for the service `Paths` to decode and to encode, and `native.SegmentFromString`, which needs no service. Built on 2026-12-25. |
 
 ### First acceptance workflow in the Skills repository
 

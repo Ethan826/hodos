@@ -60,6 +60,9 @@ Effect does. In this repository `src/facade/effect` is checked by `test/tsconfig
 
 There is no schema for a native path, because reading one depends on the system.
 
+> Changed on 2026-12-25 by [E02](2026-12-25-e02-native-schemas-task.md). The Effect entry has a namespace `native` with `PathFromString`, which asks for
+> `Paths`, and `SegmentFromString`. They are additions to the lists above.
+
 ## fp-ts
 
 This follows the owner's repository [onion-fp-ts](https://github.com/Ethan826/onion-fp-ts). The implementation is behind a private symbol, so a program

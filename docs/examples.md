@@ -185,73 +185,82 @@ Err {
 
 ## Read paths from the configuration
 
-A web application can have a setting for the path that all its pages start with,
-and another for the page that a monitor requests to see whether the application is
-running. If either setting is wrong, we want the application to stop when it
-starts and say which one.
+A folder in a settings file is only text until something checks it. We want the
+program to stop when it starts, and to say which setting is wrong.
 
 With Effect:
 
 ```ts
 import { Console, Effect, pipe, Schema } from "effect";
-import { url } from "hodos-path/effect";
+import { native, Paths } from "hodos-path/effect";
 
 const Settings = Schema.Struct({
-  basePath: url.PathFromString("abs", "trailingSlash"),
-  healthCheck: url.PathFromString("abs", "noTrailingSlash"),
+  dataFolder: native.PathFromString("abs", "dir"),
+  logFile: native.PathFromString("abs", "file"),
 });
 
-const show = (input: unknown) =>
+const check = (input: unknown) =>
   pipe(
     Schema.decodeUnknownEffect(Settings)(input),
-    Effect.map(({ basePath }) => "serving " + url.render(basePath)),
+    Effect.as("the settings are valid"),
     Effect.catchTag("SchemaError", error => Effect.succeed(error.message)),
     Effect.flatMap(Console.log),
   );
 
-await Effect.runPromise(show({ basePath: "/app/", healthCheck: "/health" }));
-await Effect.runPromise(show({ basePath: "app/", healthCheck: "/health" }));
+const forLinux = { dataFolder: "/srv/data/", logFile: "/var/log/app.log" };
+const forWindows = { dataFolder: "C:\\data\\", logFile: "C:\\logs\\app.log" };
+const wrong = { dataFolder: "data/", logFile: "/var/log/app.log" };
+
+const onLinux = Effect.provide(Paths.layerPosix);
+const onWindows = Effect.provide(Paths.layerWin32);
+await Effect.runPromise(pipe(check(forLinux), onLinux));
+await Effect.runPromise(pipe(check(forWindows), onWindows));
+await Effect.runPromise(pipe(check(wrong), onLinux));
 ```
 
 ```text
-serving /app/
+the settings are valid
+the settings are valid
 {"_tag":"WrongAnchor","expected":"abs"}
-  at ["basePath"]
+  at ["dataFolder"]
 ```
 
-`url.PathFromString` is a schema, so the decoded settings contain paths that Hodos
-has already checked.
+`native.PathFromString` is a schema, so the decoded settings contain paths that
+Hodos has already checked. The schema uses the path functions of the layer that
+you supply, so the same `Settings` reads Linux paths and Windows paths. `posix`,
+`win32` and `url` have a `PathFromString` too, which needs no layer.
 
 With neverthrow:
 
 ```ts
 import { Result } from "neverthrow";
-import { url } from "hodos-path/neverthrow";
+import { posixPaths } from "hodos-path/neverthrow";
+import type { NativePaths } from "hodos-path/neverthrow";
 
 interface Input {
-  readonly basePath: string;
-  readonly healthCheck: string;
+  readonly dataFolder: string;
+  readonly logFile: string;
 }
 
-const readSettings = (input: Input) =>
+const readSettings = (paths: NativePaths, input: Input) =>
   Result.combineWithAllErrors([
-    url
-      .parse("abs", "trailingSlash", input.basePath)
-      .mapErr(({ code }) => `basePath: ${code}`),
-    url
-      .parse("abs", "noTrailingSlash", input.healthCheck)
-      .mapErr(({ code }) => `healthCheck: ${code}`),
-  ]).map(([basePath, healthCheck]) => ({ basePath, healthCheck }));
+    paths
+      .parse("abs", "dir", input.dataFolder)
+      .mapErr(({ code }) => `dataFolder: ${code}`),
+    paths
+      .parse("abs", "file", input.logFile)
+      .mapErr(({ code }) => `logFile: ${code}`),
+  ]).map(([dataFolder, logFile]) => ({ dataFolder, logFile }));
 
-console.log(readSettings({ basePath: "/app/", healthCheck: "/health" }).isOk());
-console.log(readSettings({ basePath: "app/", healthCheck: "/health/" }));
+const good = { dataFolder: "/srv/data/", logFile: "/var/log/app.log" };
+const bad = { dataFolder: "data/", logFile: "/var/log/" };
+console.log(readSettings(posixPaths, good).isOk());
+console.log(readSettings(posixPaths, bad));
 ```
 
 ```text
 true
-Err {
-  error: [ 'basePath: WrongAnchor', 'healthCheck: WrongEndpoint' ]
-}
+Err { error: [ 'dataFolder: WrongAnchor', 'logFile: WrongEndpoint' ] }
 ```
 
 We add the name of the setting to each error ourselves. The second call has two
