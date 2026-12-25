@@ -1,10 +1,8 @@
 # E02: schemas for native paths, and a name that overflows on Node 24
 
-Status: a draft. The owner has not approved any launch.
-
-Proposed terms: one Codex review of this task, then at most four paid launches, of which one may be a correction. Each round is tested on
-GitHub through a temporary branch, `probe/e02`. The owner approves each of these separately: the launches, closing the session, the landing,
-and each push.
+Approved by the owner on 2026-12-25. Terms: one Codex review of this task, then at most four paid launches, of which one may be a correction. Each round is tested on
+GitHub through a temporary branch, `probe/e02`. The owner approves each of these separately: closing the session, the landing, and a push of
+`main`.
 
 `AGENTS.md` names skills that are not in this worktree. Load `readable-functional-code` (with its `typescript.md`), `test-first`,
 `exact-and-total` and `decision-core-architecture`, and leave the rest to the coordinator. Read `AGENTS.md`, `docs/code-style.md` and
@@ -32,7 +30,7 @@ it on Node 26.6.0 and 24.0.0. Keep what is right, and finish it. You may change 
 
 ## Rulings
 
-1. (Coordinator, for the owner to approve with this task) The schemas are `native.PathFromString` and `native.SegmentFromString`, exported by
+1. (Owner, 2026-12-25) The schemas are `native.PathFromString` and `native.SegmentFromString`, exported by
    `hodos-path/effect` in a namespace `native`, the name that the fp-ts entry uses. The Effect entry gets no other new name.
 2. (Coordinator) `PathFromString` needs `Paths` to decode and to encode. It is not a member of `NativePaths`, because every program that uses
    `Paths` would then bundle Effect's Schema.
