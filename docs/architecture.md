@@ -85,7 +85,7 @@ The decision-core architecture also describes an application shell and a Native
 layer. Hodos has neither, because it is a library. The Skills repository is to
 be the first other project that uses Hodos.
 
-The optional adapters for Effect, fp-ts and neverthrow are being built for 1.0
+The optional adapters for Effect, fp-ts and neverthrow are part of 1.0
 and belong in facade modules. An adapter may depend on its library, but Domain
 and Features may not. If a capability has to vary at runtime, write it as an
 ordinary record of functions, as `NativePaths` is.
