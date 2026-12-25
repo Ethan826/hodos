@@ -633,12 +633,13 @@ const showReport = Effect.fn("showReport")(function* (
   report: Report,
 ) {
   const paths = yield* Paths;
-  const text = pipe(
+  const result = pipe(
     reportIn(paths, report),
     Result.map(file => append(reports, file)),
     Result.flatMap(paths.render),
   );
-  yield* Console.log(yield* Effect.fromResult(text));
+  const text = yield* Effect.fromResult(result);
+  yield* Console.log(text);
 });
 
 const reports = posixPaths.parse("abs", "dir", "/srv/reports/");

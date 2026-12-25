@@ -105,11 +105,11 @@ folders. Hodos also does not resolve a path against the current directory.
 
 ## With Effect, your program asks for its paths
 
-Effect is a TypeScript library for programs whose types tell you the whole
-story. An `Effect<A, E, R>` gives an `A`, can fail with an `E`, and needs an
-`R`, such as a database or, here, a set of path functions. Effect calls each
-thing in `R` a *service*. You supply a service with a *layer*, and then you can
-run the program.
+Effect is an ecosystem for building reliable software in TypeScript. A value of
+its main type, `Effect<Success, Error, Requirements>`, describes work that you
+run later. The three parameters are the type of the value that the work produces,
+the errors that you can expect from it, and the services that it needs. You
+supply each service with a *layer* before you run the work.
 
 The adapter has a service called `Paths`, with one layer for each system. This
 program also needs the folder where the application keeps its data, so it
@@ -135,14 +135,16 @@ const profileIn = (
     const json = yield* paths.extension("json");
     const users = yield* paths.directoryFrom(["users"]);
     const file = pipe(name, paths.withExtension(json), paths.file);
-    return yield* paths.render(pipe(dataFolder, append(users), append(file)));
+    const path = pipe(dataFolder, append(users), append(file));
+    return yield* paths.render(path);
   });
 
 const showProfile = Effect.fn("showProfile")(function* (username: string) {
   const paths = yield* Paths;
   const dataFolder = yield* DataFolder;
-  const profile = profileIn(paths, dataFolder, username);
-  yield* Console.log(yield* Effect.fromResult(profile));
+  const result = profileIn(paths, dataFolder, username);
+  const profile = yield* Effect.fromResult(result);
+  yield* Console.log(profile);
 });
 
 const dataFolderAt = (text: string) =>
