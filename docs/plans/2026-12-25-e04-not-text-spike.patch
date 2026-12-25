@@ -1,0 +1,2244 @@
+diff --git a/src/domain/constructors.ts b/src/domain/constructors.ts
+index 5fc520e..247f1d1 100644
+--- a/src/domain/constructors.ts
++++ b/src/domain/constructors.ts
+@@ -1,6 +1,7 @@
+ import { flow } from "./flow.ts";
+ import type { InvalidSegment } from "./invalid-segment.ts";
+ import type { InvalidText } from "./invalid-text.ts";
++import type { NotAList } from "./list.ts";
+ import type { Path } from "./path.ts";
+ import { makePath } from "./path.ts";
+ import type { Result } from "./result.ts";
+@@ -28,11 +29,11 @@ export interface Constructors<T extends Target> {
+   /**
+    * Checks each text as `segment` does and makes the relative directory
+    * reached through them, in order. It gives only the first failure. An
+-   * empty list makes `empty`.
++   * empty list makes `empty`, and an input that is not a list is refused.
+    */
+   readonly directoryFrom: (
+     texts: ReadonlyArray<string>,
+-  ) => Result<Path<T, "rel", DirectoryEndpoint<T>>, InvalidText<T>>;
++  ) => Result<Path<T, "rel", DirectoryEndpoint<T>>, InvalidText<T> | NotAList>;
+   /** The relative file with one name. Append it to a directory. */
+   readonly file: (name: Segment<T>) => Path<T, "rel", FileEndpoint<T>>;
+ }
+diff --git a/src/domain/extension.ts b/src/domain/extension.ts
+index 06d5baa..55e0da7 100644
+--- a/src/domain/extension.ts
++++ b/src/domain/extension.ts
+@@ -5,6 +5,8 @@ import type { Result } from "./result.ts";
+ import { fail, flip, fromOption } from "./result.ts";
+ import { refuseMatch } from "./segment-rules.ts";
+ import type { TaggedUnion } from "./tagged.ts";
++import type { NotText } from "./text.ts";
++import { isText, notText } from "./text.ts";
+ 
+ /** One or more ASCII letters and digits, with the original case. */
+ export interface Extension {
+@@ -13,7 +15,7 @@ export interface Extension {
+ 
+ /** Why a text does not give an extension. */
+ export type InvalidExtension =
+-  TaggedUnion<{ EmptyExtension: object }> | ForbiddenCharacter;
++  NotText | TaggedUnion<{ EmptyExtension: object }> | ForbiddenCharacter;
+ 
+ /** The private key of an admitted extension. */
+ const contents: unique symbol = Symbol("hodos/Extension");
+@@ -31,6 +33,10 @@ const forbidden = /* @__PURE__ */ refuseMatch(
+ export const readExtension = (
+   text: string,
+ ): Result<Extension, InvalidExtension> =>
++  isText(text) ? admitText(text) : fail(notText());
++
++/** Refuses the empty text before its characters are checked. */
++const admitText = (text: string): Result<Extension, InvalidExtension> =>
+   hasText(text) ? admitCharacters(text) : fail({ _tag: "EmptyExtension" });
+ 
+ /** The original letters and digits of an admitted extension. */
+diff --git a/src/domain/invalid-segment.ts b/src/domain/invalid-segment.ts
+index 5f3aae2..35eda16 100644
+--- a/src/domain/invalid-segment.ts
++++ b/src/domain/invalid-segment.ts
+@@ -1,16 +1,19 @@
+ import type { TaggedUnion } from "./tagged.ts";
+ import type { Target } from "./target.ts";
++import type { NotText } from "./text.ts";
+ 
+ /** The names that mean a directory itself or its parent, never a child. */
+ export type DotName = "." | "..";
+ 
+ /** The faults that a name can have on every target. */
+-type CommonFault = TaggedUnion<{
+-  EmptySegment: object;
+-  DotSegment: { text: DotName };
+-  UnpairedSurrogate: { index: number };
+-  ForbiddenCharacter: { index: number };
+-}>;
++type CommonFault =
++  | NotText
++  | TaggedUnion<{
++      EmptySegment: object;
++      DotSegment: { text: DotName };
++      UnpairedSurrogate: { index: number };
++      ForbiddenCharacter: { index: number };
++    }>;
+ 
+ /** The faults that only a Windows name can have. */
+ type WindowsFault = TaggedUnion<{
+diff --git a/src/domain/list.ts b/src/domain/list.ts
+new file mode 100644
+index 0000000..eae4ed8
+--- /dev/null
++++ b/src/domain/list.ts
+@@ -0,0 +1,17 @@
++import type { TaggedUnion } from "./tagged.ts";
++
++/**
++ * The input is not a list. TypeScript refuses such a call, but a value of
++ * type `any`, such as one from `JSON.parse`, can still be a text or a number.
++ */
++export type NotAList = TaggedUnion<{ NotAList: object }>;
++
++/** The failure of an input that is not a list. */
++export const notAList = (): NotAList => ({ _tag: "NotAList" });
++
++/**
++ * Whether an input is an array. A text such as `"ab"` has a length and
++ * characters, but it is not a list of names, and neither is a `Set`.
++ */
++export const isList = (input: unknown): input is ReadonlyArray<unknown> =>
++  Array.isArray(input);
+diff --git a/src/domain/path.ts b/src/domain/path.ts
+index 576a7a8..72672a9 100644
+--- a/src/domain/path.ts
++++ b/src/domain/path.ts
+@@ -105,14 +105,13 @@ export const equals: {
+   && sameTexts(textsOf(left), textsOf(right));
+ 
+ /** The target whose rules a path follows. */
+-export const targetOf = <T extends Target>({
+-  [contents]: { start },
+-}: AnyPath<T>): T => startTarget(start);
++export const targetOf = <T extends Target>(path: AnyPath<T>): T =>
++  startTarget(path[contents].start);
+ 
+ /** Where a path starts. */
+-export const anchorOf = <T extends Target, A extends Anchor>({
+-  [contents]: { start },
+-}: Path<T, A, Endpoint<T>>): A => startAnchor(start);
++export const anchorOf = <T extends Target, A extends Anchor>(
++  path: Path<T, A, Endpoint<T>>,
++): A => startAnchor(path[contents].start);
+ 
+ /** The sealed starting location, for internal construction. */
+ export const startOf = <T extends Target, A extends Anchor>({
+@@ -138,14 +137,14 @@ export const isPath =
+     && endpointOf(input) === endpoint;
+ 
+ /** Whether a path ends at a directory or a file, in its target's terms. */
+-export const endpointOf = <T extends Target, E extends Endpoint<T>>({
+-  [contents]: { endpoint },
+-}: Path<T, Anchor, E>): E => endpoint;
++export const endpointOf = <T extends Target, E extends Endpoint<T>>(
++  path: Path<T, Anchor, E>,
++): E => path[contents].endpoint;
+ 
+ /** The names along a path, in order. */
+-export const segmentsOf = <T extends Target>({
+-  [contents]: { segments },
+-}: AnyPath<T>): ReadonlyArray<Segment<T>> => segments;
++export const segmentsOf = <T extends Target>(
++  path: AnyPath<T>,
++): ReadonlyArray<Segment<T>> => path[contents].segments;
+ 
+ /** The texts of the names along a path, in order. */
+ const textsOf = <T extends Target>(path: AnyPath<T>): ReadonlyArray<string> =>
+diff --git a/src/domain/segment.ts b/src/domain/segment.ts
+index e311302..744b195 100644
+--- a/src/domain/segment.ts
++++ b/src/domain/segment.ts
+@@ -4,10 +4,12 @@ import { extensionText } from "./extension.ts";
+ import { pipe } from "./flow.ts";
+ import type { Option } from "./option.ts";
+ import type { Result } from "./result.ts";
+-import { flip, fromOption } from "./result.ts";
++import { fail, flip, fromOption } from "./result.ts";
+ import { firstFault } from "./segment-rules.ts";
+ import type { Rule } from "./segment-rules.ts";
+ import type { Target } from "./target.ts";
++import type { NotText } from "./text.ts";
++import { isText, notText } from "./text.ts";
+ 
+ /**
+  * One valid name in a path of the target `T`. It holds the target and text.
+@@ -46,17 +48,21 @@ export const admit = <T extends Target>(
+ 
+ /**
+  * Makes a name with the exact input text when the caller's check finds
+- * no fault. `admitChecked` cannot tell whether that check is strict enough.
+- * The check must refuse at least every name that the target's rules refuse.
++ * no fault. An input that is not text is refused before the check, which
++ * could misread it. `admitChecked` cannot tell whether that check is strict
++ * enough. The check must refuse at least every name that the target's rules
++ * refuse.
+  */
+ export const admitChecked =
+   <T extends Target, Fault>(
+     target: T,
+     check: (text: string) => Option<Fault>,
+   ) =>
+-  (text: string): Result<Segment<T>, Fault> => {
++  (text: string): Result<Segment<T>, Fault | NotText> => {
+     const name = () => seal(target, text);
+-    return pipe(text, check, fromOption(name), flip);
++    return isText(text)
++      ? pipe(text, check, fromOption(name), flip)
++      : fail(notText());
+   };
+ 
+ /**
+@@ -87,9 +93,8 @@ export const isSegment =
+     isAnySegment(input) && input[contents].target === target;
+ 
+ /** The exact text of a name. */
+-export const textOf = <T extends Target>({
+-  [contents]: { text },
+-}: Segment<T>): string => text;
++export const textOf = <T extends Target>(name: Segment<T>): string =>
++  name[contents].text;
+ 
+ /**
+  * Stores the target and text behind a private symbol. Freezing both
+diff --git a/src/domain/segments.ts b/src/domain/segments.ts
+index 939cf36..b5963a9 100644
+--- a/src/domain/segments.ts
++++ b/src/domain/segments.ts
+@@ -3,16 +3,18 @@ import { pipe } from "./flow.ts";
+ import type { InvalidSegment } from "./invalid-segment.ts";
+ import type { InvalidText } from "./invalid-text.ts";
+ import { invalidTextAt } from "./invalid-text.ts";
++import type { NotAList } from "./list.ts";
++import { isList, notAList } from "./list.ts";
+ import type { Result } from "./result.ts";
+-import { all, mapError } from "./result.ts";
++import { all, fail, mapError } from "./result.ts";
+ import type { Segment } from "./segment.ts";
+ import type { Target } from "./target.ts";
+ 
+ /**
+  * Checks every text against a target's rules and makes the names, in order,
+- * or gives the first failure. Holes in a sparse array are skipped, as
+- * `directory` skips them, and still count towards the position of a later
+- * text.
++ * or gives the first failure. An input that is not a list is refused before
++ * its texts are read. Holes in a sparse array are skipped, as `directory`
++ * skips them, and still count towards the position of a later text.
+  */
+ export const admitAll =
+   <T extends Target>(
+@@ -20,8 +22,10 @@ export const admitAll =
+   ) =>
+   (
+     texts: ReadonlyArray<string>,
+-  ): Result<ReadonlyArray<Segment<T>>, InvalidText<T>> => {
++  ): Result<ReadonlyArray<Segment<T>>, InvalidText<T> | NotAList> => {
+     const admitEach = (text: string, position: number) =>
+       pipe(text, admit, mapError(invalidTextAt<T>(position)));
+-    return all(withoutHoles(texts.map(admitEach)));
++    return isList(texts)
++      ? all(withoutHoles(texts.map(admitEach)))
++      : fail(notAList());
+   };
+diff --git a/src/domain/start.ts b/src/domain/start.ts
+index 34e1f15..1a95e6f 100644
+--- a/src/domain/start.ts
++++ b/src/domain/start.ts
+@@ -7,6 +7,7 @@ import type { TaggedUnion } from "./tagged.ts";
+ import type { Result } from "./result.ts";
+ import { fail, flatMap, map, mapError, succeed } from "./result.ts";
+ import { textOf } from "./segment.ts";
++import { isText } from "./text.ts";
+ import { segment } from "./win32-names.ts";
+ 
+ /** A Windows drive letter or the two names of a Windows share. */
+@@ -200,7 +201,9 @@ const shareAt =
+ 
+ /** Only ASCII server spellings starting with a letter or digit are legal. */
+ const admitServer = (text: string): Result<string, InvalidShare> =>
+-  serverName.test(text) ? succeed(text) : fail({ _tag: "InvalidServer" });
++  isText(text) && serverName.test(text)
++    ? succeed(text)
++    : fail({ _tag: "InvalidServer" });
+ 
+ /** Only whole ASCII channel names are refused in addition to name rules. */
+ const refuseChannel = (
+diff --git a/src/domain/text.ts b/src/domain/text.ts
+new file mode 100644
+index 0000000..0bcd6f3
+--- /dev/null
++++ b/src/domain/text.ts
+@@ -0,0 +1,18 @@
++import type { TaggedUnion } from "./tagged.ts";
++
++/**
++ * The input is not text. TypeScript refuses such a call, but a value of type
++ * `any`, such as one from `JSON.parse`, can still be a number or a list.
++ */
++export type NotText = TaggedUnion<{ NotText: object }>;
++
++/** The failure of an input that is not text. */
++export const notText = (): NotText => ({ _tag: "NotText" });
++
++/**
++ * Whether an input is text. The rules for names compare and search text, and
++ * JavaScript turns a list such as `[".."]` into text for a search and not for
++ * a comparison. So this check comes before every rule.
++ */
++export const isText = (input: unknown): input is string =>
++  typeof input === "string";
+diff --git a/src/facade/constructors.ts b/src/facade/constructors.ts
+index d5e652f..f6fc405 100644
+--- a/src/facade/constructors.ts
++++ b/src/facade/constructors.ts
+@@ -11,7 +11,7 @@ import type {
+   InvalidSegment,
+   InvalidText,
+   InvalidUploadSegment,
+-} from "../format/public-failure.ts";
++} from "../format/coded-failure.ts";
+ import type { SafeResult } from "./safe-result.ts";
+ 
+ /** Constructors for an untrusted filename. */
+@@ -31,6 +31,7 @@ interface ExtensionConstructors<T extends Target> {
+    * Throws a plain `Error` whose cause has code `EmptyExtension` for
+    * empty input, or `ForbiddenCharacter` with the zero-based index of
+    * the first refused character in UTF-16 units.
++   * An input that is not text gives `NotText`.
+    */
+   readonly extension: (text: string) => Extension;
+   /**
+@@ -38,6 +39,7 @@ interface ExtensionConstructors<T extends Target> {
+    * Returns a failure with code `EmptyExtension` for empty input, or
+    * `ForbiddenCharacter` with the zero-based index of the first refused
+    * character in UTF-16 units.
++   * An input that is not text gives `NotText`.
+    */
+   readonly safeExtension: (
+     text: string,
+@@ -62,7 +64,8 @@ interface ExtensionConstructors<T extends Target> {
+  *
+  * `safeDirectoryFrom` checks texts in order as `safeSegment` does.
+  * Its first failure has code `InvalidName`, a zero-based name position
+- * and the reason. An empty list makes `empty`.
++ * and the reason. An empty list makes `empty`. An input that is not a list
++ * gives `NotAList`.
+  */
+ export interface Constructors<T extends Target>
+   extends UploadConstructors<T>, ExtensionConstructors<T> {
+@@ -70,6 +73,7 @@ export interface Constructors<T extends Target>
+   readonly segment: (text: string) => Segment<T>;
+   /**
+    * Checks a name and returns its value or the reason it was refused.
++   * An input that is not text gives `NotText`.
+    * A valid name gives no protection against symbolic links, file systems
+    * that ignore letter case or Unicode form, or repeated URL decoding.
+    */
+diff --git a/src/facade/effect/index.ts b/src/facade/effect/index.ts
+index 738c8e8..c7719ac 100644
+--- a/src/facade/effect/index.ts
++++ b/src/facade/effect/index.ts
+@@ -1,4 +1,5 @@
+ export * from "../index-shared.ts";
++export type { RelativeDirectory } from "../../domain/path-instances.ts";
+ export type { PathFromString, SegmentFromString } from "./schema.ts";
+ 
+ /** POSIX paths, with failures in Effect's `Result` and schemas. */
+@@ -18,11 +19,13 @@ export { Paths } from "./paths.ts";
+  */
+ export * as native from "./native-schemas.ts";
+ export type {
++  CommonPathFault,
+   InvalidExtension,
+   InvalidPath,
+   InvalidSegment,
+   InvalidShare,
+   InvalidText,
+   InvalidUploadSegment,
++  RefusedText,
+   UnwritablePath,
+ } from "../tagged-failures.ts";
+diff --git a/src/facade/effect/native-upload.ts b/src/facade/effect/native-upload.ts
+index 8ac03f1..99534a1 100644
+--- a/src/facade/effect/native-upload.ts
++++ b/src/facade/effect/native-upload.ts
+@@ -4,6 +4,7 @@ import { toResult } from "./result.ts";
+ 
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+diff --git a/src/facade/effect/native.ts b/src/facade/effect/native.ts
+index d506631..2681ebd 100644
+--- a/src/facade/effect/native.ts
++++ b/src/facade/effect/native.ts
+@@ -43,6 +43,7 @@ interface NativeNames {
+    * followed by 1–9 or superscript 1, 2 or 3, in any case or before a dot.
+    * Spaces before that dot also fail, as in `NUL .txt`. `COM0`, `COM10` and
+    * `NULL` pass. Returns Effect's `Result` with `_tag` on refusal.
++   * An input that is not text gives `NotText`.
+    * This check gives no protection against links or filesystems that ignore
+    * letter case or Unicode form.
+    */
+@@ -57,7 +58,8 @@ interface NativeExtensions {
+   /**
+    * Checks an extension for one or more ASCII letters and digits, keeping
+    * its case. Reports an empty extension or the first forbidden character,
+-   * with its zero-based UTF-16 index.
++   * with its zero-based UTF-16 index. An input that is not text gives
++   * `NotText`.
+    *
+    * Reports failures in Effect's `Result` with a `_tag`.
+    */
+@@ -81,7 +83,8 @@ interface NativeDirectories {
+    * Checks each text as `segment` does and makes the relative directory
+    * reached through them, in order. Returns only the first failure, with
+    * tag `InvalidName`, its zero-based name position and the reason.
+-   * An empty list makes `empty`.
++   * An empty list makes `empty`. An input that is not a list gives
++   * `NotAList`.
+    *
+    * Reports failures in Effect's `Result` with a `_tag`.
+    */
+@@ -119,6 +122,7 @@ interface NativeReaders {
+    * and endpoint. Both systems require Windows names so the names can move
+    * between systems. Returns the first root, anchor, endpoint or name
+    * failure, in that order.
++   * An input that is not text gives `NotText`.
+    *
+    * Reports failures in Effect's `Result` with a `_tag`.
+    */
+diff --git a/src/facade/effect/posix.ts b/src/facade/effect/posix.ts
+index 3a66125..1d8d6cf 100644
+--- a/src/facade/effect/posix.ts
++++ b/src/facade/effect/posix.ts
+@@ -24,6 +24,7 @@ export { render } from "../../format/posix-render.ts";
+ /**
+  * Checks a text and returns a POSIX name or its failure. Refuses empty
+  * text, `.` and `..`, slash, NUL (U+0000) and unpaired surrogates.
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links, or file systems
+  * that ignore letter case or Unicode form.
+  *
+@@ -35,7 +36,8 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
+  * Checks each text as `segment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+@@ -50,6 +52,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * specifies the anchor (absolute or relative) and endpoint (dir or file).
+  * On success the path has that anchor and endpoint in its type.
+  * Returns the first root, anchor, endpoint or name failure, in that order.
++ * An input that is not text gives `NotText`.
+  * Two leading slashes are refused because POSIX permits special meaning
+  * there.
+  *
+@@ -108,6 +111,7 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+ 
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -175,7 +179,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
+index c2aacb0..bec08e6 100644
+--- a/src/facade/effect/url.ts
++++ b/src/facade/effect/url.ts
+@@ -24,8 +24,9 @@ export { render } from "../../format/url-render.ts";
+  * Checks decoded text and returns a URL name (`é`, for example) or its
+  * failure.
+  * Refuses empty names, `.` and `..`, slash, backslash, U+0000 to U+001F,
+- * U+007F and unpaired surrogates. A valid name gives no protection against
+- * servers that decode a URL more than once.
++ * U+007F and unpaired surrogates. An input that is not text gives `NotText`.
++ * A valid name gives no protection against servers that decode a URL more
++ * than once.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+@@ -35,7 +36,8 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
+  * Checks each decoded text as `segment` does and makes the relative
+  * directory reached through them, in order. Returns only the first failure,
+  * with tag `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+@@ -54,7 +56,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * returning the first failure. Each name's UTF-8 is checked before decoding,
+  * then its rendered spelling and decoded value are checked. Name positions
+  * count from zero. Name indices count JavaScript string units (UTF-16)
+- * of the decoded name.
++ * of the decoded name. An input that is not text gives `NotText`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+@@ -111,6 +113,7 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+ 
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -178,7 +181,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+diff --git a/src/facade/effect/win32.ts b/src/facade/effect/win32.ts
+index c1c75b8..64bec23 100644
+--- a/src/facade/effect/win32.ts
++++ b/src/facade/effect/win32.ts
+@@ -36,6 +36,7 @@ export { render } from "../../format/win32-render.ts";
+  * `NULL` are allowed. Common name faults come first, then trailing dots
+  * or spaces, then reserved names.
+  *
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links or file systems
+  * that ignore letter case or Unicode form.
+  *
+@@ -50,7 +51,8 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
+  * Checks each text as `segment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+@@ -93,6 +95,7 @@ export const share = /* @__PURE__ */ flow(shareCore, toResult);
+  * (absolute or relative) and endpoint (dir or file) and receives a path
+  * of that type on success, or the first root, anchor, endpoint or name
+  * failure, in that order.
++ * An input that is not text gives `NotText`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+@@ -147,6 +150,7 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+ 
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -214,7 +218,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+diff --git a/src/facade/extensions.ts b/src/facade/extensions.ts
+index 445d7a4..35131c3 100644
+--- a/src/facade/extensions.ts
++++ b/src/facade/extensions.ts
+@@ -7,7 +7,7 @@ import { dataOrThrow } from "./throwing.ts";
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  */
+ export const safeExtension = /* @__PURE__ */ flow(
+   readExtension,
+diff --git a/src/facade/fp-ts/index.ts b/src/facade/fp-ts/index.ts
+index b266982..ea2f791 100644
+--- a/src/facade/fp-ts/index.ts
++++ b/src/facade/fp-ts/index.ts
+@@ -1,4 +1,5 @@
+ export * from "../index-shared.ts";
++export type { RelativeDirectory } from "../../domain/path-instances.ts";
+ /** Paths for the system that the environment supplies. */
+ export * as native from "./native.ts";
+ export type { PathsService } from "./paths-service.ts";
+@@ -11,11 +12,13 @@ export * as url from "./url.ts";
+ export * as win32 from "./win32.ts";
+ 
+ export type {
++  CommonPathFault,
+   InvalidExtension,
+   InvalidPath,
+   InvalidSegment,
+   InvalidShare,
+   InvalidText,
+   InvalidUploadSegment,
++  RefusedText,
+   UnwritablePath,
+ } from "../tagged-failures.ts";
+diff --git a/src/facade/fp-ts/paths-service.ts b/src/facade/fp-ts/paths-service.ts
+index 3b08dd9..9926efe 100644
+--- a/src/facade/fp-ts/paths-service.ts
++++ b/src/facade/fp-ts/paths-service.ts
+@@ -39,6 +39,7 @@ export const Win32PathsProvider = /* @__PURE__ */ provide(win32Native);
+  * and endpoint. Both systems require Windows names so the names can move
+  * between systems. Returns the first root, anchor, endpoint or name
+  * failure, in that order.
++ * An input that is not text gives `NotText`.
+  *
+  * Give the anchor and endpoint first, then the text.
+  * The resulting reader takes a supplied `PathsService`.
+@@ -93,6 +94,7 @@ export const render =
+  * `NULL` are allowed. Common name faults come first, then trailing dots
+  * or spaces, then reserved names.
+  *
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links or file systems
+  * that ignore letter case or Unicode form.
+  *
+@@ -104,6 +106,7 @@ export const render =
+ export const segment = /* @__PURE__ */ flow(native.segment, toEither);
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -170,7 +173,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in `Either` with a `_tag` on the left.
+  */
+@@ -188,7 +191,8 @@ export const withExtension: Constructors<"native">["withExtension"] =
+  * Checks each text as `segment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in `Either` with a `_tag` on the left.
+  */
+diff --git a/src/facade/fp-ts/posix.ts b/src/facade/fp-ts/posix.ts
+index b8d7876..063bb60 100644
+--- a/src/facade/fp-ts/posix.ts
++++ b/src/facade/fp-ts/posix.ts
+@@ -23,6 +23,7 @@ export { fromWin32 } from "../../features/from-win32.ts";
+ /**
+  * Checks a text and returns a POSIX name or its failure. Refuses empty
+  * text, `.` and `..`, slash, NUL (U+0000) and unpaired surrogates.
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links, or file systems
+  * that ignore letter case or Unicode form.
+  *
+@@ -31,6 +32,7 @@ export { fromWin32 } from "../../features/from-win32.ts";
+ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -97,7 +99,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+@@ -114,7 +116,8 @@ export const withExtension: Constructors<"posix">["withExtension"] =
+  * Checks each text as `segment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+@@ -128,6 +131,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * specifies the anchor (absolute or relative) and endpoint (dir or file).
+  * On success the path has that anchor and endpoint in its type.
+  * Returns the first root, anchor, endpoint or name failure, in that order.
++ * An input that is not text gives `NotText`.
+  * Two leading slashes are refused because POSIX permits special meaning
+  * there.
+  *
+diff --git a/src/facade/fp-ts/url.ts b/src/facade/fp-ts/url.ts
+index 9f46cb1..e7029e0 100644
+--- a/src/facade/fp-ts/url.ts
++++ b/src/facade/fp-ts/url.ts
+@@ -23,14 +23,16 @@ export { render } from "../../format/url-render.ts";
+  * Checks decoded text and returns a URL name (`é`, for example) or its
+  * failure.
+  * Refuses empty names, `.` and `..`, slash, backslash, U+0000 to U+001F,
+- * U+007F and unpaired surrogates. A valid name gives no protection against
+- * servers that decode a URL more than once.
++ * U+007F and unpaired surrogates. An input that is not text gives `NotText`.
++ * A valid name gives no protection against servers that decode a URL more
++ * than once.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -97,7 +99,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+@@ -114,7 +116,8 @@ export const withExtension: Constructors<"url">["withExtension"] =
+  * Checks each decoded text as `segment` does and makes the relative
+  * directory reached through them, in order. Returns only the first failure,
+  * with tag `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+@@ -132,7 +135,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * returning the first failure. Each name's UTF-8 is checked before decoding,
+  * then its rendered spelling and decoded value are checked. Name positions
+  * count from zero. Name indices count JavaScript string units (UTF-16)
+- * of the decoded name.
++ * of the decoded name. An input that is not text gives `NotText`.
+  *
+  * Give the anchor and endpoint first, then pass the text.
+  * Reports failures in `Either` with `_tag` in its left value.
+diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
+index 7c37e66..93c0c02 100644
+--- a/src/facade/fp-ts/win32.ts
++++ b/src/facade/fp-ts/win32.ts
+@@ -35,6 +35,7 @@ export { render } from "../../format/win32-render.ts";
+  * `NULL` are allowed. Common name faults come first, then trailing dots
+  * or spaces, then reserved names.
+  *
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links or file systems
+  * that ignore letter case or Unicode form.
+  *
+@@ -46,6 +47,7 @@ export { render } from "../../format/win32-render.ts";
+ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -112,7 +114,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+@@ -130,7 +132,8 @@ export const withExtension: Constructors<"win32">["withExtension"] =
+  * Checks each text as `segment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+@@ -146,6 +149,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * (absolute or relative) and endpoint (dir or file) and receives a path
+  * of that type on success, or the first root, anchor, endpoint or name
+  * failure, in that order.
++ * An input that is not text gives `NotText`.
+  *
+  * Give the anchor and endpoint first, then pass the text.
+  * Reports failures in `Either` with `_tag` in its left value.
+diff --git a/src/facade/index.ts b/src/facade/index.ts
+index 5db2f8d..08c6ea9 100644
+--- a/src/facade/index.ts
++++ b/src/facade/index.ts
+@@ -10,8 +10,9 @@ export type {
+   InvalidText,
+   InvalidUploadSegment,
+   UnwritablePath,
+-} from "../format/public-failure.ts";
+-export type { SafeResult } from "./safe-result.ts";
++} from "../format/coded-failure.ts";
++export type { SafeReader, SafeResult } from "./safe-result.ts";
++export type { ThrowingReader } from "./throwing.ts";
+ 
+ /** Makes, writes and reads POSIX paths, such as `/srv/data/`. */
+ export * as posix from "./posix.ts";
+diff --git a/src/facade/native-paths.ts b/src/facade/native-paths.ts
+index 3dc3878..23cc1fe 100644
+--- a/src/facade/native-paths.ts
++++ b/src/facade/native-paths.ts
+@@ -13,12 +13,12 @@ import type { NativeRoot } from "../domain/start.ts";
+ import type { Anchor, Endpoint } from "../domain/target.ts";
+ import type { NativeFormat } from "../format/native.ts";
+ import { posixNative, win32Native } from "../format/native-systems.ts";
+-import type { UnwritablePath } from "../format/public-failure.ts";
++import type { UnwritablePath } from "../format/coded-failure.ts";
+ import {
+   rootFailure,
+-  nativePath,
+-  nativeText,
+   windowsSegment,
++  nativePath,
++  nativeList,
+ } from "../format/public-failure.ts";
+ import type { Constructors } from "./constructors.ts";
+ import { extension, safeExtension } from "./extensions.ts";
+@@ -63,7 +63,7 @@ const safeSegment = /* @__PURE__ */ flow(
+ );
+ const safeDirectoryFrom = /* @__PURE__ */ flow(
+   directoryFrom,
+-  /* @__PURE__ */ toSafe(nativeText),
++  /* @__PURE__ */ toSafe(nativeList),
+ );
+ const safeUploadSegment = /* @__PURE__ */ safeUploadFor("native");
+ 
+diff --git a/src/facade/neverthrow/index.ts b/src/facade/neverthrow/index.ts
+index f7cc113..5302686 100644
+--- a/src/facade/neverthrow/index.ts
++++ b/src/facade/neverthrow/index.ts
+@@ -15,4 +15,4 @@ export type {
+   InvalidText,
+   InvalidUploadSegment,
+   UnwritablePath,
+-} from "../../format/public-failure.ts";
++} from "../../format/coded-failure.ts";
+diff --git a/src/facade/neverthrow/native-upload.ts b/src/facade/neverthrow/native-upload.ts
+index 92794f6..67ba445 100644
+--- a/src/facade/neverthrow/native-upload.ts
++++ b/src/facade/neverthrow/native-upload.ts
+@@ -4,6 +4,7 @@ import { toResult } from "./result.ts";
+ 
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+diff --git a/src/facade/neverthrow/native.ts b/src/facade/neverthrow/native.ts
+index 65c01c4..ab7d64f 100644
+--- a/src/facade/neverthrow/native.ts
++++ b/src/facade/neverthrow/native.ts
+@@ -9,7 +9,7 @@ import type {
+   InvalidSegment,
+   InvalidText,
+   UnwritablePath,
+-} from "../../format/public-failure.ts";
++} from "../../format/coded-failure.ts";
+ import type { Extension } from "../../domain/extension.ts";
+ import * as core from "../native-paths.ts";
+ import * as upload from "./native-upload.ts";
+@@ -33,6 +33,7 @@ interface NativeNames {
+    * followed by 1–9 or superscript 1, 2 or 3, in any case or before a dot.
+    * Spaces before that dot also fail, as in `NUL .txt`. `COM0`, `COM10` and
+    * `NULL` pass. Returns neverthrow's `Result` with `code` on refusal.
++   * An input that is not text gives `NotText`.
+    * This check gives no protection against links or filesystems that ignore
+    * letter case or Unicode form.
+    */
+@@ -47,7 +48,8 @@ interface NativeExtensions {
+   /**
+    * Checks an extension for one or more ASCII letters and digits, keeping
+    * its case. Reports an empty extension or the first forbidden character,
+-   * with its zero-based UTF-16 index.
++   * with its zero-based UTF-16 index. An input that is not text gives
++   * `NotText`.
+    *
+    * Reports failures in neverthrow's `Result` with a `code`.
+    */
+@@ -65,7 +67,8 @@ interface NativeDirectories {
+    * Checks each text as `segment` does and makes the relative directory
+    * reached through them, in order. Returns only the first failure, with
+    * code `InvalidName`, its zero-based name position and the reason.
+-   * An empty list makes `empty`.
++   * An empty list makes `empty`. An input that is not a list gives
++   * `NotAList`.
+    *
+    * Reports failures in neverthrow's `Result` with a `code`.
+    */
+@@ -86,6 +89,7 @@ interface NativeReaders {
+    * and endpoint. Both systems require Windows names so the names can move
+    * between systems. Returns the first root, anchor, endpoint or name
+    * failure, in that order.
++   * An input that is not text gives `NotText`.
+    *
+    * Reports failures in neverthrow's `Result` with a `code`.
+    */
+diff --git a/src/facade/neverthrow/posix.ts b/src/facade/neverthrow/posix.ts
+index d4fb7a7..a56af45 100644
+--- a/src/facade/neverthrow/posix.ts
++++ b/src/facade/neverthrow/posix.ts
+@@ -1,7 +1,7 @@
+ import { flow } from "../../domain/flow.ts";
+ import type { Path } from "../../domain/path.ts";
+ import type { Anchor, Endpoint } from "../../domain/target.ts";
+-import type { InvalidPath } from "../../format/public-failure.ts";
++import type { InvalidPath } from "../../format/coded-failure.ts";
+ import type { Result } from "neverthrow";
+ import * as core from "../posix.ts";
+ import { toResult } from "./result.ts";
+@@ -19,6 +19,7 @@ export {
+ /**
+  * Checks a text and returns a POSIX name or its failure. Refuses empty
+  * text, `.` and `..`, slash, NUL (U+0000) and unpaired surrogates.
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links, or file systems
+  * that ignore letter case or Unicode form.
+  *
+@@ -27,6 +28,7 @@ export {
+ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -93,7 +95,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+@@ -102,7 +104,8 @@ export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
+  * Checks each text as `segment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * code `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+@@ -115,6 +118,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * specifies the anchor (absolute or relative) and endpoint (dir or file).
+  * On success the path has that anchor and endpoint in its type.
+  * Returns the first root, anchor, endpoint or name failure, in that order.
++ * An input that is not text gives `NotText`.
+  * Two leading slashes are refused because POSIX permits special meaning
+  * there.
+  *
+diff --git a/src/facade/neverthrow/url.ts b/src/facade/neverthrow/url.ts
+index ffbbd12..c18747b 100644
+--- a/src/facade/neverthrow/url.ts
++++ b/src/facade/neverthrow/url.ts
+@@ -1,7 +1,7 @@
+ import { flow } from "../../domain/flow.ts";
+ import type { Path } from "../../domain/path.ts";
+ import type { Anchor, Endpoint } from "../../domain/target.ts";
+-import type { InvalidPath } from "../../format/public-failure.ts";
++import type { InvalidPath } from "../../format/coded-failure.ts";
+ import type { Result } from "neverthrow";
+ import * as core from "../url.ts";
+ import { toResult } from "./result.ts";
+@@ -12,14 +12,16 @@ export { directory, empty, file, render, root, withExtension } from "../url.ts";
+  * Checks decoded text and returns a URL name (`é`, for example) or its
+  * failure.
+  * Refuses empty names, `.` and `..`, slash, backslash, U+0000 to U+001F,
+- * U+007F and unpaired surrogates. A valid name gives no protection against
+- * servers that decode a URL more than once.
++ * U+007F and unpaired surrogates. An input that is not text gives `NotText`.
++ * A valid name gives no protection against servers that decode a URL more
++ * than once.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -86,7 +88,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+@@ -95,7 +97,8 @@ export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
+  * Checks each decoded text as `segment` does and makes the relative
+  * directory reached through them, in order. Returns only the first failure,
+  * with code `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+@@ -112,7 +115,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * returning the first failure. Each name's UTF-8 is checked before decoding,
+  * then its rendered spelling and decoded value are checked. Name positions
+  * count from zero. Name indices count JavaScript string units (UTF-16)
+- * of the decoded name.
++ * of the decoded name. An input that is not text gives `NotText`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+diff --git a/src/facade/neverthrow/win32.ts b/src/facade/neverthrow/win32.ts
+index 8d697ae..dd9850f 100644
+--- a/src/facade/neverthrow/win32.ts
++++ b/src/facade/neverthrow/win32.ts
+@@ -1,7 +1,7 @@
+ import { flow } from "../../domain/flow.ts";
+ import type { Path } from "../../domain/path.ts";
+ import type { Anchor, Endpoint } from "../../domain/target.ts";
+-import type { InvalidPath } from "../../format/public-failure.ts";
++import type { InvalidPath } from "../../format/coded-failure.ts";
+ import type { Result } from "neverthrow";
+ import * as core from "../win32.ts";
+ import { toResult } from "./result.ts";
+@@ -31,6 +31,7 @@ export {
+  * `NULL` are allowed. Common name faults come first, then trailing dots
+  * or spaces, then reserved names.
+  *
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links or file systems
+  * that ignore letter case or Unicode form.
+  *
+@@ -42,6 +43,7 @@ export {
+ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -108,7 +110,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+- * with its zero-based UTF-16 index.
++ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+@@ -117,7 +119,8 @@ export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
+  * Checks each text as `segment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * code `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+@@ -157,6 +160,7 @@ export const share = /* @__PURE__ */ flow(core.safeShare, toResult);
+  * (absolute or relative) and endpoint (dir or file) and receives a path
+  * of that type on success, or the first root, anchor, endpoint or name
+  * failure, in that order.
++ * An input that is not text gives `NotText`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+diff --git a/src/facade/posix.ts b/src/facade/posix.ts
+index 77acd87..1ab1b94 100644
+--- a/src/facade/posix.ts
++++ b/src/facade/posix.ts
+@@ -8,7 +8,7 @@ import { parse as readPath } from "../format/posix-parse.ts";
+ import { parseLenient as readLenient } from "../format/posix-lenient.ts";
+ import {
+   commonSegment,
+-  posixText,
++  posixList,
+   posixPath,
+ } from "../format/public-failure.ts";
+ import type { Constructors } from "./constructors.ts";
+@@ -36,6 +36,7 @@ export const withExtension: ThisTarget["withExtension"] = extendName<"posix">;
+ /**
+  * Checks a text and returns a POSIX name or its failure. Refuses empty
+  * text, `.` and `..`, slash, NUL (U+0000) and unpaired surrogates.
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links, or file systems
+  * that ignore letter case or Unicode form.
+  */
+@@ -55,6 +56,7 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+ 
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -128,10 +130,11 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+  * Checks each text as `safeSegment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * code `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  */
+ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+-  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(posixText));
++  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(posixList));
+ 
+ /**
+  * Makes a relative directory from texts according to `safeDirectoryFrom`,
+@@ -149,6 +152,7 @@ export const directoryFrom: ThisTarget["directoryFrom"] = /* @__PURE__ */ flow(
+  * specifies the anchor (absolute or relative) and endpoint (dir or file).
+  * On success the path has that anchor and endpoint in its type.
+  * Returns the first root, anchor, endpoint or name failure, in that order.
++ * An input that is not text gives `NotText`.
+  * Two leading slashes are refused because POSIX permits special meaning
+  * there.
+  * @see POSIX.1-2024, Base Definitions, sections 3.146 and 4.16
+diff --git a/src/facade/safe-result.ts b/src/facade/safe-result.ts
+index 9e42564..b26c2aa 100644
+--- a/src/facade/safe-result.ts
++++ b/src/facade/safe-result.ts
+@@ -5,7 +5,7 @@ import type { Result } from "../domain/result.ts";
+ import { match } from "../domain/result.ts";
+ import type { Anchor, Endpoint, Target } from "../domain/target.ts";
+ import type { Reader } from "../format/parse.ts";
+-import type { InvalidPath } from "../format/public-failure.ts";
++import type { InvalidPath } from "../format/coded-failure.ts";
+ 
+ /**
+  * A successful value or the first failure. Check `success` before reading
+diff --git a/src/facade/tagged-failures.ts b/src/facade/tagged-failures.ts
+index a535d2b..fd668bf 100644
+--- a/src/facade/tagged-failures.ts
++++ b/src/facade/tagged-failures.ts
+@@ -1,29 +1,35 @@
+-import type * as upload from "../features/invalid-upload-segment.ts";
+ import type { InvalidText as DirectoryFault } from "../domain/invalid-text.ts";
+ import type { Result } from "../domain/result.ts";
+ import { mapError } from "../domain/result.ts";
+ import { pipe } from "../domain/flow.ts";
+ import type { Target } from "../domain/target.ts";
+-import type { InvalidName } from "../format/invalid-path.ts";
+-import { invalidName } from "../format/invalid-path.ts";
++import type { NotAList } from "../domain/list.ts";
++import type { InvalidList } from "../format/invalid-path.ts";
++import { invalidList } from "../format/invalid-path.ts";
+ 
+ /** The failures of the adapters whose failures have a `_tag`. */
+ export type { InvalidExtension } from "../domain/extension.ts";
+ export type { InvalidSegment } from "../domain/invalid-segment.ts";
+-export type { InvalidName as InvalidText } from "../format/invalid-path.ts";
++export type { InvalidList as InvalidText } from "../format/invalid-path.ts";
+ export type { InvalidShare } from "../domain/start.ts";
+ export type {
+   InvalidPath,
+   RootFault as UnwritablePath,
+ } from "../format/invalid-path.ts";
+ 
+-/** Why an untrusted name was refused. */
+-export type InvalidUploadSegment = upload.InvalidUploadSegment;
++/**
++ * The parts of the failures above. A program that exports a function made
++ * with an adapter needs their names, because the compiler writes them into
++ * the program's declaration file.
++ */
++export type { InvalidText as RefusedText } from "../domain/invalid-text.ts";
++export type { InvalidUploadSegment } from "../features/invalid-upload.ts";
++export type { CommonPathFault } from "../format/invalid-path.ts";
+ 
+ /** Gives directory construction the same tagged name fault as parsing. */
+ export const tagDirectoryFailure =
+   <T extends Target>() =>
+   <Value>(
+-    result: Result<Value, DirectoryFault<T>>,
+-  ): Result<Value, InvalidName<T>> =>
+-    pipe(result, mapError(invalidName<T>));
++    result: Result<Value, DirectoryFault<T> | NotAList>,
++  ): Result<Value, InvalidList<T>> =>
++    pipe(result, mapError(invalidList<T>));
+diff --git a/src/facade/url.ts b/src/facade/url.ts
+index 534adb8..1e4ddfb 100644
+--- a/src/facade/url.ts
++++ b/src/facade/url.ts
+@@ -6,7 +6,7 @@ import {
+ } from "../domain/url.ts";
+ import { parse as readPath } from "../format/url-parse.ts";
+ import { parseLenient as readLenient } from "../format/url-lenient.ts";
+-import { commonSegment, urlText, urlPath } from "../format/public-failure.ts";
++import { commonSegment, urlList, urlPath } from "../format/public-failure.ts";
+ import type { Constructors } from "./constructors.ts";
+ import { safeReader, toSafe } from "./safe-result.ts";
+ import { safeUploadFor } from "./safe-upload-segment.ts";
+@@ -32,8 +32,9 @@ export const withExtension: ThisTarget["withExtension"] = extendName<"url">;
+  * Checks decoded text and returns a URL name (`é`, for example) or its
+  * failure.
+  * Refuses empty names, `.` and `..`, slash, backslash, U+0000 to U+001F,
+- * U+007F and unpaired surrogates. A valid name gives no protection against
+- * servers that decode a URL more than once.
++ * U+007F and unpaired surrogates. An input that is not text gives `NotText`.
++ * A valid name gives no protection against servers that decode a URL more
++ * than once.
+  */
+ export const safeSegment: ThisTarget["safeSegment"] =
+   /* @__PURE__ */
+@@ -51,6 +52,7 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+ 
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -124,10 +126,11 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+  * Checks each decoded text as `safeSegment` does and makes the relative
+  * directory reached through them, in order. Returns only the first failure,
+  * with code `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  */
+ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+-  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(urlText));
++  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(urlList));
+ 
+ /**
+  * Makes a relative URL path ending with a slash from decoded texts
+@@ -150,7 +153,7 @@ export const directoryFrom: ThisTarget["directoryFrom"] = /* @__PURE__ */ flow(
+  * returning the first failure. Each name's UTF-8 is checked before decoding,
+  * then its rendered spelling and decoded value are checked. Name positions
+  * count from zero. Name indices count JavaScript string units (UTF-16)
+- * of the decoded name.
++ * of the decoded name. An input that is not text gives `NotText`.
+  */
+ export const safeParse = /* @__PURE__ */ safeReader<"url">(readPath, urlPath);
+ 
+diff --git a/src/facade/win32.ts b/src/facade/win32.ts
+index 70242b5..63e8d53 100644
+--- a/src/facade/win32.ts
++++ b/src/facade/win32.ts
+@@ -9,9 +9,9 @@ import { parse as readPath } from "../format/win32-parse.ts";
+ import { parseLenient as readLenient } from "../format/win32-lenient.ts";
+ import {
+   windowsSegment,
+-  windowsText,
+-  windowsPath,
+   shareFailure,
++  windowsList,
++  windowsPath,
+ } from "../format/public-failure.ts";
+ import type { Constructors } from "./constructors.ts";
+ import { safeReader, toSafe } from "./safe-result.ts";
+@@ -50,6 +50,7 @@ export const withExtension: ThisTarget["withExtension"] = extendName<"win32">;
+  * `NULL` are allowed. Common name faults come first, then trailing dots
+  * or spaces, then reserved names.
+  *
++ * An input that is not text gives `NotText`.
+  * A valid name gives no protection against symbolic links or file systems
+  * that ignore letter case or Unicode form.
+  * @see Microsoft, Naming Files, Paths, and Namespaces
+@@ -71,6 +72,7 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+ 
+ /**
+  * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
+  * Keeps the exact text or reports the first fault in this order.
+  *
+  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+@@ -144,10 +146,11 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+  * Checks each text as `safeSegment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+  * code `InvalidName`, its zero-based name position and the reason.
+- * An empty list makes `empty`.
++ * An empty list makes `empty`. An input that is not a list gives
++ * `NotAList`.
+  */
+ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+-  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(windowsText));
++  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(windowsList));
+ 
+ /**
+  * Makes a relative directory from texts according to `safeDirectoryFrom`,
+@@ -167,6 +170,7 @@ export const directoryFrom: ThisTarget["directoryFrom"] = /* @__PURE__ */ flow(
+  * (absolute or relative) and endpoint (dir or file) and receives a path
+  * of that type on success, or the first root, anchor, endpoint or name
+  * failure, in that order.
++ * An input that is not text gives `NotText`.
+  */
+ export const safeParse = /* @__PURE__ */ safeReader<"win32">(
+   readPath,
+diff --git a/src/features/invalid-upload-segment.ts b/src/features/invalid-upload.ts
+similarity index 100%
+rename from src/features/invalid-upload-segment.ts
+rename to src/features/invalid-upload.ts
+diff --git a/src/features/upload-invisible.ts b/src/features/upload-invisible.ts
+index fd6d88a..96ab374 100644
+--- a/src/features/upload-invisible.ts
++++ b/src/features/upload-invisible.ts
+@@ -1,8 +1,8 @@
+ import { pipe } from "../domain/flow.ts";
+ import type { Option } from "../domain/option.ts";
+ import { fromNullishOr, map } from "../domain/option.ts";
+-import type { InvalidUploadSegment } from "./invalid-upload-segment.ts";
+-import { invisibleCharacter } from "./invalid-upload-segment.ts";
++import type { InvalidUploadSegment } from "./invalid-upload.ts";
++import { invisibleCharacter } from "./invalid-upload.ts";
+ 
+ /**
+  * These characters usually have no visible shape. For example, U+200C
+diff --git a/src/features/upload-segment.ts b/src/features/upload-segment.ts
+index fb49f44..2e81c53 100644
+--- a/src/features/upload-segment.ts
++++ b/src/features/upload-segment.ts
+@@ -1,6 +1,6 @@
+ import { apply, pipe } from "../domain/flow.ts";
+ import { forbiddenCharacter } from "../domain/invalid-segment.ts";
+-import type { InvalidUploadSegment } from "./invalid-upload-segment.ts";
++import type { InvalidUploadSegment } from "./invalid-upload.ts";
+ import {
+   directionMark,
+   escapedCharacter,
+@@ -10,7 +10,7 @@ import {
+   nameTooLong,
+   privateCharacter,
+   shortName,
+-} from "./invalid-upload-segment.ts";
++} from "./invalid-upload.ts";
+ import type { Option } from "../domain/option.ts";
+ import { firstSomeOf, none, orElse, some } from "../domain/option.ts";
+ import { admitChecked } from "../domain/segment.ts";
+diff --git a/src/format/coded-failure.ts b/src/format/coded-failure.ts
+new file mode 100644
+index 0000000..8d2d616
+--- /dev/null
++++ b/src/format/coded-failure.ts
+@@ -0,0 +1,73 @@
++import type {
++  CommonPathFault,
++  InvalidList,
++  InvalidName,
++  InvalidPath as PathFault,
++  RootFault,
++} from "./invalid-path.ts";
++import type * as extension from "../domain/extension.ts";
++import type * as segment from "../domain/invalid-segment.ts";
++import type * as upload from "../features/invalid-upload.ts";
++import type { InvalidShare as ShareFault } from "../domain/start.ts";
++import type { Target } from "../domain/target.ts";
++
++/**
++ * Replaces a fault's `_tag` with a public `code`, including its nested
++ * reason. For example, `{ _tag: "DotSegment", text: ".." }` becomes
++ * `{ code: "DotSegment", text: ".." }`.
++ * The public failure type is derived from the core fault's type.
++ *
++ * This type is not exported. When a program exports a function of Hodos, the
++ * compiler writes the function's type into the program's declarations. It
++ * writes out a private type in full. It would write an exported one by its
++ * name, which the program cannot import.
++ */
++type Coded<Fault> = {
++  readonly [
++    Key in keyof Fault as Key extends "_tag" ? "code" : Key
++  ]: Key extends "reason" ? Coded<Fault[Key]> : Fault[Key];
++};
++
++/**
++ * Why a name was refused. Each index counts JavaScript string units
++ * (UTF-16) from zero. In `"\u{1F600}/"`, the slash is at index 2 because
++ * the emoji occupies two units.
++ */
++export type InvalidSegment<T extends Target> = Coded<segment.InvalidSegment<T>>;
++
++/**
++ * Why an untrusted name was refused. An index counts UTF-16 units
++ * from zero and a length counts bytes. A fault found in the normalized
++ * text has no index.
++ */
++export type InvalidUploadSegment = Coded<upload.InvalidUploadSegment>;
++
++/**
++ * Why a text failed to give the requested path. A name position counts
++ * names from zero. URL encoding failures hold only their code and that
++ * position. A URL name failure's index counts UTF-16 units of the decoded
++ * name.
++ */
++export type InvalidPath<T extends Target> = Coded<PathFault<T>>;
++
++/**
++ * Why a list of texts gave no directory. The code is `InvalidName` for the
++ * first refused name, with its zero-based position in the list and the
++ * reason, or `NotAList` when the input is not a list.
++ */
++export type InvalidText<T extends Target> = Coded<InvalidList<T>>;
++
++/** Path failures that every target can report. */
++export type CommonPathFailure<T extends Target> = Coded<CommonPathFault<T>>;
++
++/** A refused name of a path or a list, with its position and reason. */
++export type RefusedName<T extends Target> = Coded<InvalidName<T>>;
++
++/** Why a Windows server or share name was refused. */
++export type InvalidShare = Coded<ShareFault>;
++
++/** An empty extension or a refused character at a zero-based UTF-16 index. */
++export type InvalidExtension = Coded<extension.InvalidExtension>;
++
++/** A root that the supplied path service cannot write. */
++export type UnwritablePath = Coded<RootFault>;
+diff --git a/src/format/invalid-path.ts b/src/format/invalid-path.ts
+index 1c32bf8..15415b4 100644
+--- a/src/format/invalid-path.ts
++++ b/src/format/invalid-path.ts
+@@ -1,5 +1,7 @@
+ import type { InvalidText } from "../domain/invalid-text.ts";
++import type { NotAList } from "../domain/list.ts";
+ import type { TaggedUnion } from "../domain/tagged.ts";
++import type { NotText } from "../domain/text.ts";
+ import type { Anchor, Endpoint, Target } from "../domain/target.ts";
+ 
+ /**
+@@ -15,8 +17,12 @@ export type InvalidName<T extends Target> = TaggedUnion<{
+   InvalidName: InvalidText<T>;
+ }>;
+ 
++/** Why a list of texts does not give a directory. */
++export type InvalidList<T extends Target> = NotAList | InvalidName<T>;
++
+ /** Path faults that every target can report. */
+ export type CommonPathFault<T extends Target> =
++  | NotText
+   | TaggedUnion<{
+       InvalidRoot: object;
+       WrongAnchor: { expected: Anchor };
+@@ -53,6 +59,11 @@ export const wrongEndpoint = <T extends Target>(
+   expected: Endpoint<T>,
+ ): InvalidPath<T> => ({ _tag: "WrongEndpoint", expected });
+ 
++/** Tags the refused name of a list, and leaves `NotAList` as it is. */
++export const invalidList = <T extends Target>(
++  fault: InvalidText<T> | NotAList,
++): InvalidList<T> => ("position" in fault ? invalidName(fault) : fault);
++
+ /** The failure of one name in the path. */
+ export const invalidName = <T extends Target>(
+   name: InvalidText<T>,
+diff --git a/src/format/native.ts b/src/format/native.ts
+index 653d1f6..0a9bdbe 100644
+--- a/src/format/native.ts
++++ b/src/format/native.ts
+@@ -10,7 +10,7 @@ import type { Endpoint, NativeTarget } from "../domain/target.ts";
+ import type { RootFault } from "./invalid-path.ts";
+ import { invalidRoot } from "./invalid-path.ts";
+ import type { Located, Reader } from "./parse.ts";
+-import { admitNameWith, parseWith } from "./parse.ts";
++import { admitNameWith, parseWith, readText } from "./parse.ts";
+ import type { Spelling } from "./render.ts";
+ import { renderWith } from "./render.ts";
+ 
+@@ -55,10 +55,13 @@ const nativeLocation = <T extends NativeTarget>({
+ }: Located<T>): Located<"native"> => ({ start: nativeStart(start), rest });
+ 
+ /** Passes a respelled text to the same reader used for strict texts. */
+-const lenientWith =
+-  (parse: Reader<"native">, respell: Respell): Reader<"native"> =>
+-  (anchor, endpoint, text) =>
+-    parse(anchor, endpoint, pipe(text, respell(endpoint)));
++const lenientWith = (
++  parse: Reader<"native">,
++  respell: Respell,
++): Reader<"native"> =>
++  readText((anchor, endpoint, text) =>
++    parse(anchor, endpoint, pipe(text, respell(endpoint))),
++  );
+ 
+ /** Writes a path only when its root has a spelling on the chosen system. */
+ const renderNative = (system: NativeTarget, spelling: Spelling<"native">) =>
+diff --git a/src/format/parse.ts b/src/format/parse.ts
+index 72f4c5e..8f73621 100644
+--- a/src/format/parse.ts
++++ b/src/format/parse.ts
+@@ -8,6 +8,7 @@ import { makePath } from "../domain/path.ts";
+ import type { Result } from "../domain/result.ts";
+ import {
+   all,
++  fail,
+   filterOrFail,
+   flatMap,
+   fromOption,
+@@ -19,6 +20,7 @@ import { startAnchor } from "../domain/start.ts";
+ import type { InvalidSegment } from "../domain/invalid-segment.ts";
+ import type { Segment } from "../domain/segment.ts";
+ import type { Anchor, Endpoint, Target } from "../domain/target.ts";
++import { isText, notText } from "../domain/text.ts";
+ import type { Spelling } from "./render.ts";
+ import { emptyNames } from "./render.ts";
+ 
+@@ -54,8 +56,18 @@ export type NameReader<T extends Target> = (
+ /** Counts from the end of a split name sequence. */
+ const last = -1;
+ 
++/** Refuses an input that is not text before the reader sees it. */
++export const readText =
++  <T extends Target>(read: Reader<T>): Reader<T> =>
++  (anchor, endpoint, text) =>
++    isText(text) ? read(anchor, endpoint, text) : fail(notText());
++
+ /** Makes a reader that checks root, anchor, endpoint and names in order. */
+-export const parseWith =
++export const parseWith = <T extends Target>(grammar: Grammar<T>): Reader<T> =>
++  readText(readGrammar(grammar));
++
++/** Reads an input that is known to be text. */
++const readGrammar =
+   <T extends Target>(grammar: Grammar<T>): Reader<T> =>
+   (anchor, endpoint, text) => {
+     const checkAnchor = requireAnchor<T, typeof anchor>(anchor);
+diff --git a/src/format/posix-lenient.ts b/src/format/posix-lenient.ts
+index 034be1e..0926f5b 100644
+--- a/src/format/posix-lenient.ts
++++ b/src/format/posix-lenient.ts
+@@ -1,8 +1,7 @@
+ import { flow, pipe } from "../domain/flow.ts";
+-import type { InvalidPath } from "./invalid-path.ts";
+-import type { Path } from "../domain/path.ts";
+-import type { Result } from "../domain/result.ts";
+-import type { Anchor, Endpoint } from "../domain/target.ts";
++import type { Endpoint } from "../domain/target.ts";
++import type { Reader } from "./parse.ts";
++import { readText } from "./parse.ts";
+ import { parse } from "./posix-parse.ts";
+ import { emptyText, separator } from "./posix-syntax.ts";
+ import { closeDirectory } from "./respell.ts";
+@@ -33,12 +32,10 @@ const close = /* @__PURE__ */ closeDirectory(openEnd, separator);
+  * It still refuses `..`, a dot between names, a separator after a file,
+  * two separators at the start, and an empty text.
+  */
+-export const parseLenient = <A extends Anchor, E extends Endpoint<"posix">>(
+-  anchor: A,
+-  endpoint: E,
+-  text: string,
+-): Result<Path<"posix", A, E>, InvalidPath<"posix">> =>
+-  parse(anchor, endpoint, pipe(text, respell(endpoint)));
++export const parseLenient: Reader<"posix"> = /* @__PURE__ */ readText<"posix">(
++  (anchor, endpoint, text) =>
++    parse(anchor, endpoint, pipe(text, respell(endpoint))),
++);
+ 
+ /** Applies the three respellings before strict reading. */
+ export const respell = (
+diff --git a/src/format/public-failure.ts b/src/format/public-failure.ts
+index 5232b43..351ce4e 100644
+--- a/src/format/public-failure.ts
++++ b/src/format/public-failure.ts
+@@ -1,70 +1,33 @@
++import type {
++  CommonPathFailure,
++  InvalidExtension,
++  InvalidPath,
++  InvalidSegment,
++  InvalidShare,
++  InvalidText,
++  InvalidUploadSegment,
++  RefusedName,
++  UnwritablePath,
++} from "./coded-failure.ts";
+ import type {
+   CommonPathFault,
+-  InvalidName,
+   InvalidPath as PathFault,
+-  RootFault,
+ } from "./invalid-path.ts";
+ import type * as extension from "../domain/extension.ts";
+ import type * as segment from "../domain/invalid-segment.ts";
+-import type * as upload from "../features/invalid-upload-segment.ts";
++import type * as upload from "../features/invalid-upload.ts";
+ import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
++import type { NotAList } from "../domain/list.ts";
+ import type { InvalidShare as ShareFault } from "../domain/start.ts";
+ import type { Target } from "../domain/target.ts";
+ 
+-/**
+- * Replaces a fault's `_tag` with a public `code`, including its nested
+- * reason. For example, `{ _tag: "DotSegment", text: ".." }` becomes
+- * `{ code: "DotSegment", text: ".." }`.
+- * The public failure type is derived from the core fault's type.
+- */
+-type Coded<Fault> = {
+-  readonly [
+-    Key in keyof Fault as Key extends "_tag" ? "code" : Key
+-  ]: Key extends "reason" ? Coded<Fault[Key]> : Fault[Key];
+-};
+-
+-/**
+- * Why a name was refused. Each index counts JavaScript string units
+- * (UTF-16) from zero. In `"\u{1F600}/"`, the slash is at index 2 because
+- * the emoji occupies two units.
+- */
+-export type InvalidSegment<T extends Target> = Coded<segment.InvalidSegment<T>>;
+-
+-/**
+- * Why an untrusted name was refused. An index counts UTF-16 units
+- * from zero and a length counts bytes. A fault found in the normalized
+- * text has no index.
+- */
+-export type InvalidUploadSegment = Coded<upload.InvalidUploadSegment>;
+-
+-/**
+- * Why a text failed to give the requested path. A name position counts
+- * names from zero. URL encoding failures hold only their code and that
+- * position. A URL name failure's index counts UTF-16 units of the decoded
+- * name.
+- */
+-export type InvalidPath<T extends Target> = Coded<PathFault<T>>;
+-
+-/**
+- * The first refused name in a directory's texts, with code `InvalidName`,
+- * its zero-based position in the list and the reason it was refused.
+- */
+-export type InvalidText<T extends Target> = Coded<InvalidName<T>>;
+-
+-/** Why a Windows server or share name was refused. */
+-export type InvalidShare = Coded<ShareFault>;
+-
+-/** An empty extension or a refused character at a zero-based UTF-16 index. */
+-export type InvalidExtension = Coded<extension.InvalidExtension>;
+-
+-/** A root that the supplied path service cannot write. */
+-export type UnwritablePath = Coded<RootFault>;
+-
+ /** Writes the reason an extension was refused. */
+ export const extensionFailure = (
+   fault: extension.InvalidExtension,
+ ): InvalidExtension => {
+   switch (fault._tag) {
++    case "NotText":
++      return { code: "NotText" };
+     case "EmptyExtension":
+       return { code: "EmptyExtension" };
+     case "ForbiddenCharacter":
+@@ -78,7 +41,10 @@ export const rootFailure = (): UnwritablePath => ({ code: "InvalidRoot" });
+ /** Writes a refused character's index in the original text. */
+ const forbiddenFailure = (
+   fault: segment.ForbiddenCharacter,
+-): Coded<segment.ForbiddenCharacter> => ({
++): Extract<
++  InvalidSegment<"posix">,
++  { readonly code: "ForbiddenCharacter" }
++> => ({
+   code: "ForbiddenCharacter",
+   index: fault.index,
+ });
+@@ -88,6 +54,8 @@ export const commonSegment = (
+   fault: segment.InvalidSegment<"posix">,
+ ): InvalidSegment<"posix"> => {
+   switch (fault._tag) {
++    case "NotText":
++      return { code: "NotText" };
+     case "EmptySegment":
+       return { code: "EmptySegment" };
+     case "DotSegment":
+@@ -108,6 +76,7 @@ export const windowsSegment = (
+       return { code: "TrailingDotOrSpace", index: fault.index };
+     case "ReservedName":
+       return { code: "ReservedName" };
++    case "NotText":
+     case "EmptySegment":
+     case "DotSegment":
+     case "UnpairedSurrogate":
+@@ -157,6 +126,7 @@ const otherUpload = (
+       return { code: "LeadingCharacter" };
+     case "ShortName":
+       return { code: "ShortName" };
++    case "NotText":
+     case "EmptySegment":
+     case "DotSegment":
+     case "ReservedName":
+@@ -169,29 +139,49 @@ const textWith =
+   <T extends Target>(
+     convert: (reason: segment.InvalidSegment<T>) => InvalidSegment<T>,
+   ) =>
+-  (fault: TextFault<T>): InvalidText<T> => ({
++  (fault: TextFault<T>): RefusedName<T> => ({
+     code: "InvalidName",
+     position: fault.position,
+     reason: convert(fault.reason),
+   });
+ 
+-/** Writes a refused name in a POSIX directory or path. */
+-export const posixText = /* @__PURE__ */ textWith<"posix">(commonSegment);
++/** Writes a refused name in a POSIX list or path. */
++const posixText = /* @__PURE__ */ textWith<"posix">(commonSegment);
+ 
+-/** Writes a refused name in a URL directory or path. */
+-export const urlText = /* @__PURE__ */ textWith<"url">(commonSegment);
++/** Writes a refused name in a URL list or path. */
++const urlText = /* @__PURE__ */ textWith<"url">(commonSegment);
+ 
+-/** Writes a refused name in a Windows directory or path. */
+-export const windowsText = /* @__PURE__ */ textWith<"win32">(windowsSegment);
++/** Writes a refused name in a Windows list or path. */
++const windowsText = /* @__PURE__ */ textWith<"win32">(windowsSegment);
+ 
+ /** Writes a refused native name using the Windows name codes. */
+-export const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
++const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
++
++/** Writes the fault of a list using its target's name converter. */
++const listWith =
++  <T extends Target>(convert: (fault: TextFault<T>) => RefusedName<T>) =>
++  (fault: TextFault<T> | NotAList): InvalidText<T> =>
++    "position" in fault ? convert(fault) : { code: "NotAList" };
++
++/** Writes the fault of a list of POSIX names. */
++export const posixList = /* @__PURE__ */ listWith<"posix">(posixText);
++
++/** Writes the fault of a list of URL names. */
++export const urlList = /* @__PURE__ */ listWith<"url">(urlText);
++
++/** Writes the fault of a list of Windows names. */
++export const windowsList = /* @__PURE__ */ listWith<"win32">(windowsText);
++
++/** Writes the fault of a list of native names. */
++export const nativeList = /* @__PURE__ */ listWith<"native">(nativeText);
+ 
+ /** Writes the path faults shared by all targets using their name converter. */
+ const pathWith =
+-  <T extends Target>(convert: (fault: TextFault<T>) => InvalidText<T>) =>
+-  (fault: CommonPathFault<T>): Coded<CommonPathFault<T>> => {
++  <T extends Target>(convert: (fault: TextFault<T>) => RefusedName<T>) =>
++  (fault: CommonPathFault<T>): CommonPathFailure<T> => {
+     switch (fault._tag) {
++      case "NotText":
++        return { code: "NotText" };
+       case "InvalidRoot":
+         return rootFailure();
+       case "WrongAnchor":
+@@ -219,6 +209,7 @@ export const urlPath = (fault: PathFault<"url">): InvalidPath<"url"> => {
+   switch (fault._tag) {
+     case "InvalidEncoding":
+       return { code: "InvalidEncoding", position: fault.position };
++    case "NotText":
+     case "InvalidRoot":
+     case "WrongAnchor":
+     case "WrongEndpoint":
+diff --git a/src/format/url-lenient.ts b/src/format/url-lenient.ts
+index 0558d1d..eeaf15a 100644
+--- a/src/format/url-lenient.ts
++++ b/src/format/url-lenient.ts
+@@ -1,5 +1,5 @@
+ import type { Reader } from "./parse.ts";
+-import { parseWith } from "./parse.ts";
++import { parseWith, readText } from "./parse.ts";
+ import { emptyText } from "./render.ts";
+ import { decodeLenient } from "./url-encoding.ts";
+ import { locate, readNameWith } from "./url-parse.ts";
+@@ -19,8 +19,10 @@ const urlLeadingDot = /^\.\/(?=[^/])/u;
+  * It preserves all other slashes. Positions count names after the prefix is
+  * dropped, and name indices count UTF-16 units of the decoded names.
+  */
+-export const parseLenient: Reader<"url"> = (anchor, endpoint, text) =>
+-  read(anchor, endpoint, text.replace(urlLeadingDot, emptyText));
++export const parseLenient: Reader<"url"> = /* @__PURE__ */ readText<"url">(
++  (anchor, endpoint, text) =>
++    read(anchor, endpoint, text.replace(urlLeadingDot, emptyText)),
++);
+ 
+ /**
+  * Reads the remaining spelling after removal of the optional prefix.
+diff --git a/src/format/win32-lenient.ts b/src/format/win32-lenient.ts
+index 4d587ab..1f43bb5 100644
+--- a/src/format/win32-lenient.ts
++++ b/src/format/win32-lenient.ts
+@@ -1,5 +1,6 @@
+ import { flow, pipe } from "../domain/flow.ts";
+ import type { Reader } from "./parse.ts";
++import { readText } from "./parse.ts";
+ import type { Endpoint } from "../domain/target.ts";
+ import { closeDirectory } from "./respell.ts";
+ import { parse } from "./win32-parse.ts";
+@@ -52,8 +53,10 @@ const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator);
+  * refused. On success the path
+  * has the requested anchor and endpoint in its type.
+  */
+-export const parseLenient: Reader<"win32"> = (anchor, endpoint, text) =>
+-  parse(anchor, endpoint, pipe(text, respell(endpoint)));
++export const parseLenient: Reader<"win32"> = /* @__PURE__ */ readText<"win32">(
++  (anchor, endpoint, text) =>
++    parse(anchor, endpoint, pipe(text, respell(endpoint))),
++);
+ 
+ /** Applies Windows respellings to the start, names and end of the text. */
+ export const respell = (
+diff --git a/test/facade/attack-readers.ts b/test/facade/attack-readers.ts
+index 317c5a8..7ecc444 100644
+--- a/test/facade/attack-readers.ts
++++ b/test/facade/attack-readers.ts
+@@ -120,6 +120,7 @@ const reasonAt = <T extends Target>(
+   position: number,
+   failure: InvalidText<T>,
+ ) => {
++  assert.ok("reason" in failure);
+   assert.deepEqual(failure, {
+     code: "InvalidName",
+     position,
+diff --git a/test/facade/not-text.test.ts b/test/facade/not-text.test.ts
+new file mode 100644
+index 0000000..6bb0b95
+--- /dev/null
++++ b/test/facade/not-text.test.ts
+@@ -0,0 +1,197 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import * as hodos from "../../src/facade/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++import {
++  agree,
++  fromEffect,
++  fromFpTs,
++  fromNeverthrow,
++} from "./adapter-results.ts";
++import { roles } from "./attack-roles.ts";
++
++// TypeScript refuses every call in this file. A program can still make one
++// with a value of type `any`, such as a part of `JSON.parse(body)`. The calls
++// go through `Reflect.apply`, which does not check the types of arguments.
++
++/** A function inside an input, which a check has no reason to call. */
++const neverCalled = () => assert.fail("the input's own code ran");
++
++/** Values that JavaScript can turn into text, and some that it cannot. */
++const notTexts: ReadonlyArray<unknown> = [
++  [".."],
++  ["a"],
++  ["a/b"],
++  [],
++  undefined,
++  null,
++  1,
++  NaN,
++  1n,
++  true,
++  {},
++  { toString: () => ".." },
++  { toString: neverCalled },
++  Object.create(null),
++  new String(".."),
++  new String("a"),
++  Symbol("a"),
++  () => "..",
++  new Date(0),
++  /a/,
++];
++
++/** Values with a length, an iterator or names inside, and no array. */
++const notLists: ReadonlyArray<unknown> = [
++  "ab",
++  "",
++  undefined,
++  null,
++  1,
++  true,
++  {},
++  { length: 1, 0: "a" },
++  { map: neverCalled },
++  new Set(["a"]),
++  new Uint8Array(1),
++  new String("ab"),
++  () => ["a"],
++];
++
++/** A call that must fail, and its failure in the main entry. */
++interface Refusal {
++  readonly input: ReadonlyArray<unknown>;
++  readonly failure: object;
++}
++
++const notText = { code: "NotText" };
++
++const refusal =
++  (failure: object, inputOf: (value: unknown) => ReadonlyArray<unknown>) =>
++  (value: unknown): Refusal => ({ input: inputOf(value), failure });
++
++const alone = refusal(notText, value => [value]);
++const inList = refusal(
++  { code: "InvalidName", position: 1, reason: notText },
++  value => [["a", value]],
++);
++const asList = refusal({ code: "NotAList" }, value => [value]);
++const asServer = refusal({ code: "InvalidServer" }, value => [value, "docs"]);
++const asShare = refusal(
++  { code: "InvalidShareName", reason: notText },
++  value => ["server", value],
++);
++
++const lists = [...notTexts.map(inList), ...notLists.map(asList)];
++const shares = [...notTexts.map(asServer), ...notTexts.map(asShare)];
++const names = notTexts.map(alone);
++
++/** The endpoint of a directory, which `url` calls by another name. */
++const directoryEnd = (target: string) =>
++  target === "url" ? "trailingSlash" : "dir";
++
++const paths = (target: string) =>
++  notTexts.map(refusal(notText, value => ["rel", directoryEnd(target), value]));
++
++/** The throwing form of each function that reads text, with its refusals. */
++const readers = (target: Exclude<keyof typeof roles, "top">) => ({
++  segment: names,
++  uploadSegment: names,
++  extension: names,
++  directoryFrom: lists,
++  parse: paths(target),
++  parseLenient: paths(target),
++  ...(target === "win32" ? { share: shares } : {}),
++});
++
++/** Applies a function without a check of its arguments' types. */
++const apply = (read: unknown, input: ReadonlyArray<unknown>): unknown => {
++  assert.ok(typeof read === "function");
++  return Reflect.apply(read, undefined, input);
++};
++
++/** Calls a reader, which gives a result of some kind, by its name. */
++const call = (module: object, name: string, input: ReadonlyArray<unknown>) =>
++  resultOf(apply(Reflect.get(module, name), input));
++
++const resultOf = (result: unknown): object => {
++  assert.ok(typeof result === "object" && result !== null);
++  return result;
++};
++
++const safeName = (name: string) =>
++  "safe" + name.charAt(0).toUpperCase() + name.slice(1);
++
++/** Calls a reader of fp-ts, whose path readers take their text later. */
++const callFpTs = (
++  target: keyof typeof fpTsModules,
++  name: string,
++  input: ReadonlyArray<unknown>,
++) => {
++  const { module, provider } = fpTsModules[target];
++  if (!name.startsWith("parse")) return call(module, name, input);
++  const [anchor, endpoint, text] = input;
++  const reader = apply(Reflect.get(module, name), [anchor, endpoint]);
++  const read = apply(reader, [text]);
++  return resultOf(provider === undefined ? read : apply(read, [provider]));
++};
++
++const fpTsModules = {
++  posix: { module: forFpTs.posix, provider: undefined },
++  win32: { module: forFpTs.win32, provider: undefined },
++  url: { module: forFpTs.url, provider: undefined },
++  posixPaths: {
++    module: forFpTs.native,
++    provider: forFpTs.PosixPathsProvider,
++  },
++  win32Paths: {
++    module: forFpTs.native,
++    provider: forFpTs.Win32PathsProvider,
++  },
++};
++
++for (const target of [
++  "posix",
++  "win32",
++  "url",
++  "posixPaths",
++  "win32Paths",
++] as const) {
++  const refusals = Object.entries(readers(target));
++
++  await test(target + " refuses input of the wrong type", () => {
++    for (const [name, rows] of refusals) {
++      for (const [row, { input, failure }] of rows.entries()) {
++        const label = `${target}.${name}, row ${String(row)}`;
++        const safe = call(hodos[target], safeName(name), input);
++        assert.deepEqual(safe, { success: false, error: failure }, label);
++        const plain = () => call(hodos[target], name, input);
++        assert.throws(plain, { name: "Error", cause: failure }, label);
++      }
++    }
++  });
++
++  await test(target + " adapters refuse it with the same failure", () => {
++    for (const [name, rows] of refusals) {
++      for (const [row, { input, failure }] of rows.entries()) {
++        agree(`${target}.${name}, row ${String(row)}`, { error: failure }, [
++          fromEffect(call(forEffect[target], name, input)),
++          fromFpTs(callFpTs(target, name, input)),
++          fromNeverthrow(call(forNeverthrow[target], name, input)),
++        ]);
++      }
++    }
++  });
++
++  await test(target + " has a row for every function that reads text", () => {
++    const readsText = ([name, role]: readonly [string, string]) =>
++      role !== "no text" && !name.startsWith("safe");
++    const expected = Object.entries(roles[target])
++      .filter(readsText)
++      .map(([name]) => name);
++    const tested = refusals.map(([name]) => name);
++    assert.deepEqual(tested.sort(), expected.sort());
++  });
++}
+diff --git a/tools/gates/adapter-types.test.ts b/tools/gates/adapter-types.test.ts
+index e839a7a..a7ed602 100644
+--- a/tools/gates/adapter-types.test.ts
++++ b/tools/gates/adapter-types.test.ts
+@@ -16,9 +16,12 @@ const shared =
+   + "textOf url win32";
+ const specific = {
+   effect:
+-    "NativePaths PathFromString Paths SegmentFromString native posixPaths "
++    "CommonPathFault RefusedText RelativeDirectory "
++    + "NativePaths PathFromString Paths SegmentFromString native posixPaths "
+     + "win32Paths",
+-  "fp-ts": "PathsService PosixPathsProvider Win32PathsProvider native",
++  "fp-ts":
++    "CommonPathFault RefusedText RelativeDirectory "
++    + "PathsService PosixPathsProvider Win32PathsProvider native",
+   neverthrow: "NativePaths posixPaths win32Paths",
+ };
+ const adapterFile = (adapter: string) =>
+diff --git a/tools/gates/declarations.test.ts b/tools/gates/declarations.test.ts
+new file mode 100644
+index 0000000..3adc73d
+--- /dev/null
++++ b/tools/gates/declarations.test.ts
+@@ -0,0 +1,132 @@
++import assert from "node:assert/strict";
++import { realpathSync, writeFileSync } from "node:fs";
++import { join } from "node:path";
++import { test } from "node:test";
++import ts from "typescript";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import * as hodos from "../../src/facade/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++import { addPeers, install, pack, stagePackage } from "./package.fixtures.ts";
++import { slashPath } from "./system-path.ts";
++
++/** The first characters of the name of a function that reads a path. */
++const pathReader = /^(safe)?[Pp]arse/;
++/** The names of the functions that read one text. */
++const textReader = /^(safe)?([Ss]egment|[Uu]ploadSegment|[Ee]xtension)$/;
++
++const entries = [
++  { entry: "hodos-path", module: hodos, failure: "error" },
++  { entry: "hodos-path/effect", module: forEffect, failure: "failure" },
++  { entry: "hodos-path/fp-ts", module: forFpTs, failure: "left" },
++  { entry: "hodos-path/neverthrow", module: forNeverthrow, failure: "error" },
++];
++
++const isGroup = (value: unknown): value is object =>
++  typeof value === "object" && value !== null;
++
++/** A call of each function that reads text, or none for another function. */
++const callsOf = (entry: string, group: string, name: string) => {
++  const member = `library.${group}.${name}`;
++  if (textReader.test(name)) return [member + '("a")'];
++  if (name.endsWith("irectoryFrom")) return [member + '(["a"])'];
++  if (/^(safe)?[Ss]hare$/.test(name)) return [member + '("a", "b")'];
++  if (!pathReader.test(name)) return [];
++  const ends = `"abs", "${group === "url" ? "noTrailingSlash" : "file"}"`;
++  if (!entry.endsWith("fp-ts")) return [`${member}(${ends}, "/a")`];
++  const read = `${member}(${ends})("/a")`;
++  return [group === "native" ? read + "(library.PosixPathsProvider)" : read];
++};
++
++/** A result, its failure, and the parts of the failure, as functions. */
++const viewsOf = (field: string) => (result: string) => {
++  const failure =
++    `(() => { const result = ${result}; `
++    + `return "${field}" in result ? result.${field} : undefined; })()`;
++  const having = (part: string, answer: string) =>
++    `() => { const failure = ${failure}; return failure !== undefined `
++    + `&& "${part}" in failure ? ${answer} : undefined; }`;
++  return [
++    `() => ${result}`,
++    `() => ${failure}`,
++    having("reason", "failure"),
++    having("reason", "failure.reason"),
++    having("index", "failure"),
++  ];
++};
++
++type Entry = (typeof entries)[number];
++
++/** Whether a call gives a path or a name, and throws instead of failing. */
++const isThrowing = ({ module }: Entry, name: string) =>
++  module === hodos && !name.startsWith("safe");
++
++/** Every function of a group, and what each reader gives, as new exports. */
++const exportsOf = (entry: Entry, [group, value]: [string, unknown]) => {
++  if (!isGroup(value)) return ["library." + group];
++  return Object.keys(value).flatMap(name => {
++    const calls = callsOf(entry.entry, group, name);
++    const views = isThrowing(entry, name)
++      ? calls.map(call => "() => " + call)
++      : calls.flatMap(viewsOf(entry.failure));
++    return [`library.${group}.${name}`, ...views];
++  });
++};
++
++/**
++ * A program that exports a function of the library without writing its type.
++ * The compiler has to write that type into the program's declarations, and
++ * fails if it needs a type that no entry exports. If only another adapter
++ * exports the type, the compiler names that adapter, whose library the
++ * program may not have.
++ */
++const programOf = (entry: Entry) => {
++  const expressions = Object.entries(entry.module).flatMap(member =>
++    exportsOf(entry, member),
++  );
++  const line = (expression: string, index: number) =>
++    `export const value${String(index)} = ${expression};`;
++  return [
++    `import * as library from "${entry.entry}";`,
++    ...expressions.map(line),
++  ];
++};
++
++await test("a program can export every function", async context => {
++  // On macOS the temporary folder is behind a link. The compiler cannot name
++  // a type from a library that it finds under two different paths.
++  const consumer = realpathSync(install(context, pack(stagePackage(context))));
++  addPeers(consumer);
++  for (const entry of entries) {
++    await context.test(entry.entry, () => {
++      const lines = programOf(entry);
++      assert.ok(lines.length > 40, "too few exports");
++      const file = slashPath(join(consumer, "exports.ts"));
++      writeFileSync(file, lines.join("\n") + "\n");
++      const program = ts.createProgram([file], {
++        strict: true,
++        declaration: true,
++        emitDeclarationOnly: true,
++        outDir: join(consumer, "out"),
++        target: ts.ScriptTarget.ES2022,
++        module: ts.ModuleKind.NodeNext,
++        moduleResolution: ts.ModuleResolutionKind.NodeNext,
++        skipLibCheck: true,
++        types: [],
++      });
++      const messageOf = ({ messageText }: ts.Diagnostic) =>
++        ts.flattenDiagnosticMessageText(messageText, "\n");
++      const written: Array<string> = [];
++      const { diagnostics } = program.emit(undefined, (_, text) => {
++        written.push(text);
++      });
++      const all = [...ts.getPreEmitDiagnostics(program), ...diagnostics];
++      assert.deepEqual([...new Set(all.map(messageOf))], []);
++      const named = written.join("").matchAll(/"(hodos-path[^"]*)"/g);
++      const others = [...named]
++        .map(([, name]) => name)
++        .filter(name => name !== entry.entry && name !== "hodos-path");
++      assert.deepEqual([...new Set(others)], []);
++    });
++  }
++});
+diff --git a/tools/gates/facade-types.test.ts b/tools/gates/facade-types.test.ts
+index 0ea2c16..b06525b 100644
+--- a/tools/gates/facade-types.test.ts
++++ b/tools/gates/facade-types.test.ts
+@@ -39,9 +39,11 @@ await test("the facade exports exactly the approved values and types", () => {
+     "NoRoot",
+     "Path",
+     "RootedConstructors",
++    "SafeReader",
+     "SafeResult",
+     "Segment",
+     "Target",
++    "ThrowingReader",
+     "UnwritablePath",
+     "WindowsRoot",
+     "anchorOf",
+diff --git a/tools/gates/win32-types.test.ts b/tools/gates/win32-types.test.ts
+index fa64f60..e96dc3a 100644
+--- a/tools/gates/win32-types.test.ts
++++ b/tools/gates/win32-types.test.ts
+@@ -7,8 +7,8 @@ const types = [
+   'import type { Result } from "../../src/domain/result.ts"',
+   'import { filterOrFail } from "../../src/domain/result.ts"',
+   'import type { Exact } from "../../tools/gates/exact.ts"',
+-  'type Common = "EmptySegment" | "DotSegment" | "UnpairedSurrogate"',
+-  '  | "ForbiddenCharacter"',
++  'type Common = "NotText" | "EmptySegment" | "DotSegment"',
++  '  | "UnpairedSurrogate" | "ForbiddenCharacter"',
+   'type Windows = Common | "TrailingDotOrSpace" | "ReservedName"',
+   'const posix: Exact<H.InvalidSegment<"posix">["code"], Common> = true',
+   'const url: Exact<H.InvalidSegment<"url">["code"], Common> = true',
+@@ -30,7 +30,8 @@ const types = [
+   "const letters: Exact<H.DriveLetter, Letters> = true",
+   'const posixError: Exact<Name<"posix">, H.InvalidSegment<"posix">> = true',
+   'const windowsError: Exact<Name<"win32">, H.InvalidSegment<"win32">> = true',
+-  'type CommonName = { readonly code: "EmptySegment" }',
++  'type CommonName = { readonly code: "NotText" }',
++  '  | { readonly code: "EmptySegment" }',
+   '  | { readonly code: "DotSegment"; readonly text: "." | ".." }',
+   '  | { readonly code: "UnpairedSurrogate"; readonly index: number }',
+   '  | { readonly code: "ForbiddenCharacter"; readonly index: number }',
+@@ -39,14 +40,16 @@ const types = [
+   'const commonName: Exact<H.InvalidSegment<"posix">, CommonName> = true',
+   'const urlName: Exact<H.InvalidSegment<"url">, CommonName> = true',
+   'const windowsName: Exact<H.InvalidSegment<"win32">, WindowsName> = true',
+-  'type TextFault<N> = { readonly code: "InvalidName";',
++  'type TextFault<N> = { readonly code: "NotAList" }',
++  '  | { readonly code: "InvalidName";',
+   "  readonly position: number; readonly reason: N }",
+   'const posixText: Exact<H.InvalidText<"posix">, TextFault<CommonName>>',
+   "  = true",
+   'const urlText: Exact<H.InvalidText<"url">, TextFault<CommonName>> = true',
+   'const windowsText: Exact<H.InvalidText<"win32">, TextFault<WindowsName>>',
+   "  = true",
+-  'type Fault<E, N> = { readonly code: "InvalidRoot" }',
++  'type Fault<E, N> = { readonly code: "NotText" }',
++  '  | { readonly code: "InvalidRoot" }',
+   '  | { readonly code: "WrongAnchor"; readonly expected: "abs" | "rel" }',
+   '  | { readonly code: "WrongEndpoint"; readonly expected: E }',
+   '  | { readonly code: "InvalidName"; readonly position: number;',
