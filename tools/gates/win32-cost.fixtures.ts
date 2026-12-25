@@ -187,7 +187,11 @@ const longPaths = (size: number) => {
   assert.equal(posix.render(converted) === name + "/" + name + "/", true);
 };
 
-/** Smaller doubling samples expose a quadratic scan before a timeout. */
+/**
+ * Interior dots and spaces exercise the scan for trailing dots and spaces.
+ * The run is small enough for a quadratic scan to finish within the 12-second
+ * sample timeout so the growth limit can reject it.
+ */
 const backtracking = (size: number) => {
   const text = "a" + ". ".repeat(size) + "b";
   const reading = win32.safeParse("rel", "file", text);
@@ -195,7 +199,11 @@ const backtracking = (size: number) => {
   assert.equal(win32.render(reading.data) === text, true);
 };
 
-/** Smaller doubling samples expose a per-name list copy. */
+/**
+ * Repeated names exercise directory construction as the list grows. The list
+ * is small enough for quadratic copying to finish within the 12-second sample
+ * timeout so the growth limit can reject it.
+ */
 const copying = (size: number) => {
   const name = win32.safeSegment("a");
   assert.ok(name.success);

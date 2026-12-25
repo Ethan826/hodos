@@ -7,7 +7,7 @@ export interface Cost {
   readonly repetitions: number;
 }
 
-/** Requests a measured repetition count, or a specific count for replay. */
+/** Requests calibration or a fixed count for huge-input single runs. */
 export type Repetitions = "calibrate" | number;
 
 /** The smallest sample spans about ten 16 ms Windows CPU clock steps. */
@@ -15,8 +15,9 @@ export const minimumCpu = 160_000;
 
 /**
  * Measures one continuous interval of work, including every repetition.
- * The smallest size determines the count for the other sizes. The caller's
- * child-process time limit also bounds calibration if work fails to finish.
+ * Calibration repeats the work until the process has used at least
+ * `minimumCpu` microseconds since measurement began. A decimal count runs
+ * the work exactly that many times. The caller sets the child-process timeout.
  */
 export const measureWork = (
   work: () => void,
@@ -49,7 +50,7 @@ const calibrate = (work: () => void, start: NodeJS.CpuUsage): number => {
   return repetitions;
 };
 
-/** Replays a positive decimal count exactly as reported by calibration. */
+/** Runs the work exactly as many times as the positive decimal count. */
 const repeat = (work: () => void, requested: string | undefined): number => {
   const expected = Number(requested);
   assert.ok(

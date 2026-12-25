@@ -2,9 +2,9 @@ import * as fc from "fast-check";
 import type { Constructors, Target } from "../../src/facade/index.ts";
 
 const asciiCount = 128;
-const ascii = Array.from({ length: asciiCount }, (_, code) =>
-  String.fromCodePoint(code),
-);
+const asciiCharacterAt = (_: unknown, code: number): string =>
+  String.fromCodePoint(code);
+const ascii = Array.from({ length: asciiCount }, asciiCharacterAt);
 /** Accents in both forms, a control above ASCII, and one and two units. */
 const others = ["\u00e9", "e\u0301", "\u0085", "\u8acb", "\u{1f600}"];
 const candidates = [...ascii, ...others];
@@ -12,15 +12,22 @@ const candidates = [...ascii, ...others];
 /** Allowed inside a name, even where a target refuses the character alone. */
 const innerOnly = [".", " "];
 const maxInnerLength = 8;
-const startsWithLetter = (text: string): boolean => /^[a-z]/iu.test(text);
+const emptyText = "";
+
+/** Ordinary names and valid lookalikes of Windows device names like `COM1`. */
+const nearNames = ["data", "report.txt", "NULL", "conx", "COM0", "COM10", "au"];
 
 /**
  * Makes names that a target accepts. Each name is built from parts that keep it
  * valid, because a filter tries again without limit until a text passes.
  *
- * The target says once which characters are names by themselves. Such a
- * character ends each name, so no name ends in a dot, which Windows refuses. A
- * longer name does not start with a letter, as every Windows device name does.
+ * The target checks the candidate units once. Only a unit accepted on its own
+ * can end an assembled name, keeping trailing dots and spaces out of Windows
+ * names. Every reserved Windows device name starts with two ASCII letters.
+ * An assembled name starts with a character outside the ASCII letters or
+ * with an ASCII letter followed by a character outside the ASCII letters.
+ * The fixed examples cover ordinary names like `data` and valid names that
+ * resemble devices, like `COM0`.
  */
 export const nameOf = <T extends Target>({
   safeSegment,
@@ -28,13 +35,24 @@ export const nameOf = <T extends Target>({
   const isName = (text: string): boolean => safeSegment(text).success;
   const lastUnits = candidates.filter(isName);
   const innerUnits = [...lastUnits, ...innerOnly];
-  const firstUnits = innerUnits.filter(unit => !startsWithLetter(unit));
+  const otherUnits = innerUnits.filter(startsWithoutAsciiLetter);
+  const other = fc.constantFrom(...otherUnits);
+  const letter = fc.constantFrom(...lastUnits.filter(startsWithAsciiLetter));
+  const start = fc.oneof(other, fc.tuple(letter, other).map(join));
   const inner = fc.string({
     unit: fc.constantFrom(...innerUnits),
     maxLength: maxInnerLength,
   });
-  const longName = fc
-    .tuple(fc.constantFrom(...firstUnits), inner, fc.constantFrom(...lastUnits))
-    .map(parts => parts.join(""));
-  return fc.oneof(fc.constantFrom(...lastUnits), longName);
+  const last = fc.constantFrom(...lastUnits);
+  return fc.oneof(
+    last,
+    fc.constantFrom(...nearNames),
+    fc.tuple(start, inner, last).map(join),
+  );
 };
+
+const startsWithAsciiLetter = (text: string): boolean =>
+  /^[A-Za-z]/u.test(text);
+const startsWithoutAsciiLetter = (text: string): boolean =>
+  !startsWithAsciiLetter(text);
+const join = (parts: ReadonlyArray<string>): string => parts.join(emptyText);

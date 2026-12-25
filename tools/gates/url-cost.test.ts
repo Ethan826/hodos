@@ -1,8 +1,7 @@
-import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Repetitions } from "./cost-measurement.fixtures.ts";
-import { growthSamples, sampleCost } from "./cost-sample.fixtures.ts";
+import { checkGrowth, sampleCost } from "./cost-sample.fixtures.ts";
 import { repository } from "./lint-fixtures.ts";
 
 const measure = (
@@ -16,34 +15,18 @@ const measure = (
 };
 
 const growth = (operation: string, workload: string, size: number) => {
-  const sample = (count: number, repetitions: Repetitions) =>
-    measure(operation, workload, count, repetitions);
-  const { small, medium, large } = growthSamples(size, sample);
-  const observations = JSON.stringify({
-    operation,
-    workload,
-    size,
-    small,
-    medium,
-    large,
-  });
-  console.log(observations);
-  assert.ok(medium.cpu <= small.cpu * 3.5 + 20_000, observations);
-  assert.ok(large.cpu <= medium.cpu * 3.5 + 20_000, observations);
-  assert.ok(large.cpu <= small.cpu * 10 + 40_000, observations);
-  assert.ok(medium.rss <= small.rss * 3, observations);
-  assert.ok(large.rss <= medium.rss * 3, observations);
+  const sample = (count: number) =>
+    measure(operation, workload, count, "calibrate");
+  checkGrowth(`${operation} ${workload}`, size, sample);
 };
 
 for (const operation of ["render", "parse", "parseLenient"]) {
-  for (const workload of ["names", "plain", "encoded"]) {
+  for (const [workload, size] of [
+    ["names", 6_250],
+    ["plain", 262_144],
+    ["encoded", 43_690],
+  ] satisfies Array<[string, number]>) {
     await test(operation + " grows linearly for " + workload, () => {
-      const size =
-        workload === "names"
-          ? 25_000
-          : workload === "plain"
-            ? 1_048_576
-            : 174_762;
       growth(operation, workload, size);
     });
   }
@@ -51,14 +34,18 @@ for (const operation of ["render", "parse", "parseLenient"]) {
 for (const operation of ["parse", "parseLenient"]) {
   for (const workload of ["percent", "slashes", "dots", "partial", "late"]) {
     await test(operation + " refusal grows linearly for " + workload, () => {
-      growth(operation, workload, 174_762);
+      growth(operation, workload, 43_690);
     });
   }
   await test(operation + " scans dot runs without backtracking", () => {
-    growth(operation, "dots", 8_000);
+    // Short dot runs let quadratic scans finish within the 12-second sample
+    // timeout so the growth limit can reject them.
+    growth(operation, "dots", 2_000);
   });
   await test(operation + " reads many names without per-name copying", () => {
-    growth(operation, "names", 6_000);
+    // A short name list lets quadratic copying finish within the 12-second
+    // sample timeout so the growth limit can reject it.
+    growth(operation, "names", 3_000);
   });
   for (const [workload, size] of [
     ["plain", 16_777_216],
@@ -72,5 +59,5 @@ for (const operation of ["parse", "parseLenient"]) {
   }
 }
 await test("lenient needless escapes grow linearly", () => {
-  growth("parseLenient", "needless", 349_525);
+  growth("parseLenient", "needless", 87_381);
 });
