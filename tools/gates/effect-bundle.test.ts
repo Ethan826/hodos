@@ -57,6 +57,21 @@ await test("the adapter's names and reducers omit its schemas", context => {
   }
 });
 
+await test("a bundle of Paths leaves out Schema", context => {
+  const using = (member: string) =>
+    bundle(
+      context,
+      `import { ${member} } from ${adapter}\nconsole.log(${member})`,
+    );
+  const schemaMarkers = ["~effect/Schema/Schema", "SchemaTransformation"];
+  const nativeBundle = using("native");
+  const pathsBundle = using("Paths");
+  for (const marker of schemaMarkers) {
+    assert.ok(nativeBundle.includes(marker), marker);
+    assert.equal(pathsBundle.includes(marker), false, marker);
+  }
+});
+
 await test("the two entries share one private key for each value", context => {
   const code = bundle(
     context,

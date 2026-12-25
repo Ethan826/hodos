@@ -152,13 +152,14 @@ await test("URL readers agree with a separate grammar and fault order", () => {
   }
 });
 
-const legalScalar = (code: number) =>
-  code > 0x1f
-  && code !== 0x7f
-  && code !== 0x2f
-  && code !== 0x5c
-  && (code < 0xd800 || code > 0xdfff);
-const scalar = fc.integer({ min: 0, max: 0x10ffff }).filter(legalScalar);
+/** Leaves out controls, U+007F, slash, backslash and surrogates. */
+const scalar = fc.oneof(
+  fc.integer({ min: 0x20, max: 0x2e }),
+  fc.integer({ min: 0x30, max: 0x5b }),
+  fc.integer({ min: 0x5d, max: 0x7e }),
+  fc.integer({ min: 0x80, max: 0xd7ff }),
+  fc.integer({ min: 0xe000, max: 0x10ffff }),
+);
 const scalarName = (codes: ReadonlyArray<number>) =>
   "a" + String.fromCodePoint(...codes);
 const word = fc.array(scalar, { minLength: 1, maxLength: 12 }).map(scalarName);

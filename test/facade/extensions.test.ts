@@ -5,6 +5,7 @@ import * as fc from "fast-check";
 import type { Constructors, Target } from "../../src/facade/index.ts";
 import * as hodos from "../../src/facade/index.ts";
 import { extensionCases } from "./attack-extensions.ts";
+import { nameOf } from "./name-arbitrary.ts";
 
 const { posix, posixPaths, textOf, url, win32, win32Paths } = hodos;
 
@@ -53,7 +54,7 @@ const checkExtensions = async <T extends Target>(
     label + " preserves segment validity when adding extensions",
     async () => {
       const accepted = (text: string) => constructors.safeSegment(text).success;
-      const names = fc.string().filter(accepted);
+      const names = nameOf(constructors);
       const extensions = fc.stringMatching(/^[A-Za-z0-9]+$/u);
       const check = (text: string, suffix: string) => {
         const extended = pipe(

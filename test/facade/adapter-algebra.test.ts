@@ -40,7 +40,8 @@ const laws = async <Value>(
     checkBinary(monoid.empty, monoid.concat, append, first, second, third);
     checkBinary(identity, reducer.combine, append, first, second, third);
   };
-  const names = fc.stringMatching(/^[a-z]{2,8}$/);
+  // `con`, `prn`, `aux` and `nul`, which Windows reserves, need a later letter.
+  const names = fc.stringMatching(/^[a-m]{2,8}$/);
   const directories = fc.array(names, { maxLength: 6 }).map(make);
   await test(
     target + " binary operations agree with ordered append",

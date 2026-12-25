@@ -16,7 +16,8 @@ const shared =
   + "textOf url win32";
 const specific = {
   effect:
-    "NativePaths PathFromString Paths SegmentFromString posixPaths win32Paths",
+    "NativePaths PathFromString Paths SegmentFromString native posixPaths "
+    + "win32Paths",
   "fp-ts": "PathsService PosixPathsProvider Win32PathsProvider native",
   neverthrow: "NativePaths posixPaths win32Paths",
 };
@@ -226,4 +227,69 @@ await test("an fp-ts program needs both declared services when run", () => {
     ),
     [],
   );
+});
+
+const nativeSchemaImports = [
+  'import { Effect, Schema, pipe } from "effect"',
+  `import type { PathFromString } from "${source}effect/index.ts"`,
+  `import { Paths, native } from "${source}effect/index.ts"`,
+];
+
+await test("native schemas have exact types and only paths need Paths", () => {
+  const code = [
+    ...imports,
+    ...nativeSchemaImports,
+    'const schema = native.PathFromString("abs", "file")',
+    check("typeof schema", 'PathFromString<"native", "abs", "file">'),
+    check("typeof schema.Type", 'Main.Path<"native", "abs", "file">'),
+    check("typeof schema.Encoded", "string"),
+    check("typeof schema.DecodingServices", "Paths"),
+    check("typeof schema.EncodingServices", "Paths"),
+    "const name = native.SegmentFromString",
+    check("typeof name.Type", 'Main.Segment<"native">'),
+    check("typeof name.Encoded", "string"),
+    check("typeof name.DecodingServices", "never"),
+    check("typeof name.EncodingServices", "never"),
+  ].join("\n");
+  assert.deepEqual(compileText(code, path), []);
+});
+
+for (const annotation of ["", ': PathFromString<"native", "abs", "dir">']) {
+  const title = annotation === "" ? "an inferred" : "an annotated";
+  await test(title + " native schema does not run without Paths", () => {
+    const code = [
+      ...nativeSchemaImports,
+      `const schema${annotation} = native.PathFromString("abs", "dir")`,
+      'const decode = Schema.decodeEffect(schema)("/srv/")',
+      "const work = pipe(decode, Effect.flatMap(Schema.encodeEffect(schema)))",
+      "const encode = (path: typeof schema.Type) =>",
+      "  Schema.encodeEffect(schema)(path)",
+      "await Effect.runPromise(pipe(work, Effect.provide(Paths.layerPosix)))",
+      "await Effect.runPromise(decode)",
+      "export const run = (path: typeof schema.Type) =>",
+      "  Effect.runPromise(encode(path))",
+    ].join("\n");
+    const lines = compileText(code, path).map(({ line }) => line);
+    assert.deepEqual(lines, [10, 12]);
+  });
+}
+
+await test("the native namespace declares exactly two schemas", () => {
+  const { options } = projectConfig("test/tsconfig.json");
+  const file = adapterFile("effect");
+  const compiler = ts.createProgram([file], options);
+  const parsed = compiler.getSourceFile(file);
+  assert.ok(parsed);
+  const checker = compiler.getTypeChecker();
+  const module = checker.getSymbolAtLocation(parsed);
+  assert.ok(module);
+  const isNative = (symbol: ts.Symbol) => symbol.getName() === "native";
+  const native = checker.getExportsOfModule(module).find(isNative);
+  assert.ok(native);
+  assert.notEqual(native.flags & ts.SymbolFlags.Alias, 0);
+  const namespace = checker.getAliasedSymbol(native);
+  const names = checker
+    .getExportsOfModule(namespace)
+    .map(symbol => symbol.getName());
+  assert.equal(names.sort().join(" "), "PathFromString SegmentFromString");
 });

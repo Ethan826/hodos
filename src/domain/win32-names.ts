@@ -20,10 +20,16 @@ const refusedCharacter = /[<>:"/\\|?*]|(?!\u007f)(?=\p{ASCII})\p{Cc}/u;
  *
  * The match starts at the beginning of the final run (`a. .` gives index 1),
  * so the lookbehind prevents rescanning every suffix of a long run.
+ * With the `u` flag, this pattern exhausted the stack on Node 24.0.0 and
+ * 24.13.0 with a run of about 8.4 million dots and spaces in a string
+ * containing a character above U+00FF. The regression test is
+ * `test/facade/long-windows-names.test.ts`. Both character classes match only
+ * ASCII dots and spaces, so removing the flag preserves the match and its
+ * UTF-16 index.
  * @see Microsoft, Naming Files, Paths, and Namespaces
  * https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
  */
-const trailing = /(?<![ .])[ .]+$/u;
+const trailing = /(?<![ .])[ .]+$/;
 
 /**
  * Windows reserves certain names for devices, such as `NUL`. Refuse `CON`,

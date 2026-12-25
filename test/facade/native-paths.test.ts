@@ -8,6 +8,7 @@ import type {
   SafeResult,
 } from "../../src/facade/index.ts";
 import * as hodos from "../../src/facade/index.ts";
+import { nameOf } from "./name-arbitrary.ts";
 
 const {
   anchorOf,
@@ -26,9 +27,7 @@ const data = <Value, Error>(result: SafeResult<Value, Error>): Value => {
   return result.data;
 };
 
-const comparableNames = fc.array(
-  fc.string().filter(text => win32.safeSegment(text).success),
-);
+const comparableNames = fc.array(nameOf(win32));
 
 await test("native slash paths match POSIX for Windows names", async () => {
   const check = (names: ReadonlyArray<string>) => {

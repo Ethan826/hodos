@@ -26,7 +26,6 @@ import type {
 } from "../../src/facade/index.ts";
 import * as hodos from "../../src/facade/index.ts";
 import type { InvalidPath } from "../../src/format/invalid-path.ts";
-import type { PathFromString } from "../../src/facade/effect/index.ts";
 import {
   append,
   equals,
@@ -64,7 +63,7 @@ const run = <A, E>(effect: Effect.Effect<A, E>) => runtime.runSyncExit(effect);
 type Asked<T extends Target> = <A extends Anchor, E extends Endpoint<T>>(
   anchor: A,
   endpoint: E,
-) => PathFromString<T, A, E>;
+) => Schema.Codec<Path<T, A, E>, string>;
 
 /** Names of one target, from every kind of character that it accepts. */
 const segments = <T extends Target>({ safeSegment }: Constructors<T>) => {

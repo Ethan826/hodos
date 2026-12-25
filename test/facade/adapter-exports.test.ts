@@ -25,7 +25,7 @@ const interfaces = "EqPath MonoidDirectory";
 await test("each adapter exports exactly the names of its design", () => {
   const top = listed(shared, targets, "posixPaths win32Paths");
   assert.equal(names(forNeverthrow), top);
-  assert.equal(names(forEffect), listed(top, "Paths"));
+  assert.equal(names(forEffect), listed(top, "Paths native"));
   assert.equal(
     names(forFpTs),
     listed(shared, targets, "native PosixPathsProvider Win32PathsProvider"),
@@ -35,6 +35,7 @@ await test("each adapter exports exactly the names of its design", () => {
 await test("native operations and services expose only approved names", () => {
   const native = listed(common, "rootOf");
   assert.equal(names(forFpTs.native), listed(native, interfaces));
+  assert.equal(names(forEffect.native), "PathFromString SegmentFromString");
   for (const system of ["posixPaths", "win32Paths"] as const) {
     assert.equal(names(forEffect[system]), listed(native, "ReducerAppend"));
     assert.equal(names(forNeverthrow[system]), native);
