@@ -44,7 +44,8 @@ for (const operation of ["parse", "parseLenient"]) {
   });
   await test(operation + " reads many names without per-name copying", () => {
     // A short name list lets quadratic copying finish within the 12-second
-    // sample timeout so the growth limit can reject it.
+    // sample timeout so the growth limit can reject it. Do not start smaller:
+    // from 1,500 names, quadratic copying grew only 65 to 161 times.
     growth(operation, "names", 3_000);
   });
   for (const [workload, size] of [

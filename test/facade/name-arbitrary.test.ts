@@ -19,10 +19,12 @@ const expectedNames = [
 
 const isBuiltName = (name: string): boolean => !expectedNames.includes(name);
 // At least three code points exclude a single decomposed `e\u0301` unit.
-const hasLetterStart = (name: string): boolean => /^[a-z][^a-z]./isu.test(name);
-const hasLaterLetter = (name: string): boolean => /^[^a-z].*[a-z]/iu.test(name);
+const hasAsciiLetterStart = (name: string): boolean =>
+  /^[A-Za-z][^A-Za-z]./su.test(name);
+const hasLaterAsciiLetter = (name: string): boolean =>
+  /^[^A-Za-z].*[A-Za-z]/u.test(name);
 const hasInnerDotOrSpace = (name: string): boolean =>
-  /^[^a-z].*[. ]./iu.test(name);
+  /^[^A-Za-z].*[. ]./u.test(name);
 
 const checkNames = async <T extends Target>(
   target: string,
@@ -37,8 +39,14 @@ const checkNames = async <T extends Target>(
     await fc.assert(fc.property(nameOf(constructors), collect), sample);
     for (const name of expectedNames) assert.ok(made.has(name), name);
     const built = [...made].filter(isBuiltName);
-    assert.ok(built.some(hasLetterStart), "no built name starts with a letter");
-    assert.ok(built.some(hasLaterLetter), "no built name has a later letter");
+    assert.ok(
+      built.some(hasAsciiLetterStart),
+      "no built name starts with an ASCII letter",
+    );
+    assert.ok(
+      built.some(hasLaterAsciiLetter),
+      "no built name has a later ASCII letter",
+    );
     assert.ok(built.some(hasInnerDotOrSpace), "no interior dot or space");
   });
 };
