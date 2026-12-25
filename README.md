@@ -604,9 +604,10 @@ each attack, the tests record whether Hodos refuses the text, and if not, why.
 | --- | --- |
 | Ubuntu 24.04, on x64 and ARM | on GitHub, for every pull request and every push to `main` |
 | Windows Server 2025, and Windows 11 on ARM | on GitHub, for every pull request and every push to `main` |
-| macOS | on a developer's machine before each change is merged, and weekly on GitHub when a runner is free |
+| macOS | on a developer's machine before each change is merged, except the speed tests. All tests run weekly on GitHub when a runner is free |
 
-The runs on GitHub use Node 26.6.0.
+The runs on GitHub use Node 26.6.0. One more run on Ubuntu uses Node 24.0.0, the
+lowest version that Hodos supports.
 
 Those tests check text. In a separate trial on 2026-12-23, we created 498 names
 as files and directories on Windows Server 2025 (10.0.26100) and Windows 11 on

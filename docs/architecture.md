@@ -116,10 +116,15 @@ Bun drops that whole module when nothing uses it.
 
 GitHub Actions runs the full `bun run check` on `ubuntu-24.04`,
 `ubuntu-24.04-arm`, `windows-2025` and `windows-11-arm` for every pull request,
-push to `main` and manual dispatch. On macOS the full check runs on the
-developer's machine before a change lands. The `macos-26` runner is often
-unavailable on GitHub, so it runs only weekly and by manual dispatch. The weekly
-run stops if the repository has no activity for 60 days, because GitHub then
+push to `main` and manual dispatch. One more job on `ubuntu-24.04` uses Node
+24.0.0, the lowest version that `package.json` allows. A change lands
+only after these jobs pass on its pull request.
+
+On macOS the developer's machine runs the check before a change lands, except
+the speed tests, `tools/gates/*cost*.test.ts`. They measure time, and other work
+on that machine can make them fail. The `macos-26` runner is often unavailable on
+GitHub, so it runs the full check only weekly and by manual dispatch. The weekly run
+stops if the repository has no activity for 60 days, because GitHub then
 [disables a scheduled
 workflow](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
 in a public repository.

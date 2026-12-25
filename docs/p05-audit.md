@@ -1,5 +1,8 @@
 # P05 URL pathname audit
 
+> Changed on 2026-12-25 by [E03](plans/2026-12-25-e03-growth-tests-task.md). The growth tests no longer use doubling sizes. They compare a size with one 16 times
+> larger, and refuse more than 100 times the CPU time of one run or 9 times the peak memory.
+
 > On 2026-12-23 the tests of each rule moved from `test/facade` to the layer that
 > holds the rule: `test/domain`, `test/features` or `test/format`. This audit names
 > them where they were. The commit that moved them lists where each one went.
