@@ -13,17 +13,24 @@ Checking and building:
 - Check every untrusted name with a function that can fail. Joining names that
   passed cannot fail, by the algebraic laws in the research.
 - Support POSIX paths, ordinary Win32 paths and the paths of HTTP(S) URLs. The
-  type of a path includes its target (one of those three), its root and its
+  type of a path includes its target (one of those three, or `native`, which is
+  described below), its root and its
   endpoint (whether it ends at a directory or a file).
 - Support Windows paths that start at a drive or at an ordinary UNC share, such
   as `\\server\docs`, and let the caller tell a drive from a share. Refuse
   `IPC$` as the name of a share.
 - Convert a relative Windows path to POSIX without failing. Every valid
   Windows name is a valid POSIX name.
+- Let a program run on Linux and Windows without naming either. It depends on
+  one interface, `NativePaths`, and its setup supplies the implementation for
+  the system. The names in these paths are valid on both systems.
+- Add a file extension to a name that was already checked. This cannot fail.
 - For untrusted names, offer a stricter check that the caller can choose.
 - Give each public function that can fail in two forms, as Zod does. `parse`
   throws, and `safeParse` returns `{ success: true, data }` or
   `{ success: false, error }`. A caller can tell errors apart by their `code`.
+  Writing a path of `NativePaths` has the safe form only, because a caller would
+  not expect it to fail.
 
 Reading and writing text:
 
@@ -38,7 +45,10 @@ Reading and writing text:
 
 Packaging and evidence:
 
-- Ship a core with no dependencies and one entry point. The core may define
+- Ship a core with no dependencies, and optional adapters for Effect 4, fp-ts and
+  neverthrow. Each adapter has an entry point of its own, and only its users need
+  the library.
+- The core may define
   independent higher-kinded abstractions (functions over type constructors such
   as `Option`) where an interface with laws needs them.
 - Run on Node and Bun without a platform adapter: the core writes and reads its
@@ -51,10 +61,8 @@ Packaging and evidence:
 
 ## The release after it
 
-Adapters for Effect 4, fp-ts and neverthrow ship together, each at its own
-optional entry point. The full integration in the Skills repository also follows
-the initial release. [Directions after 1.0](docs/future-directions.md) has the
-details.
+The full integration in the Skills repository follows the initial release.
+[Directions after 1.0](docs/future-directions.md) has other ideas.
 
 ## Outside the initial release
 
