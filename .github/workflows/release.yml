@@ -26,6 +26,26 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
+      - name: Check that npm accepts the README
+        # npm sends the README as text, and the firewall in front of npm answers
+        # 403 to some texts, such as the path of the Unix password file. This
+        # request has no login and no package, so npm cannot publish anything.
+        run: |
+          node -e '
+            const { name, version } = require("./package.json");
+            const readme = require("node:fs").readFileSync("README.md", "utf8");
+            const versions = { [version]: { name, version, readme } };
+            console.log(JSON.stringify({ _id: name, name, versions }));
+          ' > "$RUNNER_TEMP/readme.json"
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header 'content-type: application/json' \
+            --data-binary "@$RUNNER_TEMP/readme.json" \
+            https://registry.npmjs.org/-/stage/package/hodos-path)"
+          echo "npm answered $status"
+          if [ "$status" = 403 ]; then
+            echo "::error file=README.md::The firewall in front of npm refuses this README."
+            exit 1
+          fi
       - name: Install
         run: bun install --frozen-lockfile
       - name: Check
@@ -41,4 +61,4 @@ jobs:
             *-*) tag=next ;;
             *) tag=latest ;;
           esac
-          npm stage publish --tag "$tag" --loglevel verbose
+          npm stage publish --tag "$tag"

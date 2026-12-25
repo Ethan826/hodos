@@ -244,17 +244,11 @@ there is one.
 [The laws behind `append`](#the-laws-behind-append) explains why you can group the
 parts as you like and why `paths.empty` adds nothing.
 
-## Status and installation
-
-Hodos 1.0.0-rc.1 is a release candidate. We publish it so that people can try the
-package before 1.0. Install it with `@next`:
+## Installation
 
 ```sh
-npm install hodos-path@next
+npm install hodos-path
 ```
-
-Without `@next`, npm installs version 0.0.0, an empty package that we published
-to reserve the name.
 
 You need Node 24 or later, or [Bun](https://bun.sh). To compile your program, use
 TypeScript 5.4 or later. To run an example from this page, save it as `try.mts`

@@ -2,9 +2,15 @@
 
 Hodos follows [Semantic Versioning](https://semver.org).
 
-## 1.0.0-rc.1 (2026-12-25)
+## 1.0.0 (2026-12-25)
 
-The first release candidate.
+The first release.
+
+### Changed since 1.0.0-rc.1
+
+- A value that is not text now fails with the code `NotText`, or `InvalidServer` for the server of a Windows share. TypeScript refuses such a value, but one from `JSON.parse` has the type `any`. In the candidate, the list `[".."]` could pass as a name and give the path `../`.
+- `directoryFrom` fails with the code `NotAList` for a value that is not an array. In the candidate it threw a `TypeError`, and so did `safeDirectoryFrom`.
+- A program that writes declaration files (`declaration: true`) can export every function. The new exported types are `SafeReader` and `ThrowingReader` in the main entry, and `CommonPathFault`, `RefusedText` and `RelativeDirectory` in the entries for Effect and fp-ts.
 
 ### Added
 

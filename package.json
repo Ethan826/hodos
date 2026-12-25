@@ -1,7 +1,7 @@
 {
   "name": "hodos-path",
-  "version": "1.0.0-rc.1",
-  "description": "Lawful path construction for TypeScript.",
+  "version": "1.0.0",
+  "description": "A TypeScript library for building and reading file paths and URL paths.",
   "license": "MIT",
   "repository": {
     "type": "git",
