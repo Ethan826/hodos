@@ -41,4 +41,4 @@ jobs:
             *-*) tag=next ;;
             *) tag=latest ;;
           esac
-          npm stage publish --access public --tag "$tag"
+          npm stage publish --tag "$tag" --loglevel verbose
