@@ -1,8 +1,6 @@
 # E03: growth tests that hold on Node 24, and names that start with letters
 
-Status: a draft. The owner approved the new CPU limit on 2026-12-25, and no launch yet.
-
-Proposed terms: one Codex review of this task, then at most four paid launches, of which one may be a correction. Each round is tested on
+Approved by the owner on 2026-12-25. Terms: one Codex review of this task, then at most four paid launches, of which one may be a correction. Each round is tested on
 GitHub through a temporary branch, `probe/e03`. The owner approves each of these separately: closing the session, the landing, and a push of `main`.
 
 `AGENTS.md` names skills that are not in this worktree. Load `readable-functional-code` (with its `typescript.md`), `test-first`,
