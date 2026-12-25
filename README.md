@@ -44,56 +44,66 @@ The function also has three faults of design:
 - It has its dependencies backwards. Code about profiles should not depend on
   the operating system.
 
-## Hodos checks the parts, and you choose the system once
+## TypeScript catches the mistake when you join paths instead of strings
 
-This version gets its path functions and its folder as arguments:
+Here is the first path again, with Hodos:
 
 ```ts
-import { append, posixPaths, win32Paths } from "hodos-path";
-import type { NativePaths, Path } from "hodos-path";
+import { append, posix } from "hodos-path";
 
-const profilePath = (
-  paths: NativePaths,
-  dataFolder: Path<"native", "abs", "dir">,
-  username: string,
-) => {
-  const addJson = paths.withExtension(paths.extension("json"));
-  const name = addJson(paths.segment(username));
-  const users = append(dataFolder, paths.directoryFrom(["users"]));
-  return paths.safeRender(append(users, paths.file(name)));
-};
+const dataFolder = posix.parse("abs", "dir", "/srv/app/data/");
+const profile = posix.parse("rel", "file", "users/ada.json");
 
-const linuxFolder = posixPaths.parse("abs", "dir", "/srv/app/data/");
-console.log(profilePath(posixPaths, linuxFolder, "ada"));
-
-const windowsFolder = win32Paths.parse("abs", "dir", "C:\\app\\data\\");
-console.log(profilePath(win32Paths, windowsFolder, "ada"));
+console.log(posix.render(append(dataFolder, profile)));
 ```
 
 ```text
-{ success: true, data: '/srv/app/data/users/ada.json' }
-{ success: true, data: 'C:\\app\\data\\users\\ada.json' }
+/srv/app/data/users/ada.json
 ```
 
-`profilePath` says only that a profile is a JSON file in `users`. The path
-functions and the folder are arguments, so you can move the application or
-change the system without editing `profilePath`. `NativePaths` is an interface,
-and `posixPaths` and `win32Paths` implement it. You choose one in the setup of
-your program and pass it in. Hodos does not check which system it is running on,
-so you can test the Windows paths on a Mac.
+`parse` reads text and returns a path. You tell it what you expect: `dataFolder`
+is an absolute directory, and `profile` is a relative file. `append` joins the
+two, and `render` turns the result into text.
 
-`segment` checks one name, and throws for `..`, for a name with a `/` in it, and
-for a name that Windows reserves, such as `NUL`. `append` joins two paths. It
-cannot fail, because Hodos has already checked every name in them. `safeRender`
-turns the path into text. It returns a result, because a path that starts at
-`C:\` cannot be written for Linux.
+TypeScript knows what each path is. If `profile` were an absolute path, as in the
+mistake above, the call to `append` would not compile. You also cannot append
+anything to a file, or append a plain string.
 
-The type `Path<"native", "abs", "dir">` says that a path is absolute and that it
-is a directory. TypeScript uses such facts to refuse code that:
+## You can write a function once for Linux and Windows
 
-- appends an absolute path to another path, which was the mistake above
-- appends to a file, since only a directory contains other files
-- appends a plain string.
+To fix the design of `profilePath`, give it the path functions as an argument:
+
+```ts
+import { append, posixPaths, win32Paths } from "hodos-path";
+import type { NativePaths } from "hodos-path";
+
+const profilePath = (paths: NativePaths, username: string) => {
+  const users = paths.directoryFrom(["users"]);
+  const addJson = paths.withExtension(paths.extension("json"));
+  const name = addJson(paths.segment(username));
+  return paths.safeRender(append(users, paths.file(name)));
+};
+
+console.log(profilePath(posixPaths, "ada"));
+console.log(profilePath(win32Paths, "ada"));
+```
+
+```text
+{ success: true, data: 'users/ada.json' }
+{ success: true, data: 'users\\ada.json' }
+```
+
+`posixPaths` and `win32Paths` have the same functions, described by the interface
+`NativePaths`. You choose one of them where your program starts. `profilePath`
+now says only that a profile is a JSON file in `users`, so you edit it only when
+that changes.
+
+`segment` checks one name. It refuses `..`, a name with a `/` in it, and a name
+that Windows reserves, such as `NUL`. `safeRender` returns a result, because
+writing can fail: a path that starts at `C:\` cannot be written for Linux.
+
+Hodos does not check which system it is running on, so you can test the Windows
+paths on a Mac.
 
 Use Hodos when your program builds paths out of parts, and above all when some
 of the names come from users or the program runs on several systems.
@@ -111,120 +121,78 @@ run later. The three parameters are the type of the value that the work produces
 the errors that you can expect from it, and the services that it needs. You
 supply each service with a *layer* before you run the work.
 
-The adapter has a service called `Paths`, with one layer for each system. This
-program also needs the folder where the application keeps its data, so it
-defines a second service, `DataFolder`:
+The adapter has a service called `Paths`, which contains the path functions, and
+one layer of it for each system:
 
 ```ts
-import { Console, Context, Effect, Layer, pipe, Result } from "effect";
+import { Console, Effect, pipe, Result } from "effect";
 import { append, Paths } from "hodos-path/effect";
-import type { NativePaths, Path } from "hodos-path/effect";
+import type { NativePaths } from "hodos-path/effect";
 
-class DataFolder extends Context.Service<
-  DataFolder,
-  Path<"native", "abs", "dir">
->()("app/DataFolder") {}
-
-const profileIn = (
-  paths: NativePaths,
-  dataFolder: Path<"native", "abs", "dir">,
-  username: string,
-) =>
+const profilePath = (paths: NativePaths, username: string) =>
   Result.gen(function* () {
-    const name = yield* paths.segment(username);
-    const json = yield* paths.extension("json");
     const users = yield* paths.directoryFrom(["users"]);
+    const json = yield* paths.extension("json");
+    const name = yield* paths.segment(username);
     const file = pipe(name, paths.withExtension(json), paths.file);
-    const path = pipe(dataFolder, append(users), append(file));
-    return yield* paths.render(path);
+    return yield* paths.render(append(users, file));
   });
 
 const showProfile = Effect.fn("showProfile")(function* (username: string) {
   const paths = yield* Paths;
-  const dataFolder = yield* DataFolder;
-  const result = profileIn(paths, dataFolder, username);
+  const result = profilePath(paths, username);
   const profile = yield* Effect.fromResult(result);
   yield* Console.log(profile);
 });
 
-const dataFolderAt = (text: string) =>
-  Layer.effect(
-    DataFolder,
-    Effect.flatMap(Paths, paths =>
-      Effect.fromResult(paths.parse("abs", "dir", text)),
-    ),
-  );
-const onLinux = pipe(
-  dataFolderAt("/srv/app/data/"),
-  Layer.provideMerge(Paths.layerPosix),
-);
-const onWindows = pipe(
-  dataFolderAt("C:\\app\\data\\"),
-  Layer.provideMerge(Paths.layerWin32),
-);
-
-await Effect.runPromise(pipe(showProfile("ada"), Effect.provide(onLinux)));
-await Effect.runPromise(pipe(showProfile("ada"), Effect.provide(onWindows)));
+const onLinux = Effect.provide(Paths.layerPosix);
+const onWindows = Effect.provide(Paths.layerWin32);
+await Effect.runPromise(pipe(showProfile("ada"), onLinux));
+await Effect.runPromise(pipe(showProfile("ada"), onWindows));
 ```
 
 ```text
-/srv/app/data/users/ada.json
-C:\app\data\users\ada.json
+users/ada.json
+users\ada.json
 ```
 
-`profileIn` is an ordinary function that returns a `Result`: either the text of
+`profilePath` is an ordinary function that returns a `Result`: either the text of
 the path, or the reason for a refusal. Inside `Result.gen`, `yield*` takes the
 value out of a result, and the function ends at the first refusal.
 
-`showProfile` asks for the two services, and there you can read `yield*` as you
-would read `await`. `yield* Paths` gives you the functions of whichever layer
-you have supplied. `Effect.fromResult` turns the finished result into a step of
-the program, so a refused name becomes a failure in the program's type. You can
-then handle one kind of refusal by its name with `Effect.catchTag`.
+In `showProfile`, you can read `yield*` as you would read `await`. `yield* Paths`
+gives you the path functions of the layer that you supply at the end.
+`Effect.fromResult` makes the result part of the program, so a refused name
+becomes one of the errors in the program's type. You can handle one kind of
+refusal by its name with `Effect.catchTag`.
 
-Only `onLinux` and `onWindows` name a system. The program does not compile if you
-run it without supplying one of them.
+If you run `showProfile` without a layer, the program does not compile.
 
 ## With neverthrow, you pass the same service as an argument
 
 In [neverthrow](https://github.com/supermacro/neverthrow), a function that can
-fail returns a `Result`. The adapter's functions do that, so you can chain them.
-This function plans where to unpack an archive, and lists every bad entry, so
-your program can stop before it writes a file:
+fail returns a `Result`. The adapter's functions do that, so you can chain them:
 
 ```ts
 import { Result } from "neverthrow";
 import { append, posixPaths } from "hodos-path/neverthrow";
-import type { NativePaths, Path } from "hodos-path/neverthrow";
+import type { NativePaths } from "hodos-path/neverthrow";
 
-interface Destination {
-  readonly paths: NativePaths;
-  readonly folder: Path<"native", "abs", "dir">;
-}
+const profilePath = (paths: NativePaths, filename: string) =>
+  Result.combine([paths.directoryFrom(["users"]), paths.segment(filename)])
+    .map(([users, name]) => append(users, paths.file(name)))
+    .andThen(paths.render);
 
-const targetOf =
-  ({ paths, folder }: Destination) =>
-  (entry: string) =>
-    paths
-      .parse("rel", "file", entry)
-      .andThen(file => paths.render(append(folder, file)))
-      .mapErr(({ code }) => `${entry}: ${code}`);
-
-const planExtraction = (to: Destination, entries: ReadonlyArray<string>) =>
-  Result.combineWithAllErrors(entries.map(targetOf(to)));
-
-const site = posixPaths
-  .parse("abs", "dir", "/srv/site/")
-  .map(folder => ({ paths: posixPaths, folder }));
-
-console.log(site.andThen(to => planExtraction(to, ["index.html", "a/b.png"])));
-console.log(site.andThen(to => planExtraction(to, ["../.ssh/key", "/etc/x"])));
+console.log(profilePath(posixPaths, "ada.json"));
+console.log(profilePath(posixPaths, "ada/settings.json"));
 ```
 
 ```text
-Ok { value: [ '/srv/site/index.html', '/srv/site/a/b.png' ] }
-Err { error: [ '../.ssh/key: InvalidName', '/etc/x: WrongAnchor' ] }
+Ok { value: 'users/ada.json' }
+Err { error: { code: 'ForbiddenCharacter', index: 3 } }
 ```
+
+Hodos refused the second filename because of the `/` at index 3.
 
 [Examples](docs/examples.md) has eight tasks, each written with Effect and with
 neverthrow. It also shows the fp-ts adapter, where the service is one part of a
@@ -234,9 +202,8 @@ neverthrow. It also shows the fp-ts adapter, where the service is one part of a
 
 The code for profiles can build `users/ada.json` without knowing where the
 application keeps its data. The code that calls it can then put `/srv/app/data/`
-in front, or a temporary folder in a test. In the Effect example, we joined the
-data folder to `users` first and added the file last. `append` gives the same path
-either way.
+in front, or a temporary folder in a test. It does not matter which parts you
+join first, because `append` gives the same path either way.
 
 ## A folder can be optional
 
