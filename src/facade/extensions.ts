@@ -7,7 +7,7 @@ import { dataOrThrow } from "./throwing.ts";
 /**
  * Checks an extension for one or more ASCII letters and digits, keeping
  * its case. Reports an empty extension or the first forbidden character,
- * with its zero-based UTF-16 index.
+ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
  */
 export const safeExtension = /* @__PURE__ */ flow(
   readExtension,
@@ -16,8 +16,9 @@ export const safeExtension = /* @__PURE__ */ flow(
 
 /**
  * Checks an extension for one or more ASCII letters and digits, keeping
- * its case. On refusal throws a plain Error whose cause is the failure
- * from `safeExtension` and whose message contains only its code after
- * the fixed prefix.
+ * its case. Throws a plain `Error` whose `cause` has code `NotText` for
+ * a value other than a primitive string, `EmptyExtension` for an empty
+ * string, or `ForbiddenCharacter` with its zero-based UTF-16 index. The
+ * message contains only the code after the fixed prefix.
  */
 export const extension = /* @__PURE__ */ flow(safeExtension, dataOrThrow);

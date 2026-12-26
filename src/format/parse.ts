@@ -8,6 +8,7 @@ import { makePath } from "../domain/path.ts";
 import type { Result } from "../domain/result.ts";
 import {
   all,
+  fail,
   filterOrFail,
   flatMap,
   fromOption,
@@ -19,6 +20,7 @@ import { startAnchor } from "../domain/start.ts";
 import type { InvalidSegment } from "../domain/invalid-segment.ts";
 import type { Segment } from "../domain/segment.ts";
 import type { Anchor, Endpoint, Target } from "../domain/target.ts";
+import { isText, notText } from "../domain/text.ts";
 import type { Spelling } from "./render.ts";
 import { emptyNames } from "./render.ts";
 
@@ -51,11 +53,59 @@ export type NameReader<T extends Target> = (
   position: number,
 ) => Result<Segment<T>, InvalidPath<T>>;
 
+/** Changes a text to its strict spelling for the requested endpoint. */
+export type Respell<T extends Target> = (
+  endpoint: Endpoint<T>,
+) => (text: string) => string;
+
 /** Counts from the end of a split name sequence. */
 const last = -1;
 
-/** Makes a reader that checks root, anchor, endpoint and names in order. */
-export const parseWith =
+/** Refuses an input that is not text before the reader sees it. */
+export const readText =
+  <T extends Target>(read: Reader<T>): Reader<T> =>
+  (anchor, endpoint, text) =>
+    isText(text) ? read(anchor, endpoint, text) : fail(notText());
+
+/** Checks that the input is text before respelling it for the strict reader. */
+export const lenientWith = <T extends Target>(
+  parse: Reader<T>,
+  respell: Respell<T>,
+): Reader<T> => {
+  const readRespelled: Reader<T> = (anchor, endpoint, text) =>
+    parse(anchor, endpoint, pipe(text, respell(endpoint)));
+  return readText(readRespelled);
+};
+
+/**
+ * Checks that the input is text first, then checks the root, anchor,
+ * endpoint and names in order.
+ */
+export const parseWith = <T extends Target>(grammar: Grammar<T>): Reader<T> =>
+  readText(readGrammar(grammar));
+
+/** Reads a required regex capture, without a fallback spelling. */
+export const capture = <Fault>(
+  match: RegExpExecArray,
+  position: number,
+  failure: () => Fault,
+): Result<string, Fault> =>
+  pipe(match[position], fromNullishOr, fromOption(failure));
+
+/** Adds a name's position to a segment admission failure. */
+export const admitNameWith =
+  <T extends Target>(
+    segment: (text: string) => Result<Segment<T>, InvalidSegment<T>>,
+  ): NameReader<T> =>
+  (text, position) =>
+    pipe(
+      text,
+      segment,
+      mapError(flow(invalidTextAt<T>(position), invalidName)),
+    );
+
+/** Checks the root, anchor, endpoint and names of a text, in order. */
+const readGrammar =
   <T extends Target>(grammar: Grammar<T>): Reader<T> =>
   (anchor, endpoint, text) => {
     const checkAnchor = requireAnchor<T, typeof anchor>(anchor);
@@ -77,26 +127,6 @@ export const parseWith =
       flatMap(names),
     );
   };
-
-/** Reads a required regex capture, without a fallback spelling. */
-export const capture = <Fault>(
-  match: RegExpExecArray,
-  position: number,
-  failure: () => Fault,
-): Result<string, Fault> =>
-  pipe(match[position], fromNullishOr, fromOption(failure));
-
-/** Adds a name's position to a segment admission failure. */
-export const admitNameWith =
-  <T extends Target>(
-    segment: (text: string) => Result<Segment<T>, InvalidSegment<T>>,
-  ): NameReader<T> =>
-  (text, position) =>
-    pipe(
-      text,
-      segment,
-      mapError(flow(invalidTextAt<T>(position), invalidName)),
-    );
 
 /** Refines the sealed location to the requested anchor. */
 const requireAnchor =

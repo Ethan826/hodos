@@ -159,7 +159,7 @@ const compilerProblems = (
  * reader to do. Node and TypeScript then find `hodos-path` by its name.
  */
 await test("examples run in a built copy", async context => {
-  const checkout = realpathSync(stagePackage(context));
+  const checkout = realpathSync.native(stagePackage(context));
   run("bun", ["run", "build"], checkout);
   for (const { filename, code } of examples) {
     writeFileSync(join(checkout, filename), code);

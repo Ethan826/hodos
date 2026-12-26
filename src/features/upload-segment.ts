@@ -1,6 +1,6 @@
 import { apply, pipe } from "../domain/flow.ts";
 import { forbiddenCharacter } from "../domain/invalid-segment.ts";
-import type { InvalidUploadSegment } from "./invalid-upload-segment.ts";
+import type { InvalidUploadSegment } from "./invalid-upload.ts";
 import {
   directionMark,
   escapedCharacter,
@@ -10,7 +10,7 @@ import {
   nameTooLong,
   privateCharacter,
   shortName,
-} from "./invalid-upload-segment.ts";
+} from "./invalid-upload.ts";
 import type { Option } from "../domain/option.ts";
 import { firstSomeOf, none, orElse, some } from "../domain/option.ts";
 import { admitChecked } from "../domain/segment.ts";

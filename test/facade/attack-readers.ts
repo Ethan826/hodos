@@ -120,6 +120,7 @@ const reasonAt = <T extends Target>(
   position: number,
   failure: InvalidText<T>,
 ) => {
+  assert.ok("reason" in failure);
   assert.deepEqual(failure, {
     code: "InvalidName",
     position,

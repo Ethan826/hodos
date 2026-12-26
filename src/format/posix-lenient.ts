@@ -1,8 +1,7 @@
-import { flow, pipe } from "../domain/flow.ts";
-import type { InvalidPath } from "./invalid-path.ts";
-import type { Path } from "../domain/path.ts";
-import type { Result } from "../domain/result.ts";
-import type { Anchor, Endpoint } from "../domain/target.ts";
+import { flow } from "../domain/flow.ts";
+import type { Endpoint } from "../domain/target.ts";
+import type { Reader } from "./parse.ts";
+import { lenientWith } from "./parse.ts";
 import { parse } from "./posix-parse.ts";
 import { emptyText, separator } from "./posix-syntax.ts";
 import { closeDirectory } from "./respell.ts";
@@ -25,6 +24,12 @@ const openEnd = /(?<=[^/])$/u;
 /** Ends a directory in a separator, and leaves a file alone. */
 const close = /* @__PURE__ */ closeDirectory(openEnd, separator);
 
+/** Applies the three respellings before strict reading. */
+export const respell = (
+  endpoint: Endpoint<"posix">,
+): ((text: string) => string) =>
+  flow(flow(joinSeparators, dropLeadingDot), close(endpoint));
+
 /**
  * Reads a path after joining repeated separators after a name or dot,
  * removing one initial `./` if something follows it, and adding a missing
@@ -33,18 +38,10 @@ const close = /* @__PURE__ */ closeDirectory(openEnd, separator);
  * It still refuses `..`, a dot between names, a separator after a file,
  * two separators at the start, and an empty text.
  */
-export const parseLenient = <A extends Anchor, E extends Endpoint<"posix">>(
-  anchor: A,
-  endpoint: E,
-  text: string,
-): Result<Path<"posix", A, E>, InvalidPath<"posix">> =>
-  parse(anchor, endpoint, pipe(text, respell(endpoint)));
-
-/** Applies the three respellings before strict reading. */
-export const respell = (
-  endpoint: Endpoint<"posix">,
-): ((text: string) => string) =>
-  flow(flow(joinSeparators, dropLeadingDot), close(endpoint));
+export const parseLenient: Reader<"posix"> = /* @__PURE__ */ lenientWith(
+  parse,
+  respell,
+);
 
 /** Leaves one separator where there were more. */
 const joinSeparators = (text: string): string =>

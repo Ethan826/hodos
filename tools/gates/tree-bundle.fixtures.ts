@@ -15,7 +15,7 @@ export const bundle = (
   code: string,
   options: ReadonlyArray<string> = [],
 ) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "hodos-shake-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "hodos-shake-")));
   const removeRoot = () => {
     rmSync(root, { recursive: true, force: true });
   };

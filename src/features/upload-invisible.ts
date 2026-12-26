@@ -1,8 +1,8 @@
 import { pipe } from "../domain/flow.ts";
 import type { Option } from "../domain/option.ts";
 import { fromNullishOr, map } from "../domain/option.ts";
-import type { InvalidUploadSegment } from "./invalid-upload-segment.ts";
-import { invisibleCharacter } from "./invalid-upload-segment.ts";
+import type { InvalidUploadSegment } from "./invalid-upload.ts";
+import { invisibleCharacter } from "./invalid-upload.ts";
 
 /**
  * These characters usually have no visible shape. For example, U+200C

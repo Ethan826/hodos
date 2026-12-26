@@ -31,6 +31,10 @@ const gateProject = (context: TestContext, files: Files) => {
 const clean = 'export const value = "ok"\n';
 const wide = (columns: number) => "//" + "x".repeat(columns - 2) + "\n" + clean;
 const promise = "const value = Promise.resolve(1)\n";
+const realpath =
+  "type Read = (path: string) => string\n"
+  + "declare const realpathSync: Read & { readonly native: Read }\n"
+  + "export const value = ";
 const breaches = [
   {
     name: "a cast",
@@ -45,6 +49,13 @@ const breaches = [
     rule: "@typescript-eslint/no-floating-promises",
     bad: promise + "value.then(String)",
     good: promise + "await value.then(String)",
+  },
+  {
+    name: "a real path that keeps a short Windows name",
+    line: 3,
+    rule: "no-restricted-syntax",
+    bad: realpath + 'realpathSync("a")',
+    good: realpath + 'realpathSync.native("a")',
   },
   {
     name: "a line of 81 columns",

@@ -1,16 +1,19 @@
 import type { TaggedUnion } from "./tagged.ts";
 import type { Target } from "./target.ts";
+import type { NotText } from "./text.ts";
 
 /** The names that mean a directory itself or its parent, never a child. */
 export type DotName = "." | "..";
 
 /** The faults that a name can have on every target. */
-type CommonFault = TaggedUnion<{
-  EmptySegment: object;
-  DotSegment: { text: DotName };
-  UnpairedSurrogate: { index: number };
-  ForbiddenCharacter: { index: number };
-}>;
+type CommonFault =
+  | NotText
+  | TaggedUnion<{
+      EmptySegment: object;
+      DotSegment: { text: DotName };
+      UnpairedSurrogate: { index: number };
+      ForbiddenCharacter: { index: number };
+    }>;
 
 /** The faults that only a Windows name can have. */
 type WindowsFault = TaggedUnion<{

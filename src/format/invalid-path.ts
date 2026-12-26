@@ -1,5 +1,8 @@
 import type { InvalidText } from "../domain/invalid-text.ts";
+import { isRefusedText } from "../domain/invalid-text.ts";
+import type { NotAList } from "../domain/list.ts";
 import type { TaggedUnion } from "../domain/tagged.ts";
+import type { NotText } from "../domain/text.ts";
 import type { Anchor, Endpoint, Target } from "../domain/target.ts";
 
 /**
@@ -15,8 +18,12 @@ export type InvalidName<T extends Target> = TaggedUnion<{
   InvalidName: InvalidText<T>;
 }>;
 
+/** Why a list of texts does not give a directory. */
+export type InvalidList<T extends Target> = NotAList | InvalidName<T>;
+
 /** Path faults that every target can report. */
 export type CommonPathFault<T extends Target> =
+  | NotText
   | TaggedUnion<{
       InvalidRoot: object;
       WrongAnchor: { expected: Anchor };
@@ -52,6 +59,11 @@ export const wrongAnchor = (expected: Anchor): InvalidPath<never> => ({
 export const wrongEndpoint = <T extends Target>(
   expected: Endpoint<T>,
 ): InvalidPath<T> => ({ _tag: "WrongEndpoint", expected });
+
+/** Tags the refused name of a list, and leaves `NotAList` as it is. */
+export const invalidList = <T extends Target>(
+  fault: InvalidText<T> | NotAList,
+): InvalidList<T> => (isRefusedText(fault) ? invalidName(fault) : fault);
 
 /** The failure of one name in the path. */
 export const invalidName = <T extends Target>(

@@ -1,4 +1,5 @@
 export * from "../index-shared.ts";
+export type { RelativeDirectory } from "../../domain/path-instances.ts";
 /** Paths for the system that the environment supplies. */
 export * as native from "./native.ts";
 export type { PathsService } from "./paths-service.ts";
@@ -11,11 +12,13 @@ export * as url from "./url.ts";
 export * as win32 from "./win32.ts";
 
 export type {
+  CommonPathFault,
   InvalidExtension,
   InvalidPath,
   InvalidSegment,
   InvalidShare,
   InvalidText,
   InvalidUploadSegment,
+  RefusedText,
   UnwritablePath,
 } from "../tagged-failures.ts";

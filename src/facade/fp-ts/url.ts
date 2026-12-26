@@ -23,14 +23,16 @@ export { render } from "../../format/url-render.ts";
  * Checks decoded text and returns a URL name (`é`, for example) or its
  * failure.
  * Refuses empty names, `.` and `..`, slash, backslash, U+0000 to U+001F,
- * U+007F and unpaired surrogates. A valid name gives no protection against
- * servers that decode a URL more than once.
+ * U+007F and unpaired surrogates. An input that is not text gives `NotText`.
+ * A valid name gives no protection against servers that decode a URL more
+ * than once.
  *
  * Reports failures in `Either` with `_tag` in its left value.
  */
 export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
 /**
  * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
  * Keeps the exact text or reports the first fault in this order.
  *
  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
@@ -97,7 +99,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
 /**
  * Checks an extension for one or more ASCII letters and digits, keeping
  * its case. Reports an empty extension or the first forbidden character,
- * with its zero-based UTF-16 index.
+ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
  *
  * Reports failures in `Either` with `_tag` in its left value.
  */
@@ -114,7 +116,8 @@ export const withExtension: Constructors<"url">["withExtension"] =
  * Checks each decoded text as `segment` does and makes the relative
  * directory reached through them, in order. Returns only the first failure,
  * with tag `InvalidName`, its zero-based name position and the reason.
- * An empty list makes `empty`.
+ * An empty list makes `empty`. An input that is not a list gives
+ * `NotAList`.
  *
  * Reports failures in `Either` with `_tag` in its left value.
  */
@@ -132,7 +135,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
  * returning the first failure. Each name's UTF-8 is checked before decoding,
  * then its rendered spelling and decoded value are checked. Name positions
  * count from zero. Name indices count JavaScript string units (UTF-16)
- * of the decoded name.
+ * of the decoded name. An input that is not text gives `NotText`.
  *
  * Give the anchor and endpoint first, then pass the text.
  * Reports failures in `Either` with `_tag` in its left value.
@@ -147,7 +150,7 @@ export const parse = /* @__PURE__ */ readWith<"url">(parseCore);
  * Checks the root, anchor, endpoint and names in that order, checking
  * each name's encoding before its decoded value. Positions count names
  * from zero after the prefix is dropped, and name indices count UTF-16
- * units of the decoded names.
+ * units of the decoded names. An input that is not text gives `NotText`.
  *
  * Give the anchor and endpoint first, then pass the text.
  * Reports failures in `Either` with `_tag` in its left value.

@@ -4,10 +4,12 @@ import { extensionText } from "./extension.ts";
 import { pipe } from "./flow.ts";
 import type { Option } from "./option.ts";
 import type { Result } from "./result.ts";
-import { flip, fromOption } from "./result.ts";
+import { fail, flip, fromOption } from "./result.ts";
 import { firstFault } from "./segment-rules.ts";
 import type { Rule } from "./segment-rules.ts";
 import type { Target } from "./target.ts";
+import type { NotText } from "./text.ts";
+import { isText, notText } from "./text.ts";
 
 /**
  * One valid name in a path of the target `T`. It holds the target and text.
@@ -46,17 +48,21 @@ export const admit = <T extends Target>(
 
 /**
  * Makes a name with the exact input text when the caller's check finds
- * no fault. `admitChecked` cannot tell whether that check is strict enough.
- * The check must refuse at least every name that the target's rules refuse.
+ * no fault. An input that is not text is refused before the check, which
+ * could misread it. `admitChecked` cannot tell whether that check is strict
+ * enough. The check must refuse at least every name that the target's rules
+ * refuse.
  */
 export const admitChecked =
   <T extends Target, Fault>(
     target: T,
     check: (text: string) => Option<Fault>,
   ) =>
-  (text: string): Result<Segment<T>, Fault> => {
+  (text: string): Result<Segment<T>, Fault | NotText> => {
     const name = () => seal(target, text);
-    return pipe(text, check, fromOption(name), flip);
+    return isText(text)
+      ? pipe(text, check, fromOption(name), flip)
+      : fail(notText());
   };
 
 /**
@@ -87,9 +93,8 @@ export const isSegment =
     isAnySegment(input) && input[contents].target === target;
 
 /** The exact text of a name. */
-export const textOf = <T extends Target>({
-  [contents]: { text },
-}: Segment<T>): string => text;
+export const textOf = <T extends Target>(name: Segment<T>): string =>
+  name[contents].text;
 
 /**
  * Stores the target and text behind a private symbol. Freezing both

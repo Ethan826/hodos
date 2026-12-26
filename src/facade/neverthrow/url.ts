@@ -1,7 +1,7 @@
 import { flow } from "../../domain/flow.ts";
 import type { Path } from "../../domain/path.ts";
 import type { Anchor, Endpoint } from "../../domain/target.ts";
-import type { InvalidPath } from "../../format/public-failure.ts";
+import type { InvalidPath } from "../../format/coded-failure.ts";
 import type { Result } from "neverthrow";
 import * as core from "../url.ts";
 import { toResult } from "./result.ts";
@@ -12,14 +12,16 @@ export { directory, empty, file, render, root, withExtension } from "../url.ts";
  * Checks decoded text and returns a URL name (`é`, for example) or its
  * failure.
  * Refuses empty names, `.` and `..`, slash, backslash, U+0000 to U+001F,
- * U+007F and unpaired surrogates. A valid name gives no protection against
- * servers that decode a URL more than once.
+ * U+007F and unpaired surrogates. An input that is not text gives `NotText`.
+ * A valid name gives no protection against servers that decode a URL more
+ * than once.
  *
  * Reports failures in neverthrow's `Result` with `code`.
  */
 export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
 /**
  * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
  * Keeps the exact text or reports the first fault in this order.
  *
  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
@@ -86,7 +88,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
 /**
  * Checks an extension for one or more ASCII letters and digits, keeping
  * its case. Reports an empty extension or the first forbidden character,
- * with its zero-based UTF-16 index.
+ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
  *
  * Reports failures in neverthrow's `Result` with `code`.
  */
@@ -95,7 +97,8 @@ export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
  * Checks each decoded text as `segment` does and makes the relative
  * directory reached through them, in order. Returns only the first failure,
  * with code `InvalidName`, its zero-based name position and the reason.
- * An empty list makes `empty`.
+ * An empty list makes `empty`. An input that is not a list gives
+ * `NotAList`.
  *
  * Reports failures in neverthrow's `Result` with `code`.
  */
@@ -112,7 +115,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
  * returning the first failure. Each name's UTF-8 is checked before decoding,
  * then its rendered spelling and decoded value are checked. Name positions
  * count from zero. Name indices count JavaScript string units (UTF-16)
- * of the decoded name.
+ * of the decoded name. An input that is not text gives `NotText`.
  *
  * Reports failures in neverthrow's `Result` with `code`.
  */
@@ -131,7 +134,7 @@ export const parse = <A extends Anchor, E extends Endpoint<"url">>(
  * Checks the root, anchor, endpoint and names in that order, checking
  * each name's encoding before its decoded value. Positions count names
  * from zero after the prefix is dropped, and name indices count UTF-16
- * units of the decoded names.
+ * units of the decoded names. An input that is not text gives `NotText`.
  *
  * Reports failures in neverthrow's `Result` with `code`.
  */

@@ -13,12 +13,12 @@ import type { NativeRoot } from "../domain/start.ts";
 import type { Anchor, Endpoint } from "../domain/target.ts";
 import type { NativeFormat } from "../format/native.ts";
 import { posixNative, win32Native } from "../format/native-systems.ts";
-import type { UnwritablePath } from "../format/public-failure.ts";
+import type { UnwritablePath } from "../format/coded-failure.ts";
 import {
   rootFailure,
-  nativePath,
-  nativeText,
   windowsSegment,
+  nativePath,
+  nativeList,
 } from "../format/public-failure.ts";
 import type { Constructors } from "./constructors.ts";
 import { extension, safeExtension } from "./extensions.ts";
@@ -33,6 +33,8 @@ import { dataOrThrow, throwingReader } from "./throwing.ts";
  * Choose `posixPaths` or `win32Paths` in your program's setup and supply it
  * to the program. Both are pure and give the same answers on every machine
  * where they run. Each uses its own path spelling and the Windows name rules.
+ * All four path readers report `NotText` for values other than primitive
+ * strings. The throwing readers put the failure in the error's `cause`.
  */
 export interface NativePaths extends Constructors<"native"> {
   /** Reads canonical text for the given anchor and end. Throws on refusal. */
@@ -63,7 +65,7 @@ const safeSegment = /* @__PURE__ */ flow(
 );
 const safeDirectoryFrom = /* @__PURE__ */ flow(
   directoryFrom,
-  /* @__PURE__ */ toSafe(nativeText),
+  /* @__PURE__ */ toSafe(nativeList),
 );
 const safeUploadSegment = /* @__PURE__ */ safeUploadFor("native");
 

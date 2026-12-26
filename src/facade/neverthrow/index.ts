@@ -15,4 +15,4 @@ export type {
   InvalidText,
   InvalidUploadSegment,
   UnwritablePath,
-} from "../../format/public-failure.ts";
+} from "../../format/coded-failure.ts";

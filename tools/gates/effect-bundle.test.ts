@@ -18,7 +18,9 @@ const keys = ['Symbol("hodos/Path")', 'Symbol("hodos/Segment")'];
 
 /** Bundles one entry module as an application would, without minifying. */
 const bundle = (context: TestContext, code: string) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "hodos-effect-")));
+  const root = realpathSync.native(
+    mkdtempSync(join(tmpdir(), "hodos-effect-")),
+  );
   const removeRoot = () => {
     rmSync(root, { recursive: true, force: true });
   };

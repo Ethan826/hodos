@@ -1,6 +1,7 @@
 import { flow } from "./flow.ts";
 import type { InvalidSegment } from "./invalid-segment.ts";
 import type { InvalidText } from "./invalid-text.ts";
+import type { NotAList } from "./list.ts";
 import type { Path } from "./path.ts";
 import { makePath } from "./path.ts";
 import type { Result } from "./result.ts";
@@ -28,11 +29,11 @@ export interface Constructors<T extends Target> {
   /**
    * Checks each text as `segment` does and makes the relative directory
    * reached through them, in order. It gives only the first failure. An
-   * empty list makes `empty`.
+   * empty list makes `empty`, and an input that is not a list is refused.
    */
   readonly directoryFrom: (
     texts: ReadonlyArray<string>,
-  ) => Result<Path<T, "rel", DirectoryEndpoint<T>>, InvalidText<T>>;
+  ) => Result<Path<T, "rel", DirectoryEndpoint<T>>, InvalidText<T> | NotAList>;
   /** The relative file with one name. Append it to a directory. */
   readonly file: (name: Segment<T>) => Path<T, "rel", FileEndpoint<T>>;
 }

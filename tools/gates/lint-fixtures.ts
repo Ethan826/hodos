@@ -11,7 +11,9 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { TestContext } from "node:test";
 
-export const repository = realpathSync(join(import.meta.dirname, "../.."));
+export const repository = realpathSync.native(
+  join(import.meta.dirname, "../.."),
+);
 export const facade = "src/facade/index.ts";
 
 export function fixtureProject(
@@ -19,7 +21,7 @@ export function fixtureProject(
   files: Readonly<Record<string, string>>,
   omitTestConfig = false,
 ) {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "hodos-lint-")));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "hodos-lint-")));
   context.after(() => rmSync(root, { recursive: true, force: true }));
   const config = pathToFileURL(
     join(repository, "tools/gates/lint-config.js"),

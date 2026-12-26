@@ -39,6 +39,7 @@ export const Win32PathsProvider = /* @__PURE__ */ provide(win32Native);
  * and endpoint. Both systems require Windows names so the names can move
  * between systems. Returns the first root, anchor, endpoint or name
  * failure, in that order.
+ * An input that is not text gives `NotText`.
  *
  * Give the anchor and endpoint first, then the text.
  * The resulting reader takes a supplied `PathsService`.
@@ -56,6 +57,7 @@ export const parse =
  * directory prefix before more text and accept a missing final directory
  * separator. Windows also accepts slash and lower-case drive letters.
  * Dot segments still fail. A Windows drive prefix stays intact.
+ * An input that is not text gives `NotText`.
  *
  * Give the anchor and endpoint first, then the text.
  * The resulting reader takes a supplied `PathsService`.
@@ -93,6 +95,7 @@ export const render =
  * `NULL` are allowed. Common name faults come first, then trailing dots
  * or spaces, then reserved names.
  *
+ * An input that is not text gives `NotText`.
  * A valid name gives no protection against symbolic links or file systems
  * that ignore letter case or Unicode form.
  *
@@ -104,6 +107,7 @@ export const render =
 export const segment = /* @__PURE__ */ flow(native.segment, toEither);
 /**
  * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
  * Keeps the exact text or reports the first fault in this order.
  *
  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
@@ -170,7 +174,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
 /**
  * Checks an extension for one or more ASCII letters and digits, keeping
  * its case. Reports an empty extension or the first forbidden character,
- * with its zero-based UTF-16 index.
+ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
  *
  * Reports failures in `Either` with a `_tag` on the left.
  */
@@ -188,7 +192,8 @@ export const withExtension: Constructors<"native">["withExtension"] =
  * Checks each text as `segment` does and makes the relative directory
  * reached through them, in order. Returns only the first failure, with
  * tag `InvalidName`, its zero-based name position and the reason.
- * An empty list makes `empty`.
+ * An empty list makes `empty`. An input that is not a list gives
+ * `NotAList`.
  *
  * Reports failures in `Either` with a `_tag` on the left.
  */

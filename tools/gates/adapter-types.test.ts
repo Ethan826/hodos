@@ -16,9 +16,12 @@ const shared =
   + "textOf url win32";
 const specific = {
   effect:
-    "NativePaths PathFromString Paths SegmentFromString native posixPaths "
+    "CommonPathFault RefusedText RelativeDirectory "
+    + "NativePaths PathFromString Paths SegmentFromString native posixPaths "
     + "win32Paths",
-  "fp-ts": "PathsService PosixPathsProvider Win32PathsProvider native",
+  "fp-ts":
+    "CommonPathFault RefusedText RelativeDirectory "
+    + "PathsService PosixPathsProvider Win32PathsProvider native",
   neverthrow: "NativePaths posixPaths win32Paths",
 };
 const adapterFile = (adapter: string) =>

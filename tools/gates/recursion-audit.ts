@@ -14,7 +14,7 @@ const isSource = (path: string) => path.startsWith("src/");
 
 export function runAudit(directory: string, vendorRoot = directory) {
   verifyLock(vendorRoot);
-  const root = realpathSync(directory);
+  const root = realpathSync.native(directory);
   const expected = auditInventory(root);
   const temporary = mkdtempSync(join(tmpdir(), "hodos-approvals-"));
   try {

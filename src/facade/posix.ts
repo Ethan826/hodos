@@ -8,7 +8,7 @@ import { parse as readPath } from "../format/posix-parse.ts";
 import { parseLenient as readLenient } from "../format/posix-lenient.ts";
 import {
   commonSegment,
-  posixText,
+  posixList,
   posixPath,
 } from "../format/public-failure.ts";
 import type { Constructors } from "./constructors.ts";
@@ -36,6 +36,7 @@ export const withExtension: ThisTarget["withExtension"] = extendName<"posix">;
 /**
  * Checks a text and returns a POSIX name or its failure. Refuses empty
  * text, `.` and `..`, slash, NUL (U+0000) and unpaired surrogates.
+ * An input that is not text gives `NotText`.
  * A valid name gives no protection against symbolic links, or file systems
  * that ignore letter case or Unicode form.
  */
@@ -45,6 +46,7 @@ export const safeSegment: ThisTarget["safeSegment"] =
 
 /**
  * Makes a POSIX name from text according to `safeSegment`.
+ * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeSegment` and whose message lists only the failure codes.
  */
@@ -55,6 +57,7 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
 
 /**
  * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
  * Keeps the exact text or reports the first fault in this order.
  *
  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
@@ -118,6 +121,7 @@ export const safeUploadSegment: ThisTarget["safeUploadSegment"] =
 /**
  * Makes a name according to `safeUploadSegment`. On refusal throws a plain
  * `Error` whose `cause` is the safe failure and whose message lists its code.
+ * An input that is not text gives `NotText`.
  */
 export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
   safeUploadSegment,
@@ -128,14 +132,16 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
  * Checks each text as `safeSegment` does and makes the relative directory
  * reached through them, in order. Returns only the first failure, with
  * code `InvalidName`, its zero-based name position and the reason.
- * An empty list makes `empty`.
+ * An empty list makes `empty`. An input that is not a list gives
+ * `NotAList`.
  */
 export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
-  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(posixText));
+  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(posixList));
 
 /**
  * Makes a relative directory from texts according to `safeDirectoryFrom`,
  * retaining `rel` and `dir` in the path type.
+ * An input that is not a list gives `NotAList`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeDirectoryFrom` and whose message lists only the failure codes.
  */
@@ -149,6 +155,7 @@ export const directoryFrom: ThisTarget["directoryFrom"] = /* @__PURE__ */ flow(
  * specifies the anchor (absolute or relative) and endpoint (dir or file).
  * On success the path has that anchor and endpoint in its type.
  * Returns the first root, anchor, endpoint or name failure, in that order.
+ * An input that is not text gives `NotText`.
  * Two leading slashes are refused because POSIX permits special meaning
  * there.
  * @see POSIX.1-2024, Base Definitions, sections 3.146 and 4.16
@@ -174,6 +181,7 @@ export const parse = /* @__PURE__ */ throwingReader<"posix">(safeParse);
  * the requested anchor and endpoint in the type of a successful path.
  * It still refuses `..`, a dot between names, a separator after a file,
  * two separators at the start, and empty text.
+ * An input that is not text gives `NotText`.
  */
 export const safeParseLenient = /* @__PURE__ */ safeReader<"posix">(
   readLenient,

@@ -105,14 +105,13 @@ export const equals: {
   && sameTexts(textsOf(left), textsOf(right));
 
 /** The target whose rules a path follows. */
-export const targetOf = <T extends Target>({
-  [contents]: { start },
-}: AnyPath<T>): T => startTarget(start);
+export const targetOf = <T extends Target>(path: AnyPath<T>): T =>
+  startTarget(path[contents].start);
 
 /** Where a path starts. */
-export const anchorOf = <T extends Target, A extends Anchor>({
-  [contents]: { start },
-}: Path<T, A, Endpoint<T>>): A => startAnchor(start);
+export const anchorOf = <T extends Target, A extends Anchor>(
+  path: Path<T, A, Endpoint<T>>,
+): A => startAnchor(path[contents].start);
 
 /** The sealed starting location, for internal construction. */
 export const startOf = <T extends Target, A extends Anchor>({
@@ -138,14 +137,14 @@ export const isPath =
     && endpointOf(input) === endpoint;
 
 /** Whether a path ends at a directory or a file, in its target's terms. */
-export const endpointOf = <T extends Target, E extends Endpoint<T>>({
-  [contents]: { endpoint },
-}: Path<T, Anchor, E>): E => endpoint;
+export const endpointOf = <T extends Target, E extends Endpoint<T>>(
+  path: Path<T, Anchor, E>,
+): E => path[contents].endpoint;
 
 /** The names along a path, in order. */
-export const segmentsOf = <T extends Target>({
-  [contents]: { segments },
-}: AnyPath<T>): ReadonlyArray<Segment<T>> => segments;
+export const segmentsOf = <T extends Target>(
+  path: AnyPath<T>,
+): ReadonlyArray<Segment<T>> => path[contents].segments;
 
 /** The texts of the names along a path, in order. */
 const textsOf = <T extends Target>(path: AnyPath<T>): ReadonlyArray<string> =>

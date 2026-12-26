@@ -5,7 +5,7 @@ import type { Result } from "../domain/result.ts";
 import { match } from "../domain/result.ts";
 import type { Anchor, Endpoint, Target } from "../domain/target.ts";
 import type { Reader } from "../format/parse.ts";
-import type { InvalidPath } from "../format/public-failure.ts";
+import type { InvalidPath } from "../format/coded-failure.ts";
 
 /**
  * A successful value or the first failure. Check `success` before reading

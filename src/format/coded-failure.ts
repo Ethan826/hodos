@@ -1,0 +1,75 @@
+import type {
+  CommonPathFault,
+  InvalidList,
+  InvalidName,
+  InvalidPath as PathFault,
+  RootFault,
+} from "./invalid-path.ts";
+import type * as extension from "../domain/extension.ts";
+import type * as segment from "../domain/invalid-segment.ts";
+import type * as upload from "../features/invalid-upload.ts";
+import type { InvalidShare as ShareFault } from "../domain/start.ts";
+import type { Target } from "../domain/target.ts";
+
+/**
+ * Replaces a fault's `_tag` with a public `code`, including its nested
+ * reason. For example, `{ _tag: "DotSegment", text: ".." }` becomes
+ * `{ code: "DotSegment", text: ".." }`.
+ * The public failure type is derived from the core fault's type.
+ *
+ * Keeping this helper private lets the declaration emitter spell out the
+ * mapped type in an inferred return type. Exporting it from this module
+ * makes the emitter try to name it when a consumer exports that return type.
+ */
+type Coded<Fault> = {
+  readonly [
+    Key in keyof Fault as Key extends "_tag" ? "code" : Key
+  ]: Key extends "reason" ? Coded<Fault[Key]> : Fault[Key];
+};
+
+/**
+ * Why a name was refused. Each index counts JavaScript string units
+ * (UTF-16) from zero. In `"\u{1F600}/"`, the slash is at index 2 because
+ * the emoji occupies two units.
+ */
+export type InvalidSegment<T extends Target> = Coded<segment.InvalidSegment<T>>;
+
+/**
+ * Why an untrusted name was refused. An index counts UTF-16 units
+ * from zero and a length counts bytes. A fault found in the normalized
+ * text has no index.
+ */
+export type InvalidUploadSegment = Coded<upload.InvalidUploadSegment>;
+
+/**
+ * Why a text failed to give the requested path. A name position counts
+ * names from zero. URL encoding failures hold only their code and that
+ * position. A URL name failure's index counts UTF-16 units of the decoded
+ * name.
+ */
+export type InvalidPath<T extends Target> = Coded<PathFault<T>>;
+
+/**
+ * Why a list of texts gave no directory. The code is `InvalidName` for the
+ * first refused name, with its zero-based position in the list and the
+ * reason, or `NotAList` when the input is not a list.
+ */
+export type InvalidText<T extends Target> = Coded<InvalidList<T>>;
+
+/** Path failures that every target can report. */
+export type CommonPathFailure<T extends Target> = Coded<CommonPathFault<T>>;
+
+/** A refused name of a path or a list, with its position and reason. */
+export type RefusedText<T extends Target> = Coded<InvalidName<T>>;
+
+/** Why a Windows server or share name was refused. */
+export type InvalidShare = Coded<ShareFault>;
+
+/**
+ * Why a text is not an extension: it is empty, it is not text at all, or it
+ * has a refused character at a zero-based UTF-16 index.
+ */
+export type InvalidExtension = Coded<extension.InvalidExtension>;
+
+/** A root that the supplied path service cannot write. */
+export type UnwritablePath = Coded<RootFault>;

@@ -7,6 +7,7 @@ import type { TaggedUnion } from "./tagged.ts";
 import type { Result } from "./result.ts";
 import { fail, flatMap, map, mapError, succeed } from "./result.ts";
 import { textOf } from "./segment.ts";
+import { isText } from "./text.ts";
 import { segment } from "./win32-names.ts";
 
 /** A Windows drive letter or the two names of a Windows share. */
@@ -200,7 +201,9 @@ const shareAt =
 
 /** Only ASCII server spellings starting with a letter or digit are legal. */
 const admitServer = (text: string): Result<string, InvalidShare> =>
-  serverName.test(text) ? succeed(text) : fail({ _tag: "InvalidServer" });
+  isText(text) && serverName.test(text)
+    ? succeed(text)
+    : fail({ _tag: "InvalidServer" });
 
 /** Only whole ASCII channel names are refused in addition to name rules. */
 const refuseChannel = (

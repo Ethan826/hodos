@@ -36,6 +36,7 @@ export { render } from "../../format/win32-render.ts";
  * `NULL` are allowed. Common name faults come first, then trailing dots
  * or spaces, then reserved names.
  *
+ * An input that is not text gives `NotText`.
  * A valid name gives no protection against symbolic links or file systems
  * that ignore letter case or Unicode form.
  *
@@ -50,7 +51,8 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
  * Checks each text as `segment` does and makes the relative directory
  * reached through them, in order. Returns only the first failure, with
  * tag `InvalidName`, its zero-based name position and the reason.
- * An empty list makes `empty`.
+ * An empty list makes `empty`. An input that is not a list gives
+ * `NotAList`.
  *
  * Reports failures in Effect's `Result` with `_tag`.
  */
@@ -73,7 +75,9 @@ export const directoryFrom = /* @__PURE__ */ flow(
  * which Windows reaches the named pipes of a server. Hodos refuses these
  * names as share roots because they identify message channels. `IPC$` stays
  * a valid name for a file or directory.
- * A server fault precedes a share name fault.
+ * A server fault precedes a share name fault. A server that is not text
+ * gives `InvalidServer`. A share that is not text gives `InvalidShareName`,
+ * whose reason has the tag `NotText`.
  *
  * Reports failures in Effect's `Result` with `_tag`.
  *
@@ -93,6 +97,7 @@ export const share = /* @__PURE__ */ flow(shareCore, toResult);
  * (absolute or relative) and endpoint (dir or file) and receives a path
  * of that type on success, or the first root, anchor, endpoint or name
  * failure, in that order.
+ * An input that is not text gives `NotText`.
  *
  * Reports failures in Effect's `Result` with `_tag`.
  */
@@ -105,7 +110,7 @@ export const parse = /* @__PURE__ */ flow(parseCore, toResult);
  * without a drive prefix, and a directory with no separator at the end.
  * Empty text and bare drive prefixes remain invalid. Dot segments are
  * refused. On success the path has the requested anchor and endpoint
- * in its type.
+ * in its type. An input that is not text gives `NotText`.
  *
  * Reports failures in Effect's `Result` with `_tag`.
  */
@@ -147,6 +152,7 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
 
 /**
  * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
  * Keeps the exact text or reports the first fault in this order.
  *
  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
@@ -214,7 +220,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
 /**
  * Checks an extension for one or more ASCII letters and digits, keeping
  * its case. Reports an empty extension or the first forbidden character,
- * with its zero-based UTF-16 index.
+ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
  *
  * Reports failures in Effect's `Result` with `_tag`.
  */

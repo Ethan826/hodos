@@ -9,7 +9,7 @@ import type {
   InvalidSegment,
   InvalidText,
   UnwritablePath,
-} from "../../format/public-failure.ts";
+} from "../../format/coded-failure.ts";
 import type { Extension } from "../../domain/extension.ts";
 import * as core from "../native-paths.ts";
 import * as upload from "./native-upload.ts";
@@ -33,6 +33,7 @@ interface NativeNames {
    * followed by 1–9 or superscript 1, 2 or 3, in any case or before a dot.
    * Spaces before that dot also fail, as in `NUL .txt`. `COM0`, `COM10` and
    * `NULL` pass. Returns neverthrow's `Result` with `code` on refusal.
+   * An input that is not text gives `NotText`.
    * This check gives no protection against links or filesystems that ignore
    * letter case or Unicode form.
    */
@@ -47,7 +48,8 @@ interface NativeExtensions {
   /**
    * Checks an extension for one or more ASCII letters and digits, keeping
    * its case. Reports an empty extension or the first forbidden character,
-   * with its zero-based UTF-16 index.
+   * with its zero-based UTF-16 index. An input that is not text gives
+   * `NotText`.
    *
    * Reports failures in neverthrow's `Result` with a `code`.
    */
@@ -65,7 +67,8 @@ interface NativeDirectories {
    * Checks each text as `segment` does and makes the relative directory
    * reached through them, in order. Returns only the first failure, with
    * code `InvalidName`, its zero-based name position and the reason.
-   * An empty list makes `empty`.
+   * An empty list makes `empty`. An input that is not a list gives
+   * `NotAList`.
    *
    * Reports failures in neverthrow's `Result` with a `code`.
    */
@@ -86,6 +89,7 @@ interface NativeReaders {
    * and endpoint. Both systems require Windows names so the names can move
    * between systems. Returns the first root, anchor, endpoint or name
    * failure, in that order.
+   * An input that is not text gives `NotText`.
    *
    * Reports failures in neverthrow's `Result` with a `code`.
    */
@@ -97,6 +101,7 @@ interface NativeReaders {
    * directory prefix before more text and accept a missing final directory
    * separator. Windows also accepts slash and lower-case drive letters.
    * Dot segments still fail. A Windows drive prefix stays intact.
+   * An input that is not text gives `NotText`.
    *
    * Reports failures in neverthrow's `Result` with a `code`.
    */

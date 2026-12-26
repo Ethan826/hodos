@@ -5,6 +5,8 @@ import type { Result } from "./result.ts";
 import { fail, flip, fromOption } from "./result.ts";
 import { refuseMatch } from "./segment-rules.ts";
 import type { TaggedUnion } from "./tagged.ts";
+import type { NotText } from "./text.ts";
+import { isText, notText } from "./text.ts";
 
 /** One or more ASCII letters and digits, with the original case. */
 export interface Extension {
@@ -13,7 +15,7 @@ export interface Extension {
 
 /** Why a text does not give an extension. */
 export type InvalidExtension =
-  TaggedUnion<{ EmptyExtension: object }> | ForbiddenCharacter;
+  NotText | TaggedUnion<{ EmptyExtension: object }> | ForbiddenCharacter;
 
 /** The private key of an admitted extension. */
 const contents: unique symbol = Symbol("hodos/Extension");
@@ -27,14 +29,18 @@ const forbidden = /* @__PURE__ */ refuseMatch(
   forbiddenCharacter,
 );
 
-/** Checks the whole extension and keeps its exact text. */
+/** Checks for a primitive string of ASCII letters and digits and keeps it. */
 export const readExtension = (
   text: string,
 ): Result<Extension, InvalidExtension> =>
-  hasText(text) ? admitCharacters(text) : fail({ _tag: "EmptyExtension" });
+  isText(text) ? admitText(text) : fail(notText());
 
 /** The original letters and digits of an admitted extension. */
 export const extensionText = ({ [contents]: text }: Extension): string => text;
+
+/** Refuses the empty text before its characters are checked. */
+const admitText = (text: string): Result<Extension, InvalidExtension> =>
+  hasText(text) ? admitCharacters(text) : fail({ _tag: "EmptyExtension" });
 
 /** Whether there is at least one UTF-16 unit. */
 const hasText = (text: string): boolean => text.length > 0;

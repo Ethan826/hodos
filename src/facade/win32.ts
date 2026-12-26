@@ -9,9 +9,9 @@ import { parse as readPath } from "../format/win32-parse.ts";
 import { parseLenient as readLenient } from "../format/win32-lenient.ts";
 import {
   windowsSegment,
-  windowsText,
-  windowsPath,
   shareFailure,
+  windowsList,
+  windowsPath,
 } from "../format/public-failure.ts";
 import type { Constructors } from "./constructors.ts";
 import { safeReader, toSafe } from "./safe-result.ts";
@@ -50,6 +50,7 @@ export const withExtension: ThisTarget["withExtension"] = extendName<"win32">;
  * `NULL` are allowed. Common name faults come first, then trailing dots
  * or spaces, then reserved names.
  *
+ * An input that is not text gives `NotText`.
  * A valid name gives no protection against symbolic links or file systems
  * that ignore letter case or Unicode form.
  * @see Microsoft, Naming Files, Paths, and Namespaces
@@ -61,6 +62,7 @@ export const safeSegment: ThisTarget["safeSegment"] =
 
 /**
  * Makes a Windows name from text according to `safeSegment`.
+ * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeSegment` and whose message lists only the failure codes.
  */
@@ -71,6 +73,7 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
 
 /**
  * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
  * Keeps the exact text or reports the first fault in this order.
  *
  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
@@ -134,6 +137,7 @@ export const safeUploadSegment: ThisTarget["safeUploadSegment"] =
 /**
  * Makes a name according to `safeUploadSegment`. On refusal throws a plain
  * `Error` whose `cause` is the safe failure and whose message lists its code.
+ * An input that is not text gives `NotText`.
  */
 export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
   safeUploadSegment,
@@ -144,14 +148,16 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
  * Checks each text as `safeSegment` does and makes the relative directory
  * reached through them, in order. Returns only the first failure, with
  * code `InvalidName`, its zero-based name position and the reason.
- * An empty list makes `empty`.
+ * An empty list makes `empty`. An input that is not a list gives
+ * `NotAList`.
  */
 export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
-  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(windowsText));
+  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(windowsList));
 
 /**
  * Makes a relative directory from texts according to `safeDirectoryFrom`,
  * retaining `rel` and `dir` in the path type.
+ * An input that is not a list gives `NotAList`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeDirectoryFrom` and whose message lists only the failure codes.
  */
@@ -167,6 +173,7 @@ export const directoryFrom: ThisTarget["directoryFrom"] = /* @__PURE__ */ flow(
  * (absolute or relative) and endpoint (dir or file) and receives a path
  * of that type on success, or the first root, anchor, endpoint or name
  * failure, in that order.
+ * An input that is not text gives `NotText`.
  */
 export const safeParse = /* @__PURE__ */ safeReader<"win32">(
   readPath,
@@ -188,7 +195,7 @@ export const parse = /* @__PURE__ */ throwingReader<"win32">(safeParse);
  * without a drive prefix, and a directory with no separator at the end.
  * Empty text and bare drive prefixes remain invalid. Dot segments are
  * refused. On success the path has the requested anchor and endpoint
- * in its type.
+ * in its type. An input that is not text gives `NotText`.
  */
 export const safeParseLenient = /* @__PURE__ */ safeReader<"win32">(
   readLenient,
@@ -218,7 +225,9 @@ export const parseLenient =
  * which Windows reaches the named pipes of a server. Hodos refuses these
  * names as share roots because they identify message channels. `IPC$` stays
  * a valid name for a file or directory.
- * A server fault precedes a share name fault.
+ * A server fault precedes a share name fault. A server that is not text
+ * gives `InvalidServer`. A share that is not text gives `InvalidShareName`,
+ * whose reason has the code `NotText`.
  * @see Microsoft, Pipe Names
  * https://learn.microsoft.com/en-us/windows/win32/ipc/pipe-names
  * @see Microsoft, Mailslot Names
@@ -232,8 +241,9 @@ export const safeShare = /* @__PURE__ */ flow(
 );
 
 /**
- * Makes a Windows share root with the server and share names accepted by
- * `safeShare`, retaining `abs` and `dir` in the path type.
+ * Makes an absolute Windows share directory as `safeShare` does.
+ * A value other than text gives `InvalidServer` for the server or
+ * `InvalidShareName` with reason `NotText` for the share.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeShare` and whose message lists only the failure codes.
  */

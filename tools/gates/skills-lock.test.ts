@@ -28,7 +28,9 @@ const manifest = readFileSync(
 );
 
 const skillsProject = (context: TestContext) => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "hodos-skills-")));
+  const root = realpathSync.native(
+    mkdtempSync(join(tmpdir(), "hodos-skills-")),
+  );
   context.after(() => {
     rmSync(root, { recursive: true, force: true });
   });

@@ -18,7 +18,7 @@ export interface GateResult {
 }
 
 export async function runGate(directory: string): Promise<GateResult> {
-  const root = realpathSync(directory);
+  const root = realpathSync.native(directory);
   let table;
   try {
     table = parseLayerTable(readFileSync(join(root, tablePath), "utf8"));

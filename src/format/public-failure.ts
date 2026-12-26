@@ -1,70 +1,34 @@
 import type {
+  CommonPathFailure,
+  InvalidExtension,
+  InvalidPath,
+  InvalidSegment,
+  InvalidShare,
+  InvalidText,
+  InvalidUploadSegment,
+  RefusedText,
+  UnwritablePath,
+} from "./coded-failure.ts";
+import type {
   CommonPathFault,
-  InvalidName,
   InvalidPath as PathFault,
-  RootFault,
 } from "./invalid-path.ts";
 import type * as extension from "../domain/extension.ts";
 import type * as segment from "../domain/invalid-segment.ts";
-import type * as upload from "../features/invalid-upload-segment.ts";
+import type * as upload from "../features/invalid-upload.ts";
 import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
+import { isRefusedText } from "../domain/invalid-text.ts";
+import type { NotAList } from "../domain/list.ts";
 import type { InvalidShare as ShareFault } from "../domain/start.ts";
 import type { Target } from "../domain/target.ts";
-
-/**
- * Replaces a fault's `_tag` with a public `code`, including its nested
- * reason. For example, `{ _tag: "DotSegment", text: ".." }` becomes
- * `{ code: "DotSegment", text: ".." }`.
- * The public failure type is derived from the core fault's type.
- */
-type Coded<Fault> = {
-  readonly [
-    Key in keyof Fault as Key extends "_tag" ? "code" : Key
-  ]: Key extends "reason" ? Coded<Fault[Key]> : Fault[Key];
-};
-
-/**
- * Why a name was refused. Each index counts JavaScript string units
- * (UTF-16) from zero. In `"\u{1F600}/"`, the slash is at index 2 because
- * the emoji occupies two units.
- */
-export type InvalidSegment<T extends Target> = Coded<segment.InvalidSegment<T>>;
-
-/**
- * Why an untrusted name was refused. An index counts UTF-16 units
- * from zero and a length counts bytes. A fault found in the normalized
- * text has no index.
- */
-export type InvalidUploadSegment = Coded<upload.InvalidUploadSegment>;
-
-/**
- * Why a text failed to give the requested path. A name position counts
- * names from zero. URL encoding failures hold only their code and that
- * position. A URL name failure's index counts UTF-16 units of the decoded
- * name.
- */
-export type InvalidPath<T extends Target> = Coded<PathFault<T>>;
-
-/**
- * The first refused name in a directory's texts, with code `InvalidName`,
- * its zero-based position in the list and the reason it was refused.
- */
-export type InvalidText<T extends Target> = Coded<InvalidName<T>>;
-
-/** Why a Windows server or share name was refused. */
-export type InvalidShare = Coded<ShareFault>;
-
-/** An empty extension or a refused character at a zero-based UTF-16 index. */
-export type InvalidExtension = Coded<extension.InvalidExtension>;
-
-/** A root that the supplied path service cannot write. */
-export type UnwritablePath = Coded<RootFault>;
 
 /** Writes the reason an extension was refused. */
 export const extensionFailure = (
   fault: extension.InvalidExtension,
 ): InvalidExtension => {
   switch (fault._tag) {
+    case "NotText":
+      return { code: "NotText" };
     case "EmptyExtension":
       return { code: "EmptyExtension" };
     case "ForbiddenCharacter":
@@ -78,7 +42,10 @@ export const rootFailure = (): UnwritablePath => ({ code: "InvalidRoot" });
 /** Writes a refused character's index in the original text. */
 const forbiddenFailure = (
   fault: segment.ForbiddenCharacter,
-): Coded<segment.ForbiddenCharacter> => ({
+): Extract<
+  InvalidSegment<"posix">,
+  { readonly code: "ForbiddenCharacter" }
+> => ({
   code: "ForbiddenCharacter",
   index: fault.index,
 });
@@ -88,6 +55,8 @@ export const commonSegment = (
   fault: segment.InvalidSegment<"posix">,
 ): InvalidSegment<"posix"> => {
   switch (fault._tag) {
+    case "NotText":
+      return { code: "NotText" };
     case "EmptySegment":
       return { code: "EmptySegment" };
     case "DotSegment":
@@ -108,6 +77,7 @@ export const windowsSegment = (
       return { code: "TrailingDotOrSpace", index: fault.index };
     case "ReservedName":
       return { code: "ReservedName" };
+    case "NotText":
     case "EmptySegment":
     case "DotSegment":
     case "UnpairedSurrogate":
@@ -157,6 +127,7 @@ const otherUpload = (
       return { code: "LeadingCharacter" };
     case "ShortName":
       return { code: "ShortName" };
+    case "NotText":
     case "EmptySegment":
     case "DotSegment":
     case "ReservedName":
@@ -169,29 +140,49 @@ const textWith =
   <T extends Target>(
     convert: (reason: segment.InvalidSegment<T>) => InvalidSegment<T>,
   ) =>
-  (fault: TextFault<T>): InvalidText<T> => ({
+  (fault: TextFault<T>): RefusedText<T> => ({
     code: "InvalidName",
     position: fault.position,
     reason: convert(fault.reason),
   });
 
-/** Writes a refused name in a POSIX directory or path. */
-export const posixText = /* @__PURE__ */ textWith<"posix">(commonSegment);
+/** Writes a refused name in a POSIX list or path. */
+const posixText = /* @__PURE__ */ textWith<"posix">(commonSegment);
 
-/** Writes a refused name in a URL directory or path. */
-export const urlText = /* @__PURE__ */ textWith<"url">(commonSegment);
+/** Writes a refused name in a URL list or path. */
+const urlText = /* @__PURE__ */ textWith<"url">(commonSegment);
 
-/** Writes a refused name in a Windows directory or path. */
-export const windowsText = /* @__PURE__ */ textWith<"win32">(windowsSegment);
+/** Writes a refused name in a Windows list or path. */
+const windowsText = /* @__PURE__ */ textWith<"win32">(windowsSegment);
 
 /** Writes a refused native name using the Windows name codes. */
-export const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
+const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
+
+/** Writes the fault of a list using its target's name converter. */
+const listWith =
+  <T extends Target>(convert: (fault: TextFault<T>) => RefusedText<T>) =>
+  (fault: TextFault<T> | NotAList): InvalidText<T> =>
+    isRefusedText(fault) ? convert(fault) : { code: "NotAList" };
+
+/** Writes the fault of a list of POSIX names. */
+export const posixList = /* @__PURE__ */ listWith<"posix">(posixText);
+
+/** Writes the fault of a list of URL names. */
+export const urlList = /* @__PURE__ */ listWith<"url">(urlText);
+
+/** Writes the fault of a list of Windows names. */
+export const windowsList = /* @__PURE__ */ listWith<"win32">(windowsText);
+
+/** Writes the fault of a list of native names. */
+export const nativeList = /* @__PURE__ */ listWith<"native">(nativeText);
 
 /** Writes the path faults shared by all targets using their name converter. */
 const pathWith =
-  <T extends Target>(convert: (fault: TextFault<T>) => InvalidText<T>) =>
-  (fault: CommonPathFault<T>): Coded<CommonPathFault<T>> => {
+  <T extends Target>(convert: (fault: TextFault<T>) => RefusedText<T>) =>
+  (fault: CommonPathFault<T>): CommonPathFailure<T> => {
     switch (fault._tag) {
+      case "NotText":
+        return { code: "NotText" };
       case "InvalidRoot":
         return rootFailure();
       case "WrongAnchor":
@@ -219,6 +210,7 @@ export const urlPath = (fault: PathFault<"url">): InvalidPath<"url"> => {
   switch (fault._tag) {
     case "InvalidEncoding":
       return { code: "InvalidEncoding", position: fault.position };
+    case "NotText":
     case "InvalidRoot":
     case "WrongAnchor":
     case "WrongEndpoint":

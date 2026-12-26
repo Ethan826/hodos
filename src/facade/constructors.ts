@@ -11,7 +11,7 @@ import type {
   InvalidSegment,
   InvalidText,
   InvalidUploadSegment,
-} from "../format/public-failure.ts";
+} from "../format/coded-failure.ts";
 import type { SafeResult } from "./safe-result.ts";
 
 /** Constructors for an untrusted filename. */
@@ -31,6 +31,7 @@ interface ExtensionConstructors<T extends Target> {
    * Throws a plain `Error` whose cause has code `EmptyExtension` for
    * empty input, or `ForbiddenCharacter` with the zero-based index of
    * the first refused character in UTF-16 units.
+   * An input that is not text gives `NotText`.
    */
   readonly extension: (text: string) => Extension;
   /**
@@ -38,6 +39,7 @@ interface ExtensionConstructors<T extends Target> {
    * Returns a failure with code `EmptyExtension` for empty input, or
    * `ForbiddenCharacter` with the zero-based index of the first refused
    * character in UTF-16 units.
+   * An input that is not text gives `NotText`.
    */
   readonly safeExtension: (
     text: string,
@@ -62,7 +64,8 @@ interface ExtensionConstructors<T extends Target> {
  *
  * `safeDirectoryFrom` checks texts in order as `safeSegment` does.
  * Its first failure has code `InvalidName`, a zero-based name position
- * and the reason. An empty list makes `empty`.
+ * and the reason. An empty list makes `empty`. An input that is not a list
+ * gives `NotAList`.
  */
 export interface Constructors<T extends Target>
   extends UploadConstructors<T>, ExtensionConstructors<T> {
@@ -70,6 +73,7 @@ export interface Constructors<T extends Target>
   readonly segment: (text: string) => Segment<T>;
   /**
    * Checks a name and returns its value or the reason it was refused.
+   * An input that is not text gives `NotText`.
    * A valid name gives no protection against symbolic links, file systems
    * that ignore letter case or Unicode form, or repeated URL decoding.
    */

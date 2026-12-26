@@ -108,6 +108,12 @@ const curriedCallBan = ban(
   "CallExpression > CallExpression.callee",
   "Use pipe to apply a curried function.",
 );
+/** Windows can give a short name, such as RUNNER~1, for a part of a path. */
+const shortNameBan = ban(
+  "CallExpression:matches("
+    + "[callee.name='realpathSync'], [callee.property.name='realpathSync'])",
+  "Use realpathSync.native, which also expands a short Windows name.",
+);
 const adapterSourceBans = [
   dynamicImportBan,
   ban(
@@ -186,6 +192,11 @@ export function adaptConfig(config, limits) {
     tests.rules["no-restricted-syntax"],
     asyncSelectors,
   );
+  const testBans = [
+    ...testSyntax,
+    dynamicImportBan,
+    ...guardTagBans(guardMessage),
+  ];
   return [
     ...config
       .filter(item => item !== removed)
@@ -195,15 +206,17 @@ export function adaptConfig(config, limits) {
               ...item,
               rules: {
                 ...item.rules,
-                "no-restricted-syntax": [
-                  ...testSyntax,
-                  dynamicImportBan,
-                  ...guardTagBans(guardMessage),
-                ],
+                "no-restricted-syntax": testBans,
               },
             }
           : item,
       ),
+    {
+      files: gateTestFiles,
+      rules: {
+        "no-restricted-syntax": [...testBans, shortNameBan],
+      },
+    },
     {
       files: ["src/**/*.ts", ...testFiles],
       rules: {
@@ -331,7 +344,7 @@ export async function buildLintConfig(projectRoot, vendorRoot = projectRoot) {
   );
   return adaptConfig(
     buildConfig({
-      tsconfigRootDir: realpathSync(projectRoot),
+      tsconfigRootDir: realpathSync.native(projectRoot),
       layers: Object.fromEntries(layers),
       coreLayers: core,
       testFiles,

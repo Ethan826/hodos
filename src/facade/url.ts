@@ -6,7 +6,7 @@ import {
 } from "../domain/url.ts";
 import { parse as readPath } from "../format/url-parse.ts";
 import { parseLenient as readLenient } from "../format/url-lenient.ts";
-import { commonSegment, urlText, urlPath } from "../format/public-failure.ts";
+import { commonSegment, urlList, urlPath } from "../format/public-failure.ts";
 import type { Constructors } from "./constructors.ts";
 import { safeReader, toSafe } from "./safe-result.ts";
 import { safeUploadFor } from "./safe-upload-segment.ts";
@@ -32,8 +32,9 @@ export const withExtension: ThisTarget["withExtension"] = extendName<"url">;
  * Checks decoded text and returns a URL name (`é`, for example) or its
  * failure.
  * Refuses empty names, `.` and `..`, slash, backslash, U+0000 to U+001F,
- * U+007F and unpaired surrogates. A valid name gives no protection against
- * servers that decode a URL more than once.
+ * U+007F and unpaired surrogates. An input that is not text gives `NotText`.
+ * A valid name gives no protection against servers that decode a URL more
+ * than once.
  */
 export const safeSegment: ThisTarget["safeSegment"] =
   /* @__PURE__ */
@@ -41,6 +42,7 @@ export const safeSegment: ThisTarget["safeSegment"] =
 
 /**
  * Makes a URL name from decoded text according to `safeSegment`.
+ * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeSegment` and whose message lists only the failure codes.
  */
@@ -51,6 +53,7 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
 
 /**
  * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
  * Keeps the exact text or reports the first fault in this order.
  *
  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
@@ -114,6 +117,7 @@ export const safeUploadSegment: ThisTarget["safeUploadSegment"] =
 /**
  * Makes a name according to `safeUploadSegment`. On refusal throws a plain
  * `Error` whose `cause` is the safe failure and whose message lists its code.
+ * An input that is not text gives `NotText`.
  */
 export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
   safeUploadSegment,
@@ -124,15 +128,16 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
  * Checks each decoded text as `safeSegment` does and makes the relative
  * directory reached through them, in order. Returns only the first failure,
  * with code `InvalidName`, its zero-based name position and the reason.
- * An empty list makes `empty`.
+ * An empty list makes `empty`. An input that is not a list gives
+ * `NotAList`.
  */
 export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
-  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(urlText));
+  /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(urlList));
 
 /**
  * Makes a relative URL path ending with a slash from decoded texts
- * according to `safeDirectoryFrom`. Its type retains `rel` and
- * `trailingSlash`.
+ * according to `safeDirectoryFrom`, retaining `rel` and `trailingSlash`.
+ * An input that is not a list gives `NotAList`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeDirectoryFrom` and whose message lists only the failure codes.
  */
@@ -150,7 +155,7 @@ export const directoryFrom: ThisTarget["directoryFrom"] = /* @__PURE__ */ flow(
  * returning the first failure. Each name's UTF-8 is checked before decoding,
  * then its rendered spelling and decoded value are checked. Name positions
  * count from zero. Name indices count JavaScript string units (UTF-16)
- * of the decoded name.
+ * of the decoded name. An input that is not text gives `NotText`.
  */
 export const safeParse = /* @__PURE__ */ safeReader<"url">(readPath, urlPath);
 
@@ -172,7 +177,7 @@ export const parse = /* @__PURE__ */ throwingReader<"url">(safeParse);
  * Checks the root, anchor, endpoint and names in that order, checking
  * each name's encoding before its decoded value. Positions count names
  * from zero after the prefix is dropped, and name indices count UTF-16
- * units of the decoded names.
+ * units of the decoded names. An input that is not text gives `NotText`.
  */
 export const safeParseLenient = /* @__PURE__ */ safeReader<"url">(
   readLenient,

@@ -1,4 +1,5 @@
 export * from "../index-shared.ts";
+export type { RelativeDirectory } from "../../domain/path-instances.ts";
 export type { PathFromString, SegmentFromString } from "./schema.ts";
 
 /** POSIX paths, with failures in Effect's `Result` and schemas. */
@@ -18,11 +19,13 @@ export { Paths } from "./paths.ts";
  */
 export * as native from "./native-schemas.ts";
 export type {
+  CommonPathFault,
   InvalidExtension,
   InvalidPath,
   InvalidSegment,
   InvalidShare,
   InvalidText,
   InvalidUploadSegment,
+  RefusedText,
   UnwritablePath,
 } from "../tagged-failures.ts";

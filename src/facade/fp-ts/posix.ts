@@ -23,6 +23,7 @@ export { fromWin32 } from "../../features/from-win32.ts";
 /**
  * Checks a text and returns a POSIX name or its failure. Refuses empty
  * text, `.` and `..`, slash, NUL (U+0000) and unpaired surrogates.
+ * An input that is not text gives `NotText`.
  * A valid name gives no protection against symbolic links, or file systems
  * that ignore letter case or Unicode form.
  *
@@ -31,6 +32,7 @@ export { fromWin32 } from "../../features/from-win32.ts";
 export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
 /**
  * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
  * Keeps the exact text or reports the first fault in this order.
  *
  * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
@@ -97,7 +99,7 @@ export const uploadSegment = /* @__PURE__ */ flow(
 /**
  * Checks an extension for one or more ASCII letters and digits, keeping
  * its case. Reports an empty extension or the first forbidden character,
- * with its zero-based UTF-16 index.
+ * with its zero-based UTF-16 index. An input that is not text gives `NotText`.
  *
  * Reports failures in `Either` with `_tag` in its left value.
  */
@@ -114,7 +116,8 @@ export const withExtension: Constructors<"posix">["withExtension"] =
  * Checks each text as `segment` does and makes the relative directory
  * reached through them, in order. Returns only the first failure, with
  * tag `InvalidName`, its zero-based name position and the reason.
- * An empty list makes `empty`.
+ * An empty list makes `empty`. An input that is not a list gives
+ * `NotAList`.
  *
  * Reports failures in `Either` with `_tag` in its left value.
  */
@@ -128,6 +131,7 @@ export const directoryFrom = /* @__PURE__ */ flow(
  * specifies the anchor (absolute or relative) and endpoint (dir or file).
  * On success the path has that anchor and endpoint in its type.
  * Returns the first root, anchor, endpoint or name failure, in that order.
+ * An input that is not text gives `NotText`.
  * Two leading slashes are refused because POSIX permits special meaning
  * there.
  *
@@ -145,6 +149,7 @@ export const parse = /* @__PURE__ */ readWith<"posix">(parseCore);
  * the requested anchor and endpoint in the type of a successful path.
  * It still refuses `..`, a dot between names, a separator after a file,
  * two separators at the start, and empty text.
+ * An input that is not text gives `NotText`.
  *
  * Give the anchor and endpoint first, then pass the text.
  * Reports failures in `Either` with `_tag` in its left value.

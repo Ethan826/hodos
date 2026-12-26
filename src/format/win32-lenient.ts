@@ -1,5 +1,6 @@
-import { flow, pipe } from "../domain/flow.ts";
+import { flow } from "../domain/flow.ts";
 import type { Reader } from "./parse.ts";
+import { lenientWith } from "./parse.ts";
 import type { Endpoint } from "../domain/target.ts";
 import { closeDirectory } from "./respell.ts";
 import { parse } from "./win32-parse.ts";
@@ -43,6 +44,11 @@ const openEnd = /* @__PURE__ */ new RegExp(
 /** Ends a directory in a separator, and leaves a file alone. */
 const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator);
 
+/** Applies Windows respellings to the start, names and end of the text. */
+export const respell = (
+  endpoint: Endpoint<"win32">,
+): ((text: string) => string) => flow(respellStartAndNames, close(endpoint));
+
 /**
  * Reads the text of a path as `parse` does, and also accepts `/` for a
  * backslash, a small drive letter before `:\`, repeated separators after
@@ -52,13 +58,10 @@ const close = /* @__PURE__ */ closeDirectory(openEnd, spelling.separator);
  * refused. On success the path
  * has the requested anchor and endpoint in its type.
  */
-export const parseLenient: Reader<"win32"> = (anchor, endpoint, text) =>
-  parse(anchor, endpoint, pipe(text, respell(endpoint)));
-
-/** Applies Windows respellings to the start, names and end of the text. */
-export const respell = (
-  endpoint: Endpoint<"win32">,
-): ((text: string) => string) => flow(respellStartAndNames, close(endpoint));
+export const parseLenient: Reader<"win32"> = /* @__PURE__ */ lenientWith(
+  parse,
+  respell,
+);
 
 /** Writes every separator as a backslash. */
 const useBackslashes = (text: string): string =>

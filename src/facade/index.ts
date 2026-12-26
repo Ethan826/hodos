@@ -10,8 +10,9 @@ export type {
   InvalidText,
   InvalidUploadSegment,
   UnwritablePath,
-} from "../format/public-failure.ts";
-export type { SafeResult } from "./safe-result.ts";
+} from "../format/coded-failure.ts";
+export type { SafeReader, SafeResult } from "./safe-result.ts";
+export type { ThrowingReader } from "./throwing.ts";
 
 /** Makes, writes and reads POSIX paths, such as `/srv/data/`. */
 export * as posix from "./posix.ts";
