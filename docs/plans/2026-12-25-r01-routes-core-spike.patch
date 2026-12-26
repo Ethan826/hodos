@@ -1,9 +1,9 @@
 diff --git a/src/domain/conversion.ts b/src/domain/conversion.ts
 new file mode 100644
-index 0000000..72eb627
+index 0000000..52a1116
 --- /dev/null
 +++ b/src/domain/conversion.ts
-@@ -0,0 +1,106 @@
+@@ -0,0 +1,115 @@
 +import type { Result } from "./result.ts";
 +
 +/** Whether a conversion takes one text or a repeated name. */
@@ -69,7 +69,12 @@ index 0000000..72eb627
 +
 +/** Makes a conversion of one value. */
 +export const single = <A>(codec: Codec): Conversion<A> =>
-+  seal({ codec, shape: "single", presence: "required", isMisplaced: false });
++  seal({
++    codec: frozen(codec),
++    shape: "single",
++    presence: "required",
++    isMisplaced: false,
++  });
 +
 +/** Makes a list of values, written as a repeated name. */
 +export const list = <A>(item: Conversion<A>): List<A> => {
@@ -107,6 +112,10 @@ index 0000000..72eb627
 +}: Pick<ConversionParts<Shape, Presence>, "presence">): boolean =>
 +  presence === "required";
 +
++/** A copy that nobody can change, with its list of texts. */
++const frozen = ({ read, write, choices }: Codec): Codec =>
++  Object.freeze({ read, write, choices: Object.freeze([...choices]) });
++
 +const seal = <S extends Shape, P extends Presence, A>(
 +  parts: ConversionParts<S, P>,
 +): Sealed<S, P, A> => Object.freeze({ [contents]: Object.freeze(parts) });
@@ -132,13 +141,28 @@ index 0000000..dad73e6
 +  EndsWithSlash: object;
 +}>;
 diff --git a/src/domain/list.ts b/src/domain/list.ts
-index eae4ed8..000d4b7 100644
+index eae4ed8..8856d59 100644
 --- a/src/domain/list.ts
 +++ b/src/domain/list.ts
-@@ -15,3 +15,17 @@ export const notAList = (): NotAList => ({ _tag: "NotAList" });
+@@ -15,3 +15,32 @@ export const notAList = (): NotAList => ({ _tag: "NotAList" });
   */
  export const isList = (input: unknown): input is ReadonlyArray<unknown> =>
    Array.isArray(input);
++
++/**
++ * The items of a list, by index. A place with no item gives `undefined`. The
++ * spread `[...list]` would call the list's iterator, which a program can
++ * replace with something that is not a function.
++ */
++export const itemsOf = (
++  list: ReadonlyArray<unknown>,
++): ReadonlyArray<unknown> => {
++  const itemAt = (_: unknown, index: number) => list[index];
++  return Array.from({ length: list.length }, itemAt);
++};
++
++/** A list that has at least one item. */
++export type NonEmpty<Item> = readonly [Item, ...ReadonlyArray<Item>];
 +
 +/** Whether a list has an item. */
 +export const isNonEmpty = (list: ReadonlyArray<unknown>): boolean =>
@@ -179,37 +203,52 @@ index 0000000..062181d
 +  ...Object.getOwnPropertySymbols(value),
 +];
 diff --git a/src/domain/result.ts b/src/domain/result.ts
-index 775c14e..91d82d8 100644
+index 775c14e..5c7c22b 100644
 --- a/src/domain/result.ts
 +++ b/src/domain/result.ts
-@@ -116,6 +116,21 @@ export const all = <A, E>(
+@@ -1,4 +1,5 @@
+ import { flow, pipe } from "./flow.ts";
++import type { NonEmpty } from "./list.ts";
+ import type { Option } from "./option.ts";
+ import * as Options from "./option.ts";
+ import type { TaggedUnion } from "./tagged.ts";
+@@ -116,6 +117,30 @@ export const all = <A, E>(
    return pipe(firstFailure, fromOption(successes), flip);
  };
  
 +/**
 + * Collects every value in order, or every failure in order. `all` gives the
-+ * first failure alone.
++ * first failure alone. That one is the head of the list here, so the type can
++ * say that the list has at least one item.
 + */
 +export const validateAll = <A, E>(
 +  results: ReadonlyArray<Result<A, E>>,
-+): Result<ReadonlyArray<A>, ReadonlyArray<E>> => {
-+  const failures = () =>
-+    results
-+      .map(getFailure)
-+      .filter(Options.isSome)
-+      .map(({ value }) => value);
-+  return pipe(all(results), mapError(failures));
++): Result<ReadonlyArray<A>, NonEmpty<E>> => {
++  const everyFailure = (first: E): NonEmpty<E> => [
++    first,
++    ...failuresOf(results).slice(1),
++  ];
++  return pipe(all(results), mapError(everyFailure));
 +};
++
++/** The reasons of the failed results, in order. */
++const failuresOf = <A, E>(
++  results: ReadonlyArray<Result<A, E>>,
++): ReadonlyArray<E> =>
++  results
++    .map(getFailure)
++    .filter(Options.isSome)
++    .map(({ value }) => value);
 +
  /**
   * Whether a result is a success. Effect compares the `_tag`. The lint keeps
   * `_tag` for `switch`, so this looks for the field that only `succeed` adds.
 diff --git a/src/domain/route-name-types.ts b/src/domain/route-name-types.ts
 new file mode 100644
-index 0000000..52fa667
+index 0000000..c571b73
 --- /dev/null
 +++ b/src/domain/route-name-types.ts
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,99 @@
 +import type { AnyConversion } from "./conversion.ts";
 +import type { Param, Part, QueryPart } from "./route-types.ts";
 +
@@ -217,8 +256,12 @@ index 0000000..52fa667
 +export interface Refused<Reason extends string> {
 +  readonly "Hodos refuses this": Reason;
 +}
-+/** The names that every object has and that a program could write. */
++/** The names that every object has. */
 +type Inherited =
++  | "__defineGetter__"
++  | "__defineSetter__"
++  | "__lookupGetter__"
++  | "__lookupSetter__"
 +  | "__proto__"
 +  | "constructor"
 +  | "hasOwnProperty"
@@ -230,16 +273,19 @@ index 0000000..52fa667
 +type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 +type LetterRow1 = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j";
 +type LetterRow2 = "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t";
-+type Head = LetterRow1 | LetterRow2 | "u" | "v" | "w" | "x" | "y" | "z" | "_";
++type LetterRow3 = "u" | "v" | "w" | "x" | "y" | "z";
++type Small = LetterRow1 | LetterRow2 | LetterRow3;
++/** `Lowercase` of the Kelvin sign (U+212A) is `k`, so capitals are listed. */
++type Head = Small | Uppercase<Small> | "_";
 +type Tail<Text extends string> = Text extends `${infer First}${infer Rest}`
-+  ? Lowercase<First> extends Head | Digit
++  ? First extends Head | Digit
 +    ? Tail<Rest>
 +    : false
 +  : true;
 +type IsIdentifier<Name extends string> = Name extends Inherited
 +  ? false
 +  : Name extends `${infer First}${infer Rest}`
-+    ? Lowercase<First> extends Head
++    ? First extends Head
 +      ? Tail<Rest>
 +      : false
 +    : false;
@@ -474,17 +520,17 @@ index 0000000..881f6df
 +    : never;
 diff --git a/src/domain/route.ts b/src/domain/route.ts
 new file mode 100644
-index 0000000..6960325
+index 0000000..c429f30
 --- /dev/null
 +++ b/src/domain/route.ts
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,201 @@
 +import type { Codec, ConversionParts } from "./conversion.ts";
 +import type { Presence, Shape } from "./conversion.ts";
 +import { isConversion, isPlain, partsOf } from "./conversion.ts";
 +import { pipe } from "./flow.ts";
 +import type { InvalidRoute } from "./invalid-route.ts";
 +import type { InvalidSegment } from "./invalid-segment.ts";
-+import { isList } from "./list.ts";
++import { isList, itemsOf } from "./list.ts";
 +import { isPlainObject, ownNames } from "./plain-object.ts";
 +import type { PlainObject } from "./plain-object.ts";
 +import type { Result } from "./result.ts";
@@ -548,7 +594,7 @@ index 0000000..6960325
 +      all(ownNames(query).map(admitParameter(query))),
 +      flatMap(parameters => distinctRoute(pieces, parameters, false)),
 +    );
-+  return pipe(all([...path].map(admitPiece)), flatMap(withQuery));
++  return pipe(all(itemsOf(path).map(admitPiece)), flatMap(withQuery));
 +};
 +
 +/**
@@ -626,7 +672,7 @@ index 0000000..6960325
 +    name,
 +    reason,
 +  });
-+  const fixedPiece = (fixed: Segment<"url">) => ({ fixed });
++  const fixedPiece = (fixed: Segment<"url">) => Object.freeze({ fixed });
 +  return pipe(segment(name), map(fixedPiece), mapError(invalidFixed));
 +};
 +
@@ -643,10 +689,11 @@ index 0000000..6960325
 +  if (!isConversion(value)) return misplaced(name);
 +  const { codec, ...rest } = partsOf(value);
 +  const choices = all(codec.choices.map(segment));
++  const parameter = () => Object.freeze({ name, codec });
 +  return isPlain(rest)
 +    ? pipe(
 +        choices,
-+        map(() => ({ name, codec })),
++        map(parameter),
 +        mapError(() => misplacedFault(name)),
 +      )
 +    : misplaced(name);
@@ -676,7 +723,7 @@ index 0000000..6960325
 +  const conversion = partsOf(value);
 +  return conversion.isMisplaced
 +    ? misplaced(name)
-+    : succeed({ name, conversion });
++    : succeed(Object.freeze({ name, conversion }));
 +};
 diff --git a/src/domain/segment-rules.ts b/src/domain/segment-rules.ts
 index f749d05..7436ed8 100644
@@ -695,10 +742,10 @@ index f749d05..7436ed8 100644
    (pattern: RegExp) =>
 diff --git a/src/format/conversion-text.ts b/src/format/conversion-text.ts
 new file mode 100644
-index 0000000..235a3de
+index 0000000..4d1a6ab
 --- /dev/null
 +++ b/src/format/conversion-text.ts
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,34 @@
 +import type { Codec } from "../domain/conversion.ts";
 +import { pipe } from "../domain/flow.ts";
 +import type { Result } from "../domain/result.ts";
@@ -719,12 +766,13 @@ index 0000000..235a3de
 +export const writeValue =
 +  ({ read, write }: Codec) =>
 +  (value: unknown): Result<string, string> => {
++    const notReadable = () => readableValue;
 +    const readBack = (text: string) => {
 +      const isSame = (again: string) => again === text;
 +      return pipe(
 +        read(text),
 +        flatMap(write),
-+        filterOrFail(isSame, () => readableValue),
++        filterOrFail(isSame, notReadable),
 +      );
 +    };
 +    return pipe(write(value), flatMap(refuseHalves), flatMap(readBack));
@@ -734,10 +782,10 @@ index 0000000..235a3de
 +  hasLoneSurrogate(text) ? fail(wholeCharacters) : succeed(text);
 diff --git a/src/format/conversion.ts b/src/format/conversion.ts
 new file mode 100644
-index 0000000..ff7dbd1
+index 0000000..5c7b508
 --- /dev/null
 +++ b/src/format/conversion.ts
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,60 @@
 +import type { Codec, Conversion } from "../domain/conversion.ts";
 +import { single } from "../domain/conversion.ts";
 +import type { Result } from "../domain/result.ts";
@@ -751,6 +799,9 @@ index 0000000..ff7dbd1
 +export type Reading<A> =
 +  | { readonly success: true; readonly data: A }
 +  | { readonly success: false; readonly error: string };
++
++/** Any value but `undefined`, which means that a value is absent. */
++type Present = object | string | number | bigint | boolean | symbol | null;
 +
 +/** The two functions of a program's own conversion. Both must be pure. */
 +export interface Functions<A> {
@@ -776,8 +827,9 @@ index 0000000..ff7dbd1
 + * Makes a conversion from a program's own two functions. `read` must undo
 + * `write`. `undefined` means that a value is absent, so `read` may not give it.
 + */
-+export const conversion = <A>(functions: Functions<A>): Conversion<A> =>
-+  single(erase(functions));
++export const conversion = <A extends Present>(
++  functions: Functions<A>,
++): Conversion<A> => single(erase(functions));
 +
 +const erase = (functions: ErasedFunctions): Codec => ({
 +  read: text => fromReading(functions.read(text)),
@@ -796,10 +848,10 @@ index 0000000..ff7dbd1
 +};
 diff --git a/src/format/conversions.ts b/src/format/conversions.ts
 new file mode 100644
-index 0000000..f52e4f5
+index 0000000..beba1b9
 --- /dev/null
 +++ b/src/format/conversions.ts
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,112 @@
 +import type { Conversion } from "../domain/conversion.ts";
 +import { single } from "../domain/conversion.ts";
 +import { fail, succeed } from "../domain/result.ts";
@@ -872,23 +924,33 @@ index 0000000..f52e4f5
 +});
 +
 +/**
-+ * Whether a value is a date with a time, made here or in another realm (a
-+ * frame of a page has classes of its own). `Object.prototype.toString` looks
-+ * at what the value is, and a tag of the value's own could make it lie.
++ * The time that a date holds, in milliseconds. A date can have a `getTime`,
++ * `valueOf` or `toISOString` of its own that gives another time, so this
++ * calls the built-in method. It works on a date of another realm too.
 + */
-+const isInstant = (value: unknown): value is Date =>
++const timeOf = (date: Date): number => Date.prototype.getTime.call(date);
++
++/**
++ * Whether a value is a date, made here or in another realm (a frame of a page
++ * has classes of its own). `Object.prototype.toString` looks at what the
++ * value is, and a tag of the value's own could make it lie.
++ */
++const isDate = (value: unknown): value is Date =>
 +  typeof value === "object"
 +  && value !== null
 +  && !(Symbol.toStringTag in value)
-+  && Object.prototype.toString.call(value) === "[object Date]"
-+  && Number.isFinite(Number(value));
++  && Object.prototype.toString.call(value) === "[object Date]";
++
++/** Whether a value is a date with a time. `new Date(NaN)` has none. */
++const isInstant = (value: unknown): value is Date =>
++  isDate(value) && Number.isFinite(timeOf(value));
 +
 +/** A `Date`, as `toISOString` writes it. */
 +export const instant: Conversion<Date> = /* @__PURE__ */ spelled({
 +  expected: "a date and time",
 +  isValue: isInstant,
 +  parse: value => new Date(value),
-+  print: value => value.toISOString(),
++  print: value => new Date(timeOf(value)).toISOString(),
 +});
 +
 +/** One of the listed texts. */
@@ -904,11 +966,12 @@ index 0000000..f52e4f5
 +};
 diff --git a/src/format/invalid-route-values.ts b/src/format/invalid-route-values.ts
 new file mode 100644
-index 0000000..a97d939
+index 0000000..4ca70d6
 --- /dev/null
 +++ b/src/format/invalid-route-values.ts
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,56 @@
 +import type { InvalidSegment } from "../domain/invalid-segment.ts";
++import type { NonEmpty } from "../domain/list.ts";
 +import type { TaggedUnion } from "../domain/tagged.ts";
 +import type { NotText } from "../domain/text.ts";
 +import type { InvalidPath } from "./invalid-path.ts";
@@ -916,11 +979,19 @@ index 0000000..a97d939
 +/** Which part of a route's values a failure is about. */
 +export type ValuePart = "values" | "path" | "query";
 +
-+/** Why one parameter of a query cannot be written. */
++/**
++ * A value that a conversion refused. If the value is an item of a list,
++ * `position` is its place among the items of that parameter, from 0.
++ */
++type RefusedValue =
++  | { name: string; expected: string }
++  | { name: string; position: number; expected: string };
++
++/** Why one parameter of a query cannot be written. A list has one fault. */
 +export type UnwritableParameter = TaggedUnion<{
 +  MissingValue: { name: string };
-+  EmptyItem: { name: string };
-+  UnwritableValue: { name: string; expected: string };
++  EmptyItem: { name: string; position: number };
++  UnwritableValue: RefusedValue;
 +}>;
 +
 +/** Why values do not give the text of a route. */
@@ -930,15 +1001,15 @@ index 0000000..a97d939
 +  InvalidPathValue:
 +    | { name: string; expected: string }
 +    | { name: string; reason: InvalidSegment<"url"> };
-+  InvalidQuery: { failures: ReadonlyArray<UnwritableParameter> };
++  InvalidQuery: { failures: NonEmpty<UnwritableParameter> };
 +}>;
 +
-+/** Why one parameter of a query cannot be read. */
++/** Why one parameter of a query cannot be read. A list has one fault. */
 +export type UnreadableParameter = TaggedUnion<{
 +  MissingParameter: { name: string };
 +  RepeatedParameter: { name: string };
-+  EmptyItem: { name: string };
-+  InvalidValue: { name: string; expected: string };
++  EmptyItem: { name: string; position: number };
++  InvalidValue: RefusedValue;
 +}>;
 +
 +/** Why a text does not give the values of a route. */
@@ -951,16 +1022,16 @@ index 0000000..a97d939
 +      NoMatch: object;
 +      InvalidPathValue: { name: string; expected: string };
 +      InvalidEncoding: { index: number };
-+      InvalidQuery: { failures: ReadonlyArray<UnreadableParameter> };
++      InvalidQuery: { failures: NonEmpty<UnreadableParameter> };
 +      UnknownParameter: object;
 +      OtherSpelling: object;
 +    }>;
 diff --git a/src/format/query-encoding.ts b/src/format/query-encoding.ts
 new file mode 100644
-index 0000000..a135cc0
+index 0000000..434b612
 --- /dev/null
 +++ b/src/format/query-encoding.ts
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,50 @@
 +import type { Option } from "../domain/option.ts";
 +import { fromNullishOr, map } from "../domain/option.ts";
 +import { pipe } from "../domain/flow.ts";
@@ -987,7 +1058,11 @@ index 0000000..a135cc0
 +export const decodeQuery = (text: string): string =>
 +  decodeURIComponent(text.replaceAll(plus, space));
 +
-+/** Any character that is not a percent sign. It keeps the indices. */
++/**
++ * Stands for each character of a good escape, so that `%C3%A9` becomes six
++ * of these. The text keeps its length, and so the index of a broken escape
++ * after it stays right. Any character but a percent sign would do.
++ */
 +const filler = "x";
 +
 +const fill = (escape: string): string => escape.replaceAll(/./gu, filler);
@@ -997,7 +1072,10 @@ index 0000000..a135cc0
 +
 +const indexOf = ({ index }: RegExpExecArray): number => index;
 +
-+/** The index of the first broken escape or half of a surrogate pair. */
++/**
++ * The index of the first broken escape or half of a surrogate pair. It counts
++ * UTF-16 code units, as `text[index]` does, so `😀` counts as two.
++ */
 +export const firstBrokenEscape = (text: string): Option<number> =>
 +  pipe(
 +    broken.exec(text.replace(escapedScalar, fill)),
@@ -1067,12 +1145,18 @@ index 0000000..dac5873
 +  Number(left > right) - Number(left < right);
 diff --git a/src/format/query-values.ts b/src/format/query-values.ts
 new file mode 100644
-index 0000000..eff06cf
+index 0000000..bd4bc24
 --- /dev/null
 +++ b/src/format/query-values.ts
-@@ -0,0 +1,98 @@
-+import type { ConversionParts, Presence, Shape } from "../domain/conversion.ts";
+@@ -0,0 +1,114 @@
++import type {
++  Codec,
++  ConversionParts,
++  Presence,
++  Shape,
++} from "../domain/conversion.ts";
 +import { flow, pipe } from "../domain/flow.ts";
++import type { NonEmpty } from "../domain/list.ts";
 +import { isNonEmpty, isSingleton } from "../domain/list.ts";
 +import type { Result } from "../domain/result.ts";
 +import {
@@ -1112,7 +1196,7 @@ index 0000000..eff06cf
 +    const read = ({ name, conversion }: QueryParameter) =>
 +      readTexts(name, conversion, textsOf(name));
 +    const refuse = (
-+      failures: ReadonlyArray<UnreadableParameter>,
++      failures: NonEmpty<UnreadableParameter>,
 +    ): UnreadableRoute => ({ _tag: "InvalidQuery", failures });
 +    return pipe(
 +      validateAll(query.map(read)),
@@ -1130,45 +1214,55 @@ index 0000000..eff06cf
 +  { codec, shape, presence }: ConversionParts<Shape, Presence>,
 +  texts: ReadonlyArray<string>,
 +): Result<ReadonlyArray<Entry>, UnreadableParameter> => {
-+  const invalid = (expected: string): UnreadableParameter => ({
-+    _tag: "InvalidValue",
-+    name,
-+    expected,
-+  });
-+  const readOne = flow(codec.read, mapError(invalid));
 +  const read = shape === "single" ? readSingle : readList;
 +  if (isNonEmpty(texts))
-+    return pipe(read(name, texts, readOne), map(flow(toEntry(name), toList)));
++    return pipe(read(name, texts, codec), map(flow(toEntry(name), toList)));
 +  return presence === "optional"
 +    ? succeed([])
 +    : fail({ _tag: "MissingParameter", name });
 +};
 +
-+type ReadOne = (text: string) => Result<unknown, UnreadableParameter>;
-+
 +const readSingle = (
 +  name: string,
 +  [text = emptyText, ...others]: ReadonlyArray<string>,
-+  readOne: ReadOne,
-+): Result<unknown, UnreadableParameter> =>
-+  isNonEmpty(others)
++  { read }: Codec,
++): Result<unknown, UnreadableParameter> => {
++  const invalid = (expected: string): UnreadableParameter => ({
++    _tag: "InvalidValue",
++    name,
++    expected,
++  });
++  return isNonEmpty(others)
 +    ? fail({ _tag: "RepeatedParameter", name })
-+    : readOne(text);
++    : pipe(read(text), mapError(invalid));
++};
 +
-+/** `tag=` alone is the empty list, so no item can be an empty text. */
++/**
++ * Reads each item, or gives the fault of the first bad one. `tag=` alone is
++ * the empty list, so no item can be an empty text.
++ */
 +const readList = (
 +  name: string,
 +  texts: ReadonlyArray<string>,
-+  readOne: ReadOne,
++  { read }: Codec,
 +): Result<unknown, UnreadableParameter> => {
 +  const isEmpty = (text: string) => text === emptyText;
 +  if (isSingleton(texts) && texts.some(isEmpty)) return succeed([]);
-+  const readItem = (text: string) =>
++  const readItem = (text: string, position: number) =>
 +    isEmpty(text)
-+      ? fail<UnreadableParameter>({ _tag: "EmptyItem", name })
-+      : readOne(text);
++      ? fail<UnreadableParameter>({ _tag: "EmptyItem", name, position })
++      : pipe(read(text), mapError(invalidItem(name, position)));
 +  return all(texts.map(readItem));
 +};
++
++const invalidItem =
++  (name: string, position: number) =>
++  (expected: string): UnreadableParameter => ({
++    _tag: "InvalidValue",
++    name,
++    position,
++    expected,
++  });
 diff --git a/src/format/route-entries.ts b/src/format/route-entries.ts
 new file mode 100644
 index 0000000..c7e9942
@@ -1446,13 +1540,19 @@ index 0000000..1c63740
 +};
 diff --git a/src/format/route-render.ts b/src/format/route-render.ts
 new file mode 100644
-index 0000000..56c87e6
+index 0000000..e31acce
 --- /dev/null
 +++ b/src/format/route-render.ts
-@@ -0,0 +1,185 @@
-+import type { ConversionParts, Presence, Shape } from "../domain/conversion.ts";
+@@ -0,0 +1,205 @@
++import type {
++  Codec,
++  ConversionParts,
++  Presence,
++  Shape,
++} from "../domain/conversion.ts";
 +import { flow, pipe } from "../domain/flow.ts";
-+import { isList, isNonEmpty } from "../domain/list.ts";
++import type { NonEmpty } from "../domain/list.ts";
++import { isList, isNonEmpty, itemsOf } from "../domain/list.ts";
 +import type { Option } from "../domain/option.ts";
 +import { makePath } from "../domain/path.ts";
 +import type { PlainObject } from "../domain/plain-object.ts";
@@ -1562,7 +1662,7 @@ index 0000000..56c87e6
 +  (query: ReadonlyArray<QueryParameter>) =>
 +  (values: PlainObject): Result<string, UnwritableRoute> => {
 +    const refuse = (
-+      failures: ReadonlyArray<UnwritableParameter>,
++      failures: NonEmpty<UnwritableParameter>,
 +    ): UnwritableRoute => ({ _tag: "InvalidQuery", failures });
 +    return pipe(
 +      validateAll(query.map(writeParameter(values))),
@@ -1602,39 +1702,53 @@ index 0000000..56c87e6
 +    name,
 +    expected,
 +  });
-+  const writeOne = flow(writeValue(codec), mapError(unwritable));
 +  const toList = (text: string) => [text];
-+  const write = (found: unknown) =>
-+    shape === "single"
-+      ? pipe(writeOne(found), map(toList))
-+      : pipe(found, writeList(name, writeOne));
++  const writeSingle = (found: unknown) =>
++    pipe(found, writeValue(codec), mapError(unwritable), map(toList));
++  const write = shape === "single" ? writeSingle : writeList(name, codec);
 +  const missing = (): UnwritableParameter => ({ _tag: "MissingValue", name });
 +  return presence === "optional" && !("value" in value)
 +    ? succeed([])
 +    : pipe(value, fromOption(missing), flatMap(write));
 +};
 +
-+/** Writes each item. A hole in the list is a value that is not there. */
++/**
++ * Writes each item, or gives the fault of the first bad one. A hole in the
++ * list is a value that is not there.
++ */
 +const writeList =
-+  (
-+    name: string,
-+    writeOne: (value: unknown) => Result<string, UnwritableParameter>,
-+  ) =>
++  (name: string, codec: Codec) =>
 +  (value: unknown): Result<ReadonlyArray<string>, UnwritableParameter> => {
 +    if (!isList(value))
 +      return fail({ _tag: "UnwritableValue", name, expected: "a list" });
-+    const refuseEmpty = (text: string) =>
-+      text === emptyText ? fail(emptyItem(name)) : succeed(text);
-+    const writeItem = flow(writeOne, flatMap(refuseEmpty));
++    const writeItem = (item: unknown, position: number) =>
++      pipe(
++        item,
++        writeValue(codec),
++        mapError(unwritableItem(name, position)),
++        flatMap(refuseEmpty(name, position)),
++      );
 +    const orEmptyList = (texts: ReadonlyArray<string>) =>
 +      isNonEmpty(value) ? texts : emptyList;
-+    return pipe(all([...value].map(writeItem)), map(orEmptyList));
++    return pipe(all(itemsOf(value).map(writeItem)), map(orEmptyList));
 +  };
 +
-+const emptyItem = (name: string): UnwritableParameter => ({
-+  _tag: "EmptyItem",
-+  name,
-+});
++const unwritableItem =
++  (name: string, position: number) =>
++  (expected: string): UnwritableParameter => ({
++    _tag: "UnwritableValue",
++    name,
++    position,
++    expected,
++  });
++
++/** An empty item would read back as an empty list. */
++const refuseEmpty =
++  (name: string, position: number) =>
++  (text: string): Result<string, UnwritableParameter> =>
++    text === emptyText
++      ? fail({ _tag: "EmptyItem", name, position })
++      : succeed(text);
 diff --git a/src/format/route-values.ts b/src/format/route-values.ts
 new file mode 100644
 index 0000000..94c6bf9
@@ -1723,15 +1837,15 @@ index c2193f2..693970f 100644
      "(?:%C[2-9A-F]|%D" + hex + ")" + continuation,
 diff --git a/test/format/conversions.test.ts b/test/format/conversions.test.ts
 new file mode 100644
-index 0000000..fb4bd04
+index 0000000..f86e5b6
 --- /dev/null
 +++ b/test/format/conversions.test.ts
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,170 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import * as fc from "fast-check";
 +import type { AnyConversion } from "../../src/domain/conversion.ts";
-+import { partsOf } from "../../src/domain/conversion.ts";
++import { isConversion, partsOf } from "../../src/domain/conversion.ts";
 +import { conversion } from "../../src/format/conversion.ts";
 +import { writeValue } from "../../src/format/conversion-text.ts";
 +import {
@@ -1831,6 +1945,22 @@ index 0000000..fb4bd04
 +  }
 +});
 +
++/** A date with a method of its own that gives another time. */
++const lyingDate = (method: string, answer: unknown): unknown =>
++  Object.defineProperty(new Date(0), method, { value: () => answer });
++
++await test("a date is written with the time that it holds", () => {
++  const dates = [
++    lyingDate("toISOString", "1970-01-01T00:00:00.001Z"),
++    lyingDate("getTime", 1),
++    lyingDate("valueOf", 1),
++    Object.setPrototypeOf(new Date(0), null),
++  ];
++  for (const date of dates) {
++    assert.equal(successOf(write(instant, date)), "1970-01-01T00:00:00.000Z");
++  }
++});
++
 +await test("both zeros are written as 0", () => {
 +  assert.equal(successOf(write(integer, -0)), "0");
 +  assert.equal(successOf(write(number, -0)), "0");
@@ -1868,11 +1998,14 @@ index 0000000..fb4bd04
 +});
 +
 +await test("a value that its own text does not give back is refused", () => {
-+  const always = (data: unknown) =>
-+    conversion<unknown>({
-+      read: () => ({ success: true, data }),
-+      write: String,
-+    });
++  const always = (data: unknown): AnyConversion => {
++    const read = () => ({ success: true, data });
++    const functions = { read, write: String };
++    // The types refuse a `read` that gives `undefined`.
++    const made: unknown = Reflect.apply(conversion, undefined, [functions]);
++    assert.ok(isConversion(made));
++    return made;
++  };
 +  const expected = "a value that reads back as it was written";
 +  assert.equal(failureOf(write(always("a"), "b")), expected);
 +  assert.equal(successOf(write(always(null), null)), "null");
@@ -1880,10 +2013,10 @@ index 0000000..fb4bd04
 +});
 diff --git a/test/format/route-fixtures.ts b/test/format/route-fixtures.ts
 new file mode 100644
-index 0000000..2fa8751
+index 0000000..526ebac
 --- /dev/null
 +++ b/test/format/route-fixtures.ts
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,47 @@
 +import assert from "node:assert/strict";
 +import type { InvalidRoute } from "../../src/domain/invalid-route.ts";
 +import type { Result } from "../../src/domain/result.ts";
@@ -1916,6 +2049,12 @@ index 0000000..2fa8751
 +export const closedRouteOf = (path: unknown, query: unknown = {}): AnyRoute =>
 +  closeRoute(routeOf(path, query));
 +
++/** A list whose iterator is not a function, so `[...list]` would throw. */
++export const withoutIterator = (
++  items: ReadonlyArray<unknown>,
++): ReadonlyArray<unknown> =>
++  Object.assign([...items], { [Symbol.iterator]: undefined });
++
 +/** A result with the parts of its route, which can be compared. */
 +export const shown = (result: Result<AnyRoute, InvalidRoute>) =>
 +  "success" in result ? routeParts(result.success) : result.failure;
@@ -1927,10 +2066,10 @@ index 0000000..2fa8751
 +  );
 diff --git a/test/format/route-laws.test.ts b/test/format/route-laws.test.ts
 new file mode 100644
-index 0000000..d6b5a47
+index 0000000..fc1105d
 --- /dev/null
 +++ b/test/format/route-laws.test.ts
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,84 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { list, optional } from "../../src/domain/conversion.ts";
@@ -1941,7 +2080,8 @@ index 0000000..d6b5a47
 +import type { AnyRoute } from "../../src/domain/route.ts";
 +import { joinRoutes, routeParts } from "../../src/domain/route.ts";
 +import { integer, text } from "../../src/format/conversions.ts";
-+import { closedRouteOf, routeOf, shown } from "./route-fixtures.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import { closedRouteOf, routeOf, shown, successOf } from "./route-fixtures.ts";
 +
 +const optionalText = optional(text);
 +const texts = optional(list(text));
@@ -1970,7 +2110,8 @@ index 0000000..d6b5a47
 +    joinRoutes(first, second);
 +
 +await test("joining groups either way, refusals included", () => {
-+  // Two groupings can refuse for two reasons, so only the refusal is compared.
++  // One grouping can find `RepeatedName` first and the other `EndsWithSlash`,
++  // so the law compares that both refuse, and not the reasons.
 +  const outcome = (result: Joined) =>
 +    "success" in result ? routeParts(result.success) : "refused";
 +  for (const a of routes) {
@@ -1995,12 +2136,30 @@ index 0000000..d6b5a47
 +    assert.deepEqual(shown(joinRoutes(route, empty)), expected);
 +  }
 +});
++
++await test("a joined route writes both paths, and then both queries", () => {
++  const first = routeOf(["u", { name: "id", as: integer }], {
++    z: text,
++    b: optionalText,
++  });
++  const second = closedRouteOf(["r", { name: "tab", as: text }], {
++    a: texts,
++    y: text,
++  });
++  const values = {
++    path: { tab: "t", id: 7 },
++    query: { a: ["1", "2"], b: "3", y: "4", z: "5" },
++  };
++  const joined = successOf(joinRoutes(first, second));
++  const url = "/u/7/r/t/?z=5&b=3&a=1&a=2&y=4";
++  assert.equal(successOf(renderRoute(joined, values)), url);
++});
 diff --git a/test/format/route-oracle.test.ts b/test/format/route-oracle.test.ts
 new file mode 100644
-index 0000000..b13fdb8
+index 0000000..234b309
 --- /dev/null
 +++ b/test/format/route-oracle.test.ts
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,147 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { list, optional } from "../../src/domain/conversion.ts";
@@ -2093,6 +2252,24 @@ index 0000000..b13fdb8
 +const integerOf = (written: string) =>
 +  /^(?:0|-?[1-9][0-9]*)$/u.test(written) ? Number(written) : undefined;
 +
++await test("an optional integer is read as URLSearchParams reads it", () => {
++  const route = routeOf(["u"], { n: optional(integer) });
++  const tokens = ["n", "=", "&", "-", "0", "1", "+", "%31"];
++  const urls = textsOf("/u?", tokens, 5);
++  assert.equal(urls.length, 37_449);
++  for (const url of urls) {
++    const params = new URLSearchParams(url.slice("/u".length));
++    const texts = params.getAll("n");
++    const numbers = texts.map(integerOf);
++    const isRead = texts.length < 2 && !numbers.includes(undefined);
++    const query = Object.fromEntries(numbers.map(n => ["n", n]));
++    const unknown = [...params].filter(([name]) => name !== "n");
++    const isExact = isRead && /^\/u\?n=[-0-9]+$/u.test(url);
++    const lenient = { path: {}, query, unknown };
++    checkBoth(route, url, isRead ? lenient : undefined, isExact);
++  }
++});
++
 +await test("paths are read by the rules for names", () => {
 +  const tokens = ["/", "u", "U", "a", "1", "042", "-3", "..", ".", "%2e"];
 +  const escapes = ["%61", "%2F", "%C3%A9", "%c3%a9", "é", "@", "%40"];
@@ -2132,10 +2309,10 @@ index 0000000..b13fdb8
 +});
 diff --git a/test/format/route-parse.test.ts b/test/format/route-parse.test.ts
 new file mode 100644
-index 0000000..6ba0e10
+index 0000000..acfe847
 --- /dev/null
 +++ b/test/format/route-parse.test.ts
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,171 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { list, optional } from "../../src/domain/conversion.ts";
@@ -2215,12 +2392,13 @@ index 0000000..6ba0e10
 +  ["/u/7?page=x&a=%zz", { _tag: "InvalidEncoding", index: 14 }],
 +  ["/u/7?a=%C3%A9%ff", { _tag: "InvalidEncoding", index: 13 }],
 +  ["/u/7?a=\ud800", { _tag: "InvalidEncoding", index: 7 }],
++  ["/u/7?a=😀%C3%A9%zz", { _tag: "InvalidEncoding", index: 15 }],
 +  [
 +    "/u/7?x=1&page=042",
 +    inQuery({ _tag: "InvalidValue", name: "page", expected: "a whole number" }),
 +  ],
 +  ["/u/7?q=a&q=a", inQuery({ _tag: "RepeatedParameter", name: "q" })],
-+  ["/u/7?tag=a&tag=", inQuery({ _tag: "EmptyItem", name: "tag" })],
++  ["/u/7?tag=a&tag=", inQuery({ _tag: "EmptyItem", name: "tag", position: 1 })],
 +  [
 +    "/u/7?page=",
 +    inQuery({ _tag: "InvalidValue", name: "page", expected: "a whole number" }),
@@ -2249,6 +2427,19 @@ index 0000000..6ba0e10
 +      { _tag: "RepeatedParameter", name: "c" },
 +    ],
 +  });
++});
++
++await test("a list has one fault, the first, with its position", () => {
++  const route = routeOf([], { t: list(integer) });
++  const invalid = { name: "t", position: 1, expected: "a whole number" };
++  assert.deepEqual(
++    failureOf(parseRoute(route, "/?t=1&other=x&t=x&t=&t=y")),
++    inQuery({ _tag: "InvalidValue", ...invalid }),
++  );
++  assert.deepEqual(
++    failureOf(parseRoute(route, "/?t=&t=x&t=")),
++    inQuery({ _tag: "EmptyItem", name: "t", position: 0 }),
++  );
 +});
 +
 +await test("the order of a list and of unknown parameters is kept", () => {
@@ -2295,10 +2486,10 @@ index 0000000..6ba0e10
 +});
 diff --git a/test/format/route-render.test.ts b/test/format/route-render.test.ts
 new file mode 100644
-index 0000000..2d958d4
+index 0000000..a772b87
 --- /dev/null
 +++ b/test/format/route-render.test.ts
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,200 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { list, optional } from "../../src/domain/conversion.ts";
@@ -2310,6 +2501,7 @@ index 0000000..2d958d4
 +  failureOf,
 +  routeOf,
 +  successOf,
++  withoutIterator,
 +} from "./route-fixtures.ts";
 +
 +/** An object with no prototype. */
@@ -2436,11 +2628,39 @@ index 0000000..2d958d4
 +    failures: [
 +      { _tag: "UnwritableValue", name: "a", expected: "a whole number" },
 +      { _tag: "MissingValue", name: "b" },
-+      { _tag: "EmptyItem", name: "c" },
++      { _tag: "EmptyItem", name: "c", position: 1 },
 +      { _tag: "UnwritableValue", name: "d", expected: "a list" },
 +      { _tag: "UnwritableValue", name: "e", expected: "a whole number" },
 +    ],
 +  });
++});
++
++await test("a list has one fault, the first, with its position", () => {
++  const route = routeOf([], { t: list(text) });
++  const failuresOf = (t: unknown) =>
++    failureOf(renderRoute(route, { query: { t } }));
++  const empty = { _tag: "EmptyItem", name: "t", position: 1 };
++  const unwritable = {
++    _tag: "UnwritableValue",
++    name: "t",
++    position: 1,
++    expected: "a text",
++  };
++  assert.deepEqual(failuresOf(["a", 1, "", 2]), {
++    _tag: "InvalidQuery",
++    failures: [unwritable],
++  });
++  assert.deepEqual(failuresOf(["a", "", 1]), {
++    _tag: "InvalidQuery",
++    failures: [empty],
++  });
++});
++
++await test("a list is read by index, whatever its iterator is", () => {
++  const route = routeOf([], { t: list(text) });
++  const query = { t: withoutIterator(["a", "b"]) };
++  assert.doesNotThrow(() => renderRoute(route, { query }));
++  assert.equal(successOf(renderRoute(route, { query })), "/?t=a&t=b");
 +});
 +
 +await test("a hole in a list is a value that is not there", () => {
@@ -2449,7 +2669,9 @@ index 0000000..2d958d4
 +  Reflect.deleteProperty(holed, 0);
 +  assert.deepEqual(failureOf(renderRoute(route, { query: { t: holed } })), {
 +    _tag: "InvalidQuery",
-+    failures: [{ _tag: "UnwritableValue", name: "t", expected: "a text" }],
++    failures: [
++      { _tag: "UnwritableValue", name: "t", position: 0, expected: "a text" },
++    ],
 +  });
 +});
 +
@@ -2470,13 +2692,13 @@ index 0000000..2d958d4
 +});
 diff --git a/test/format/route.test.ts b/test/format/route.test.ts
 new file mode 100644
-index 0000000..08e4afc
+index 0000000..89c5426
 --- /dev/null
 +++ b/test/format/route.test.ts
-@@ -0,0 +1,206 @@
+@@ -0,0 +1,226 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
-+import { list, optional } from "../../src/domain/conversion.ts";
++import { list, optional, partsOf } from "../../src/domain/conversion.ts";
 +import {
 +  closeRoute,
 +  describeRoute,
@@ -2491,6 +2713,7 @@ index 0000000..08e4afc
 +  namesOf,
 +  routeOf,
 +  shown,
++  withoutIterator,
 +} from "./route-fixtures.ts";
 +
 +const param = (name: string, as: unknown) => ({ name, as });
@@ -2655,6 +2878,25 @@ index 0000000..08e4afc
 +  assert.ok(Object.isFrozen(routeParts(route).query));
 +});
 +
++await test("nothing in a route can be changed", () => {
++  const { path, query } = routeParts(
++    routeOf(["u", param("id", text)], { a: list(oneOf("x")) }),
++  );
++  const conversions = query.map(({ conversion }) => conversion);
++  const { codec } = partsOf(oneOf("x"));
++  for (const part of [...path, ...query, ...conversions]) {
++    assert.ok(Object.isFrozen(part));
++  }
++  assert.ok(Object.isFrozen(codec));
++  assert.ok(Object.isFrozen(codec.choices));
++});
++
++await test("a path is read by index, whatever its iterator is", () => {
++  const path = withoutIterator(["u", param("id", text)]);
++  assert.doesNotThrow(() => describeRoute(path, {}));
++  assert.deepEqual(namesOf(routeOf(path)), ["u", ":id"]);
++});
++
 +await test("a slash is added once, and never to the root", () => {
 +  assert.equal(routeParts(closedRouteOf(["u"])).hasTrailingSlash, true);
 +  assert.deepEqual(
@@ -2680,20 +2922,52 @@ index 0000000..08e4afc
 +    name: "q",
 +  });
 +});
+diff --git a/tools/gates/compiler-fixture.ts b/tools/gates/compiler-fixture.ts
+index fde37da..64545b4 100644
+--- a/tools/gates/compiler-fixture.ts
++++ b/tools/gates/compiler-fixture.ts
+@@ -30,16 +30,19 @@ export const projectConfig = (project: string) => {
+  * Compiles an in-memory source using the real project and dependency files.
+  * Diagnostics in dependencies are failures, too. A fixture declares names
+  * only so that the compiler checks their types, so unused names are allowed.
++ * `changes` replaces options of the project, to compile as another program does.
+  */
+ export const compileText = (
+   code: string,
+   path: string,
+   project = "test/tsconfig.json",
++  changes: ts.CompilerOptions = {},
+ ): ReadonlyArray<Diagnostic> => {
+   const options = {
+     ...projectConfig(project).options,
+     noUnusedLocals: false,
+     noUnusedParameters: false,
++    ...changes,
+   };
+   const filename = slashPath(join(repository, path));
+   const host = ts.createCompilerHost(options);
 diff --git a/tools/gates/route-types.test.ts b/tools/gates/route-types.test.ts
 new file mode 100644
-index 0000000..17f51bf
+index 0000000..9a271f3
 --- /dev/null
 +++ b/tools/gates/route-types.test.ts
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,166 @@
 +import assert from "node:assert/strict";
 +import { runInNewContext } from "node:vm";
 +import { test } from "node:test";
 +import { partsOf } from "../../src/domain/conversion.ts";
++import { describeRoute } from "../../src/domain/route.ts";
 +import { instant } from "../../src/format/conversions.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
 +import { compileText } from "./compiler-fixture.ts";
 +
 +const file = "test/facade/virtual.ts";
++const project = "test/tsconfig.json";
++
++/** An optional value may be `undefined` in one of these modes of TypeScript. */
++const modes = [true, false].map(exactOptionalPropertyTypes => ({
++  exactOptionalPropertyTypes,
++}));
 +
 +/** Functions with the types that the public ones will have. */
 +const prelude = [
@@ -2706,6 +2980,7 @@ index 0000000..17f51bf
 +  "import type { Joined, NoQuery, Param, Part, QueryPart, Route,",
 +  '  RouteValues } from "../../src/domain/route-types.ts";',
 +  'import type { RouteInput } from "../../src/format/route-input.ts";',
++  'import { conversion } from "../../src/format/conversion.ts";',
 +  'import type { Exact } from "../../tools/gates/exact.ts";',
 +  "import { boolean, instant, integer, oneOf, text } from",
 +  '  "../../src/format/conversions.ts";',
@@ -2723,6 +2998,7 @@ index 0000000..17f51bf
 +  "  route: R, text: string) => RouteValues<R>;",
 +  "declare const point: Conversion<{ readonly x: number }>;",
 +  "declare const name: string;",
++  "declare const absent: () => { success: true; data: undefined };",
 +  'const page = route(["u", param("id", integer)],',
 +  "  { page: optional(integer) });",
 +  'const none = route(["u"]);',
@@ -2757,7 +3033,10 @@ index 0000000..17f51bf
 +
 +await test("a route's description gives the types of its values", () => {
 +  const lines = [...prelude, ...right];
-+  assert.deepEqual(compileText(lines.join("\n"), file), []);
++  for (const mode of modes) {
++    const found = compileText(lines.join("\n"), file, project, mode);
++    assert.deepEqual(found, [], JSON.stringify(mode));
++  }
 +});
 +
 +await test("a path of 200 names and a query of 60 compile", () => {
@@ -2767,8 +3046,13 @@ index 0000000..17f51bf
 +  const entryAt = (_: unknown, index: number) =>
 +    `q${String(index)}: optional(text)`;
 +  const entries = Array.from({ length: 60 }, entryAt);
-+  const long = `route([${pieces.join(", ")}], { ${entries.join(", ")} });`;
-+  assert.deepEqual(compileText([...prelude, long].join("\n"), file), []);
++  const long = [
++    `const long = route([${pieces.join(", ")}], { ${entries.join(", ")} });`,
++    "const { path, query } = parse(long, name);",
++    "const last: Exact<typeof path.p99, string> = true;",
++    "const lastQuery: Exact<typeof query.q59, string | undefined> = true;",
++  ];
++  assert.deepEqual(compileText([...prelude, ...long].join("\n"), file), []);
 +});
 +
 +const wrong = [
@@ -2779,13 +3063,16 @@ index 0000000..17f51bf
 +  'route([param("a-b", text)]);',
 +  'route([param("1a", text)]);',
 +  'route([param("constructor", text)]);',
++  'route([param("\u212a", text)]);',
 +  'route([param("a", text), "x", param("a", integer)]);',
 +  'route([], { "12": text });',
 +  "route([], { constructor: text });",
++  "route([], { __defineGetter__: text });",
 +  'route([], { "": text });',
 +  'route([], { a: "text" });',
 +  'param("a", optional(text));',
 +  'param("a", list(text));',
++  'conversion({ read: absent, write: () => "" });',
 +  "list(list(text));",
 +  "list(optional(text));",
 +  "optional(optional(text));",
@@ -2801,10 +3088,12 @@ index 0000000..17f51bf
 +
 +await test("each wrong use of a route is refused on its own line", () => {
 +  const lines = [...prelude, ...wrong];
-+  const found = compileText(lines.join("\n"), file).map(({ line }) => line);
 +  const firstWrong = prelude.length + 1;
 +  const expected = wrong.map((_, index) => firstWrong + index);
-+  assert.deepEqual([...new Set(found)], expected);
++  for (const mode of modes) {
++    const found = compileText(lines.join("\n"), file, project, mode);
++    assert.deepEqual([...new Set(found.map(({ line }) => line))], expected);
++  }
 +});
 +
 +await test("a date from another realm is a date", () => {
@@ -2813,5 +3102,19 @@ index 0000000..17f51bf
 +  assert.deepEqual(codec.write(date), {
 +    _tag: "Success",
 +    success: "1970-01-01T00:00:00.000Z",
++  });
++});
++
++await test("an object of values from another realm is refused", () => {
++  const foreign: unknown = runInNewContext("({})");
++  const route = describeRoute([], {});
++  assert.ok("success" in route);
++  assert.deepEqual(renderRoute(route.success, foreign), {
++    _tag: "Failure",
++    failure: { _tag: "InvalidValues", part: "values" },
++  });
++  assert.deepEqual(describeRoute([], foreign), {
++    _tag: "Failure",
++    failure: { _tag: "InvalidDescription", part: "query" },
 +  });
 +});

@@ -110,7 +110,7 @@ Tagged data, as everywhere in Hodos: `code` in the main entry and for neverthrow
 | `NoMatch` | none | A valid URL of another route: another fixed name, number of names, or slash at the end. A server answers 404 |
 | `InvalidPath` | `reason`, the failure of `url.parseLenient` | The path is not a URL path that Hodos reads |
 | `InvalidPathValue` | `name`, `expected` | This route, with a bad value in the path |
-| `InvalidQuery` | `failures`, a list with at least one | All faults of declared parameters: `MissingParameter`, `RepeatedParameter`, `EmptyItem` and `InvalidValue`, each with `name`, and the last with `expected` |
+| `InvalidQuery` | `failures`, a list with at least one | All faults of declared parameters: `MissingParameter`, `RepeatedParameter`, `EmptyItem` and `InvalidValue`, each with `name`, and the last with `expected`. For a list, only the first bad item is reported, with its `position` |
 | `Fragment`, `ControlCharacter`, `InvalidEncoding` | `index` in the text | The text is not a path and query. `InvalidEncoding` is also for half of a surrogate pair in the query |
 | `UnknownParameter` | none | From `parse` only. `parseLenient` gives the parameters |
 | `OtherSpelling` | none | From `parse` only. Hodos writes the values in another way, or a conversion of the program cannot write what it read |
@@ -120,7 +120,7 @@ Tagged data, as everywhere in Hodos: `code` in the main entry and for neverthrow
 | `InvalidValues` | `part`, for something that is not a plain object of values |
 | `UndeclaredValue` | `part`, `name` |
 | `InvalidPathValue` | `name`, and `expected` or the `reason` of `url.segment` |
-| `InvalidQuery` | `failures`, as above: `MissingValue`, `EmptyItem`, `UnwritableValue` |
+| `InvalidQuery` | `failures`, as above: `MissingValue`, `EmptyItem`, `UnwritableValue`. The last two have a `position` for an item of a list |
 
 One failure is reported, the first in this order: `NotText`, `Fragment`, `ControlCharacter`, `InvalidPath`, `NoMatch`, `InvalidPathValue`, `InvalidEncoding`, `InvalidQuery`,
 `UnknownParameter`, `OtherSpelling`. `name` is always a name that the program declared or passed. No
@@ -264,3 +264,7 @@ A trial of the core on 2026-12-25 follows the project's rules and passes the che
 - Objects from another frame are refused. A prototype with names of its own had let a value disappear.
 - Reading takes time in proportion to the text and the route, apart from a sort.
 - One more file in Format may read `_tag`, for the public failures of routes.
+
+After the review of the first session's task, the owner approved one more change the same day. A query has at most one fault for each declared parameter. If a list has bad items, the fault is that of the first one, and `EmptyItem`, `InvalidValue` or
+`UnwritableValue` gives its `position`: its index among the items of that parameter, from 0. `directoryFrom` in 1.0 reports the first bad name in the same way. The owner decided against one fault for each
+bad item, because whoever sends a URL could then make the failure as long as the URL.
