@@ -75,8 +75,8 @@ const unsafeAscii = "[01][0-9a-f]|25|2[ef]|3[0-9a]|4[1-6]|5c|6[1-6]|7f";
  * `%c1` on their own. Match `%e0` before `%80` through `%9f`, `%f0` before
  * `%80` through `%8f`, `%f8` before `%80` through `%87`, and `%fc` before
  * `%80` through `%83`. Also match `%fe` and `%ff` before `%80` through
- * `%8f` for decoders that accept those leads. A lone `%fa` in
- * `50%fat-milk.jpg` is ordinary filename text.
+ * `%8f`, for decoders that accept these two as the first byte of a
+ * character. A lone `%fa` in `50%fat-milk.jpg` is ordinary filename text.
  */
 const overlongStart = /* @__PURE__ */ [
   "c[01]",

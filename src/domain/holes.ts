@@ -9,13 +9,16 @@ export const hasHole = (items: ReadonlyArray<unknown>): boolean =>
   indicesOf(items).length !== items.length;
 
 /**
- * Copies the array's own items in index order. An item with value
- * `undefined` or `null` still occupies a place in the copy.
+ * Copies the array's own items in index order and drops the holes, so
+ * `["a", , "b"]` gives `["a", "b"]`. An item with value `undefined` or
+ * `null` still occupies a place in the copy.
  */
 export const withoutHoles = <Item>(
   items: ReadonlyArray<Item>,
 ): ReadonlyArray<Item> => {
   // Each index comes from an own property, so the read always has an item.
+  // TypeScript cannot see that and would add `undefined` to the type. The
+  // generic index only gets past the type checker, and checks nothing.
   const itemAt = <Index extends number>(
     index: Index,
   ): ReadonlyArray<Item>[Index] => items[index];
