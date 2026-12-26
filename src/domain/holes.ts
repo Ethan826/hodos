@@ -15,18 +15,12 @@ export const hasHole = (items: ReadonlyArray<unknown>): boolean =>
 export const withoutHoles = <Item>(
   items: ReadonlyArray<Item>,
 ): ReadonlyArray<Item> => {
-  const describeItem = (property: string, position: number) =>
-    [
-      position,
-      {
-        value: items[Number(property)],
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      },
-    ] satisfies readonly [number, PropertyDescriptor];
-  const descriptors = Object.fromEntries(indicesOf(items).map(describeItem));
-  return Object.defineProperties(new Array<Item>(), descriptors);
+  // Each index comes from an own property, so the read always has an item.
+  const itemAt = <Index extends number>(
+    index: Index,
+  ): ReadonlyArray<Item>[Index] => items[index];
+  const readItem = (property: string) => itemAt(Number(property));
+  return indicesOf(items).map(readItem);
 };
 
 /**

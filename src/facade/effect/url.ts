@@ -136,8 +136,8 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
  *    Windows can turn these into separators for older programs.
  * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
  *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
- *    `%c0`, `%c1` and `%e0%80` through `%e0%9f` (overlong UTF-8 starts),
- *    and `%u` followed by four hex digits.
+ *    the start of a character written in too many UTF-8 bytes, such as
+ *    `%c0` or `%f0%80`, and `%u` followed by four hex digits.
  *    Decoding a percent sign or hex digit can create another escape.
  * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
  *    or an escape from rule 8, or consists of dots and spaces starting

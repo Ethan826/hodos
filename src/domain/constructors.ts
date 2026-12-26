@@ -1,4 +1,5 @@
 import { flow } from "./flow.ts";
+import { withoutHoles } from "./holes.ts";
 import type { InvalidSegment } from "./invalid-segment.ts";
 import type { InvalidText } from "./invalid-text.ts";
 import type { NotAList } from "./list.ts";
@@ -57,11 +58,9 @@ export interface Vocabulary<T extends Target> {
 /** The name sequence of an empty directory or root, for either target. */
 export const emptySegments: ReadonlyArray<never> = [];
 
-/** Makes the `directory` of a target. */
-export const directoryIn =
-  <T extends Target>({ target, directory }: Vocabulary<T>) =>
-  (segments: ReadonlyArray<Segment<T>>): Path<T, "rel", DirectoryEndpoint<T>> =>
-    makePath({ start: relativeStart(target), endpoint: directory, segments });
+/** Makes the `directory` of a target, skipping holes in the caller's array. */
+export const directoryIn = <T extends Target>(vocabulary: Vocabulary<T>) =>
+  flow(withoutHoles<Segment<T>>, makeRelativeDirectory(vocabulary));
 
 /** Makes the `root` of a target. */
 export const rootIn =
@@ -74,7 +73,7 @@ export const directoryFromIn = <T extends Target>(
   vocabulary: Vocabulary<T>,
   segment: Constructors<T>["segment"],
 ): Constructors<T>["directoryFrom"] =>
-  flow(admitAll(segment), map(directoryIn(vocabulary)));
+  flow(admitAll(segment), map(makeRelativeDirectory(vocabulary)));
 
 /** Makes the `file` of a target. */
 export const fileIn =
@@ -85,3 +84,8 @@ export const fileIn =
       endpoint: file,
       segments: [name],
     });
+
+const makeRelativeDirectory =
+  <T extends Target>({ target, directory }: Vocabulary<T>) =>
+  (segments: ReadonlyArray<Segment<T>>): Path<T, "rel", DirectoryEndpoint<T>> =>
+    makePath({ start: relativeStart(target), endpoint: directory, segments });
