@@ -169,6 +169,7 @@ export const safeParse = /* @__PURE__ */ safeReader<"posix">(
 /**
  * Reads exactly the text that `posix.render` writes, keeping the requested
  * anchor and endpoint in the path type. See `safeParse` for the full rules.
+ * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParse` and whose message lists only the failure codes.
  */
@@ -191,6 +192,7 @@ export const safeParseLenient = /* @__PURE__ */ safeReader<"posix">(
 /**
  * Reads POSIX text with the extra spellings accepted by `safeParseLenient`,
  * keeping the requested anchor and endpoint in the path type.
+ * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParseLenient` and whose message lists only the failure codes.
  */

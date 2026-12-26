@@ -182,9 +182,9 @@ export const safeParse = /* @__PURE__ */ safeReader<"win32">(
 
 /**
  * Reads exactly the text that `win32.render` writes, keeping the requested
- * anchor and endpoint in the path type. See `safeParse` for the full rules.
- * On refusal throws a plain Error whose `cause` is the failure returned by
- * `safeParse` and whose message lists only the failure codes.
+ * anchor and endpoint in the path type. An input that is not text gives
+ * `NotText`. On refusal throws a plain Error whose `cause` is the failure
+ * of `safeParse`, which has the full rules. The message lists only codes.
  */
 export const parse = /* @__PURE__ */ throwingReader<"win32">(safeParse);
 
@@ -205,7 +205,7 @@ export const safeParseLenient = /* @__PURE__ */ safeReader<"win32">(
 /**
  * Reads Windows text with the extra spellings accepted by
  * `safeParseLenient`, keeping the requested anchor and endpoint in the
- * path type.
+ * path type. An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParseLenient` and whose message lists only the failure codes.
  */

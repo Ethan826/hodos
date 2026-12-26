@@ -163,6 +163,7 @@ export const safeParse = /* @__PURE__ */ safeReader<"url">(readPath, urlPath);
  * Reads exactly the pathname that `url.render` writes, keeping the
  * requested anchor and endpoint in the path type. See `safeParse` for
  * the full rules.
+ * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParse` and whose message lists only the failure codes.
  */
@@ -188,6 +189,7 @@ export const safeParseLenient = /* @__PURE__ */ safeReader<"url">(
  * Reads URL pathnames with the extra spellings accepted by
  * `safeParseLenient`, keeping the requested anchor and endpoint in the
  * path type.
+ * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParseLenient` and whose message lists only the failure codes.
  */
