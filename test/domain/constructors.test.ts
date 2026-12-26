@@ -110,6 +110,25 @@ const suite = async <T extends Target>(
     assert.deepEqual(segmentsOf(constructors.directory(list)), names);
   });
 
+  for (const missing of [undefined, null]) {
+    await test(
+      target + " directory keeps an item equal to " + String(missing),
+      () => {
+        const admitted = [
+          name(constructors, "a"),
+          missing,
+          name(constructors, "b"),
+        ];
+        const countSegments = (items: ReadonlyArray<Segment<T>>) =>
+          segmentsOf(constructors.directory(items)).length;
+        const count: unknown = Reflect.apply(countSegments, undefined, [
+          admitted,
+        ]);
+        assert.equal(count, 3);
+      },
+    );
+  }
+
   await test(target + " directory skips holes in an ordinary array", () => {
     const admitted = new Array<Segment<T>>(4);
     admitted[0] = name(constructors, "a");

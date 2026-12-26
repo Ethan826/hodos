@@ -1,8 +1,5 @@
-import { fromNullishOr, match } from "./option.ts";
-
 /** The decimal spelling of an array index, before checking its range. */
 const indexSpelling = /^(?:0|[1-9][0-9]*)$/u;
-const noItems: ReadonlyArray<never> = [];
 
 /**
  * Whether a list has a hole, which is a place with no item. A sparse array
@@ -11,18 +8,25 @@ const noItems: ReadonlyArray<never> = [];
 export const hasHole = (items: ReadonlyArray<unknown>): boolean =>
   indicesOf(items).length !== items.length;
 
-/** Copies the checked names that exist, in index order. */
-export const withoutHoles = <Item extends object>(
+/**
+ * Copies the array's own items in index order. An item with value
+ * `undefined` or `null` still occupies a place in the copy.
+ */
+export const withoutHoles = <Item>(
   items: ReadonlyArray<Item>,
 ): ReadonlyArray<Item> => {
-  const keepItem = (item: Item): ReadonlyArray<Item> => [item];
-  const skipItem = () => noItems;
-  const collectItem = match({ onNone: skipItem, onSome: keepItem });
-  const itemAt = (property: string) => {
-    const item = fromNullishOr(items[Number(property)]);
-    return collectItem(item);
-  };
-  return indicesOf(items).flatMap(itemAt);
+  const describeItem = (property: string, position: number) =>
+    [
+      position,
+      {
+        value: items[Number(property)],
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      },
+    ] satisfies readonly [number, PropertyDescriptor];
+  const descriptors = Object.fromEntries(indicesOf(items).map(describeItem));
+  return Object.defineProperties(new Array<Item>(), descriptors);
 };
 
 /**
