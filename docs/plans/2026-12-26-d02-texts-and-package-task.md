@@ -20,7 +20,7 @@ Read `AGENTS.md`, `docs/code-style.md` and `docs/architecture.md` first, and loa
 
 ## Start from the spike
 
-Run `git apply docs/plans/2026-12-26-d02-texts-and-package-spike.patch`. It holds all the code and all the tests of this task. On GitHub, its tree passed all eight jobs on 2026-12-26 (run 52000513504), the speed tests, real Windows and Node 22.0.0 among them. The coordinator then added `upload-blank-entries.test.ts` and five rows of `upload-segment-examples.ts`, and changed no source.
+Run `git apply docs/plans/2026-12-26-d02-texts-and-package-spike.patch`. It holds all the code and all the tests of this task. On GitHub, its tree passed all eight jobs on 2026-12-26 (run 52019747336), the speed tests, real Windows and Node 22.0.0 among them. Before that run the coordinator added `upload-blank-entries.test.ts` and five rows of `upload-segment-examples.ts`, and changed no code in `src`. After the review of this task it also moved the answers of the packed library into `tools/gates/packed-answers.fixtures.ts`, where the lint and the type checks read them.
 
 Your work is to read every line of the patch as a strict reviewer would, against `docs/code-style.md`, the four skills and the rulings below, and to correct what falls short, the comments included. If you find nothing to correct in a file, leave it as it is. Do not rewrite code only to have changed something.
 
@@ -56,6 +56,8 @@ All are settled. "Decision" is a number in the owner's list.
 10. (Owner, decision 86) `CommonPathFault` and `RefusedText` come from the main entry and the neverthrow entry, with `code`. The internal type that had the second name is now `NameFailure`.
 11. (Coordinator) The upload functions of `win32.ts` move to `win32-upload.ts`, because of the limit on lines. `share` stays.
 12. (Coordinator) The documents are not part of this task. The coordinator changes the README and `docs` after it.
+13. (Owner, decision 65) The Unicode version of the runtime decides which characters are in a category or have a property, so an answer can differ between versions of Node. The README will say so, and a later gate records the answers of each runtime.
+14. (Coordinator) `tools/packed-library/answers.mjs` is plain JavaScript that no lint or type check reads, because Node 22.0.0 runs it. It only imports the four entries and calls the checked file. Keep logic out of it.
 
 ## Tests to turn green
 
@@ -105,13 +107,27 @@ The handoff is your final message. It lists what you changed in the patch and wh
 
 ## For the coordinator
 
-- Before the launch, check that the dependencies are in the worktree.
+- Before the launch, check that the dependencies are in the worktree and that `bun` is on the PATH.
 - Test each round on GitHub with `push-round.sh`, and record the run as the waiver of the check.
 - Before the review: compare the answers with 1.0.1 on odd inputs, run `.superpowers/d01/speed.ts` on both, and make the deliberate changes of the spike notes again.
 - Changelog: names and texts that 1.0.1 accepted and 1.1.0 refuses, with examples (`12:30`, a name with three spaces in a row).
+- Two README sentences are false from the landing on (Node 24, and the characters of `parseLenient`), and the README is in the package. Correct them before anything is packed or released.
 - README and `docs`: the sentences in `.superpowers/next/stack/REPORT.md`, after a prose review and the owner's reading.
 - Issues to close at the release, if the owner agrees: 24, 25, 31, 33, 34, 35, 37, 38 and 39.
 
 ## Task review
 
 A Codex review on 2026-12-26 (`my4y4m2j-2yucas`) ended without findings, because the safety filter of its provider stopped it. It counts as no review. Before that, it wrote that some claims about the tests go further than the tests. The coordinator compared each row with its file, and found one such claim, about "every target", and a gap: no test had the code `WhiteSpace` in an adapter or a path service. Both are corrected above and in the patch.
+
+Claude reviewed the task the same day (`my4zhvb1-g1jkce`) and found nine things, with no blocking defect. It could not run commands, so the coordinator checked each one.
+
+| Finding | Result |
+| --- | --- |
+| F1, what the review could not run | The coordinator had run it all: the patch applies, and the counts are from runs |
+| F2, `answers.mjs` is outside every check | Fixed. The answers are now TypeScript in `tools/gates`. Ruling 14 |
+| F3, a comment on `^`, and one without a source | Fixed. Measured: Node 22.15.0 to 22.21.1 leave `^`, and 24.11.1 to 26.7.0 write `%5E` |
+| F4, comments out of date in two tests | Fixed |
+| F5, the test covered only `http` | Fixed. It now covers `https` too |
+| F6, the title of a test | Fixed |
+| F7, the Unicode version | Ruling 13. The owner had decided it |
+| F8, F9, README sentences and `bun` | Under "For the coordinator" |

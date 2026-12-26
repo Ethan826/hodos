@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/check.yml b/.github/workflows/check.yml
-index 454cce5..cee7393 100644
+index 454cce5..45b6d78 100644
 --- a/.github/workflows/check.yml
 +++ b/.github/workflows/check.yml
 @@ -17,7 +17,8 @@ jobs:
@@ -22,7 +22,7 @@ index 454cce5..cee7393 100644
        max-parallel: 1
        matrix:
          runner: [windows-2025, windows-11-arm]
-@@ -67,3 +69,40 @@ jobs:
+@@ -67,3 +69,42 @@ jobs:
          run: bun install --frozen-lockfile
        - name: Check real Windows
          run: bun run check:windows
@@ -62,6 +62,8 @@ index 454cce5..cee7393 100644
 +      - name: Compare the answers of the four entries
 +        run: |
 +          cp tools/packed-library/answers.mjs "$RUNNER_TEMP/project"
++          bun build tools/gates/packed-answers.fixtures.ts --no-bundle \
++            > "$RUNNER_TEMP/project/packed-answers.mjs"
 +          node "$RUNNER_TEMP/project/answers.mjs"
 diff --git a/package.json b/package.json
 index 700b3e8..487d455 100644
@@ -920,10 +922,10 @@ index 477670d..9187eaa 100644
 +});
 diff --git a/src/features/upload-blank.ts b/src/features/upload-blank.ts
 new file mode 100644
-index 0000000..fa367ac
+index 0000000..2f4fa81
 --- /dev/null
 +++ b/src/features/upload-blank.ts
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,85 @@
 +import type { Option } from "../domain/option.ts";
 +import { refuseMatch } from "../domain/segment-rules.ts";
 +import type { InvalidUploadSegment } from "./invalid-upload.ts";
@@ -982,8 +984,9 @@ index 0000000..fa367ac
 +const runOrEnd = /\p{White_Space}{3}|\p{White_Space}{1,2}(?![^])/u;
 +
 +/**
-+ * Refuses U+2800 and format characters anywhere in a name. Forty of them
-+ * can push `.exe` out of view in `report.pdf`, 40 blanks, `.exe`.
++ * Refuses U+2800 and format characters anywhere in a name. A long row of
++ * U+2800 looks like empty space, so in `report.pdf`, 40 of them and `.exe`, a
++ * reader can miss the real ending.
 + */
 +export const refuseBlank: BlankRule = /* @__PURE__ */ refuseMatch(
 +  blankOrFormat,
@@ -1128,7 +1131,7 @@ index b2cac8f..5e7b6a1 100644
      switch (fault._tag) {
        case "NotText":
 diff --git a/src/format/url-encoding.ts b/src/format/url-encoding.ts
-index c2193f2..8d8a8a6 100644
+index c2193f2..67a2b02 100644
 --- a/src/format/url-encoding.ts
 +++ b/src/format/url-encoding.ts
 @@ -54,10 +54,15 @@ const strictRaw = /[^A-Za-z0-9_.!~*'()-]/u;
@@ -1140,7 +1143,7 @@ index c2193f2..8d8a8a6 100644
 + * `a+b`). RFC 3986 does not allow `[`, `]`, `^` or `|` in a path, but
 + * browsers follow the WHATWG URL standard, which sends `[`, `]` and `|`
 + * without escapes. `URL` on Node 22 follows an older form of that standard
-+ * and leaves `^` as it is too, while later versions write `%5E`.
++ * and leaves `^` as it is too. On Node 24.11.1 and later it writes `%5E`.
   * Spaces, `?`, `#` and non-ASCII characters still require escapes.
 + * @see https://url.spec.whatwg.org/#path-percent-encode-set
   */
@@ -1627,10 +1630,10 @@ index 0000000..5fd9bdb
 +});
 diff --git a/test/facade/upload-invisible-format.test.ts b/test/facade/upload-invisible-format.test.ts
 new file mode 100644
-index 0000000..dc3dce2
+index 0000000..41bc259
 --- /dev/null
 +++ b/test/facade/upload-invisible-format.test.ts
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,21 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { posix } from "../../src/facade/index.ts";
@@ -1638,7 +1641,6 @@ index 0000000..dc3dce2
 +// The README says that `uploadSegment` refuses "invisible characters,
 +// except where a script such as Persian or an emoji needs them". These
 +// have no visible shape and are outside `Default_Ignorable_Code_Point`.
-+// The tests assume the decision that the README's sentence is the rule.
 +
 +/** Characters that draw nothing: annotation marks and the blank braille. */
 +const blanks = ["\ufff9", "\ufffa", "\ufffb", "\u2800"];
@@ -1842,7 +1844,7 @@ index 0000000..1eb7604
 +];
 diff --git a/test/facade/upload-rule-order.test.ts b/test/facade/upload-rule-order.test.ts
 new file mode 100644
-index 0000000..f005ce9
+index 0000000..5b3847f
 --- /dev/null
 +++ b/test/facade/upload-rule-order.test.ts
 @@ -0,0 +1,75 @@
@@ -1851,9 +1853,9 @@ index 0000000..f005ce9
 +import type { InvalidUploadSegment } from "../../src/facade/index.ts";
 +import { posix } from "../../src/facade/index.ts";
 +
-+// Version 1.0.0 had no rule for U+2800 and none for white space other than
-+// the ASCII space at an end. A name that it refused keeps its code and its
-+// index, so these two faults come last.
++// Version 1.0.1 had no rule for U+2800, and its only rule for white space was
++// for the ASCII space at the start or the end. A name that it refused keeps
++// its code and its index, so the new faults come last.
 +
 +type Row = readonly [text: string, fault: InvalidUploadSegment];
 +
@@ -2417,10 +2419,10 @@ index 0000000..649ce28
 +});
 diff --git a/test/format/url-standard.test.ts b/test/format/url-standard.test.ts
 new file mode 100644
-index 0000000..7e13850
+index 0000000..ba6457a
 --- /dev/null
 +++ b/test/format/url-standard.test.ts
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,118 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import type { Anchor, Endpoint } from "../../src/domain/target.ts";
@@ -2430,7 +2432,7 @@ index 0000000..7e13850
 +import { shortTexts, textsOf } from "../domain/fixtures.ts";
 +import { returns } from "./returns.ts";
 +
-+const origin = "http://h.test";
++const origins = ["http://h.test", "https://h.test"];
 +const folder = "/base/dir/";
 +const anchors: ReadonlyArray<Anchor> = ["rel", "abs"];
 +
@@ -2439,10 +2441,12 @@ index 0000000..7e13850
 +  text.endsWith("/") ? "trailingSlash" : "noTrailingSlash";
 +
 +/** Where a browser goes from a page in the folder. */
-+const target = (text: string) => new URL(text, origin + folder).href;
++const target = (origin: string, text: string) =>
++  new URL(text, origin + folder).href;
 +
 +/** The address with these names, each escaped, made without Hodos. */
 +const address = (
++  origin: string,
 +  anchor: Anchor,
 +  names: ReadonlyArray<string>,
 +  end: Endpoint<"url">,
@@ -2453,7 +2457,7 @@ index 0000000..7e13850
 +};
 +
 +/** Escapes what `encodeURIComponent` does, so two spellings compare equal. */
-+const escaped = (href: string) => {
++const escaped = (origin: string, href: string) => {
 +  const respell = (piece: string) =>
 +    encodeURIComponent(decodeURIComponent(piece));
 +  return origin + href.slice(origin.length).split("/").map(respell).join("/");
@@ -2493,10 +2497,13 @@ index 0000000..7e13850
 +        accepted += 1;
 +        const message = JSON.stringify(text);
 +        const names = returns(() => textsOf(result.success));
-+        const href = target(text);
-+        assert.equal(escaped(href), address(anchor, names, end), message);
 +        const written = returns(() => render(result.success));
-+        assert.equal(target(written), address(anchor, names, end), message);
++        for (const origin of origins) {
++          const expected = address(origin, anchor, names, end);
++          const href = target(origin, text);
++          assert.equal(escaped(origin, href), expected, message);
++          assert.equal(target(origin, written), expected, message);
++        }
 +        assert.deepEqual(
 +          returns(() => parse(anchor, end, written)),
 +          result,
@@ -2690,17 +2697,17 @@ index b06525b..b8afb1b 100644
      "SafeReader",
      "SafeResult",
 diff --git a/tools/gates/package.test.ts b/tools/gates/package.test.ts
-index 7540659..dd45a92 100644
+index 7540659..a053e3b 100644
 --- a/tools/gates/package.test.ts
 +++ b/tools/gates/package.test.ts
 @@ -1,5 +1,5 @@
  import assert from "node:assert/strict";
 -import { statSync, writeFileSync } from "node:fs";
-+import { cpSync, statSync, writeFileSync } from "node:fs";
++import { cpSync, readFileSync, statSync, writeFileSync } from "node:fs";
  import { join } from "node:path";
  import { test } from "node:test";
  import ts from "typescript";
-@@ -230,4 +230,17 @@ await test("packed npm package", async context => {
+@@ -230,4 +230,28 @@ await test("packed npm package", async context => {
      const flags = ["--preserve-symlinks", "shared.mjs"];
      assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
    });
@@ -2711,6 +2718,17 @@ index 7540659..dd45a92 100644
 +      join(repository, "tools/packed-library", program),
 +      join(consumer, program),
 +    );
++    const typed = join(repository, "tools/gates/packed-answers.fixtures.ts");
++    // The compiler works in memory. `bun build --no-bundle`, which the job
++    // oldest-node uses on Linux, printed no code here on Windows.
++    const { outputText } = ts.transpileModule(readFileSync(typed, "utf8"), {
++      compilerOptions: {
++        module: ts.ModuleKind.ESNext,
++        target: ts.ScriptTarget.ES2022,
++        verbatimModuleSyntax: true,
++      },
++    });
++    writeFileSync(join(consumer, "packed-answers.mjs"), outputText);
 +    const flags = ["--preserve-symlinks", program];
 +    assert.match(
 +      run(process.execPath, flags, consumer),
@@ -2718,6 +2736,219 @@ index 7540659..dd45a92 100644
 +    );
 +  });
  });
+diff --git a/tools/gates/packed-answers.fixtures.ts b/tools/gates/packed-answers.fixtures.ts
+new file mode 100644
+index 0000000..bbb10c5
+--- /dev/null
++++ b/tools/gates/packed-answers.fixtures.ts
+@@ -0,0 +1,207 @@
++import assert from "node:assert/strict";
++import { Effect, Result, Schema, pipe } from "effect";
++import { left, right } from "fp-ts/lib/Either.js";
++import { err, ok } from "neverthrow";
++import type * as Main from "../../src/facade/index.ts";
++import type * as ForEffect from "../../src/facade/effect/index.ts";
++import type * as ForFpTs from "../../src/facade/fp-ts/index.ts";
++import type * as ForNeverthrow from "../../src/facade/neverthrow/index.ts";
++
++// The answers that the installed package has to give, for each of its four
++// entries. Node 22.0.0, the oldest version that package.json allows, cannot
++// run TypeScript, so the types are removed first and
++// `tools/packed-library/answers.mjs` runs the result. An answer that depends
++// on the Unicode version of the runtime does not belong here.
++
++/** The four entries of the installed package. */
++export interface Entries {
++  readonly main: typeof Main;
++  readonly forEffect: typeof ForEffect;
++  readonly forFpTs: typeof ForFpTs;
++  readonly forNeverthrow: typeof ForNeverthrow;
++}
++
++/** What a call gave, and what it has to give. */
++type Answer = readonly [actual: unknown, expected: unknown];
++type Answers = ReadonlyArray<Answer>;
++
++/** A share of a Linux distribution, and a path on a drive. */
++const linuxFile = String.raw`\\wsl$\Ubuntu\home\ada\notes.txt`;
++const driveFile = String.raw`C:\docs\plan.txt`;
++
++const climbing = "../../etc/passwd";
++const slashAt = (index: number) => ({ code: "ForbiddenCharacter", index });
++const taggedSlashAt = (index: number) => ({
++  _tag: "ForbiddenCharacter",
++  index,
++});
++
++const mainAnswers = (main: Entries["main"]): Answers => {
++  const { append, posix, url, win32 } = main;
++  return [
++    [posix.render(posix.root), "/"],
++    [posix.render(posix.empty), "./"],
++    [
++      posix.render(
++        append(
++          posix.parse("abs", "dir", "/srv/"),
++          posix.file(posix.segment("a b")),
++        ),
++      ),
++      "/srv/a b",
++    ],
++    [
++      url.render(append(url.root, url.file(url.segment("what now? é😀")))),
++      "/what%20now%3F%20%C3%A9%F0%9F%98%80",
++    ],
++    [
++      win32.render(
++        append(win32.drive("C"), win32.file(win32.segment("plan.txt"))),
++      ),
++      String.raw`C:\plan.txt`,
++    ],
++    [win32.render(win32.parse("abs", "file", linuxFile)), linuxFile],
++    [
++      win32.rootOf(win32.parse("abs", "file", linuxFile)),
++      { kind: "share", server: "wsl$", share: "Ubuntu" },
++    ],
++    [
++      win32.render(win32.parseLenient("abs", "dir", "c:/docs//new")),
++      "C:\\docs\\new\\",
++    ],
++    [posix.render(posix.fromWin32(win32.parse("rel", "file", "a\\b"))), "a/b"],
++    [
++      main
++        .segmentsOf(url.parse("abs", "noTrailingSlash", "/caf%C3%A9/x"))
++        .map(main.textOf),
++      ["café", "x"],
++    ],
++    [
++      main.textOf(
++        posix.withExtension(posix.extension("json"))(posix.segment("ada")),
++      ),
++      "ada.json",
++    ],
++    [main.equals(posix.root, posix.parse("abs", "dir", "/")), true],
++    [
++      posix.safeSegment(climbing),
++      { success: false, error: slashAt(climbing.indexOf("/")) },
++    ],
++    [
++      posix.safeSegment("\ud800"),
++      { success: false, error: { code: "UnpairedSurrogate", index: 0 } },
++    ],
++    [
++      win32.safeSegment("nul.txt"),
++      { success: false, error: { code: "ReservedName" } },
++    ],
++    [
++      win32.safeSegment("a. ."),
++      { success: false, error: { code: "TrailingDotOrSpace", index: 1 } },
++    ],
++    [
++      win32.safeParse("abs", "dir", String.raw`\\?\C:\a` + "\\"),
++      { success: false, error: { code: "InvalidRoot" } },
++    ],
++    [
++      url.safeParse("abs", "noTrailingSlash", "/a/%ff"),
++      { success: false, error: { code: "InvalidEncoding", position: 1 } },
++    ],
++    [
++      url.safeDirectoryFrom(["a", ".."]),
++      {
++        success: false,
++        error: {
++          code: "InvalidName",
++          position: 1,
++          reason: { code: "DotSegment", text: ".." },
++        },
++      },
++    ],
++    [main.textOf(main.posixPaths.uploadSegment("report.pdf")), "report.pdf"],
++    [
++      main.win32Paths.safeUploadSegment(climbing),
++      { success: false, error: slashAt(climbing.indexOf("/")) },
++    ],
++    [main.posixPaths.safeUploadSegment("a%2fb").success, false],
++    [
++      main.posixPaths.safeRender(
++        main.win32Paths.parse("abs", "file", driveFile),
++      ),
++      { success: false, error: { code: "InvalidRoot" } },
++    ],
++  ];
++};
++
++const effectAnswers = Effect.fn("effectAnswers")(function* (
++  library: Entries["forEffect"],
++) {
++  const { native, posix, posixPaths, Paths, segmentsOf, textOf } = library;
++  /** Reads and writes a native path with the service of the program. */
++  const respelled = Effect.gen(function* () {
++    const paths = yield* Paths;
++    const path = yield* Effect.fromResult(
++      paths.parseLenient("abs", "dir", "/srv//data"),
++    );
++    return yield* Effect.fromResult(paths.render(path));
++  });
++  const decoded = pipe(
++    Schema.decodeEffect(native.PathFromString("abs", "file"))(driveFile),
++    Effect.map(segmentsOf),
++    Effect.map(names => names.map(textOf)),
++  );
++  const answers: Answers = [
++    [yield* Effect.provide(respelled, Paths.layerPosix), "/srv/data/"],
++    [yield* Effect.provide(decoded, Paths.layerWin32), ["docs", "plan.txt"]],
++    [Result.isSuccess(posixPaths.segment("a")), true],
++    [posix.segment("a/b"), Result.fail(taggedSlashAt(1))],
++  ];
++  return answers;
++});
++
++const fpTsAnswers = (library: Entries["forFpTs"]): Answers => {
++  const { native, url, PosixPathsProvider, Win32PathsProvider } = library;
++  const nativeFile = native.parse("abs", "file")(driveFile);
++  const written = pipe(nativeFile(Win32PathsProvider), either =>
++    "right" in either ? native.render(either.right) : undefined,
++  );
++  return [
++    [written?.(Win32PathsProvider), right(driveFile)],
++    [
++      nativeFile(PosixPathsProvider),
++      left({ _tag: "WrongAnchor", expected: "abs" }),
++    ],
++    [url.segment("a/b"), left(taggedSlashAt(1))],
++  ];
++};
++
++const neverthrowAnswers = (library: Entries["forNeverthrow"]): Answers => {
++  const { win32, win32Paths } = library;
++  const written = win32Paths
++    .parse("abs", "file", driveFile)
++    .andThen(win32Paths.render);
++  return [
++    [written, ok(driveFile)],
++    [win32.segment("a/b"), err(slashAt(1))],
++    [win32.share("wsl$$", "a"), err({ code: "InvalidServer" })],
++  ];
++};
++
++/** Compares every answer, and gives a line for each entry with its count. */
++export const checkAnswers = Effect.fn("checkAnswers")(function* (
++  entries: Entries,
++) {
++  const answers = Object.entries({
++    "hodos-path": mainAnswers(entries.main),
++    "hodos-path/effect": yield* effectAnswers(entries.forEffect),
++    "hodos-path/fp-ts": fpTsAnswers(entries.forFpTs),
++    "hodos-path/neverthrow": neverthrowAnswers(entries.forNeverthrow),
++  });
++  return answers.map(([entry, pairs]) => {
++    for (const [index, [actual, expected]] of pairs.entries()) {
++      const label = `${entry}, answer ${String(index)}`;
++      assert.deepEqual(actual, expected, label);
++    }
++    return `${entry}: ${String(pairs.length)} answers`;
++  });
++});
 diff --git a/tools/gates/real-windows.fixtures.ts b/tools/gates/real-windows.fixtures.ts
 index c38e17a..76300e8 100644
 --- a/tools/gates/real-windows.fixtures.ts
@@ -2900,7 +3131,7 @@ index 0000000..27eb3a5
 +};
 diff --git a/tools/gates/workflow-jobs.test.ts b/tools/gates/workflow-jobs.test.ts
 new file mode 100644
-index 0000000..4b53295
+index 0000000..1894e85
 --- /dev/null
 +++ b/tools/gates/workflow-jobs.test.ts
 @@ -0,0 +1,86 @@
@@ -2965,7 +3196,7 @@ index 0000000..4b53295
 +
 +const jobs = readJobs();
 +
-+await test("a push starts at most six jobs at once", () => {
++await test("a push starts six jobs, and never more at once", () => {
 +  const first = Object.values(jobs).filter(({ needs }) => needs === undefined);
 +  const waiting = Object.values(jobs).filter(job => !first.includes(job));
 +  const copies = first.map(copiesOf);
@@ -2992,178 +3223,24 @@ index 0000000..4b53295
 +});
 diff --git a/tools/packed-library/answers.mjs b/tools/packed-library/answers.mjs
 new file mode 100644
-index 0000000..08b7504
+index 0000000..fbe2da1
 --- /dev/null
 +++ b/tools/packed-library/answers.mjs
-@@ -0,0 +1,171 @@
+@@ -0,0 +1,17 @@
 +/**
-+ * Calls the four entries of the installed package and compares each answer
-+ * with the one written here. Run it in a project that has `hodos-path`,
-+ * `effect`, `fp-ts` and `neverthrow` installed.
-+ *
-+ * It is JavaScript because Node 22.0.0, the oldest version that package.json
-+ * allows, cannot run TypeScript. An answer that depends on the Unicode version
-+ * of the runtime does not belong here.
++ * Checks the answers of the installed package. Run it in a project that has
++ * `hodos-path`, `effect`, `fp-ts` and `neverthrow` installed, beside
++ * `packed-answers.mjs`, which is `tools/gates/packed-answers.fixtures.ts`
++ * without its types. Keep logic out of this file, because the lint and the type
++ * checks do not read it.
 + */
-+import assert from "node:assert/strict";
-+import { Effect, Result, Schema, pipe } from "effect";
-+import { isLeft, left } from "fp-ts/lib/Either.js";
++import { Effect } from "effect";
 +import * as main from "hodos-path";
 +import * as forEffect from "hodos-path/effect";
 +import * as forFpTs from "hodos-path/fp-ts";
 +import * as forNeverthrow from "hodos-path/neverthrow";
++import { checkAnswers } from "./packed-answers.mjs";
 +
-+const { append, posix, url, win32 } = main;
-+
-+/** The text of a relative file below a directory. */
-+const below = (library, folder, name) =>
-+  library.render(append(folder, library.file(library.segment(name))));
-+
-+/** A share of a Linux distribution, and a path on a drive. */
-+const linuxFile = String.raw`\\wsl$\Ubuntu\home\ada\notes.txt`;
-+const driveFile = String.raw`C:\docs\plan.txt`;
-+
-+const climbing = "../../etc/passwd";
-+const slashAt = index => ({ code: "ForbiddenCharacter", index });
-+const taggedSlashAt = index => ({ _tag: "ForbiddenCharacter", index });
-+
-+const mainAnswers = [
-+  [posix.render(posix.root), "/"],
-+  [posix.render(posix.empty), "./"],
-+  [below(posix, posix.parse("abs", "dir", "/srv/"), "a b"), "/srv/a b"],
-+  [
-+    below(url, url.root, "what now? é😀"),
-+    "/what%20now%3F%20%C3%A9%F0%9F%98%80",
-+  ],
-+  [below(win32, win32.drive("C"), "plan.txt"), String.raw`C:\plan.txt`],
-+  [win32.render(win32.parse("abs", "file", linuxFile)), linuxFile],
-+  [
-+    win32.rootOf(win32.parse("abs", "file", linuxFile)),
-+    { kind: "share", server: "wsl$", share: "Ubuntu" },
-+  ],
-+  [
-+    win32.render(win32.parseLenient("abs", "dir", "c:/docs//new")),
-+    "C:\\docs\\new\\",
-+  ],
-+  [posix.render(posix.fromWin32(win32.parse("rel", "file", "a\\b"))), "a/b"],
-+  [
-+    main
-+      .segmentsOf(url.parse("abs", "noTrailingSlash", "/caf%C3%A9/x"))
-+      .map(main.textOf),
-+    ["café", "x"],
-+  ],
-+  [
-+    main.textOf(
-+      posix.withExtension(posix.extension("json"))(posix.segment("ada")),
-+    ),
-+    "ada.json",
-+  ],
-+  [main.equals(posix.root, posix.parse("abs", "dir", "/")), true],
-+  [
-+    posix.safeSegment(climbing),
-+    { success: false, error: slashAt(climbing.indexOf("/")) },
-+  ],
-+  [
-+    posix.safeSegment("\ud800"),
-+    { success: false, error: { code: "UnpairedSurrogate", index: 0 } },
-+  ],
-+  [
-+    win32.safeSegment("nul.txt"),
-+    { success: false, error: { code: "ReservedName" } },
-+  ],
-+  [
-+    win32.safeSegment("a. ."),
-+    { success: false, error: { code: "TrailingDotOrSpace", index: 1 } },
-+  ],
-+  [
-+    win32.safeParse("abs", "dir", String.raw`\\?\C:\a` + "\\"),
-+    { success: false, error: { code: "InvalidRoot" } },
-+  ],
-+  [
-+    url.safeParse("abs", "noTrailingSlash", "/a/%ff"),
-+    { success: false, error: { code: "InvalidEncoding", position: 1 } },
-+  ],
-+  [
-+    url.safeDirectoryFrom(["a", ".."]),
-+    {
-+      success: false,
-+      error: {
-+        code: "InvalidName",
-+        position: 1,
-+        reason: { code: "DotSegment", text: ".." },
-+      },
-+    },
-+  ],
-+  [main.textOf(main.posixPaths.uploadSegment("report.pdf")), "report.pdf"],
-+  [
-+    main.win32Paths.safeUploadSegment(climbing),
-+    { success: false, error: slashAt(climbing.indexOf("/")) },
-+  ],
-+  [main.posixPaths.safeUploadSegment("a%2fb").success, false],
-+  [
-+    main.posixPaths.safeRender(main.win32Paths.parse("abs", "file", driveFile)),
-+    { success: false, error: { code: "InvalidRoot" } },
-+  ],
-+];
-+
-+const { native, posix: effectPosix, posixPaths, Paths } = forEffect;
-+
-+/** Reads and writes a native path with the service of the program. */
-+const respelled = Effect.gen(function* () {
-+  const paths = yield* Paths;
-+  const path = yield* Effect.fromResult(
-+    paths.parseLenient("abs", "dir", "/srv//data"),
-+  );
-+  return yield* Effect.fromResult(paths.render(path));
-+});
-+
-+const decoded = pipe(
-+  Schema.decodeEffect(native.PathFromString("abs", "file"))(driveFile),
-+  Effect.map(main.segmentsOf),
-+  Effect.map(names => names.map(main.textOf)),
-+);
-+
-+const effectAnswers = [
-+  [Effect.runSync(Effect.provide(respelled, Paths.layerPosix)), "/srv/data/"],
-+  [
-+    Effect.runSync(Effect.provide(decoded, Paths.layerWin32)),
-+    ["docs", "plan.txt"],
-+  ],
-+  [Result.isSuccess(posixPaths.segment("a")), true],
-+  [effectPosix.segment("a/b").failure, taggedSlashAt(1)],
-+];
-+
-+const nativeFile = forFpTs.native.parse("abs", "file")(driveFile);
-+
-+const fpTsAnswers = [
-+  [isLeft(nativeFile(forFpTs.Win32PathsProvider)), false],
-+  [
-+    nativeFile(forFpTs.PosixPathsProvider),
-+    left({ _tag: "WrongAnchor", expected: "abs" }),
-+  ],
-+  [forFpTs.url.segment("a/b"), left(taggedSlashAt(1))],
-+];
-+
-+const written = forNeverthrow.win32Paths
-+  .parse("abs", "file", driveFile)
-+  .andThen(forNeverthrow.win32Paths.render);
-+
-+const neverthrowAnswers = [
-+  [written.unwrapOr("refused"), driveFile],
-+  [forNeverthrow.win32.segment("a/b").error, slashAt(1)],
-+  [forNeverthrow.win32.share("wsl$$", "a").error, { code: "InvalidServer" }],
-+];
-+
-+const answers = Object.entries({
-+  "hodos-path": mainAnswers,
-+  "hodos-path/effect": effectAnswers,
-+  "hodos-path/fp-ts": fpTsAnswers,
-+  "hodos-path/neverthrow": neverthrowAnswers,
-+});
-+
-+for (const [entry, pairs] of answers) {
-+  for (const [index, [actual, expected]] of pairs.entries()) {
-+    assert.deepEqual(actual, expected, `${entry}, answer ${index}`);
-+  }
-+  console.log(`${entry}: ${pairs.length} answers`);
-+}
++const entries = { main, forEffect, forFpTs, forNeverthrow };
++const lines = Effect.runSync(checkAnswers(entries));
++console.log(lines.join("\n"));
