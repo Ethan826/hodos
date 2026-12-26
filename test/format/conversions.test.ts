@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as fc from "fast-check";
 import type { AnyConversion } from "../../src/domain/conversion.ts";
-import { partsOf } from "../../src/domain/conversion.ts";
+import { isConversion, partsOf } from "../../src/domain/conversion.ts";
 import { conversion } from "../../src/format/conversion.ts";
 import { writeValue } from "../../src/format/conversion-text.ts";
 import {
@@ -102,6 +102,22 @@ await test("a value of another kind is refused, and nothing throws", () => {
   }
 });
 
+/** A date with a method of its own that gives another time. */
+const lyingDate = (method: string, answer: unknown): unknown =>
+  Object.defineProperty(new Date(0), method, { value: () => answer });
+
+await test("a date is written with the time that it holds", () => {
+  const dates = [
+    lyingDate("toISOString", "1970-01-01T00:00:00.001Z"),
+    lyingDate("getTime", 1),
+    lyingDate("valueOf", 1),
+    Object.setPrototypeOf(new Date(0), null),
+  ];
+  for (const date of dates) {
+    assert.equal(successOf(write(instant, date)), "1970-01-01T00:00:00.000Z");
+  }
+});
+
 await test("both zeros are written as 0", () => {
   assert.equal(successOf(write(integer, -0)), "0");
   assert.equal(successOf(write(number, -0)), "0");
@@ -139,11 +155,14 @@ await test("a conversion of the program's own", () => {
 });
 
 await test("a value that its own text does not give back is refused", () => {
-  const always = (data: unknown) =>
-    conversion<unknown>({
-      read: () => ({ success: true, data }),
-      write: String,
-    });
+  const always = (data: unknown): AnyConversion => {
+    const read = () => ({ success: true, data });
+    const functions = { read, write: String };
+    // The types refuse a `read` that gives `undefined`.
+    const made: unknown = Reflect.apply(conversion, undefined, [functions]);
+    assert.ok(isConversion(made));
+    return made;
+  };
   const expected = "a value that reads back as it was written";
   assert.equal(failureOf(write(always("a"), "b")), expected);
   assert.equal(successOf(write(always(null), null)), "null");

@@ -24,7 +24,11 @@ const space = " ";
 export const decodeQuery = (text: string): string =>
   decodeURIComponent(text.replaceAll(plus, space));
 
-/** Any character that is not a percent sign. It keeps the indices. */
+/**
+ * Stands for each character of a good escape, so that `%C3%A9` becomes six
+ * of these. The text keeps its length, and so the index of a broken escape
+ * after it stays right. Any character but a percent sign would do.
+ */
 const filler = "x";
 
 const fill = (escape: string): string => escape.replaceAll(/./gu, filler);
@@ -34,7 +38,10 @@ const broken = /[%\p{Surrogate}]/u;
 
 const indexOf = ({ index }: RegExpExecArray): number => index;
 
-/** The index of the first broken escape or half of a surrogate pair. */
+/**
+ * The index of the first broken escape or half of a surrogate pair. It counts
+ * UTF-16 code units, as `text[index]` does, so `😀` counts as two.
+ */
 export const firstBrokenEscape = (text: string): Option<number> =>
   pipe(
     broken.exec(text.replace(escapedScalar, fill)),

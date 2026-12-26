@@ -1,6 +1,7 @@
 import type { ConversionParts, Presence, Shape } from "../domain/conversion.ts";
 import { flow, pipe } from "../domain/flow.ts";
-import { isList, isNonEmpty } from "../domain/list.ts";
+import type { NonEmpty } from "../domain/list.ts";
+import { isList, isNonEmpty, itemsOf } from "../domain/list.ts";
 import type { Option } from "../domain/option.ts";
 import { makePath } from "../domain/path.ts";
 import type { PlainObject } from "../domain/plain-object.ts";
@@ -110,7 +111,7 @@ const writeQuery =
   (query: ReadonlyArray<QueryParameter>) =>
   (values: PlainObject): Result<string, UnwritableRoute> => {
     const refuse = (
-      failures: ReadonlyArray<UnwritableParameter>,
+      failures: NonEmpty<UnwritableParameter>,
     ): UnwritableRoute => ({ _tag: "InvalidQuery", failures });
     return pipe(
       validateAll(query.map(writeParameter(values))),
@@ -176,7 +177,7 @@ const writeList =
     const writeItem = flow(writeOne, flatMap(refuseEmpty));
     const orEmptyList = (texts: ReadonlyArray<string>) =>
       isNonEmpty(value) ? texts : emptyList;
-    return pipe(all([...value].map(writeItem)), map(orEmptyList));
+    return pipe(all(itemsOf(value).map(writeItem)), map(orEmptyList));
   };
 
 const emptyItem = (name: string): UnwritableParameter => ({

@@ -18,12 +18,13 @@ const readableValue = "a value that reads back as it was written";
 export const writeValue =
   ({ read, write }: Codec) =>
   (value: unknown): Result<string, string> => {
+    const notReadable = () => readableValue;
     const readBack = (text: string) => {
       const isSame = (again: string) => again === text;
       return pipe(
         read(text),
         flatMap(write),
-        filterOrFail(isSame, () => readableValue),
+        filterOrFail(isSame, notReadable),
       );
     };
     return pipe(write(value), flatMap(refuseHalves), flatMap(readBack));

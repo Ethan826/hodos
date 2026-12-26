@@ -9,6 +9,7 @@ import {
   failureOf,
   routeOf,
   successOf,
+  withoutIterator,
 } from "./route-fixtures.ts";
 
 /** An object with no prototype. */
@@ -140,6 +141,29 @@ await test("every fault of a query is reported, in the route's order", () => {
       { _tag: "UnwritableValue", name: "e", expected: "a whole number" },
     ],
   });
+});
+
+await test("a list with several bad items is one fault, its first", () => {
+  const route = routeOf([], { t: list(text) });
+  const failuresOf = (t: unknown) =>
+    failureOf(renderRoute(route, { query: { t } }));
+  const empty = { _tag: "EmptyItem", name: "t" };
+  const unwritable = { _tag: "UnwritableValue", name: "t", expected: "a text" };
+  assert.deepEqual(failuresOf([1, "", 2]), {
+    _tag: "InvalidQuery",
+    failures: [unwritable],
+  });
+  assert.deepEqual(failuresOf(["", 1, ""]), {
+    _tag: "InvalidQuery",
+    failures: [empty],
+  });
+});
+
+await test("a list is read by index, whatever its iterator is", () => {
+  const route = routeOf([], { t: list(text) });
+  const query = { t: withoutIterator(["a", "b"]) };
+  assert.doesNotThrow(() => renderRoute(route, { query }));
+  assert.equal(successOf(renderRoute(route, { query })), "/?t=a&t=b");
 });
 
 await test("a hole in a list is a value that is not there", () => {

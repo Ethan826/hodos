@@ -90,6 +90,24 @@ await test("queries are read as URLSearchParams reads them", () => {
 const integerOf = (written: string) =>
   /^(?:0|-?[1-9][0-9]*)$/u.test(written) ? Number(written) : undefined;
 
+await test("an optional integer is read as URLSearchParams reads it", () => {
+  const route = routeOf(["u"], { n: optional(integer) });
+  const tokens = ["n", "=", "&", "-", "0", "1", "+", "%31"];
+  const urls = textsOf("/u?", tokens, 5);
+  assert.equal(urls.length, 37_449);
+  for (const url of urls) {
+    const params = new URLSearchParams(url.slice("/u".length));
+    const texts = params.getAll("n");
+    const numbers = texts.map(integerOf);
+    const isRead = texts.length < 2 && !numbers.includes(undefined);
+    const query = Object.fromEntries(numbers.map(n => ["n", n]));
+    const unknown = [...params].filter(([name]) => name !== "n");
+    const isExact = isRead && /^\/u\?n=[-0-9]+$/u.test(url);
+    const lenient = { path: {}, query, unknown };
+    checkBoth(route, url, isRead ? lenient : undefined, isExact);
+  }
+});
+
 await test("paths are read by the rules for names", () => {
   const tokens = ["/", "u", "U", "a", "1", "042", "-3", "..", ".", "%2e"];
   const escapes = ["%61", "%2F", "%C3%A9", "%c3%a9", "é", "@", "%40"];

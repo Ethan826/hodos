@@ -4,7 +4,7 @@ import { isConversion, isPlain, partsOf } from "./conversion.ts";
 import { pipe } from "./flow.ts";
 import type { InvalidRoute } from "./invalid-route.ts";
 import type { InvalidSegment } from "./invalid-segment.ts";
-import { isList } from "./list.ts";
+import { isList, itemsOf } from "./list.ts";
 import { isPlainObject, ownNames } from "./plain-object.ts";
 import type { PlainObject } from "./plain-object.ts";
 import type { Result } from "./result.ts";
@@ -68,7 +68,7 @@ export const describeRoute = (
       all(ownNames(query).map(admitParameter(query))),
       flatMap(parameters => distinctRoute(pieces, parameters, false)),
     );
-  return pipe(all([...path].map(admitPiece)), flatMap(withQuery));
+  return pipe(all(itemsOf(path).map(admitPiece)), flatMap(withQuery));
 };
 
 /**
@@ -146,7 +146,7 @@ const admitFixed = (name: string): Result<PathPiece, InvalidRoute> => {
     name,
     reason,
   });
-  const fixedPiece = (fixed: Segment<"url">) => ({ fixed });
+  const fixedPiece = (fixed: Segment<"url">) => Object.freeze({ fixed });
   return pipe(segment(name), map(fixedPiece), mapError(invalidFixed));
 };
 
@@ -163,10 +163,11 @@ const admitPathConversion = (
   if (!isConversion(value)) return misplaced(name);
   const { codec, ...rest } = partsOf(value);
   const choices = all(codec.choices.map(segment));
+  const parameter = () => Object.freeze({ name, codec });
   return isPlain(rest)
     ? pipe(
         choices,
-        map(() => ({ name, codec })),
+        map(parameter),
         mapError(() => misplacedFault(name)),
       )
     : misplaced(name);
@@ -196,5 +197,5 @@ const admitQueryConversion = (
   const conversion = partsOf(value);
   return conversion.isMisplaced
     ? misplaced(name)
-    : succeed({ name, conversion });
+    : succeed(Object.freeze({ name, conversion }));
 };

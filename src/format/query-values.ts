@@ -1,5 +1,6 @@
 import type { ConversionParts, Presence, Shape } from "../domain/conversion.ts";
 import { flow, pipe } from "../domain/flow.ts";
+import type { NonEmpty } from "../domain/list.ts";
 import { isNonEmpty, isSingleton } from "../domain/list.ts";
 import type { Result } from "../domain/result.ts";
 import {
@@ -39,7 +40,7 @@ export const readQuery =
     const read = ({ name, conversion }: QueryParameter) =>
       readTexts(name, conversion, textsOf(name));
     const refuse = (
-      failures: ReadonlyArray<UnreadableParameter>,
+      failures: NonEmpty<UnreadableParameter>,
     ): UnreadableRoute => ({ _tag: "InvalidQuery", failures });
     return pipe(
       validateAll(query.map(read)),

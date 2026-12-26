@@ -5,8 +5,12 @@ import type { Param, Part, QueryPart } from "./route-types.ts";
 export interface Refused<Reason extends string> {
   readonly "Hodos refuses this": Reason;
 }
-/** The names that every object has and that a program could write. */
+/** The names that every object has. */
 type Inherited =
+  | "__defineGetter__"
+  | "__defineSetter__"
+  | "__lookupGetter__"
+  | "__lookupSetter__"
   | "__proto__"
   | "constructor"
   | "hasOwnProperty"
@@ -18,16 +22,19 @@ type Inherited =
 type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 type LetterRow1 = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j";
 type LetterRow2 = "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t";
-type Head = LetterRow1 | LetterRow2 | "u" | "v" | "w" | "x" | "y" | "z" | "_";
+type LetterRow3 = "u" | "v" | "w" | "x" | "y" | "z";
+type Small = LetterRow1 | LetterRow2 | LetterRow3;
+/** `Lowercase` of the Kelvin sign (U+212A) is `k`, so capitals are listed. */
+type Head = Small | Uppercase<Small> | "_";
 type Tail<Text extends string> = Text extends `${infer First}${infer Rest}`
-  ? Lowercase<First> extends Head | Digit
+  ? First extends Head | Digit
     ? Tail<Rest>
     : false
   : true;
 type IsIdentifier<Name extends string> = Name extends Inherited
   ? false
   : Name extends `${infer First}${infer Rest}`
-    ? Lowercase<First> extends Head
+    ? First extends Head
       ? Tail<Rest>
       : false
     : false;

@@ -1,4 +1,5 @@
 import type { InvalidSegment } from "../domain/invalid-segment.ts";
+import type { NonEmpty } from "../domain/list.ts";
 import type { TaggedUnion } from "../domain/tagged.ts";
 import type { NotText } from "../domain/text.ts";
 import type { InvalidPath } from "./invalid-path.ts";
@@ -20,7 +21,7 @@ export type UnwritableRoute = TaggedUnion<{
   InvalidPathValue:
     | { name: string; expected: string }
     | { name: string; reason: InvalidSegment<"url"> };
-  InvalidQuery: { failures: ReadonlyArray<UnwritableParameter> };
+  InvalidQuery: { failures: NonEmpty<UnwritableParameter> };
 }>;
 
 /** Why one parameter of a query cannot be read. */
@@ -41,7 +42,7 @@ export type UnreadableRoute =
       NoMatch: object;
       InvalidPathValue: { name: string; expected: string };
       InvalidEncoding: { index: number };
-      InvalidQuery: { failures: ReadonlyArray<UnreadableParameter> };
+      InvalidQuery: { failures: NonEmpty<UnreadableParameter> };
       UnknownParameter: object;
       OtherSpelling: object;
     }>;

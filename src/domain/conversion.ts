@@ -63,7 +63,12 @@ export type Optional<C> =
 
 /** Makes a conversion of one value. */
 export const single = <A>(codec: Codec): Conversion<A> =>
-  seal({ codec, shape: "single", presence: "required", isMisplaced: false });
+  seal({
+    codec: frozen(codec),
+    shape: "single",
+    presence: "required",
+    isMisplaced: false,
+  });
 
 /** Makes a list of values, written as a repeated name. */
 export const list = <A>(item: Conversion<A>): List<A> => {
@@ -100,6 +105,10 @@ const isRequired = ({
   presence,
 }: Pick<ConversionParts<Shape, Presence>, "presence">): boolean =>
   presence === "required";
+
+/** A copy that nobody can change, with its list of texts. */
+const frozen = ({ read, write, choices }: Codec): Codec =>
+  Object.freeze({ read, write, choices: Object.freeze([...choices]) });
 
 const seal = <S extends Shape, P extends Presence, A>(
   parts: ConversionParts<S, P>,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { list, optional } from "../../src/domain/conversion.ts";
+import { list, optional, partsOf } from "../../src/domain/conversion.ts";
 import {
   closeRoute,
   describeRoute,
@@ -15,6 +15,7 @@ import {
   namesOf,
   routeOf,
   shown,
+  withoutIterator,
 } from "./route-fixtures.ts";
 
 const param = (name: string, as: unknown) => ({ name, as });
@@ -177,6 +178,25 @@ await test("a route keeps a copy of its description", () => {
   assert.ok(Object.isFrozen(route));
   assert.ok(Object.isFrozen(routeParts(route).path));
   assert.ok(Object.isFrozen(routeParts(route).query));
+});
+
+await test("nothing in a route can be changed", () => {
+  const { path, query } = routeParts(
+    routeOf(["u", param("id", text)], { a: list(oneOf("x")) }),
+  );
+  const conversions = query.map(({ conversion }) => conversion);
+  const { codec } = partsOf(oneOf("x"));
+  for (const part of [...path, ...query, ...conversions]) {
+    assert.ok(Object.isFrozen(part));
+  }
+  assert.ok(Object.isFrozen(codec));
+  assert.ok(Object.isFrozen(codec.choices));
+});
+
+await test("a path is read by index, whatever its iterator is", () => {
+  const path = withoutIterator(["u", param("id", text)]);
+  assert.doesNotThrow(() => describeRoute(path, {}));
+  assert.deepEqual(namesOf(routeOf(path)), ["u", ":id"]);
 });
 
 await test("a slash is added once, and never to the root", () => {

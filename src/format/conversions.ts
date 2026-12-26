@@ -70,23 +70,33 @@ export const boolean: Conversion<boolean> = /* @__PURE__ */ spelled({
 });
 
 /**
- * Whether a value is a date with a time, made here or in another realm (a
- * frame of a page has classes of its own). `Object.prototype.toString` looks
- * at what the value is, and a tag of the value's own could make it lie.
+ * The time that a date holds, in milliseconds. A date can have a `getTime`,
+ * `valueOf` or `toISOString` of its own that gives another time, so this
+ * calls the built-in method. It works on a date of another realm too.
  */
-const isInstant = (value: unknown): value is Date =>
+const timeOf = (date: Date): number => Date.prototype.getTime.call(date);
+
+/**
+ * Whether a value is a date, made here or in another realm (a frame of a page
+ * has classes of its own). `Object.prototype.toString` looks at what the
+ * value is, and a tag of the value's own could make it lie.
+ */
+const isDate = (value: unknown): value is Date =>
   typeof value === "object"
   && value !== null
   && !(Symbol.toStringTag in value)
-  && Object.prototype.toString.call(value) === "[object Date]"
-  && Number.isFinite(Number(value));
+  && Object.prototype.toString.call(value) === "[object Date]";
+
+/** Whether a value is a date with a time. `new Date(NaN)` has none. */
+const isInstant = (value: unknown): value is Date =>
+  isDate(value) && Number.isFinite(timeOf(value));
 
 /** A `Date`, as `toISOString` writes it. */
 export const instant: Conversion<Date> = /* @__PURE__ */ spelled({
   expected: "a date and time",
   isValue: isInstant,
   parse: value => new Date(value),
-  print: value => value.toISOString(),
+  print: value => new Date(timeOf(value)).toISOString(),
 });
 
 /** One of the listed texts. */

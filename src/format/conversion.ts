@@ -12,6 +12,9 @@ export type Reading<A> =
   | { readonly success: true; readonly data: A }
   | { readonly success: false; readonly error: string };
 
+/** Any value but `undefined`, which means that a value is absent. */
+type Present = object | string | number | bigint | boolean | symbol | null;
+
 /** The two functions of a program's own conversion. Both must be pure. */
 export interface Functions<A> {
   readonly read: (text: string) => Reading<A>;
@@ -36,8 +39,9 @@ const anotherValue = "another value";
  * Makes a conversion from a program's own two functions. `read` must undo
  * `write`. `undefined` means that a value is absent, so `read` may not give it.
  */
-export const conversion = <A>(functions: Functions<A>): Conversion<A> =>
-  single(erase(functions));
+export const conversion = <A extends Present>(
+  functions: Functions<A>,
+): Conversion<A> => single(erase(functions));
 
 const erase = (functions: ErasedFunctions): Codec => ({
   read: text => fromReading(functions.read(text)),

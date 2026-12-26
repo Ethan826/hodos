@@ -30,6 +30,12 @@ export const routeOf = (path: unknown, query: unknown = {}): AnyRoute =>
 export const closedRouteOf = (path: unknown, query: unknown = {}): AnyRoute =>
   closeRoute(routeOf(path, query));
 
+/** A list whose iterator is not a function, so `[...list]` would throw. */
+export const withoutIterator = (
+  items: ReadonlyArray<unknown>,
+): ReadonlyArray<unknown> =>
+  Object.assign([...items], { [Symbol.iterator]: undefined });
+
 /** A result with the parts of its route, which can be compared. */
 export const shown = (result: Result<AnyRoute, InvalidRoute>) =>
   "success" in result ? routeParts(result.success) : result.failure;

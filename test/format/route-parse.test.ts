@@ -77,6 +77,7 @@ const refusals: ReadonlyArray<readonly [url: unknown, failure: object]> = [
   ["/u/7?page=x&a=%zz", { _tag: "InvalidEncoding", index: 14 }],
   ["/u/7?a=%C3%A9%ff", { _tag: "InvalidEncoding", index: 13 }],
   ["/u/7?a=\ud800", { _tag: "InvalidEncoding", index: 7 }],
+  ["/u/7?a=😀%C3%A9%zz", { _tag: "InvalidEncoding", index: 15 }],
   [
     "/u/7?x=1&page=042",
     inQuery({ _tag: "InvalidValue", name: "page", expected: "a whole number" }),
@@ -111,6 +112,19 @@ await test("every fault of a query is reported, in the route's order", () => {
       { _tag: "RepeatedParameter", name: "c" },
     ],
   });
+});
+
+await test("a list with several bad items is one fault, its first", () => {
+  const route = routeOf([], { t: list(integer) });
+  const invalid = { name: "t", expected: "a whole number" };
+  assert.deepEqual(
+    failureOf(parseRoute(route, "/?t=x&t=&t=y")),
+    inQuery({ _tag: "InvalidValue", ...invalid }),
+  );
+  assert.deepEqual(
+    failureOf(parseRoute(route, "/?t=&t=x&t=")),
+    inQuery({ _tag: "EmptyItem", name: "t" }),
+  );
 });
 
 await test("the order of a list and of unknown parameters is kept", () => {
