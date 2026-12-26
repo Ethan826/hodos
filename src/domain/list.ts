@@ -1,13 +1,13 @@
 import type { TaggedUnion } from "./tagged.ts";
 
 /**
- * The input is not a list. TypeScript refuses such a call, but a value of
- * type `any`, such as one from `JSON.parse`, can still be a text or a number.
- * An array with a hole, such as `new Array(3)`, gets this failure as well.
+ * The input must be an array with an item at every index. This failure
+ * covers both a non-array, such as `"ab"`, and an array with a hole, such
+ * as `new Array(3)`.
  */
 export type NotAList = TaggedUnion<{ NotAList: object }>;
 
-/** The failure of an input that is not a list. */
+/** Reports an input that is not an array or has a hole. */
 export const notAList = (): NotAList => ({ _tag: "NotAList" });
 
 /**

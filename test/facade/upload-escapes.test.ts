@@ -8,8 +8,10 @@ import { posix, url, win32 } from "../../src/facade/index.ts";
 // accepted name may contain a character written in more bytes than it needs.
 
 /** The bytes from the first to the last, both included. */
-const bytesFrom = (first: number, last: number): ReadonlyArray<number> =>
-  Array.from({ length: last - first + 1 }, (_, step) => first + step);
+const bytesFrom = (first: number, last: number): ReadonlyArray<number> => {
+  const byteAt = (_: unknown, offset: number) => first + offset;
+  return Array.from({ length: last - first + 1 }, byteAt);
+};
 
 /** How a decoder reads the sequences that some first bytes start. */
 interface Form {
@@ -40,14 +42,21 @@ const followers = bytesFrom(0x80, 0xbf);
  * length needs, then endings that spell every ASCII character.
  */
 const restsOf = (length: number): ReadonlyArray<ReadonlyArray<number>> => {
-  if (length === 2) return followers.map(last => [last]);
+  const singleByte = (byte: number) => [byte];
+  if (length === 2) return followers.map(singleByte);
   const endings = length === 3 ? [[]] : [[0x80], [0x81]];
-  const filled = Array.from({ length: Math.max(0, length - 4) }, () => 0x80);
-  return followers.flatMap(second =>
-    endings.flatMap(ending =>
-      followers.map(last => [second, ...filled, ...ending, last]),
-    ),
-  );
+  const paddingByte = () => 0x80;
+  const padding = Array.from({ length: Math.max(0, length - 4) }, paddingByte);
+  const withSecondByte = (second: number) => {
+    const withEnding = (ending: ReadonlyArray<number>) => {
+      const withLastByte = (last: number) => {
+        return [second, ...padding, ...ending, last];
+      };
+      return followers.map(withLastByte);
+    };
+    return endings.flatMap(withEnding);
+  };
+  return followers.flatMap(withSecondByte);
 };
 
 const escapeOf = (byte: number): string => "%" + byte.toString(16);
@@ -56,20 +65,23 @@ const escapeOf = (byte: number): string => "%" + byte.toString(16);
 const overlongNames = ({ leads, length, mask, least }: Form) => {
   const addByte = (sum: number, byte: number) => sum * 64 + (byte & 0x3f);
   const rests = restsOf(length);
-  return leads.flatMap(lead =>
-    rests
-      .filter(rest => rest.reduce(addByte, lead & mask) < least)
-      .map(rest => "a" + [lead, ...rest].map(escapeOf).join("") + "b"),
-  );
+  const namesWithLead = (lead: number) => {
+    const isOverlong = (rest: ReadonlyArray<number>) =>
+      rest.reduce(addByte, lead & mask) < least;
+    const nameWithEscape = (rest: ReadonlyArray<number>) =>
+      "a" + [lead, ...rest].map(escapeOf).join("") + "b";
+    return rests.filter(isOverlong).map(nameWithEscape);
+  };
+  return leads.flatMap(namesWithLead);
 };
 
 await test("no accepted name has a character in needless bytes", () => {
   const names = forms.flatMap(overlongNames);
   assert.equal(names.length, 6656);
-  const inCapitals = names.map(name => name.toUpperCase());
-  const inArabic = [...names, ...inCapitals].map(name =>
-    name.replaceAll("%", "\u066a"),
-  );
+  const capitalize = (name: string) => name.toUpperCase();
+  const useArabicPercent = (name: string) => name.replaceAll("%", "\u066a");
+  const inCapitals = names.map(capitalize);
+  const inArabic = [...names, ...inCapitals].map(useArabicPercent);
   for (const { safeUploadSegment } of [posix, win32, url]) {
     const isMissed = (name: string) => {
       const result = safeUploadSegment(name);

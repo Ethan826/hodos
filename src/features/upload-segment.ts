@@ -68,6 +68,16 @@ const separatorLookAlike = /[\u2044\u2215\u2216\u00a5\u20a9\uffe5\uffe6]/u;
 
 const percent = "[%\u066a]";
 const unsafeAscii = "[01][0-9a-f]|25|2[ef]|3[0-9a]|4[1-6]|5c|6[1-6]|7f";
+
+/**
+ * Prefixes of escapes that can spell a character in more bytes than it
+ * needs. For example, `%f0%80%80%af` can be read as `/`. Match `%c0` and
+ * `%c1` on their own. Match `%e0` before `%80` through `%9f`, `%f0` before
+ * `%80` through `%8f`, `%f8` before `%80` through `%87`, and `%fc` before
+ * `%80` through `%83`. Also match `%fe` and `%ff` before `%80` through
+ * `%8f` for decoders that accept those leads. A lone `%fa` in
+ * `50%fat-milk.jpg` is ordinary filename text.
+ */
 const overlongStart = /* @__PURE__ */ [
   "c[01]",
   "e0" + percent + "[89][0-9a-f]",
@@ -83,18 +93,8 @@ const unicodeEscape = "u[0-9a-f]{4}";
  * of percent signs, digits and A–F are also refused, since decoding them
  * can create another escape. Refuse %u plus four hex digits. Each escape
  * can use an ASCII or Arabic percent sign. A plain percent sign and an
- * encoded space such as %20 still pass.
- *
- * Refuse the start of an overlong UTF-8 encoding too, which writes a
- * character in more bytes than it needs. A careless decoder reads
- * `%f0%80%80%af` as a slash. The starts are `%c0` and `%c1` (two bytes),
- * `%e0` before `%80` to `%9f` (three), `%f0` before `%80` to `%8f` (four),
- * `%f8` before `%80` to `%87` (five), and `%fc` before `%80` to `%83` (six).
- * UTF-8 has had no form of five or more bytes since 2003, but old decoders
- * read them. Some read `%fe` and `%ff` as well, so those are refused before
- * `%80` to `%8f`. By themselves the last four are only part of a name such
- * as `50%fat.jpg`, which passes.
- * @see https://www.rfc-editor.org/rfc/rfc3629#section-10
+ * encoded space such as `%20` still pass. Refuse prefixes in
+ * `overlongStart` even when the rest of the escape is missing.
  */
 const unsafeEscape = /* @__PURE__ */ new RegExp(
   percent

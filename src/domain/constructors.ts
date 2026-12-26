@@ -29,8 +29,8 @@ export interface Constructors<T extends Target> {
   /**
    * Checks each text as `segment` does and makes the relative directory
    * reached through them, in order. It gives only the first failure. An
-   * empty list makes `empty`, and an input that is not a list, or that
-   * has a hole, is refused.
+   * empty list makes `empty`. An input that is not an array or has a hole
+   * gives `NotAList` before any name is checked.
    */
   readonly directoryFrom: (
     texts: ReadonlyArray<string>,
