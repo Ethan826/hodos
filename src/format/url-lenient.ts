@@ -1,4 +1,5 @@
 import { fail } from "../domain/result.ts";
+import { expectedUrlEnd } from "./expected-word.ts";
 import { invalidEncoding } from "./invalid-path.ts";
 import type { NameReader, Reader } from "./parse.ts";
 import { readGrammar, readText } from "./parse.ts";
@@ -26,7 +27,7 @@ const colonInFirstName = /^[^/:]*:/u;
 
 /** Uses the URL root and endpoint grammar with the chosen name reader. */
 const readWithName = (readName: NameReader<"url">): Reader<"url"> =>
-  readGrammar({ spelling, readName, locate });
+  readGrammar({ spelling, expectedEnd: expectedUrlEnd, readName, locate });
 
 /** Reads the remaining spelling after removal of the optional prefix. */
 const readNames = /* @__PURE__ */ readWithName(

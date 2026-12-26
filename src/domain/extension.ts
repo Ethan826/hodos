@@ -2,7 +2,7 @@ import { pipe } from "./flow.ts";
 import type { ForbiddenCharacter } from "./invalid-segment.ts";
 import { forbiddenCharacter } from "./invalid-segment.ts";
 import type { Result } from "./result.ts";
-import { fail, flip, fromOption } from "./result.ts";
+import { fail, flip, fromOption, succeed } from "./result.ts";
 import { refuseMatch } from "./segment-rules.ts";
 import type { TaggedUnion } from "./tagged.ts";
 import type { NotText } from "./text.ts";
@@ -16,6 +16,9 @@ export interface Extension {
 /** Why a text does not give an extension. */
 export type InvalidExtension =
   NotText | TaggedUnion<{ EmptyExtension: object }> | ForbiddenCharacter;
+
+/** The input is not an extension that `readExtension` admitted. */
+export type NotAnExtension = TaggedUnion<{ NotAnExtension: object }>;
 
 /** The private key of an admitted extension. */
 const contents: unique symbol = Symbol("hodos/Extension");
@@ -35,8 +38,18 @@ export const readExtension = (
 ): Result<Extension, InvalidExtension> =>
   isText(text) ? admitText(text) : fail(notText());
 
+/** Keeps an input that holds the private key of an extension. */
+export const checkExtension = (
+  input: Extension,
+): Result<Extension, NotAnExtension> =>
+  isExtension(input) ? succeed(input) : fail({ _tag: "NotAnExtension" });
+
 /** The original letters and digits of an admitted extension. */
 export const extensionText = ({ [contents]: text }: Extension): string => text;
+
+/** Whether an unknown value holds the private key of an extension. */
+const isExtension = (input: unknown): input is Extension =>
+  typeof input === "object" && input !== null && contents in input;
 
 /** Refuses the empty text before its characters are checked. */
 const admitText = (text: string): Result<Extension, InvalidExtension> =>

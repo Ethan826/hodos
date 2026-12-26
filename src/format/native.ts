@@ -1,13 +1,15 @@
-import { flow } from "../domain/flow.ts";
+import { flow, pipe } from "../domain/flow.ts";
 import { rootOf, segment } from "../domain/native.ts";
 import type { AnyPath } from "../domain/path.ts";
+import { checkPath, pathOf } from "../domain/path-kind.ts";
 import type { Result } from "../domain/result.ts";
-import { liftPredicate, map } from "../domain/result.ts";
+import { flatMap, liftPredicate, map } from "../domain/result.ts";
 import { textOf } from "../domain/segment.ts";
 import type { NativeRoot } from "../domain/start.ts";
 import { nativeStart } from "../domain/start.ts";
 import type { NativeTarget } from "../domain/target.ts";
-import type { RootFault } from "./invalid-path.ts";
+import { expectedNativeEnd } from "./expected-word.ts";
+import type { RootFault, UnwritablePath } from "./invalid-path.ts";
 import { invalidRoot } from "./invalid-path.ts";
 import type { Located, Reader, Respell } from "./parse.ts";
 import { admitNameWith, lenientWith, parseWith } from "./parse.ts";
@@ -23,7 +25,7 @@ type Locate<T extends NativeTarget> = (
 export interface NativeFormat {
   readonly parse: Reader<"native">;
   readonly parseLenient: Reader<"native">;
-  readonly render: (path: AnyPath<"native">) => Result<string, RootFault>;
+  readonly render: (path: AnyPath<"native">) => Result<string, UnwritablePath>;
 }
 
 /** Uses one concrete syntax and the shared native name rules. */
@@ -35,6 +37,7 @@ export const nativeFormat = <T extends NativeTarget>(
 ): NativeFormat => {
   const parse = parseWith<"native">({
     spelling,
+    expectedEnd: expectedNativeEnd,
     readName: admitNameWith(segment),
     locate: flow(locate, map(nativeLocation<T>)),
   });
@@ -51,12 +54,19 @@ const nativeLocation = <T extends NativeTarget>({
   rest,
 }: Located<T>): Located<"native"> => ({ start: nativeStart(start), rest });
 
-/** Writes a path only when its root has a spelling on the chosen system. */
-const renderNative = (system: NativeTarget, spelling: Spelling<"native">) =>
-  flow(
+/**
+ * Writes a native path only when its root has a spelling on the chosen
+ * system. Any other value is refused before its root is read.
+ */
+const renderNative = (system: NativeTarget, spelling: Spelling<"native">) => {
+  const write = flow(
     liftPredicate(flow(rootOf, hasSpelling(system)), invalidRoot),
     map(renderWith(spelling, textOf)),
   );
+  const check = checkPath(pathOf("native"));
+  return (path: AnyPath<"native">): Result<string, UnwritablePath> =>
+    pipe(path, check, flatMap(write));
+};
 
 /** Both systems spell relative paths. Each absolute root belongs to one. */
 const hasSpelling =

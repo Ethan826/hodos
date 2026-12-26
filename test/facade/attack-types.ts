@@ -9,6 +9,14 @@ import type {
 } from "../../src/facade/index.ts";
 import type { FamilyName } from "./attack-families.ts";
 
+/** The number of a published security advisory. */
+export type Advisory = `CVE-${number}-${number}` | `GHSA-${string}`;
+
+/** An attack text can come from published advisories. */
+interface Published {
+  readonly advisories?: ReadonlyArray<Advisory>;
+}
+
 /** Why the library accepts a text, and what protects the caller instead. */
 export interface Because {
   readonly why: string;
@@ -41,7 +49,7 @@ export type PathAnswer<T extends Target> =
     });
 
 /** One name, tried as a name of each target. */
-export interface NameAttack {
+export interface NameAttack extends Published {
   readonly attack: string;
   readonly text: string;
   readonly posix: NameAnswer<"posix">;
@@ -51,7 +59,7 @@ export interface NameAttack {
 }
 
 /** The text of one path, with the start and the end that a caller asks for. */
-export interface PathAttack<T extends Target> {
+export interface PathAttack<T extends Target> extends Published {
   readonly attack: string;
   readonly anchor: Anchor;
   readonly endpoint: Endpoint<T>;

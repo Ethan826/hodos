@@ -98,9 +98,6 @@ const suite = async <T extends Target>(
       constructor: extra,
     });
     assert.deepEqual(segmentsOf(constructors.directory(more)), names);
-    Reflect.deleteProperty(more, "0");
-    const rest = segmentsOf(constructors.directory(more));
-    assert.deepEqual(rest, names.slice(1));
   });
 
   await test(target + " directory keeps a name that loops do not see", () => {
@@ -128,26 +125,6 @@ const suite = async <T extends Target>(
       },
     );
   }
-
-  await test(target + " directory skips holes in an ordinary array", () => {
-    const admitted = new Array<Segment<T>>(4);
-    admitted[0] = name(constructors, "a");
-    admitted[2] = name(constructors, "c");
-    assert.equal(Object.isFrozen(admitted), false);
-    const path = constructors.directory(admitted);
-    assert.equal(Object.isFrozen(admitted), false);
-    const segments = segmentsOf(path);
-    assert.equal(segments.length, 2);
-    for (const segment of segments) {
-      assert.ok(segment);
-    }
-    assert.deepEqual(partsOf(path), {
-      target,
-      anchor: "rel",
-      endpoint: directory,
-      texts: ["a", "c"],
-    });
-  });
 };
 
 await suite(

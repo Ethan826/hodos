@@ -1,3 +1,5 @@
+import { isText } from "./text.ts";
+
 /** A single capital ASCII drive letter. */
 export type DriveLetter =
   | "A"
@@ -33,6 +35,9 @@ export type DriveLetter =
  */
 const driveLetter = /^[A-Z]$/u;
 
-/** Whether a text is a single capital ASCII drive letter. */
-export const isDriveLetter = (text: string): text is DriveLetter =>
-  driveLetter.test(text);
+/**
+ * Whether an input is a single capital ASCII drive letter. It must be a text,
+ * because the pattern alone would read the list `["C"]` as `C`.
+ */
+export const isDriveLetter = (input: unknown): input is DriveLetter =>
+  isText(input) && driveLetter.test(input);

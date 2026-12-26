@@ -1,7 +1,8 @@
 import type { Segment } from "./segment.ts";
 import { textOf } from "./segment.ts";
+import { shownBy } from "./shown.ts";
 import type { Start } from "./start.ts";
-import { sameRoot, startAnchor, startTarget } from "./start.ts";
+import { sameRoot, startAnchor, startRoot, startTarget } from "./start.ts";
 import type { Anchor, DirectoryEndpoint, Endpoint, Target } from "./target.ts";
 
 /** What a path is made of. */
@@ -63,7 +64,10 @@ export const makePath = <
   parts: Parts<T, A, E>,
 ): Path<T, A, E> => {
   const segments = Object.freeze(Array.from(parts.segments));
-  return Object.freeze({ [contents]: Object.freeze({ ...parts, segments }) });
+  return Object.freeze({
+    __proto__: shownPath,
+    [contents]: Object.freeze({ ...parts, segments }),
+  });
 };
 
 /**
@@ -159,5 +163,20 @@ const sameTexts = (
 };
 
 /** Whether an unknown value holds the private key of a path. */
-const isAnyPath = (input: unknown): input is AnyPath<Target> =>
+export const isAnyPath = (input: unknown): input is AnyPath<Target> =>
   typeof input === "object" && input !== null && contents in input;
+
+/** What `console.log` prints for a path. Another value stays as it is. */
+const describePath = (value: unknown): unknown =>
+  isAnyPath(value)
+    ? {
+        target: targetOf(value),
+        anchor: anchorOf(value),
+        root: startRoot(startOf(value)),
+        endpoint: endpointOf(value),
+        names: textsOf(value),
+      }
+    : value;
+
+/** The prototype of every path. */
+const shownPath = /* @__PURE__ */ shownBy(describePath);

@@ -16,6 +16,7 @@ import { isDriveLetter } from "../domain/drive-letter.ts";
 import type { Start } from "../domain/start.ts";
 import { driveStart, relativeStart, shareStart } from "../domain/start.ts";
 import { segment } from "../domain/win32-names.ts";
+import { expectedNativeEnd } from "./expected-word.ts";
 import type { Located, Reader } from "./parse.ts";
 import { admitNameWith, capture, parseWith } from "./parse.ts";
 import {
@@ -122,6 +123,7 @@ const withStart =
  */
 export const parse: Reader<Windows> = /* @__PURE__ */ parseWith<Windows>({
   spelling,
+  expectedEnd: expectedNativeEnd,
   readName: /* @__PURE__ */ admitNameWith(segment),
   locate,
 });
