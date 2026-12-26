@@ -104,8 +104,16 @@ const slashRoots: Pick<AbsoluteRoots, "posix" | "url"> = {
  * letters, digits, dots, underscores or hyphens. `a-b_1` and `7` pass.
  * `.server`, a space and an empty name fail. Hodos uses this restricted
  * alphabet for server names.
+ *
+ * The one name outside that alphabet is `wsl$`, in any ASCII letter case
+ * (`WSL$` and `Wsl$`), which Windows gives to the files of a Linux
+ * distribution. `$`, `xwsl$`, `wsl$$` and `server$` fail. The letters are
+ * listed in both cases because the flags `iu` together would also match
+ * `wſl$`, whose second letter is the long s (U+017F).
+ * @see Microsoft, Working across Windows and Linux file systems
+ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
  */
-const serverName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+const serverName = /^(?:[A-Za-z0-9][A-Za-z0-9._-]*|[wW][sS][lL]\$)$/u;
 
 /**
  * Matches the message channel names `pipe`, `mailslot` and `IPC$` in any
@@ -199,7 +207,7 @@ const shareAt =
   (name: string): Start<"win32", "abs"> =>
     seal("win32", "abs", Object.freeze({ kind: "share", server, share: name }));
 
-/** Only ASCII server spellings starting with a letter or digit are legal. */
+/** Only the spellings that `serverName` matches are legal. */
 const admitServer = (text: string): Result<string, InvalidShare> =>
   isText(text) && serverName.test(text)
     ? succeed(text)

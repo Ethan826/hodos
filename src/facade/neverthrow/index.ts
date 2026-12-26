@@ -8,11 +8,13 @@ export * as url from "./url.ts";
 /** Windows path constructors and readers using neverthrow's `Result`. */
 export * as win32 from "./win32.ts";
 export type {
+  CommonPathFailure as CommonPathFault,
   InvalidExtension,
   InvalidPath,
   InvalidSegment,
   InvalidShare,
   InvalidText,
   InvalidUploadSegment,
+  RefusedText,
   UnwritablePath,
 } from "../../format/coded-failure.ts";

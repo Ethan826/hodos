@@ -8,19 +8,20 @@ import { repository } from "./lint-fixtures.ts";
 const path = "test/facade/adapter-probe.ts";
 const adapters = ["effect", "fp-ts", "neverthrow"] as const;
 const shared =
-  "AbsoluteRoot Anchor AnyPath DirectoryEndpoint DotName DriveLetter Endpoint "
-  + "Extension FileEndpoint InvalidExtension InvalidPath InvalidSegment "
-  + "InvalidShare InvalidText InvalidUploadSegment NativeRoot NativeTarget "
-  + "NoRoot Path Segment Target UnwritablePath WindowsRoot "
+  "AbsoluteRoot Anchor AnyPath CommonPathFault DirectoryEndpoint DotName "
+  + "DriveLetter Endpoint Extension FileEndpoint InvalidExtension InvalidPath "
+  + "InvalidSegment InvalidShare InvalidText InvalidUploadSegment NativeRoot "
+  + "NativeTarget NoRoot Path RefusedText Segment Target UnwritablePath "
+  + "WindowsRoot "
   + "anchorOf append endpointOf equals posix segmentsOf targetOf "
   + "textOf url win32";
 const specific = {
   effect:
-    "CommonPathFault RefusedText RelativeDirectory "
+    "RelativeDirectory "
     + "NativePaths PathFromString Paths SegmentFromString native posixPaths "
     + "win32Paths",
   "fp-ts":
-    "CommonPathFault RefusedText RelativeDirectory "
+    "RelativeDirectory "
     + "PathsService PosixPathsProvider Win32PathsProvider native",
   neverthrow: "NativePaths posixPaths win32Paths",
 };
@@ -179,6 +180,38 @@ for (const adapter of adapters) {
     assert.deepEqual(compileText(lines.join("\n"), path), []);
   });
 }
+
+await test("every entry gives the parts of a failure one shape", () => {
+  const partChecks = (target: (typeof targets)[number]) => {
+    const path = `Neverthrow.InvalidPath<"${target}">`;
+    const common = `CommonPathFault<"${target}">`;
+    const refused = `RefusedText<"${target}">`;
+    return [
+      check(
+        `Neverthrow.${common}`,
+        `Exclude<${path}, { readonly code: "InvalidEncoding" }>`,
+      ),
+      check(
+        `Neverthrow.${refused}`,
+        `Omit<Extract<${path}, { readonly code: "InvalidName" }>, "code">`,
+      ),
+      check(`Main.${common}`, `Neverthrow.${common}`),
+      check(`Main.${refused}`, `Neverthrow.${refused}`),
+      check(`Effect.${common}`, `Tagged<Neverthrow.${common}>`),
+      check(`Effect.${refused}`, `Tagged<Neverthrow.${refused}>`),
+      check(`FpTs.${common}`, `Effect.${common}`),
+      check(`FpTs.${refused}`, `Effect.${refused}`),
+    ];
+  };
+  const lines = [
+    ...imports,
+    `import type * as Effect from "${source}effect/index.ts"`,
+    `import type * as FpTs from "${source}fp-ts/index.ts"`,
+    `import type * as Neverthrow from "${source}neverthrow/index.ts"`,
+    ...targets.flatMap(partChecks),
+  ];
+  assert.deepEqual(compileText(lines.join("\n"), path), []);
+});
 
 const effectService = [
   'import { Effect } from "effect"',

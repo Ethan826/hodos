@@ -78,11 +78,18 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
  *     most eight characters ending in `~` and ASCII digits, optionally
  *     followed by one dot and one to three characters, can alias a file.
+ * 12. `U+2800`, the blank braille pattern, and every format character
+ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
+ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
+ * 13. Other Unicode white space at the start, such as `U+00A0`.
+ * 14. Unicode white space at the end, or three or more white space
+ *     characters in a row, which can push an ending such as `.exe` out of
+ *     view. One or two spaces inside a name pass.
  *
  * Some harmless names fail, including `.gitignore`, names with yen or
- * won signs, names with escaped percent signs, and Japanese names with
- * variant selectors. The byte limit allows fewer letters in scripts that
- * use several bytes per letter.
+ * won signs, names with escaped percent signs, Japanese names with
+ * variant selectors and names with three spaces in a row. The byte limit
+ * allows fewer letters in scripts that use several bytes per letter.
  *
  * The check looks only at the filename. The caller handles links, name
  * collisions, file contents and endings such as `.php` and `.exe`.
@@ -132,9 +139,11 @@ export const directoryFrom = /* @__PURE__ */ flow(
  * Returns a share root or the first failure, preserving the spelling
  * of the server and share in the root.
  * The server starts with an ASCII letter or digit, followed by ASCII
- * letters, digits, dots, hyphens or underscores. The share is a valid
- * Windows name other than the whole names `pipe`, `mailslot` and `IPC$` in
- * any mix of ASCII letter case.
+ * letters, digits, dots, hyphens or underscores. The one other server is
+ * `wsl$`, in any mix of ASCII letter case. Windows shows the files of a
+ * Linux distribution below it (for example, `\\wsl$\Ubuntu\home\`).
+ * The share is a valid Windows name other than the whole names `pipe`,
+ * `mailslot` and `IPC$` in any mix of ASCII letter case.
  *
  * Named pipes and mailslots carry messages between programs (for example,
  * `\\server\pipe\name` and `\\.\mailslot\name`). `IPC$` is the share through
@@ -153,6 +162,8 @@ export const directoryFrom = /* @__PURE__ */ flow(
  * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
  * @see Microsoft, IPC$ share and null session behavior in Windows
  * https://support.microsoft.com/help/3034016
+ * @see Microsoft, Working across Windows and Linux file systems
+ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
  */
 export const share = /* @__PURE__ */ flow(core.safeShare, toResult);
 /**

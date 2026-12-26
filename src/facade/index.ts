@@ -3,12 +3,14 @@ export * from "./index-shared.ts";
 export type { NativePaths } from "./native-paths.ts";
 export { posixPaths, win32Paths } from "./native-paths.ts";
 export type {
+  CommonPathFailure as CommonPathFault,
   InvalidExtension,
   InvalidPath,
   InvalidSegment,
   InvalidShare,
   InvalidText,
   InvalidUploadSegment,
+  RefusedText,
   UnwritablePath,
 } from "../format/coded-failure.ts";
 export type { SafeReader, SafeResult } from "./safe-result.ts";

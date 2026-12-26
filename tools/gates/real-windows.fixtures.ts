@@ -11,6 +11,7 @@ import {
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import type { TestContext } from "node:test";
+import { win32 } from "../../src/facade/index.ts";
 import {
   cases,
   longName,
@@ -18,6 +19,7 @@ import {
   verifyNames,
 } from "./windows-cases.fixtures.ts";
 import type { Request } from "./windows-cases.fixtures.ts";
+import { isDevicePath, observeBareNames } from "./windows-devices.fixtures.ts";
 import { observeNode } from "./windows-node.fixtures.ts";
 import {
   compareAnswer,
@@ -211,4 +213,16 @@ await test("Windows creates, lists and opens expected names", async context => {
   assert.ok(root.startsWith("C:\\"), root);
   assert.ok(!root.includes("~"), root);
   await run(root, context);
+});
+
+await test("Windows leads only names that Hodos refuses to a device", () => {
+  assert.equal(process.platform, "win32", "check:windows requires Windows");
+  const observed = observeBareNames();
+  console.log(JSON.stringify(observed, undefined, 2));
+  const devices = observed
+    .filter(([, path]) => isDevicePath(path))
+    .map(([name]) => name);
+  assert.ok(devices.includes("NUL"), "The probe no longer finds devices");
+  const isAccepted = (name: string) => win32.safeSegment(name).success;
+  assert.deepEqual(devices.filter(isAccepted), []);
 });
