@@ -104,5 +104,5 @@ jobs:
         run: |
           cp tools/packed-library/answers.mjs "$RUNNER_TEMP/project"
           bun build tools/gates/packed-answers.fixtures.ts --no-bundle \
-            --outfile "$RUNNER_TEMP/project/packed-answers.mjs"
+            > "$RUNNER_TEMP/project/packed-answers.mjs"
           node "$RUNNER_TEMP/project/answers.mjs"

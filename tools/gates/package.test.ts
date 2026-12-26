@@ -238,8 +238,10 @@ await test("packed npm package", async context => {
       join(consumer, program),
     );
     const typed = join(repository, "tools/gates/packed-answers.fixtures.ts");
-    const plain = join(consumer, "packed-answers.mjs");
-    run("bun", ["build", typed, "--no-bundle", "--outfile", plain], consumer);
+    // Bun prints the code. With `--outfile` and a path on another drive than
+    // the repository, Bun on Windows writes no file there.
+    const plain = run("bun", ["build", typed, "--no-bundle"], consumer);
+    writeFileSync(join(consumer, "packed-answers.mjs"), plain);
     const flags = ["--preserve-symlinks", program];
     assert.match(
       run(process.execPath, flags, consumer),
