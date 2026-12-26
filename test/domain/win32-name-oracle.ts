@@ -80,8 +80,13 @@ export const nameFault = (
   return undefined;
 };
 
-/** The first invalid server unit. The initial alphabet is narrower. */
+/**
+ * Whether a server is the one that Windows gives to the files of a Linux
+ * distribution, or has only server characters. The initial alphabet is
+ * narrower.
+ */
 const validServer = (server: string) => {
+  if (asciiUpper(server) === "WSL$") return true;
   const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
   const initial = letters + "0123456789";
   if (server.length === 0 || !initial.includes(server.charAt(0))) return false;

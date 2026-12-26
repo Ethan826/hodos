@@ -104,8 +104,12 @@ export const admitNameWith =
       mapError(flow(invalidTextAt<T>(position), invalidName)),
     );
 
-/** Checks the root, anchor, endpoint and names of a text, in order. */
-const readGrammar =
+/**
+ * Reads an already checked string. Checks the root, anchor, endpoint and
+ * names in order. Readers that inspect the spelling first use `readText`
+ * at their entry point.
+ */
+export const readGrammar =
   <T extends Target>(grammar: Grammar<T>): Reader<T> =>
   (anchor, endpoint, text) => {
     const checkAnchor = requireAnchor<T, typeof anchor>(anchor);

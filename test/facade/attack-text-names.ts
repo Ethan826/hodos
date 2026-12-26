@@ -128,7 +128,7 @@ export const textNames: ReadonlyArray<Group<NameAttack>> = [
       converted(
         "a space that does not break",
         "a.php\u00a0",
-        accepted(convertedName),
+        uploadRefused({ code: "WhiteSpace", index: 5 }),
       ),
     ],
   },

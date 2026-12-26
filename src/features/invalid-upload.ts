@@ -12,6 +12,7 @@ export type UploadFault = TaggedUnion<{
   LookAlikeName: object;
   LeadingCharacter: object;
   ShortName: object;
+  WhiteSpace: { index: number };
 }>;
 
 /**
@@ -67,3 +68,12 @@ export const leadingCharacter = (): UploadFault => ({
 
 /** The name has the shape of a Windows short name. */
 export const shortName = (): UploadFault => ({ _tag: "ShortName" });
+
+/**
+ * White space at the end of a name, or a run of three or more white space
+ * characters, with the zero-based UTF-16 index of the run's first character.
+ */
+export const whiteSpace = (index: number): UploadFault => ({
+  _tag: "WhiteSpace",
+  index,
+});

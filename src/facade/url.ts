@@ -88,11 +88,20 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
  *     most eight characters ending in `~` and ASCII digits, optionally
  *     followed by one dot and one to three characters, can alias a file.
+ * 12. `U+2800` (blank braille) and Unicode format characters (Cf), except
+ *     joiners allowed by rule 5 and 13 signs a font draws, such as the
+ *     Arabic end of verse `U+06DD`. These signs pass anywhere in a name.
+ *     The JavaScript runtime's Unicode version determines membership in Cf.
+ * 13. Other Unicode white space at the start, such as `U+00A0`.
+ * 14. Unicode white space at the end, or three or more in a row. A long
+ *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+ *     the run's zero-based UTF-16 start index. One or two white space
+ *     characters inside a name pass.
  *
  * Some harmless names fail, including `.gitignore`, names with yen or
- * won signs, names with escaped percent signs, and Japanese names with
- * variant selectors. The byte limit allows fewer letters in scripts that
- * use several bytes per letter.
+ * won signs, names with escaped percent signs, Japanese names with
+ * variant selectors and names with three spaces in a row. The byte limit
+ * allows fewer letters in scripts that use several bytes per letter.
  *
  * The check looks only at the filename. The caller handles links, name
  * collisions, file contents and endings such as `.php` and `.exe`.
@@ -172,8 +181,11 @@ export const parse = /* @__PURE__ */ throwingReader<"url">(safeParse);
 /**
  * Reads a URL pathname with the requested start and end, accepting
  * lower-case hex digits and unnecessary percent escapes, the literal
- * characters `$&+,;=:@` and one leading `./` before a character other than
- * slash. Preserves all other slashes.
+ * characters `$&+,;=:@[]^|` and one leading `./` before a character other
+ * than slash. Preserves all other slashes.
+ * Refuses a literal colon in the first name of a relative text, with
+ * `InvalidEncoding` at position 0, because a browser can take the word
+ * before it for a scheme, such as `https:`. Reads `./a:b` and `a%3Ab`.
  * The requested anchor and endpoint are retained in the path type.
  * Checks the root, anchor, endpoint and names in that order, checking
  * each name's encoding before its decoded value. Positions count names
@@ -186,9 +198,11 @@ export const safeParseLenient = /* @__PURE__ */ safeReader<"url">(
 );
 
 /**
- * Reads URL pathnames with the extra spellings accepted by
- * `safeParseLenient`, keeping the requested anchor and endpoint in the
- * path type.
+ * Reads a URL pathname, keeping the requested anchor and endpoint in the
+ * path type. Accepts lowercase hex, unnecessary escapes, literal
+ * `$&+,;=:@[]^|` and one leading `./` before a character other than slash.
+ * A literal colon in the first name of a relative text gives
+ * `InvalidEncoding` at position 0. Reads `./a:b` and `a%3Ab`.
  * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParseLenient` and whose message lists only the failure codes.

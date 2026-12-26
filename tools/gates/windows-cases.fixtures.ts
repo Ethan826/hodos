@@ -34,9 +34,16 @@ const controls = (start: number, count: number) => {
     "a" + String.fromCharCode(start + index) + "b";
   return Array.from({ length: count }, betweenLetters);
 };
+/**
+ * Three names that Hodos accepts and that other checks reserve. CPython's
+ * `ntpath.isreserved` upper-cases the dotless i, so it reads the last name
+ * as `CONIN$`. `COM0`, below, was in the trial of 2026-12-23.
+ */
+export const doubtfulNames = ["LPT0", "CLOCK$", "con\u0131n$"];
 const additionalAccepted = [
   ".temp",
   " lead",
+  ...doubtfulNames,
   "COM0",
   "COM10",
   "NULL",

@@ -150,6 +150,43 @@ await test("share agrees with an independent server and name grammar", () => {
   }
 });
 
+/** Checks one server against the independent grammar. */
+const checkServer = (server: string) => {
+  const failure = shareFault(server, "docs");
+  const actual = win32.share(server, "docs");
+  const label = JSON.stringify(server);
+  if (failure !== undefined) {
+    assert.deepEqual(actual, { _tag: "Failure", failure }, label);
+  } else {
+    assert.ok("success" in actual, label);
+    const expected = { kind: "share", server, share: "docs" };
+    assert.deepEqual(rootOf(actual.success), expected, label);
+  }
+};
+
+await test("wsl$ is the only server with a dollar sign", () => {
+  const spellings = caseSpellings("wsl$");
+  assert.equal(new Set(spellings).size, 8);
+  for (const server of spellings) {
+    checkServer(server);
+    assert.ok("success" in win32.share(server, "docs"), server);
+  }
+  for (const server of shortTexts(["$", "w", "S", "l", "."], 5)) {
+    checkServer(server);
+  }
+});
+
+await test("no other character can stand in the name wsl$", () => {
+  for (let unit = 0; unit <= 0xffff; unit += 1) {
+    const character = String.fromCharCode(unit);
+    for (const position of [0, 1, 2, 3, 4]) {
+      const before = "wsl$".slice(0, position);
+      checkServer(before + character + "wsl$".slice(position + 1));
+      checkServer(before + character + "wsl$".slice(position));
+    }
+  }
+});
+
 await test("all ASCII case mixtures of channel names are reserved", () => {
   for (const channel of ["pipe", "mailslot", "ipc$"]) {
     for (const spelling of caseSpellings(channel)) {

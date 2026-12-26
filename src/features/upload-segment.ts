@@ -17,6 +17,11 @@ import { admitChecked } from "../domain/segment.ts";
 import { refuseMatch } from "../domain/segment-rules.ts";
 import type { Target } from "../domain/target.ts";
 import { windowsNameFault } from "../domain/win32-names.ts";
+import {
+  refuseBlank,
+  refuseWhiteSpace,
+  refuseWhiteStart,
+} from "./upload-blank.ts";
 import { refuseInvisible } from "./upload-invisible.ts";
 
 type UploadRule = (text: string) => Option<InvalidUploadSegment>;
@@ -114,7 +119,7 @@ const normalizedPathSyntax = /[/\\]|^\.[ .]*$/u;
 /**
  * Refuse an initial ASCII dot, tilde or space, a Unicode dash or U+2212.
  * These can introduce hidden names, home folders or command options.
- * A no-break space is allowed.
+ * `refuseWhiteStart` refuses the other kinds of white space.
  * @see
  * https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
  */
@@ -179,6 +184,10 @@ const refuseNormalized: UploadRule = text => {
   return refused ? some(lookAlikeName()) : none();
 };
 
+/**
+ * The first rule that a name breaks gives the fault. A new rule goes at the
+ * end, so that a name which an earlier version refused keeps its fault.
+ */
 const uploadRules: ReadonlyArray<UploadRule> = [
   /* @__PURE__ */ refuseMatch(extraControl, forbiddenCharacter),
   /* @__PURE__ */ refuseMatch(direction, directionMark),
@@ -189,4 +198,7 @@ const uploadRules: ReadonlyArray<UploadRule> = [
   refuseNormalized,
   /* @__PURE__ */ refuseMatch(unsafeStart, leadingCharacter),
   /* @__PURE__ */ refuseMatch(shortNameShape, shortName),
+  refuseBlank,
+  refuseWhiteStart,
+  refuseWhiteSpace,
 ];

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { statSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
@@ -229,5 +229,29 @@ await test("packed npm package", async context => {
     writeFileSync(join(consumer, "shared.mjs"), lines.join("\n") + "\n");
     const flags = ["--preserve-symlinks", "shared.mjs"];
     assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
+  });
+
+  await context.test("the four entries give the expected answers", () => {
+    const program = "answers.mjs";
+    cpSync(
+      join(repository, "tools/packed-library", program),
+      join(consumer, program),
+    );
+    const typed = join(repository, "tools/gates/packed-answers.fixtures.ts");
+    // The compiler works in memory. `bun build --no-bundle`, which the job
+    // oldest-node uses on Linux, printed no code here on Windows.
+    const { outputText } = ts.transpileModule(readFileSync(typed, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2022,
+        verbatimModuleSyntax: true,
+      },
+    });
+    writeFileSync(join(consumer, "packed-answers.mjs"), outputText);
+    const flags = ["--preserve-symlinks", program];
+    assert.match(
+      run(process.execPath, flags, consumer),
+      /^(?:hodos-path(?:\/[a-z-]+)?: [1-9]\d* answers\n){4}$/,
+    );
   });
 });
