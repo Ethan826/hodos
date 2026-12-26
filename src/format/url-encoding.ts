@@ -31,7 +31,7 @@ const continuation = "%[89AB]" + hex;
  * @see Unicode 17.0, section 3.9, table 3-7
  * https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/
  */
-const escapedScalar = /* @__PURE__ */ new RegExp(
+export const escapedScalar = /* @__PURE__ */ new RegExp(
   [
     "%[0-7]" + hex,
     "(?:%C[2-9A-F]|%D" + hex + ")" + continuation,

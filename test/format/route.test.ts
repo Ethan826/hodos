@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { list, optional } from "../../src/domain/conversion.ts";
+import {
+  closeRoute,
+  describeRoute,
+  dropQuery,
+  joinRoutes,
+  routeParts,
+} from "../../src/domain/route.ts";
+import { integer, oneOf, text } from "../../src/format/conversions.ts";
+import {
+  closedRouteOf,
+  failureOf,
+  namesOf,
+  routeOf,
+  shown,
+} from "./route-fixtures.ts";
+
+const param = (name: string, as: unknown) => ({ name, as });
+
+/** Calls a function with arguments that its types refuse. */
+const untyped = (call: object, argument: unknown): unknown => {
+  assert.ok(typeof call === "function");
+  return Reflect.apply(call, undefined, [argument]);
+};
+
+class Description {
+  readonly page = text;
+}
+
+const refusals: ReadonlyArray<
+  readonly [name: string, path: unknown, query: unknown, failure: object]
+> = [
+  [
+    "a path that is a text",
+    "u",
+    {},
+    { _tag: "InvalidDescription", part: "path" },
+  ],
+  ...[[], null, new Description(), Object.create({ page: text })].map(
+    query =>
+      [
+        "a query that is not a plain object",
+        [],
+        query,
+        { _tag: "InvalidDescription", part: "query" },
+      ] as const,
+  ),
+  [
+    "a prototype in place of a name",
+    [],
+    { __proto__: text },
+    { _tag: "InvalidDescription", part: "query" },
+  ],
+  ...[
+    ["", { _tag: "EmptySegment" }],
+    ["..", { _tag: "DotSegment", text: ".." }],
+    ["a/b", { _tag: "ForbiddenCharacter", index: 1 }],
+    ["a\\b", { _tag: "ForbiddenCharacter", index: 1 }],
+    ["\ud800", { _tag: "UnpairedSurrogate", index: 0 }],
+  ].map(
+    ([name, reason]) =>
+      [
+        "a fixed name that no URL has",
+        ["u", name],
+        {},
+        { _tag: "InvalidFixedName", name, reason },
+      ] as const,
+  ),
+  ...["", "1a", "a-b", "é", "constructor", "valueOf", "__proto__"].map(
+    name =>
+      [
+        "the path name " + JSON.stringify(name),
+        [param(name, text)],
+        {},
+        { _tag: "InvalidParameterName", name },
+      ] as const,
+  ),
+  ...["", "0", "12", "\ud800", "toString", "__defineGetter__"].map(
+    name =>
+      [
+        "the query name " + JSON.stringify(name),
+        [],
+        { [name]: text },
+        { _tag: "InvalidParameterName", name },
+      ] as const,
+  ),
+  [
+    "a query parameter called __proto__",
+    [],
+    { ["__proto__"]: text },
+    { _tag: "InvalidParameterName", name: "__proto__" },
+  ],
+  [
+    "a symbol as a name",
+    [],
+    { [Symbol("a")]: text },
+    { _tag: "InvalidParameterName", name: "Symbol(a)" },
+  ],
+  ...[
+    undefined,
+    "text",
+    {},
+    optional(text),
+    list(text),
+    oneOf("a", "a/b"),
+    oneOf(""),
+  ].map(
+    as =>
+      [
+        "a conversion that a path cannot have",
+        [param("p", as)],
+        {},
+        { _tag: "MisplacedConversion", name: "p" },
+      ] as const,
+  ),
+  ...[
+    undefined,
+    "text",
+    {},
+    untyped(list, list(text)),
+    untyped(list, optional(text)),
+    untyped(optional, optional(text)),
+    untyped(optional, untyped(list, list(text))),
+  ].map(
+    as =>
+      [
+        "a conversion that a query cannot have",
+        [],
+        { q: as },
+        { _tag: "MisplacedConversion", name: "q" },
+      ] as const,
+  ),
+  [
+    "a piece that is neither a text nor a parameter",
+    [7],
+    {},
+    { _tag: "MisplacedConversion", name: "" },
+  ],
+  [
+    "a name twice in a path",
+    [param("a", text), "x", param("a", integer)],
+    {},
+    { _tag: "RepeatedName", name: "a" },
+  ],
+];
+
+for (const [name, path, query, failure] of refusals) {
+  await test("a route refuses " + name, () => {
+    assert.deepEqual(failureOf(describeRoute(path, query)), failure);
+  });
+}
+
+await test("a route takes names that only look like refused ones", () => {
+  const query = { "page-size": text, "tag[]": text, "1a": text, é: text };
+  const route = routeOf(["a", param("Constructor", text), "a", ".b"], query);
+  assert.deepEqual(namesOf(route), ["a", ":Constructor", "a", ".b"]);
+  const names = routeParts(route).query.map(({ name }) => name);
+  assert.deepEqual(names, Object.keys(query));
+});
+
+await test("one name may be in the path and in the query", () => {
+  assert.doesNotThrow(() => routeOf([param("id", text)], { id: text }));
+});
+
+await test("a route keeps a copy of its description", () => {
+  const path: Array<unknown> = ["u", { ...param("id", text) }];
+  const query: Record<string, unknown> = { a: text };
+  const route = routeOf(path, query);
+  path.push("admin");
+  Object.assign(query, { a: 1, b: text });
+  assert.deepEqual(
+    shown(describeRoute(["u", param("id", text)], { a: text })),
+    routeParts(route),
+  );
+  assert.ok(Object.isFrozen(route));
+  assert.ok(Object.isFrozen(routeParts(route).path));
+  assert.ok(Object.isFrozen(routeParts(route).query));
+});
+
+await test("a slash is added once, and never to the root", () => {
+  assert.equal(routeParts(closedRouteOf(["u"])).hasTrailingSlash, true);
+  assert.deepEqual(
+    routeParts(closeRoute(closedRouteOf(["u"]))),
+    routeParts(closedRouteOf(["u"])),
+  );
+  assert.equal(routeParts(closedRouteOf([])).hasTrailingSlash, false);
+});
+
+await test("a route without its query keeps the rest", () => {
+  const route = dropQuery(closedRouteOf(["u"], { a: text }));
+  assert.deepEqual(routeParts(route), routeParts(closedRouteOf(["u"])));
+});
+
+await test("routes do not join after a slash, or with a shared name", () => {
+  const user = routeOf([param("id", text)], { q: text });
+  const joined = (first = user, second = user) =>
+    failureOf(joinRoutes(first, second));
+  assert.deepEqual(joined(closeRoute(user)), { _tag: "EndsWithSlash" });
+  assert.deepEqual(joined(), { _tag: "RepeatedName", name: "id" });
+  assert.deepEqual(joined(user, routeOf([], { q: integer })), {
+    _tag: "RepeatedName",
+    name: "q",
+  });
+});

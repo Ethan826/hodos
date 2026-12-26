@@ -1,0 +1,185 @@
+import type { ConversionParts, Presence, Shape } from "../domain/conversion.ts";
+import { flow, pipe } from "../domain/flow.ts";
+import { isList, isNonEmpty } from "../domain/list.ts";
+import type { Option } from "../domain/option.ts";
+import { makePath } from "../domain/path.ts";
+import type { PlainObject } from "../domain/plain-object.ts";
+import type { Result } from "../domain/result.ts";
+import {
+  all,
+  fail,
+  flatMap,
+  fromOption,
+  map,
+  mapError,
+  succeed,
+  validateAll,
+} from "../domain/result.ts";
+import type { AnyRoute, PathPiece, QueryParameter } from "../domain/route.ts";
+import { isParameter, routeParts } from "../domain/route.ts";
+import type { Segment } from "../domain/segment.ts";
+import { singleRoot } from "../domain/start.ts";
+import { segment } from "../domain/url.ts";
+import { writeValue } from "./conversion-text.ts";
+import type {
+  UnwritableParameter,
+  UnwritableRoute,
+} from "./invalid-route-values.ts";
+import { encodeQuery } from "./query-encoding.ts";
+import { emptyText } from "./render.ts";
+import { admitHalf, admitValues, valueAt } from "./route-values.ts";
+import { render } from "./url-render.ts";
+
+/** What a value should have been if there was none. */
+const anyValue = "a value";
+
+/** An empty list is written as its name with an empty text. */
+const emptyList: ReadonlyArray<string> = [emptyText];
+
+/** Writes the URL of a route from its values, or says why it cannot. */
+export const renderRoute = (
+  route: AnyRoute,
+  values: unknown,
+): Result<string, UnwritableRoute> =>
+  pipe(admitValues(values), flatMap(writeHalves(route)));
+
+/** Writes the path, and then the query. The first failure is reported. */
+const writeHalves =
+  (route: AnyRoute) =>
+  (halves: PlainObject): Result<string, UnwritableRoute> => {
+    const { path, query } = routeParts(route);
+    const admitQuery = admitHalf("query", query.map(nameOf));
+    const withQuery = (written: string) =>
+      pipe(
+        pipe(halves, admitQuery),
+        flatMap(writeQuery(query)),
+        map(text => written + text),
+      );
+    return pipe(
+      pipe(halves, admitHalf("path", path.filter(isParameter).map(nameOf))),
+      flatMap(found => all(path.map(writePiece(found)))),
+      map(writePath(route)),
+      flatMap(withQuery),
+    );
+  };
+
+const nameOf = ({ name }: { readonly name: string }): string => name;
+
+/** The path `/` is a directory with no names, whatever the route says. */
+const writePath =
+  (route: AnyRoute) =>
+  (segments: ReadonlyArray<Segment<"url">>): string => {
+    const { path, hasTrailingSlash } = routeParts(route);
+    const isOpen = isNonEmpty(path) && !hasTrailingSlash;
+    const endpoint = isOpen ? "noTrailingSlash" : "trailingSlash";
+    return render(makePath({ start: singleRoot("url"), endpoint, segments }));
+  };
+
+/** Gives the fixed name, or writes the parameter's value as a name. */
+const writePiece =
+  (values: PlainObject) =>
+  (piece: PathPiece): Result<Segment<"url">, UnwritableRoute> => {
+    if (!isParameter(piece)) return succeed(piece.fixed);
+    const { name, codec } = piece;
+    const unwritable = (expected: string): UnwritableRoute => ({
+      _tag: "InvalidPathValue",
+      name,
+      expected,
+    });
+    return pipe(
+      valueAt(values, name),
+      fromOption(() => anyValue),
+      flatMap(writeValue(codec)),
+      mapError(unwritable),
+      flatMap(admitName(name)),
+    );
+  };
+
+const admitName = (name: string) =>
+  flow(
+    segment,
+    mapError((reason): UnwritableRoute => ({
+      _tag: "InvalidPathValue",
+      name,
+      reason,
+    })),
+  );
+
+/** Writes every parameter in the order of the route, with its `?`. */
+const writeQuery =
+  (query: ReadonlyArray<QueryParameter>) =>
+  (values: PlainObject): Result<string, UnwritableRoute> => {
+    const refuse = (
+      failures: ReadonlyArray<UnwritableParameter>,
+    ): UnwritableRoute => ({ _tag: "InvalidQuery", failures });
+    return pipe(
+      validateAll(query.map(writeParameter(values))),
+      mapError(refuse),
+      map(joinPairs),
+    );
+  };
+
+const joinPairs = (pairs: ReadonlyArray<ReadonlyArray<string>>): string => {
+  const text = pairs.flat().join("&");
+  return text === emptyText ? emptyText : "?" + text;
+};
+
+/** The `name=text` pairs of one parameter. */
+const writeParameter =
+  (values: PlainObject) =>
+  ({
+    name,
+    conversion,
+  }: QueryParameter): Result<ReadonlyArray<string>, UnwritableParameter> => {
+    const pairOf = (text: string) =>
+      encodeQuery(name) + "=" + encodeQuery(text);
+    const toPairs = (texts: ReadonlyArray<string>) => texts.map(pairOf);
+    return pipe(
+      writeTexts(name, conversion, valueAt(values, name)),
+      map(toPairs),
+    );
+  };
+
+const writeTexts = (
+  name: string,
+  { codec, shape, presence }: ConversionParts<Shape, Presence>,
+  value: Option<unknown>,
+): Result<ReadonlyArray<string>, UnwritableParameter> => {
+  const unwritable = (expected: string): UnwritableParameter => ({
+    _tag: "UnwritableValue",
+    name,
+    expected,
+  });
+  const writeOne = flow(writeValue(codec), mapError(unwritable));
+  const toList = (text: string) => [text];
+  const write = (found: unknown) =>
+    shape === "single"
+      ? pipe(writeOne(found), map(toList))
+      : pipe(found, writeList(name, writeOne));
+  const missing = (): UnwritableParameter => ({ _tag: "MissingValue", name });
+  return presence === "optional" && !("value" in value)
+    ? succeed([])
+    : pipe(value, fromOption(missing), flatMap(write));
+};
+
+/** Writes each item. A hole in the list is a value that is not there. */
+const writeList =
+  (
+    name: string,
+    writeOne: (value: unknown) => Result<string, UnwritableParameter>,
+  ) =>
+  (value: unknown): Result<ReadonlyArray<string>, UnwritableParameter> => {
+    if (!isList(value))
+      return fail({ _tag: "UnwritableValue", name, expected: "a list" });
+    const refuseEmpty = (text: string) =>
+      text === emptyText ? fail(emptyItem(name)) : succeed(text);
+    const writeItem = flow(writeOne, flatMap(refuseEmpty));
+    const orEmptyList = (texts: ReadonlyArray<string>) =>
+      isNonEmpty(value) ? texts : emptyList;
+    return pipe(all([...value].map(writeItem)), map(orEmptyList));
+  };
+
+const emptyItem = (name: string): UnwritableParameter => ({
+  _tag: "EmptyItem",
+  name,
+});

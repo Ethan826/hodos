@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import * as fc from "fast-check";
+import type { AnyConversion } from "../../src/domain/conversion.ts";
+import { partsOf } from "../../src/domain/conversion.ts";
+import { conversion } from "../../src/format/conversion.ts";
+import { writeValue } from "../../src/format/conversion-text.ts";
+import {
+  boolean,
+  instant,
+  integer,
+  number,
+  oneOf,
+  text,
+} from "../../src/format/conversions.ts";
+import { failureOf, successOf } from "./route-fixtures.ts";
+
+const read = (as: AnyConversion, written: string) =>
+  partsOf(as).codec.read(written);
+const write = (as: AnyConversion, value: unknown) =>
+  writeValue(partsOf(as).codec)(value);
+
+const words = oneOf("edit", "y z");
+const lastDate = 8.64e15;
+
+/** Each value with the one text that gives it. */
+const spellings: ReadonlyArray<
+  readonly [as: AnyConversion, written: string, value: unknown]
+> = [
+  [text, "", ""],
+  [text, "é/😀", "é/😀"],
+  [integer, "0", 0],
+  [integer, "42", 42],
+  [integer, "-3", -3],
+  [integer, "9007199254740991", Number.MAX_SAFE_INTEGER],
+  [number, "1.5", 1.5],
+  [number, "1e+21", 1e21],
+  [number, "5e-324", Number.MIN_VALUE],
+  [boolean, "true", true],
+  [boolean, "false", false],
+  [instant, "2020-02-29T23:59:59.999Z", new Date("2020-02-29T23:59:59.999Z")],
+  [instant, "+275760-09-13T00:00:00.000Z", new Date(lastDate)],
+  [instant, "-271821-04-20T00:00:00.000Z", new Date(-lastDate)],
+  [words, "y z", "y z"],
+];
+
+await test("each conversion reads and writes one spelling", () => {
+  for (const [as, written, value] of spellings) {
+    assert.deepEqual(successOf(read(as, written)), value, written);
+    assert.equal(successOf(write(as, value)), written);
+  }
+});
+
+const refusedTexts: ReadonlyArray<
+  readonly [as: AnyConversion, expected: string, ...ReadonlyArray<string>]
+> = [
+  [
+    integer,
+    "a whole number",
+    ...["", " 1", "042", "+1", "1.0", "1e3", "-0", "0x1", "9007199254740992"],
+  ],
+  [number, "a number", "", "1e21", "01", ".5", "1.50", "NaN", "Infinity"],
+  [boolean, "true or false", "", "TRUE", "1", "yes"],
+  [
+    instant,
+    "a date and time",
+    ...["", "2020-02-29", "2020-02-30T00:00:00.000Z", "2020-02-29T00:00:00Z"],
+  ],
+  [words, "one of the listed texts", "", "Edit", "edit "],
+];
+
+await test("another spelling is refused, with what was expected", () => {
+  for (const [as, expected, ...others] of refusedTexts) {
+    for (const other of others) {
+      assert.equal(failureOf(read(as, other)), expected, other);
+    }
+  }
+});
+
+/** A date that is one only by its prototype, and one that hides itself. */
+const falseDates: ReadonlyArray<unknown> = [
+  Object.create(Date.prototype),
+  new Proxy(new Date(0), {}),
+];
+const refusedValues: ReadonlyArray<
+  readonly [as: AnyConversion, ...ReadonlyArray<unknown>]
+> = [
+  [text, 1, null, undefined, new String("a"), "\ud800"],
+  [integer, "7", 7n, null, Object.create(null), NaN, 1.5, 2 ** 53],
+  [number, "1", Infinity, NaN, null],
+  [boolean, "true", 1, null],
+  [instant, "2020", 0, null, new Date(NaN), ...falseDates],
+  [instant, { [Symbol.toStringTag]: "Date" }],
+  [words, "view", null],
+];
+
+await test("a value of another kind is refused, and nothing throws", () => {
+  for (const [as, ...values] of refusedValues) {
+    for (const value of values) {
+      assert.equal(typeof failureOf(write(as, value)), "string");
+    }
+  }
+});
+
+await test("both zeros are written as 0", () => {
+  assert.equal(successOf(write(integer, -0)), "0");
+  assert.equal(successOf(write(number, -0)), "0");
+});
+
+await test("a text gives back the value that it was written from", async () => {
+  const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
+  const values = fc.oneof(
+    fc.tuple(fc.constant(text), fc.string({ unit: "grapheme" })),
+    fc.tuple(fc.constant(integer), fc.maxSafeInteger()),
+    fc.tuple(
+      fc.constant(number),
+      finite.map(value => value + 0),
+    ),
+    fc.tuple(fc.constant(instant), fc.date({ noInvalidDate: true })),
+  );
+  const check = ([as, value]: readonly [AnyConversion, unknown]) => {
+    assert.deepEqual(successOf(read(as, successOf(write(as, value)))), value);
+  };
+  await fc.assert(fc.property(values, check));
+});
+
+await test("a conversion of the program's own", () => {
+  const upper = conversion<{ readonly code: string }>({
+    read: written =>
+      /^[A-Z]+$/u.test(written)
+        ? { success: true, data: { code: written } }
+        : { success: false, error: "capital letters" },
+    write: ({ code }) => code,
+  });
+  assert.deepEqual(successOf(read(upper, "AB")), { code: "AB" });
+  assert.equal(failureOf(read(upper, "ab")), "capital letters");
+  assert.equal(successOf(write(upper, { code: "AB" })), "AB");
+  assert.equal(failureOf(write(upper, { code: "ab" })), "capital letters");
+});
+
+await test("a value that its own text does not give back is refused", () => {
+  const always = (data: unknown) =>
+    conversion<unknown>({
+      read: () => ({ success: true, data }),
+      write: String,
+    });
+  const expected = "a value that reads back as it was written";
+  assert.equal(failureOf(write(always("a"), "b")), expected);
+  assert.equal(successOf(write(always(null), null)), "null");
+  assert.equal(failureOf(read(always(undefined), "a")), "another value");
+});

@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { list, optional } from "../../src/domain/conversion.ts";
+import { boolean, integer, text } from "../../src/format/conversions.ts";
+import { patternOf } from "../../src/format/route-pattern.ts";
+import { renderRoute } from "../../src/format/route-render.ts";
+import {
+  closedRouteOf,
+  failureOf,
+  routeOf,
+  successOf,
+} from "./route-fixtures.ts";
+
+/** An object with no prototype. */
+const bare = { __proto__: null, page: 2 };
+/** An object with a name that a loop over its names would miss. */
+const hidden: unknown = Object.defineProperty({}, "x", { value: 1 });
+/** An object that inherits its values. */
+const heirOf = (values: object): unknown => Object.create(values);
+
+const user = { name: "user_id", as: integer };
+const reports = routeOf(["users", user, "reports"], {
+  page: optional(integer),
+  tag: optional(list(text)),
+});
+const search = routeOf(["s"], { page: optional(integer) });
+const named = routeOf(["u", { name: "p", as: text }]);
+
+const written: ReadonlyArray<
+  readonly [route: typeof reports, values: unknown, url: string]
+> = [
+  [
+    reports,
+    { path: { user_id: 7 }, query: { page: 2, tag: ["a", "b"] } },
+    "/users/7/reports?page=2&tag=a&tag=b",
+  ],
+  [reports, { path: { user_id: 7 } }, "/users/7/reports"],
+  [
+    reports,
+    { path: { user_id: 7 }, query: { tag: [], page: undefined } },
+    "/users/7/reports?tag=",
+  ],
+  [routeOf([]), {}, "/"],
+  [closedRouteOf([]), {}, "/"],
+  [routeOf([], { q: text }), { query: { q: "" } }, "/?q="],
+  [closedRouteOf(["u"], { q: text }), { query: { q: "a" } }, "/u/?q=a"],
+  [
+    routeOf(["a b"], { "tag[]": text }),
+    { query: { "tag[]": "a b+c'()*!~é&=" } },
+    "/a%20b?tag%5B%5D=a%20b%2Bc%27%28%29%2A%21~%C3%A9%26%3D",
+  ],
+  [named, { path: { p: "it's (a)*" } }, "/u/it's%20(a)*"],
+  [search, { query: bare }, "/s?page=2"],
+];
+
+await test("a route is written in one spelling", () => {
+  for (const [route, values, url] of written) {
+    assert.equal(successOf(renderRoute(route, values)), url);
+  }
+});
+
+await test("a URL keeps the written text, and the server stays", () => {
+  for (const [, , url] of written) {
+    const { host, pathname, search: query } = new URL(url, "https://h.example");
+    assert.equal(host, "h.example");
+    assert.equal(pathname + query, url);
+  }
+});
+
+class Values {
+  readonly #page = 2;
+  get page() {
+    return this.#page;
+  }
+}
+const undeclared = (name: string) => ({
+  _tag: "UndeclaredValue",
+  part: "query",
+  name,
+});
+const invalid = (part: string) => ({ _tag: "InvalidValues", part });
+
+const refusals: ReadonlyArray<
+  readonly [name: string, values: unknown, failure: object]
+> = [
+  ["null", null, invalid("values")],
+  ["a list", [], invalid("values")],
+  ["another key", { quary: {} }, invalid("values")],
+  ["a path of null", { path: null }, invalid("path")],
+  ["a list of values", { query: [] }, invalid("query")],
+  ["an instance of a class", { query: new Values() }, invalid("query")],
+  ["inherited", { query: heirOf({ page: 2 }) }, invalid("query")],
+  ["inherited from a bare object", { query: heirOf(bare) }, invalid("query")],
+  ["a misspelled name", { query: { pgae: 2 } }, undeclared("pgae")],
+  ["a symbol", { query: { [Symbol("a")]: 1 } }, undeclared("Symbol(a)")],
+  ["a hidden name", { query: hidden }, undeclared("x")],
+];
+
+for (const [name, values, failure] of refusals) {
+  await test("values that would be lost are refused: " + name, () => {
+    assert.deepEqual(failureOf(renderRoute(search, values)), failure);
+  });
+}
+
+await test("a path value must be a URL name", () => {
+  const refused = (values: unknown) => failureOf(renderRoute(named, values));
+  const failure = { _tag: "InvalidPathValue", name: "p" };
+  for (const [p, reason] of [
+    ["", { _tag: "EmptySegment" }],
+    ["..", { _tag: "DotSegment", text: ".." }],
+    ["a/b", { _tag: "ForbiddenCharacter", index: 1 }],
+    ["a\n", { _tag: "ForbiddenCharacter", index: 1 }],
+  ] as const) {
+    assert.deepEqual(refused({ path: { p } }), { ...failure, reason });
+  }
+  assert.deepEqual(refused({}), { ...failure, expected: "a value" });
+  assert.deepEqual(refused({ path: { p: 1 } }), {
+    ...failure,
+    expected: "a text",
+  });
+});
+
+await test("every fault of a query is reported, in the route's order", () => {
+  const route = routeOf([], {
+    a: integer,
+    b: boolean,
+    c: list(text),
+    d: list(integer),
+    e: optional(integer),
+    f: integer,
+  });
+  const query = { a: 1.5, c: ["x", ""], d: 7, e: null, f: 1 };
+  assert.deepEqual(failureOf(renderRoute(route, { query })), {
+    _tag: "InvalidQuery",
+    failures: [
+      { _tag: "UnwritableValue", name: "a", expected: "a whole number" },
+      { _tag: "MissingValue", name: "b" },
+      { _tag: "EmptyItem", name: "c" },
+      { _tag: "UnwritableValue", name: "d", expected: "a list" },
+      { _tag: "UnwritableValue", name: "e", expected: "a whole number" },
+    ],
+  });
+});
+
+await test("a hole in a list is a value that is not there", () => {
+  const route = routeOf([], { t: list(text) });
+  const holed = ["a", "b"];
+  Reflect.deleteProperty(holed, 0);
+  assert.deepEqual(failureOf(renderRoute(route, { query: { t: holed } })), {
+    _tag: "InvalidQuery",
+    failures: [{ _tag: "UnwritableValue", name: "t", expected: "a text" }],
+  });
+});
+
+await test("a pattern names each parameter for a router", () => {
+  const patterns = [
+    [reports, "/users/:user_id/reports"],
+    [closedRouteOf(["a.b", user]), "/a.b/:user_id/"],
+    [routeOf([]), "/"],
+  ] as const;
+  for (const [route, pattern] of patterns) {
+    assert.equal(successOf(patternOf(route)), pattern);
+  }
+  for (const name of ["a:b", "*", "(x)", "{y}", "a b", "é", "a+", "a?"]) {
+    assert.deepEqual(failureOf(patternOf(routeOf([name]))), {
+      _tag: "NoCommonPattern",
+    });
+  }
+});

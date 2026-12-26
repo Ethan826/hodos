@@ -15,3 +15,17 @@ export const notAList = (): NotAList => ({ _tag: "NotAList" });
  */
 export const isList = (input: unknown): input is ReadonlyArray<unknown> =>
   Array.isArray(input);
+
+/** Whether a list has an item. */
+export const isNonEmpty = (list: ReadonlyArray<unknown>): boolean =>
+  list.length > 0;
+
+/** Whether a list has exactly one item. */
+export const isSingleton = (list: ReadonlyArray<unknown>): boolean =>
+  list.length === 1;
+
+/** Whether two lists have as many items as each other. */
+export const haveSameLength = (
+  left: ReadonlyArray<unknown>,
+  right: ReadonlyArray<unknown>,
+): boolean => left.length === right.length;

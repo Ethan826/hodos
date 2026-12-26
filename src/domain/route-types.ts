@@ -1,0 +1,81 @@
+import type { AnyConversion, Presence, Sealed, Shape } from "./conversion.ts";
+import type { AnyRoute } from "./route.ts";
+
+/** A parameter that a program describes: its name and its conversion. */
+export interface Param<Name extends string, C extends AnyConversion> {
+  readonly name: Name;
+  readonly as: C;
+}
+
+/** One name of a described path: a fixed name, or a parameter. */
+export type Part = string | Param<string, AnyConversion<"single", "required">>;
+
+/** What a described query holds for each name. */
+export type QueryPart = AnyConversion;
+
+/** The query of a route that has none. */
+export type NoQuery = object;
+
+/** A key that no value has. It keeps the types of a route apart. */
+declare const described: unique symbol;
+
+/** A checked route, with its description in its type. */
+export interface Route<
+  in out Path extends ReadonlyArray<Part>,
+  in out Query extends object,
+> extends AnyRoute {
+  readonly [described]?: (path: Path, query: Query) => readonly [Path, Query];
+}
+
+/** Shows an intersection as one object. */
+export type Flat<T> = { readonly [Key in keyof T]: T[Key] };
+
+/** The type of the value that a conversion reads and writes. */
+export type ValueOf<C> =
+  C extends Sealed<infer S extends Shape, Presence, infer A>
+    ? S extends "list"
+      ? ReadonlyArray<A>
+      : A
+    : never;
+
+type OptionalPart = AnyConversion<Shape, "optional">;
+
+/** The names of a query that may be left out. */
+export type OptionalNames<Query> = {
+  readonly [Name in keyof Query]: Query[Name] extends OptionalPart
+    ? Name
+    : never;
+}[keyof Query];
+
+/** The values of a query that must be there. */
+export type RequiredValues<Query> = {
+  readonly [Name in Exclude<keyof Query, OptionalNames<Query>>]: ValueOf<
+    Query[Name]
+  >;
+};
+
+/** The values of a path, by the names of its parameters. */
+export type PathValues<Path extends ReadonlyArray<Part>> = {
+  readonly [P in Exclude<Path[number], string> as P["name"]]: ValueOf<P["as"]>;
+};
+
+/** The values that a route reads. An absent value has no key. */
+export type RouteValues<R> =
+  R extends Route<infer Path, infer Query>
+    ? {
+        readonly path: Flat<PathValues<Path>>;
+        readonly query: Flat<
+          RequiredValues<Query> & {
+            readonly [Name in OptionalNames<Query>]?: ValueOf<Query[Name]>;
+          }
+        >;
+      }
+    : never;
+
+/** The route that two routes make together. */
+export type Joined<First, Second> =
+  First extends Route<infer Path, infer Query>
+    ? Second extends Route<infer Next, infer NextQuery>
+      ? Route<readonly [...Path, ...Next], Query & NextQuery>
+      : never
+    : never;

@@ -73,6 +73,10 @@ const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
   refuseMatch(refusedCharacter, forbiddenCharacter),
 ];
 
+/** Whether a text has half of a surrogate pair. */
+export const hasLoneSurrogate = (text: string): boolean =>
+  loneSurrogate.test(text);
+
 /** The first match of a pattern in a text, if there is one. */
 const firstMatch =
   (pattern: RegExp) =>

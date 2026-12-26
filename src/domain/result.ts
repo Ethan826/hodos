@@ -117,6 +117,21 @@ export const all = <A, E>(
 };
 
 /**
+ * Collects every value in order, or every failure in order. `all` gives the
+ * first failure alone.
+ */
+export const validateAll = <A, E>(
+  results: ReadonlyArray<Result<A, E>>,
+): Result<ReadonlyArray<A>, ReadonlyArray<E>> => {
+  const failures = () =>
+    results
+      .map(getFailure)
+      .filter(Options.isSome)
+      .map(({ value }) => value);
+  return pipe(all(results), mapError(failures));
+};
+
+/**
  * Whether a result is a success. Effect compares the `_tag`. The lint keeps
  * `_tag` for `switch`, so this looks for the field that only `succeed` adds.
  */
