@@ -9,6 +9,12 @@ import {
   verifyAnswers,
   verifyNames,
 } from "./windows-cases.fixtures.ts";
+import {
+  bareNames,
+  decodeLines,
+  encodeTexts,
+  isDevicePath,
+} from "./windows-devices.fixtures.ts";
 import { refusalRows } from "./windows-refusals.fixtures.ts";
 import type { Name, Request } from "./windows-cases.fixtures.ts";
 import type { RefusalRow } from "./windows-refusals.fixtures.ts";
@@ -37,7 +43,7 @@ await test("all A01 names and all generated names reach the cases", () => {
     }
   }
   assert.equal(generatedNames.length, 300);
-  assert.equal(fixedNames.length, 198);
+  assert.equal(fixedNames.length, 201);
   assert.equal(new Set(generatedNames.map(textOf)).size, 300);
   assert.equal(cases.length, (fixedNames.length + 300 - 1) * 4);
   assert.equal(new Set(cases.map(requestId)).size, cases.length);
@@ -77,4 +83,18 @@ await test("answer identities must match the complete request set", () => {
   assert.throws(() => {
     verifyAnswers(cases, [...answers, ...answers]);
   });
+});
+
+await test("the names without a folder survive the trip as numbers", () => {
+  const lines = encodeTexts(bareNames).replaceAll(";", "\r\n") + "\r\n";
+  assert.deepEqual(decodeLines(lines), bareNames);
+  for (const name of ["COM0", "LPT0", "CLOCK$", "con\u0131n$"]) {
+    assert.ok(bareNames.includes(name), name);
+    assert.ok(
+      cases.some(request => request.text === name),
+      name,
+    );
+  }
+  assert.equal(isDevicePath("\\\\.\\NUL"), true);
+  assert.equal(isDevicePath("C:\\work\\report"), false);
 });

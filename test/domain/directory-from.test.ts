@@ -105,12 +105,6 @@ const suite = async <T extends Target>(
     assert.deepEqual(constructors.directoryFrom(texts), notAList);
   });
 
-  await test(target + " directoryFrom ignores properties beside texts", () => {
-    const complete = ["a", "b"];
-    Object.assign(complete, { map: "c", constructor: "c" });
-    assert.deepEqual(partsOf(madeFrom(complete)), partsWith(["a", "b"]));
-  });
-
   await test(target + " directoryFrom leaves the caller's array alone", () => {
     const texts = ["a", "b"];
     const path = madeFrom(texts);

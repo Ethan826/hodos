@@ -107,6 +107,8 @@ const indexedUpload = (
       return { code: "LookAlike", index: fault.index };
     case "EscapedCharacter":
       return { code: "EscapedCharacter", index: fault.index };
+    case "WhiteSpace":
+      return { code: "WhiteSpace", index: fault.index };
     case "TrailingDotOrSpace":
     case "UnpairedSurrogate":
     case "ForbiddenCharacter":

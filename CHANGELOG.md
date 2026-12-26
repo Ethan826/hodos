@@ -2,21 +2,6 @@
 
 Hodos follows [Semantic Versioning](https://semver.org).
 
-## 1.0.1 (2026-12-26)
-
-### Security
-
-- `uploadSegment` now refuses a slash, a dot or any other character that is written as an escape of more bytes than it needs, in four bytes or more. 1.0.0 accepted `a%f0%80%80%afb`, which a server that decodes such escapes reads as `a/b`. The forms of two and three bytes were refused already. If you check uploaded filenames with `uploadSegment`, update.
-
-### Changed
-
-- The README no longer promises that 1.x adds no failure codes. If you `switch` on `code`, add a `default` case.
-
-### Fixed
-
-- On Node 26, `uploadSegment` refused some valid names in which a joiner (U+200C or U+200D) stands after a letter that takes two UTF-16 units, such as an Arabic mathematical letter. Node 24 accepted them.
-- `directoryFrom` now fails with the code `NotAList` for an array with a hole, such as `new Array(3)`. 1.0.0 skipped the holes, so that array gave an empty directory, and a long one took seconds. If a program relied on this, remove the holes first with `list.filter(() => true)`.
-
 ## 1.0.0 (2026-12-25)
 
 The first release.

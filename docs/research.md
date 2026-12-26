@@ -679,7 +679,6 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-25 | Schemas for native paths | The Effect entry has `native.PathFromString`, which asks for the service `Paths` to decode and to encode, and `native.SegmentFromString`, which needs no service. Built on 2026-12-25. |
 | 2026-12-25 | Input of the wrong type | A value that is not text gives `NotText`, and `directoryFrom` gives `NotAList` for a value that is not an array. Both add to the decision of 2026-12-22 on public errors, which knew only `InvalidName` for a list. A Windows server name that is not text gives the present `InvalidServer`. An array that runs code of its own when it is read can still get around the checks. |
 | 2026-12-25 | Failure codes in 1.x | No later 1.x version adds a code, except to `uploadSegment`, whose check may need a new rule for a newly found attack. |
-| 2026-12-26 | Failure codes in 1.x | Replaces the row above. A later 1.x version can add a code. Semantic Versioning does not require more, and the README asks for a `default` case. |
 
 ### First acceptance workflow in the Skills repository
 

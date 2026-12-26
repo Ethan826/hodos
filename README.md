@@ -324,9 +324,9 @@ thrown `Error` has the same error object as its `cause`. Hodos keeps your text
 out of its errors, apart from a `.` or `..`, because filenames can be private
 and errors often end up in logs.
 
-Give a `switch` on `code` a `default` case, because a later 1.x version can add a
-code. For example, a newly found attack on filenames may need a new rule in
-`uploadSegment`, with a code of its own.
+You can handle every `code` in one `switch`, because no later 1.x version adds a
+code. The one exception is `uploadSegment`: a newly found attack on filenames may
+need a new rule there, with a code of its own.
 
 `JSON.parse` returns `any`, so TypeScript lets you pass a number or a list from it
 where Hodos expects text. Hodos refuses such a value, usually with the code

@@ -1,4 +1,4 @@
-# The filename goes into npm's trusted publisher settings.
+# Not run yet as of 2026-12-25. The filename goes into npm's trusted publisher settings.
 # npm asks for npm 11.15.0 and Node 22.14.0 or later: https://docs.npmjs.com/staged-publishing
 # Node 26.6.0 brings npm 11.18.0. `npm stage publish` runs `prepack`, which builds `dist`.
 name: Release

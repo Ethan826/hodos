@@ -1,3 +1,4 @@
+import { withoutHoles } from "./holes.ts";
 import type { Segment } from "./segment.ts";
 import { textOf } from "./segment.ts";
 import type { Start } from "./start.ts";
@@ -54,7 +55,7 @@ export type AnyPath<T extends Target> = Path<T, Anchor, Endpoint<T>>;
 /** The key that a path's data sits behind, private as in `Segment`. */
 const contents: unique symbol = Symbol("hodos/Path");
 
-/** Makes a path from a dense list of names, keeping its own copy. */
+/** Makes a path from its parts, keeping its own copy of the names. */
 export const makePath = <
   T extends Target,
   A extends Anchor,
@@ -62,7 +63,7 @@ export const makePath = <
 >(
   parts: Parts<T, A, E>,
 ): Path<T, A, E> => {
-  const segments = Object.freeze(Array.from(parts.segments));
+  const segments = Object.freeze(withoutHoles(parts.segments));
   return Object.freeze({ [contents]: Object.freeze({ ...parts, segments }) });
 };
 

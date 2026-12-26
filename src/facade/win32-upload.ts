@@ -1,0 +1,87 @@
+import { flow } from "../domain/flow.ts";
+import type { Constructors } from "./constructors.ts";
+import { safeUploadFor } from "./safe-upload-segment.ts";
+import { dataOrThrow } from "./throwing.ts";
+
+/** The constructors of this target. */
+type ThisTarget = Constructors<"win32">;
+
+/**
+ * Checks an untrusted filename using the same rules on every target.
+ * An input that is not text gives `NotText`.
+ * Keeps the exact text or reports the first fault in this order.
+ *
+ * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+ *    work of Unicode normalization.
+ * 2. Anything `win32.segment` refuses, such as devices, streams or
+ *    endings that Windows strips.
+ * 3. Controls from `U+007F` to `U+009F` and line and paragraph separators
+ *    `U+2028` and `U+2029`, which can affect terminals or break log lines.
+ * 4. Unicode direction marks such as `U+202E`, which can make `.exe`
+ *    appear to be `.jpg`.
+ * 5. Invisible characters can hide a difference in `.git`. Joiners
+ *    `U+200C` and `U+200D` can pass between characters in supported
+ *    scripts. In emoji, `U+200D` can join two pictographs, including
+ *    when the first has a skin tone or `U+FE0F`. The style selector
+ *    `U+FE0F` can follow a pictograph or appear between a digit or `#`
+ *    and the keycap mark `U+20E3`.
+ * 6. Private-use characters and noncharacters. Cygwin uses `U+F03A`
+ *    for a colon that Windows refuses in a filename.
+ * 7. `⁄`, `∕`, `∖`, and the yen and won signs `¥`, `￥`, `₩` and `￦`.
+ *    Windows can turn these into separators for older programs.
+ * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
+ *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
+ *    `%c0`, `%c1` and `%e0%80` through `%e0%9f` (overlong UTF-8 starts),
+ *    and `%u` followed by four hex digits.
+ *    Decoding a percent sign or hex digit can create another escape.
+ * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
+ *    or an escape from rule 8, or consists of dots and spaces starting
+ *    with a dot. A first character other than `.` that becomes `.` under
+ *    NFKC also fails. This catches path syntax another program could uncover.
+ * 10. An initial `.`, dash (including `−`), `~` or ASCII space. These can
+ *     introduce hidden names, command options or home folders.
+ * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+ *     most eight characters ending in `~` and ASCII digits, optionally
+ *     followed by one dot and one to three characters, can alias a file.
+ * 12. `U+2800`, the blank braille pattern, and every format character
+ *     (Unicode category Cf) that rule 5 does not permit. This includes a
+ *     few signs that show, such as the Arabic end of verse `U+06DD`.
+ * 13. Other Unicode white space at the start, such as `U+00A0`.
+ * 14. Unicode white space at the end, or two or more white space
+ *     characters in a row, which can push an ending such as `.exe` out of
+ *     view. One space inside a name passes.
+ *
+ * Some harmless names fail, including `.gitignore`, names with yen or
+ * won signs, names with escaped percent signs, Japanese names with
+ * variant selectors and names with two spaces in a row. The byte limit
+ * allows fewer letters in scripts that use several bytes per letter.
+ *
+ * The check looks only at the filename. The caller handles links, name
+ * collisions, file contents and endings such as `.php` and `.exe`.
+ * Escapes outside ASCII can pass. Check again after decoding or
+ * otherwise converting a name.
+ *
+ * @see https://docs.kernel.org/filesystems/ext4/directory.html
+ * @see https://www.unicode.org/reports/tr9/
+ * @see https://www.unicode.org/reports/tr39/
+ * @see https://www.unicode.org/reports/tr51/
+ * @see https://cygwin.com/cygwin-ug-net/using-specialnames.html
+ * @see
+ * https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/
+ * @see https://www.unicode.org/reports/tr15/
+ * @see
+ * https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+ * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+ */
+export const safeUploadSegment: ThisTarget["safeUploadSegment"] =
+  /* @__PURE__ */ safeUploadFor("win32");
+
+/**
+ * Makes a name according to `safeUploadSegment`. On refusal throws a plain
+ * `Error` whose `cause` is the safe failure and whose message lists its code.
+ * An input that is not text gives `NotText`.
+ */
+export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+  safeUploadSegment,
+  dataOrThrow,
+);

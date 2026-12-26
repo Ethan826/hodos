@@ -76,8 +76,8 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
  *    Windows can turn these into separators for older programs.
  * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
  *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
- *    the start of a character written in too many UTF-8 bytes, such as
- *    `%c0` or `%f0%80`, and `%u` followed by four hex digits.
+ *    `%c0`, `%c1` and `%e0%80` through `%e0%9f` (overlong UTF-8 starts),
+ *    and `%u` followed by four hex digits.
  *    Decoding a percent sign or hex digit can create another escape.
  * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
  *    or an escape from rule 8, or consists of dots and spaces starting
@@ -88,11 +88,18 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
  *     most eight characters ending in `~` and ASCII digits, optionally
  *     followed by one dot and one to three characters, can alias a file.
+ * 12. `U+2800`, the blank braille pattern, and every format character
+ *     (Unicode category Cf) that rule 5 does not permit. This includes a
+ *     few signs that show, such as the Arabic end of verse `U+06DD`.
+ * 13. Other Unicode white space at the start, such as `U+00A0`.
+ * 14. Unicode white space at the end, or two or more white space
+ *     characters in a row, which can push an ending such as `.exe` out of
+ *     view. One space inside a name passes.
  *
  * Some harmless names fail, including `.gitignore`, names with yen or
- * won signs, names with escaped percent signs, and Japanese names with
- * variant selectors. The byte limit allows fewer letters in scripts that
- * use several bytes per letter.
+ * won signs, names with escaped percent signs, Japanese names with
+ * variant selectors and names with two spaces in a row. The byte limit
+ * allows fewer letters in scripts that use several bytes per letter.
  *
  * The check looks only at the filename. The caller handles links, name
  * collisions, file contents and endings such as `.php` and `.exe`.

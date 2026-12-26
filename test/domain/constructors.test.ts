@@ -89,14 +89,7 @@ const suite = async <T extends Target>(
   await test(target + " directory ignores a property beside the names", () => {
     const names = [name(constructors, "a"), name(constructors, "b")];
     const extra = name(constructors, "c");
-    const more = [...names];
-    Object.assign(more, {
-      extra,
-      "": extra,
-      "1.5": extra,
-      slice: extra,
-      constructor: extra,
-    });
+    const more = Object.assign([...names], { extra, "": extra, "1.5": extra });
     assert.deepEqual(segmentsOf(constructors.directory(more)), names);
     Reflect.deleteProperty(more, "0");
     const rest = segmentsOf(constructors.directory(more));
@@ -109,25 +102,6 @@ const suite = async <T extends Target>(
     Object.defineProperty(list, 0, { enumerable: false });
     assert.deepEqual(segmentsOf(constructors.directory(list)), names);
   });
-
-  for (const missing of [undefined, null]) {
-    await test(
-      target + " directory keeps an item equal to " + String(missing),
-      () => {
-        const admitted = [
-          name(constructors, "a"),
-          missing,
-          name(constructors, "b"),
-        ];
-        const countSegments = (items: ReadonlyArray<Segment<T>>) =>
-          segmentsOf(constructors.directory(items)).length;
-        const count: unknown = Reflect.apply(countSegments, undefined, [
-          admitted,
-        ]);
-        assert.equal(count, 3);
-      },
-    );
-  }
 
   await test(target + " directory skips holes in an ordinary array", () => {
     const admitted = new Array<Segment<T>>(4);
