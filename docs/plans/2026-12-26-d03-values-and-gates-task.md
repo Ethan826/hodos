@@ -24,7 +24,7 @@ TypeScript refuses all of these calls but the ones with a hole and with `structu
 
 ## Start from the spike
 
-Run `git apply docs/plans/2026-12-26-d03-values-and-gates-spike.patch`. It holds all the code and all the tests of this task, and applies to the tree of the D02 spike. If D02 landed with corrections, the coordinator makes the patch again before the session opens. On GitHub, its tree passed all eight jobs on 2026-12-26 (run 52005503718).
+Run `git apply docs/plans/2026-12-26-d03-values-and-gates-spike.patch`. It holds all the code and all the tests of this task, and applies to the tree of the D02 spike. If D02 landed with corrections, the coordinator makes the patch again before the session opens. On GitHub, its tree passed all eight jobs on 2026-12-26 (run 52005503718), before the coordinator added tests to D02.
 
 Your work is to read every line of the patch as a strict reviewer would, against `docs/code-style.md`, the four skills and the rulings below, and to correct what falls short, the comments included. If you find nothing to correct in a file, leave it as it is. Do not rewrite code only to have changed something.
 
@@ -111,7 +111,7 @@ Existing tests that the patch changes because of the rulings. No other existing 
 
 ## Done when
 
-Your work is complete when every test above passes, no other existing test changed, the commands above exit 0 with at least 2,165 tests and none skipped, and the handoff is written. If a command is denied, quote the denial in the handoff and do not get the same result another way. Then finish the work that does not need that command.
+Your work is complete when every test above passes, no other existing test changed, the commands above exit 0 with at least 2,184 tests and none skipped, and the handoff is written. If a command is denied, quote the denial in the handoff and do not get the same result another way. Then finish the work that does not need that command.
 
 The handoff is your final message. It lists what you changed in the patch and why, the files that you read and left as they were, and each command with its exit code. Work left to the coordinator goes under the heading "For the coordinator". So does a question that this task leaves open, with what the code does now. Neither is a reason to write "Work incomplete". Write those words only if you stopped early.
 

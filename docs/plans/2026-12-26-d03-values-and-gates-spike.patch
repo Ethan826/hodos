@@ -3617,7 +3617,7 @@ index 0000000..bb69236
 +  ["the thumbnails of a folder", "Thumbs.db", undefined],
 +];
 diff --git a/test/facade/upload-segment-examples.ts b/test/facade/upload-segment-examples.ts
-index ec44b85..4cfe04c 100644
+index f0e8cf6..6d882ad 100644
 --- a/test/facade/upload-segment-examples.ts
 +++ b/test/facade/upload-segment-examples.ts
 @@ -1,14 +1,8 @@
@@ -3638,7 +3638,7 @@ index ec44b85..4cfe04c 100644
    ["84", "\u0915".repeat(84) + ".txt", { code: "NameTooLong", bytes: 256 }],
    [
      "Persian",
-@@ -339,4 +333,5 @@ export const uploadExamples: ReadonlyArray<Example> = [
+@@ -344,4 +338,5 @@ export const uploadExamples: ReadonlyArray<Example> = [
      "/" + "a".repeat(300),
      { code: "NameTooLong", bytes: 301 },
    ],

@@ -20,7 +20,7 @@ Read `AGENTS.md`, `docs/code-style.md` and `docs/architecture.md` first, and loa
 
 ## Start from the spike
 
-Run `git apply docs/plans/2026-12-26-d02-texts-and-package-spike.patch`. It holds all the code and all the tests of this task. On GitHub, its tree passed all eight jobs on 2026-12-26 (run 52000513504), the speed tests, real Windows and Node 22.0.0 among them.
+Run `git apply docs/plans/2026-12-26-d02-texts-and-package-spike.patch`. It holds all the code and all the tests of this task. On GitHub, its tree passed all eight jobs on 2026-12-26 (run 52000513504), the speed tests, real Windows and Node 22.0.0 among them. The coordinator then added `upload-blank-entries.test.ts` and five rows of `upload-segment-examples.ts`, and changed no source.
 
 Your work is to read every line of the patch as a strict reviewer would, against `docs/code-style.md`, the four skills and the rulings below, and to correct what falls short, the comments included. If you find nothing to correct in a file, leave it as it is. Do not rewrite code only to have changed something.
 
@@ -66,20 +66,21 @@ The patch holds them. Do not change an assertion in them. The counts are from th
 | `test/facade/url-lenient-scheme.test.ts`, `test/format/url-scheme.test.ts` | 7 of 7, 2 of 5 | Ruling 2, and the texts beside it that are read |
 | `test/facade/url-lenient-whatwg.test.ts`, `test/format/url-standard.test.ts` | 4 of 4, 2 of 2 | Ruling 1, and that an accepted text leads where `URL` leads |
 | `test/facade/upload-blank-sweep.test.ts` | 4 of 5 | Ruling 3 for every code point, and white space at the start |
-| `test/facade/upload-invisible-format.test.ts` | 4 of 4 | Ruling 3 on every target |
+| `test/facade/upload-invisible-format.test.ts` | 4 of 4 | Ruling 3 for U+2800 and U+FFF9 to U+FFFB, on POSIX |
+| `test/facade/upload-blank-entries.test.ts` | 4 of 4 | Rulings 3 and 4 in the four entries, on every target and on the path services of three of them |
 | `test/facade/upload-white-space.test.ts` | 2 of 3 | Ruling 4. The third test is of names that pass, before and after |
 | `test/facade/upload-ordinary-names.test.ts` | 7 of 84 | Which ordinary names pass |
 | `test/facade/upload-rule-order.test.ts` | 3 of 4 | Ruling 5 |
 | `test/facade/wsl-share.test.ts` | 4 of 5 | Ruling 8 |
 | `test/facade/reserved-names-oracle.test.ts` | 0 of 2 | The rule for device names agrees with a second implementation. It guards ruling 6 |
-| `tools/gates/engines.test.ts`, `tools/gates/workflow-jobs.test.ts` | 2 of 2, 1 of 2 | Ruling 7 |
+| `tools/gates/engines.test.ts`, `tools/gates/workflow-jobs.test.ts` | 2 of 2, 1 of 2 | Ruling 7, and the keywords |
 
 Existing tests that the patch changes because of the rulings. No other existing test may change.
 
 | File | Ruling | Change |
 | --- | --- | --- |
 | `test/format/url-grammar.test.ts`, `test/format/url-text.test.ts`, `test/facade/attack-url-paths.ts` | 1, 2 | The four characters are read, and three rows of attacks with a scheme or a colon are refused |
-| `test/facade/attack-text-names.ts`, `test/facade/attacks.test.ts`, `test/facade/upload-segment-examples.ts` | 4 | One more attack is refused (97 of 119), and so is a no-break space at the start |
+| `test/facade/attack-text-names.ts`, `test/facade/attacks.test.ts`, `test/facade/upload-segment-examples.ts` | 4 | One more attack is refused (97 of 119), and so is a no-break space at the start. Five new rows hold for every target |
 | `test/domain/win32-admission.test.ts`, `test/domain/win32-name-oracle.ts`, `test/facade/attack-shares.ts` | 8 | Rows for `wsl$` and the names beside it |
 | `tools/gates/adapter-types.test.ts`, `tools/gates/facade-types.test.ts` | 10 | The two types |
 | `tools/gates/package.test.ts` | 7 | The answers of the four entries of the packed library |
@@ -98,7 +99,7 @@ Existing tests that the patch changes because of the rulings. No other existing 
 
 ## Done when
 
-Your work is complete when every test above passes, no other existing test changed, the commands above exit 0 with at least 1,958 tests and none skipped, and the handoff is written. If a command is denied, quote the denial in the handoff and do not get the same result another way. Then finish the work that does not need that command.
+Your work is complete when every test above passes, no other existing test changed, the commands above exit 0 with at least 1,977 tests and none skipped, and the handoff is written. If a command is denied, quote the denial in the handoff and do not get the same result another way. Then finish the work that does not need that command.
 
 The handoff is your final message. It lists what you changed in the patch and why, the files that you read and left as they were, and each command with its exit code. Work left to the coordinator goes under the heading "For the coordinator". So does a question that this task leaves open, with what the code does now. Neither is a reason to write "Work incomplete". Write those words only if you stopped early.
 
@@ -110,3 +111,7 @@ The handoff is your final message. It lists what you changed in the patch and wh
 - Changelog: names and texts that 1.0.1 accepted and 1.1.0 refuses, with examples (`12:30`, a name with three spaces in a row).
 - README and `docs`: the sentences in `.superpowers/next/stack/REPORT.md`, after a prose review and the owner's reading.
 - Issues to close at the release, if the owner agrees: 24, 25, 31, 33, 34, 35, 37, 38 and 39.
+
+## Task review
+
+A Codex review on 2026-12-26 (`my4y4m2j-2yucas`) ended without findings, because the safety filter of its provider stopped it. It counts as no review. Before that, it wrote that some claims about the tests go further than the tests. The coordinator compared each row with its file, and found one such claim, about "every target", and a gap: no test had the code `WhiteSpace` in an adapter or a path service. Both are corrected above and in the patch.
