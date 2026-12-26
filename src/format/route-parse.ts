@@ -35,15 +35,16 @@ export type LenientReading = ExactReading & QueryReading;
 /** Where a path ends: at the first `?`, or at the end of the text. */
 const pathEnd = /\?|$/u;
 
-/** The marker that starts a fragment, as in `/u#intro`. */
+/** `#intro` in `/u#intro` is a fragment, which names a place in the page. */
 const fragmentStart = /#/u;
 
 /** U+0000 through U+001F and U+007F, when written outside an escape. */
 const asciiControl = /(?=\p{ASCII})\p{Cc}/u;
 
 /**
- * Reads the text that `renderRoute` writes, and no other. It reads the text
- * leniently, writes the values again and compares the two texts.
+ * Reads the spelling that `renderRoute` writes. For example, a query value
+ * containing a space must spell it `%20`. The reader checks for unknown
+ * parameters and compares the input with a fresh rendering of its values.
  */
 export const parseRoute = (
   route: AnyRoute,
@@ -74,8 +75,9 @@ const refuseUnknown = (
 
 /**
  * Reads a path and its query without requiring the writer's exact spelling.
- * For example, `%61` and `a` can name the same path segment. Unrecognized
- * query pairs are returned in input order.
+ * For example, `/users/%61` and `/users/a` have the same second name.
+ * An escape such as `%61` represents a byte with two hexadecimal digits.
+ * Unrecognized query pairs are returned in input order, including repeats.
  */
 export const parseRouteLenient = (
   route: AnyRoute,

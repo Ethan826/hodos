@@ -32,14 +32,15 @@ interface ErasedFunctions {
   write(value: unknown): unknown;
 }
 
-/** What a value or a text should have been, if the program did not say. */
+/** A fallback when a conversion supplies no usable value or text. */
 const anotherValue = "another value";
 
 /**
  * Makes a conversion from a program's own two functions. `read` must undo
  * `write`. Both functions must be pure, and exceptions reach the caller.
  * Hodos escapes the text, so a writer for `"A B"` returns it with the space.
- * `undefined` is reserved for absence.
+ * `undefined` represents absence. A read that gives it is refused, and
+ * a write never hands it to the program's function.
  */
 export const conversion = <A extends Present>(
   functions: Functions<A>,
@@ -48,6 +49,7 @@ export const conversion = <A extends Present>(
 const erase = (functions: ErasedFunctions): Codec => ({
   read: text => fromReading(functions.read(text)),
   write: value => {
+    if (value === undefined) return fail(anotherValue);
     const text = functions.write(value);
     return isText(text) ? succeed(text) : fail(anotherValue);
   },

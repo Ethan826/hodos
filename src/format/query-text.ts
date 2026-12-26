@@ -12,8 +12,8 @@ export type Pair = readonly [name: string, text: string];
 /**
  * Reads the part after `?` as pairs separated by `&`. It skips empty
  * pieces, as in `a=1&&b=2`, and splits each pair before decoding so that
- * `%26` can belong to a value. `start` is the query's offset in the URL
- * in UTF-16 units, allowing errors to point into the original string.
+ * `q=a%26b` gives the value `a&b`. `start` is the index just after `?` in
+ * the full URL. It counts UTF-16 units, so an emoji like `😀` counts as two.
  */
 export const readPairs = (
   query: string,
@@ -39,7 +39,8 @@ const readPair = (piece: string): Pair => {
 /**
  * Groups equal decoded names beside each other. Equal names keep their
  * input order, so `tag=b&x=1&tag=a` gives `["b", "a"]` for `tag`.
- * The two maps bound each group so lookup only visits its own values.
+ * The two maps record where each group starts and ends. A lookup for `tag`
+ * then visits only its own values, even when there are many other names.
  */
 export const textsByName = (
   pairs: ReadonlyArray<Pair>,

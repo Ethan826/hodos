@@ -44,9 +44,10 @@ const anyValue = "a value";
 const emptyList: ReadonlyArray<string> = [emptyText];
 
 /**
- * Writes the path followed by query pairs in description order. An omitted
- * optional value writes no pair. Values must be in plain objects and every
- * supplied property must be declared, so a misspelling cannot disappear.
+ * Writes a URL such as `/users/7?page=2&tag=a` from its path and query values.
+ * Query pairs follow description order, and an omitted optional value writes
+ * no pair. Every supplied property must be declared, so a misspelling cannot
+ * disappear. Values belong in plain objects such as `{ page: 2 }`.
  */
 export const renderRoute = (
   route: AnyRoute,
@@ -60,15 +61,20 @@ const writeHalves =
   (halves: PlainObject): Result<string, UnwritableRoute> => {
     const { path, query } = routeParts(route);
     const admitQuery = admitHalf("query", query.map(nameOf));
+    const writePieces = (found: PlainObject) =>
+      all(path.map(writePiece(found)));
+    const afterPath = (written: string) => (text: string) => written + text;
     const withQuery = (written: string) =>
       pipe(
-        pipe(halves, admitQuery),
+        halves,
+        admitQuery,
         flatMap(writeQuery(query)),
-        map(text => written + text),
+        map(afterPath(written)),
       );
     return pipe(
-      pipe(halves, admitHalf("path", path.filter(isParameter).map(nameOf))),
-      flatMap(found => all(path.map(writePiece(found)))),
+      halves,
+      admitHalf("path", path.filter(isParameter).map(nameOf)),
+      flatMap(writePieces),
       map(writePath(route)),
       flatMap(withQuery),
     );

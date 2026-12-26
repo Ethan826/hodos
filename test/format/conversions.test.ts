@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as fc from "fast-check";
 import type { AnyConversion } from "../../src/domain/conversion.ts";
-import { isConversion, partsOf } from "../../src/domain/conversion.ts";
+import { isConversion, list, partsOf } from "../../src/domain/conversion.ts";
 import { conversion } from "../../src/format/conversion.ts";
 import { writeValue } from "../../src/format/conversion-text.ts";
 import {
@@ -13,7 +13,8 @@ import {
   oneOf,
   text,
 } from "../../src/format/conversions.ts";
-import { failureOf, successOf } from "./route-fixtures.ts";
+import { renderRoute } from "../../src/format/route-render.ts";
+import { failureOf, routeOf, successOf } from "./route-fixtures.ts";
 
 const read = (as: AnyConversion, written: string) =>
   partsOf(as).codec.read(written);
@@ -89,6 +90,7 @@ const refusedValues: ReadonlyArray<
   [integer, "7", 7n, null, Object.create(null), NaN, 1.5, 2 ** 53],
   [number, "1", Infinity, NaN, null],
   [boolean, "true", 1, null],
+  [instant, Object.assign(new Date(0), { [Symbol.toStringTag]: "Date" })],
   [instant, "2020", 0, null, new Date(NaN), ...falseDates],
   [instant, { [Symbol.toStringTag]: "Date" }],
   [words, "view", null],
@@ -169,6 +171,29 @@ await test("a conversion keeps the value first read from its result", () => {
     write: (value: string) => value,
   });
   assert.deepEqual(read(as, "a"), { _tag: "Success", success: "a" });
+});
+
+await test("a custom conversion cannot write an absent list item", () => {
+  const custom = conversion({
+    read: (data: string) => ({ success: true, data }),
+    write: String,
+  });
+  const route = routeOf([], { tag: list(custom) });
+  const values = { query: { tag: ["a", undefined] } };
+  assert.deepEqual(renderRoute(route, values), {
+    _tag: "Failure",
+    failure: {
+      _tag: "InvalidQuery",
+      failures: [
+        {
+          _tag: "UnwritableValue",
+          name: "tag",
+          position: 1,
+          expected: "another value",
+        },
+      ],
+    },
+  });
 });
 
 await test("a value that its own text does not give back is refused", () => {

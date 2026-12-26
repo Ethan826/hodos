@@ -74,8 +74,9 @@ const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
 ];
 
 /**
- * Whether a text contains a lone UTF-16 unit such as `"\uD800"` where two
- * units are needed to form a character. An emoji such as `😀` has both units.
+ * JavaScript stores a character such as `😀` in two UTF-16 units, called a
+ * surrogate pair. This detects one half without its partner, such as a
+ * string containing only `"\uD800"`. That half cannot be encoded in a URL.
  */
 export const hasLoneSurrogate = (text: string): boolean =>
   loneSurrogate.test(text);
