@@ -1,4 +1,4 @@
-import { withoutHoles } from "./holes.ts";
+import { hasHoles } from "./holes.ts";
 import { pipe } from "./flow.ts";
 import type { InvalidSegment } from "./invalid-segment.ts";
 import type { InvalidText } from "./invalid-text.ts";
@@ -13,8 +13,8 @@ import type { Target } from "./target.ts";
 /**
  * Checks every text against a target's rules and makes the names, in order,
  * or gives the first failure. An input that is not a list is refused before
- * its texts are read. Holes in a sparse array are skipped, as `directory`
- * skips them, and still count towards the position of a later text.
+ * its texts are read, and so is a sparse array such as `new Array(3)`, whose
+ * holes are not names.
  */
 export const admitAll =
   <T extends Target>(
@@ -25,7 +25,7 @@ export const admitAll =
   ): Result<ReadonlyArray<Segment<T>>, InvalidText<T> | NotAList> => {
     const admitEach = (text: string, position: number) =>
       pipe(text, admit, mapError(invalidTextAt<T>(position)));
-    return isList(texts)
-      ? pipe(texts.map(admitEach), withoutHoles, all)
+    return isList(texts) && !hasHoles(texts)
+      ? pipe(texts.map(admitEach), all)
       : fail(notAList());
   };

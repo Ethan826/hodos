@@ -34,8 +34,15 @@ const joiningScriptCharacter =
   + "\\p{Script_Extensions=Kannada}\\p{Script_Extensions=Malayalam}"
   + "\\p{Script_Extensions=Sinhala}]";
 
+/**
+ * The end of the text is written `(?![^])`, which means that no character
+ * follows. On Node 26.6.0 and 26.7.0, a class before `$` does not match a
+ * final character of two UTF-16 units, such as U+1EE00, so the usual `$`
+ * refused a joiner after such a letter. Node 24 and Bun match it.
+ * The regression test is `test/facade/upload-astral-joiner.test.ts`.
+ */
 const scriptBeforeJoiner = /* @__PURE__ */ new RegExp(
-  joiningScriptCharacter + "$",
+  joiningScriptCharacter + "(?![^])",
   "u",
 );
 const scriptAfterJoiner = /* @__PURE__ */ new RegExp(

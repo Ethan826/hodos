@@ -48,17 +48,13 @@ const holes = (size: number) => {
   const texts = new Array<string>(size);
   texts[0] = "a";
   texts[size - 1] = "b";
-  const path = win32.safeDirectoryFrom(texts);
-  assert.ok(path.success);
-  assert.equal(segmentsOf(path.data).length, 2);
-  texts[size - 1] = "?";
   const result = win32.safeDirectoryFrom(texts);
   assert.ok(!result.success);
-  assert.deepEqual(result.error, {
-    code: "InvalidName",
-    position: size - 1,
-    reason: { code: "ForbiddenCharacter", index: 0 },
-  });
+  assert.deepEqual(result.error, { code: "NotAList" });
+  const name = win32.segment("a");
+  const names = Array<typeof name>(size).fill(name);
+  Reflect.deleteProperty(names, 0);
+  assert.equal(segmentsOf(win32.directory(names)).length, size - 1);
 };
 
 const join = (size: number) => {

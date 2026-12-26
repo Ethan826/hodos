@@ -86,6 +86,16 @@ const suite = async <T extends Target>(
     assert.notEqual(segmentsOf(path), admitted);
   });
 
+  await test(target + " directory ignores a property beside the names", () => {
+    const names = [name(constructors, "a"), name(constructors, "b")];
+    const extra = name(constructors, "c");
+    const more = Object.assign([...names], { extra, "": extra, "1.5": extra });
+    assert.deepEqual(segmentsOf(constructors.directory(more)), names);
+    Reflect.deleteProperty(more, "0");
+    const rest = segmentsOf(constructors.directory(more));
+    assert.deepEqual(rest, names.slice(1));
+  });
+
   await test(target + " directory skips holes in an ordinary array", () => {
     const admitted = new Array<Segment<T>>(4);
     admitted[0] = name(constructors, "a");

@@ -168,20 +168,16 @@ await test("all ASCII case mixtures of channel names are reserved", () => {
   }
 });
 
-await test("directoryFrom reports the first fault across holes", () => {
+await test("directoryFrom refuses holes before a fault in a name", () => {
   const texts = new Array<string>(6);
   texts[1] = "a";
   texts[3] = "😀. ";
   texts[5] = "NUL.txt";
-  const expected = nameFault("😀. ");
   assert.deepEqual(win32.directoryFrom(texts), {
     _tag: "Failure",
-    failure: { position: 3, reason: expected },
+    failure: { _tag: "NotAList" },
   });
   assert.equal(0 in texts, false);
-  assert.equal(2 in texts, false);
-  assert.equal(4 in texts, false);
   assert.equal(Object.isFrozen(texts), false);
   assert.equal(texts[3], "😀. ");
-  assert.equal(texts[5], "NUL.txt");
 });
