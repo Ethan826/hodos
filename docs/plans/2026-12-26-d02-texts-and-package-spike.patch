@@ -1,0 +1,3089 @@
+diff --git a/.github/workflows/check.yml b/.github/workflows/check.yml
+index 454cce5..cee7393 100644
+--- a/.github/workflows/check.yml
++++ b/.github/workflows/check.yml
+@@ -17,7 +17,8 @@ jobs:
+         runner: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm]
+         node: [26.6.0]
+         include:
+-          # The lowest version that package.json allows.
++          # The lowest version that the tests run on. They are TypeScript
++          # files, which Node 22.0.0 does not run. See the job oldest-node.
+           - runner: ubuntu-24.04
+             node: 24.0.0
+     runs-on: ${{ matrix.runner }}
+@@ -45,7 +46,8 @@ jobs:
+     strategy:
+       fail-fast: false
+       # One at a time beside the five check jobs, so that a push never starts
+-      # more than six jobs at once. Other projects share the account's limit.
++      # more than six jobs at once. The job oldest-node waits for these two for
++      # the same reason. Other projects share the account's limit.
+       max-parallel: 1
+       matrix:
+         runner: [windows-2025, windows-11-arm]
+@@ -67,3 +69,40 @@ jobs:
+         run: bun install --frozen-lockfile
+       - name: Check real Windows
+         run: bun run check:windows
++  oldest-node:
++    # Starts when both jobs of real-windows have ended, even if one failed.
++    needs: real-windows
++    if: ${{ !cancelled() }}
++    runs-on: ubuntu-24.04
++    timeout-minutes: 10
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
++        with:
++          # The lowest version that package.json allows.
++          node-version: 22.0.0
++      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
++        with:
++          bun-version: 1.5.0
++      - name: Install
++        run: bun install --frozen-lockfile
++      - name: Pack the library
++        run: |
++          mkdir "$RUNNER_TEMP/project"
++          npm pack --pack-destination "$RUNNER_TEMP/project"
++      - name: Install the packed library in an empty project
++        # With --engine-strict, npm fails if `engines` refuses this Node. The
++        # three optional libraries come from the lockfile's versions.
++        run: |
++          cd "$RUNNER_TEMP/project"
++          npm init --yes
++          npm install --engine-strict ./hodos-path-*.tgz
++          for library in effect fp-ts neverthrow; do
++            ln -s "$GITHUB_WORKSPACE/node_modules/$library" node_modules/
++          done
++      - name: Compare the answers of the four entries
++        run: |
++          cp tools/packed-library/answers.mjs "$RUNNER_TEMP/project"
++          node "$RUNNER_TEMP/project/answers.mjs"
+diff --git a/package.json b/package.json
+index 700b3e8..487d455 100644
+--- a/package.json
++++ b/package.json
+@@ -2,6 +2,17 @@
+   "name": "hodos-path",
+   "version": "1.0.1",
+   "description": "A TypeScript library for building and reading file paths and URL paths.",
++  "keywords": [
++    "path",
++    "filename",
++    "sanitize",
++    "path-traversal",
++    "zip-slip",
++    "windows",
++    "url",
++    "effect",
++    "typescript"
++  ],
+   "license": "MIT",
+   "repository": {
+     "type": "git",
+@@ -32,7 +43,7 @@
+     "THIRD_PARTY_NOTICES.txt"
+   ],
+   "engines": {
+-    "node": ">=24"
++    "node": ">=22"
+   },
+   "scripts": {
+     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+diff --git a/src/domain/start.ts b/src/domain/start.ts
+index 1a95e6f..36268d4 100644
+--- a/src/domain/start.ts
++++ b/src/domain/start.ts
+@@ -104,8 +104,16 @@ const slashRoots: Pick<AbsoluteRoots, "posix" | "url"> = {
+  * letters, digits, dots, underscores or hyphens. `a-b_1` and `7` pass.
+  * `.server`, a space and an empty name fail. Hodos uses this restricted
+  * alphabet for server names.
++ *
++ * The one name outside that alphabet is `wsl$`, in any ASCII letter case
++ * (`WSL$` and `Wsl$`), which Windows gives to the files of a Linux
++ * distribution. `$`, `xwsl$`, `wsl$$` and `server$` fail. The letters are
++ * listed in both cases because the flags `iu` together would also match
++ * `wſl$`, whose second letter is the long s (U+017F).
++ * @see Microsoft, Working across Windows and Linux file systems
++ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
+  */
+-const serverName = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
++const serverName = /^(?:[A-Za-z0-9][A-Za-z0-9._-]*|[wW][sS][lL]\$)$/u;
+ 
+ /**
+  * Matches the message channel names `pipe`, `mailslot` and `IPC$` in any
+@@ -199,7 +207,7 @@ const shareAt =
+   (name: string): Start<"win32", "abs"> =>
+     seal("win32", "abs", Object.freeze({ kind: "share", server, share: name }));
+ 
+-/** Only ASCII server spellings starting with a letter or digit are legal. */
++/** Only the spellings that `serverName` matches are legal. */
+ const admitServer = (text: string): Result<string, InvalidShare> =>
+   isText(text) && serverName.test(text)
+     ? succeed(text)
+diff --git a/src/domain/win32.ts b/src/domain/win32.ts
+index 72ddff5..fac8aef 100644
+--- a/src/domain/win32.ts
++++ b/src/domain/win32.ts
+@@ -66,9 +66,11 @@ export const drive = (letter: DriveLetter): Path<"win32", "abs", "dir"> =>
+ /**
+  * Makes a share root, preserving the spelling of the server and share.
+  * The server starts with an ASCII letter or digit, followed by ASCII
+- * letters, digits, dots, hyphens or underscores. The share is a valid
+- * Windows name other than the whole names `pipe`, `mailslot` and `IPC$` in
+- * any mix of ASCII letter case.
++ * letters, digits, dots, hyphens or underscores. The one other server is
++ * `wsl$`, in any mix of ASCII letter case. Windows shows the files of a
++ * Linux distribution below it (for example, `\\wsl$\Ubuntu\home\`).
++ * The share is a valid Windows name other than the whole names `pipe`,
++ * `mailslot` and `IPC$` in any mix of ASCII letter case.
+  *
+  * Named pipes and mailslots carry messages between programs (for example,
+  * `\\server\pipe\name` and `\\.\mailslot\name`). `IPC$` is the share through
+@@ -82,6 +84,8 @@ export const drive = (letter: DriveLetter): Path<"win32", "abs", "dir"> =>
+  * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
+  * @see Microsoft, IPC$ share and null session behavior in Windows
+  * https://support.microsoft.com/help/3034016
++ * @see Microsoft, Working across Windows and Linux file systems
++ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
+  */
+ export const share = (
+   server: string,
+diff --git a/src/facade/effect/native-upload.ts b/src/facade/effect/native-upload.ts
+index ba6c56f..a3c6a72 100644
+--- a/src/facade/effect/native-upload.ts
++++ b/src/facade/effect/native-upload.ts
+@@ -39,11 +39,18 @@ import { toResult } from "./result.ts";
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/effect/posix.ts b/src/facade/effect/posix.ts
+index bea84af..979bcea 100644
+--- a/src/facade/effect/posix.ts
++++ b/src/facade/effect/posix.ts
+@@ -147,11 +147,18 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
+index 15af652..fe26f0c 100644
+--- a/src/facade/effect/url.ts
++++ b/src/facade/effect/url.ts
+@@ -65,8 +65,11 @@ export const parse = /* @__PURE__ */ flow(parseCore, toResult);
+ /**
+  * Reads a URL pathname with the requested start and end, accepting
+  * lower-case hex digits and unnecessary percent escapes, the literal
+- * characters `$&+,;=:@` and one leading `./` before a character other than
+- * slash. Preserves all other slashes.
++ * characters `$&+,;=:@[]^|` and one leading `./` before a character other
++ * than slash. Preserves all other slashes.
++ * Refuses a literal colon in the first name of a relative text, with
++ * `InvalidEncoding` at position 0, because a browser can take the word
++ * before it for a scheme, such as `https:`. Reads `./a:b` and `a%3Ab`.
+  * The requested anchor and endpoint are retained in the path type.
+  * Checks the root, anchor, endpoint and names in that order, checking
+  * each name's encoding before its decoded value. Positions count names
+@@ -148,11 +151,18 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/effect/win32.ts b/src/facade/effect/win32.ts
+index 46950c2..9ca2cb3 100644
+--- a/src/facade/effect/win32.ts
++++ b/src/facade/effect/win32.ts
+@@ -66,9 +66,11 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * Returns a share root or the first failure, preserving the spelling
+  * of the server and share in the root.
+  * The server starts with an ASCII letter or digit, followed by ASCII
+- * letters, digits, dots, hyphens or underscores. The share is a valid
+- * Windows name other than the whole names `pipe`, `mailslot` and `IPC$` in
+- * any mix of ASCII letter case.
++ * letters, digits, dots, hyphens or underscores. The one other server is
++ * `wsl$`, in any mix of ASCII letter case. Windows shows the files of a
++ * Linux distribution below it (for example, `\\wsl$\Ubuntu\home\`).
++ * The share is a valid Windows name other than the whole names `pipe`,
++ * `mailslot` and `IPC$` in any mix of ASCII letter case.
+  *
+  * Named pipes and mailslots carry messages between programs (for example,
+  * `\\server\pipe\name` and `\\.\mailslot\name`). `IPC$` is the share through
+@@ -87,6 +89,8 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
+  * @see Microsoft, IPC$ share and null session behavior in Windows
+  * https://support.microsoft.com/help/3034016
++ * @see Microsoft, Working across Windows and Linux file systems
++ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
+  */
+ export const share = /* @__PURE__ */ flow(shareCore, toResult);
+ 
+@@ -187,11 +191,18 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/fp-ts/paths-service.ts b/src/facade/fp-ts/paths-service.ts
+index 9593be5..13624f6 100644
+--- a/src/facade/fp-ts/paths-service.ts
++++ b/src/facade/fp-ts/paths-service.ts
+@@ -142,11 +142,18 @@ export const segment = /* @__PURE__ */ flow(native.segment, toEither);
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/fp-ts/posix.ts b/src/facade/fp-ts/posix.ts
+index 53cb995..a6c16ac 100644
+--- a/src/facade/fp-ts/posix.ts
++++ b/src/facade/fp-ts/posix.ts
+@@ -67,11 +67,18 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/fp-ts/url.ts b/src/facade/fp-ts/url.ts
+index 98cbc22..681b441 100644
+--- a/src/facade/fp-ts/url.ts
++++ b/src/facade/fp-ts/url.ts
+@@ -67,11 +67,18 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+@@ -144,8 +151,11 @@ export const parse = /* @__PURE__ */ readWith<"url">(parseCore);
+ /**
+  * Reads a URL pathname with the requested start and end, accepting
+  * lower-case hex digits and unnecessary percent escapes, the literal
+- * characters `$&+,;=:@` and one leading `./` before a character other than
+- * slash. Preserves all other slashes.
++ * characters `$&+,;=:@[]^|` and one leading `./` before a character other
++ * than slash. Preserves all other slashes.
++ * Refuses a literal colon in the first name of a relative text, with
++ * `InvalidEncoding` at position 0, because a browser can take the word
++ * before it for a scheme, such as `https:`. Reads `./a:b` and `a%3Ab`.
+  * The requested anchor and endpoint are retained in the path type.
+  * Checks the root, anchor, endpoint and names in that order, checking
+  * each name's encoding before its decoded value. Positions count names
+diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
+index eba19b6..2d1e6af 100644
+--- a/src/facade/fp-ts/win32.ts
++++ b/src/facade/fp-ts/win32.ts
+@@ -82,11 +82,18 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+@@ -174,9 +181,11 @@ export const parseLenient = /* @__PURE__ */ readWith<"win32">(
+  * Returns a share root or the first failure, preserving the spelling
+  * of the server and share in the root.
+  * The server starts with an ASCII letter or digit, followed by ASCII
+- * letters, digits, dots, hyphens or underscores. The share is a valid
+- * Windows name other than the whole names `pipe`, `mailslot` and `IPC$` in
+- * any mix of ASCII letter case.
++ * letters, digits, dots, hyphens or underscores. The one other server is
++ * `wsl$`, in any mix of ASCII letter case. Windows shows the files of a
++ * Linux distribution below it (for example, `\\wsl$\Ubuntu\home\`).
++ * The share is a valid Windows name other than the whole names `pipe`,
++ * `mailslot` and `IPC$` in any mix of ASCII letter case.
+  *
+  * Named pipes and mailslots carry messages between programs (for example,
+  * `\\server\pipe\name` and `\\.\mailslot\name`). `IPC$` is the share through
+@@ -195,6 +204,8 @@ export const parseLenient = /* @__PURE__ */ readWith<"win32">(
+  * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
+  * @see Microsoft, IPC$ share and null session behavior in Windows
+  * https://support.microsoft.com/help/3034016
++ * @see Microsoft, Working across Windows and Linux file systems
++ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
+  */
+ export const share = /* @__PURE__ */ flow(shareCore, toEither);
+ /**
+diff --git a/src/facade/index.ts b/src/facade/index.ts
+index 08c6ea9..a862737 100644
+--- a/src/facade/index.ts
++++ b/src/facade/index.ts
+@@ -3,12 +3,14 @@ export * from "./index-shared.ts";
+ export type { NativePaths } from "./native-paths.ts";
+ export { posixPaths, win32Paths } from "./native-paths.ts";
+ export type {
++  CommonPathFailure as CommonPathFault,
+   InvalidExtension,
+   InvalidPath,
+   InvalidSegment,
+   InvalidShare,
+   InvalidText,
+   InvalidUploadSegment,
++  RefusedText,
+   UnwritablePath,
+ } from "../format/coded-failure.ts";
+ export type { SafeReader, SafeResult } from "./safe-result.ts";
+diff --git a/src/facade/neverthrow/index.ts b/src/facade/neverthrow/index.ts
+index 5302686..77e28ff 100644
+--- a/src/facade/neverthrow/index.ts
++++ b/src/facade/neverthrow/index.ts
+@@ -8,11 +8,13 @@ export * as url from "./url.ts";
+ /** Windows path constructors and readers using neverthrow's `Result`. */
+ export * as win32 from "./win32.ts";
+ export type {
++  CommonPathFailure as CommonPathFault,
+   InvalidExtension,
+   InvalidPath,
+   InvalidSegment,
+   InvalidShare,
+   InvalidText,
+   InvalidUploadSegment,
++  RefusedText,
+   UnwritablePath,
+ } from "../../format/coded-failure.ts";
+diff --git a/src/facade/neverthrow/native-upload.ts b/src/facade/neverthrow/native-upload.ts
+index 997b041..6a630f7 100644
+--- a/src/facade/neverthrow/native-upload.ts
++++ b/src/facade/neverthrow/native-upload.ts
+@@ -39,11 +39,18 @@ import { toResult } from "./result.ts";
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/neverthrow/posix.ts b/src/facade/neverthrow/posix.ts
+index 7cb025a..7993d5e 100644
+--- a/src/facade/neverthrow/posix.ts
++++ b/src/facade/neverthrow/posix.ts
+@@ -63,11 +63,18 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/neverthrow/url.ts b/src/facade/neverthrow/url.ts
+index fea36a3..fd0272a 100644
+--- a/src/facade/neverthrow/url.ts
++++ b/src/facade/neverthrow/url.ts
+@@ -56,11 +56,18 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+@@ -128,8 +135,11 @@ export const parse = <A extends Anchor, E extends Endpoint<"url">>(
+ /**
+  * Reads a URL pathname with the requested start and end, accepting
+  * lower-case hex digits and unnecessary percent escapes, the literal
+- * characters `$&+,;=:@` and one leading `./` before a character other than
+- * slash. Preserves all other slashes.
++ * characters `$&+,;=:@[]^|` and one leading `./` before a character other
++ * than slash. Preserves all other slashes.
++ * Refuses a literal colon in the first name of a relative text, with
++ * `InvalidEncoding` at position 0, because a browser can take the word
++ * before it for a scheme, such as `https:`. Reads `./a:b` and `a%3Ab`.
+  * The requested anchor and endpoint are retained in the path type.
+  * Checks the root, anchor, endpoint and names in that order, checking
+  * each name's encoding before its decoded value. Positions count names
+diff --git a/src/facade/neverthrow/win32.ts b/src/facade/neverthrow/win32.ts
+index 7406193..b5ea4df 100644
+--- a/src/facade/neverthrow/win32.ts
++++ b/src/facade/neverthrow/win32.ts
+@@ -78,11 +78,18 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+@@ -132,9 +139,11 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * Returns a share root or the first failure, preserving the spelling
+  * of the server and share in the root.
+  * The server starts with an ASCII letter or digit, followed by ASCII
+- * letters, digits, dots, hyphens or underscores. The share is a valid
+- * Windows name other than the whole names `pipe`, `mailslot` and `IPC$` in
+- * any mix of ASCII letter case.
++ * letters, digits, dots, hyphens or underscores. The one other server is
++ * `wsl$`, in any mix of ASCII letter case. Windows shows the files of a
++ * Linux distribution below it (for example, `\\wsl$\Ubuntu\home\`).
++ * The share is a valid Windows name other than the whole names `pipe`,
++ * `mailslot` and `IPC$` in any mix of ASCII letter case.
+  *
+  * Named pipes and mailslots carry messages between programs (for example,
+  * `\\server\pipe\name` and `\\.\mailslot\name`). `IPC$` is the share through
+@@ -153,6 +162,8 @@ export const directoryFrom = /* @__PURE__ */ flow(
+  * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
+  * @see Microsoft, IPC$ share and null session behavior in Windows
+  * https://support.microsoft.com/help/3034016
++ * @see Microsoft, Working across Windows and Linux file systems
++ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
+  */
+ export const share = /* @__PURE__ */ flow(core.safeShare, toResult);
+ /**
+diff --git a/src/facade/posix.ts b/src/facade/posix.ts
+index 1941e22..6d74fd6 100644
+--- a/src/facade/posix.ts
++++ b/src/facade/posix.ts
+@@ -92,11 +92,18 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+diff --git a/src/facade/url.ts b/src/facade/url.ts
+index af6ec05..5ad0a7d 100644
+--- a/src/facade/url.ts
++++ b/src/facade/url.ts
+@@ -88,11 +88,18 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+  *     most eight characters ending in `~` and ASCII digits, optionally
+  *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
+  *
+  * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
+  *
+  * The check looks only at the filename. The caller handles links, name
+  * collisions, file contents and endings such as `.php` and `.exe`.
+@@ -172,8 +179,11 @@ export const parse = /* @__PURE__ */ throwingReader<"url">(safeParse);
+ /**
+  * Reads a URL pathname with the requested start and end, accepting
+  * lower-case hex digits and unnecessary percent escapes, the literal
+- * characters `$&+,;=:@` and one leading `./` before a character other than
+- * slash. Preserves all other slashes.
++ * characters `$&+,;=:@[]^|` and one leading `./` before a character other
++ * than slash. Preserves all other slashes.
++ * Refuses a literal colon in the first name of a relative text, with
++ * `InvalidEncoding` at position 0, because a browser can take the word
++ * before it for a scheme, such as `https:`. Reads `./a:b` and `a%3Ab`.
+  * The requested anchor and endpoint are retained in the path type.
+  * Checks the root, anchor, endpoint and names in that order, checking
+  * each name's encoding before its decoded value. Positions count names
+diff --git a/src/facade/win32-upload.ts b/src/facade/win32-upload.ts
+new file mode 100644
+index 0000000..962ec65
+--- /dev/null
++++ b/src/facade/win32-upload.ts
+@@ -0,0 +1,87 @@
++import { flow } from "../domain/flow.ts";
++import type { Constructors } from "./constructors.ts";
++import { safeUploadFor } from "./safe-upload-segment.ts";
++import { dataOrThrow } from "./throwing.ts";
++
++/** The constructors of this target. */
++type ThisTarget = Constructors<"win32">;
++
++/**
++ * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
++ * Keeps the exact text or reports the first fault in this order.
++ *
++ * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
++ *    work of Unicode normalization.
++ * 2. Anything `win32.segment` refuses, such as devices, streams or
++ *    endings that Windows strips.
++ * 3. Controls from `U+007F` to `U+009F` and line and paragraph separators
++ *    `U+2028` and `U+2029`, which can affect terminals or break log lines.
++ * 4. Unicode direction marks such as `U+202E`, which can make `.exe`
++ *    appear to be `.jpg`.
++ * 5. Invisible characters can hide a difference in `.git`. Joiners
++ *    `U+200C` and `U+200D` can pass between characters in supported
++ *    scripts. In emoji, `U+200D` can join two pictographs, including
++ *    when the first has a skin tone or `U+FE0F`. The style selector
++ *    `U+FE0F` can follow a pictograph or appear between a digit or `#`
++ *    and the keycap mark `U+20E3`.
++ * 6. Private-use characters and noncharacters. Cygwin uses `U+F03A`
++ *    for a colon that Windows refuses in a filename.
++ * 7. `⁄`, `∕`, `∖`, and the yen and won signs `¥`, `￥`, `₩` and `￦`.
++ *    Windows can turn these into separators for older programs.
++ * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
++ *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
++ *    the start of a character written in too many UTF-8 bytes, such as
++ *    `%c0` or `%f0%80`, and `%u` followed by four hex digits.
++ *    Decoding a percent sign or hex digit can create another escape.
++ * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
++ *    or an escape from rule 8, or consists of dots and spaces starting
++ *    with a dot. A first character other than `.` that becomes `.` under
++ *    NFKC also fails. This catches path syntax another program could uncover.
++ * 10. An initial `.`, dash (including `−`), `~` or ASCII space. These can
++ *     introduce hidden names, command options or home folders.
++ * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
++ *     most eight characters ending in `~` and ASCII digits, optionally
++ *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800`, the blank braille pattern, and every format character
++ *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
++ *     font draws, such as the Arabic end of verse `U+06DD`, pass.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more white space
++ *     characters in a row, which can push an ending such as `.exe` out of
++ *     view. One or two spaces inside a name pass.
++ *
++ * Some harmless names fail, including `.gitignore`, names with yen or
++ * won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
++ *
++ * The check looks only at the filename. The caller handles links, name
++ * collisions, file contents and endings such as `.php` and `.exe`.
++ * Escapes outside ASCII can pass. Check again after decoding or
++ * otherwise converting a name.
++ *
++ * @see https://docs.kernel.org/filesystems/ext4/directory.html
++ * @see https://www.unicode.org/reports/tr9/
++ * @see https://www.unicode.org/reports/tr39/
++ * @see https://www.unicode.org/reports/tr51/
++ * @see https://cygwin.com/cygwin-ug-net/using-specialnames.html
++ * @see
++ * https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/
++ * @see https://www.unicode.org/reports/tr15/
++ * @see
++ * https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
++ * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
++ */
++export const safeUploadSegment: ThisTarget["safeUploadSegment"] =
++  /* @__PURE__ */ safeUploadFor("win32");
++
++/**
++ * Makes a name according to `safeUploadSegment`. On refusal throws a plain
++ * `Error` whose `cause` is the safe failure and whose message lists its code.
++ * An input that is not text gives `NotText`.
++ */
++export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
++  safeUploadSegment,
++  dataOrThrow,
++);
+diff --git a/src/facade/win32.ts b/src/facade/win32.ts
+index a82d288..c610fff 100644
+--- a/src/facade/win32.ts
++++ b/src/facade/win32.ts
+@@ -15,11 +15,11 @@ import {
+ } from "../format/public-failure.ts";
+ import type { Constructors } from "./constructors.ts";
+ import { safeReader, toSafe } from "./safe-result.ts";
+-import { safeUploadFor } from "./safe-upload-segment.ts";
+ import { dataOrThrow, throwingReader } from "./throwing.ts";
+ 
+ export { directory, drive, empty, file, rootOf } from "../domain/win32.ts";
+ export { render } from "../format/win32-render.ts";
++export { safeUploadSegment, uploadSegment } from "./win32-upload.ts";
+ 
+ /** The constructors of this target. */
+ type ThisTarget = Constructors<"win32">;
+@@ -71,79 +71,6 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+   dataOrThrow,
+ );
+ 
+-/**
+- * Checks an untrusted filename using the same rules on every target.
+- * An input that is not text gives `NotText`.
+- * Keeps the exact text or reports the first fault in this order.
+- *
+- * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+- *    work of Unicode normalization.
+- * 2. Anything `win32.segment` refuses, such as devices, streams or
+- *    endings that Windows strips.
+- * 3. Controls from `U+007F` to `U+009F` and line and paragraph separators
+- *    `U+2028` and `U+2029`, which can affect terminals or break log lines.
+- * 4. Unicode direction marks such as `U+202E`, which can make `.exe`
+- *    appear to be `.jpg`.
+- * 5. Invisible characters can hide a difference in `.git`. Joiners
+- *    `U+200C` and `U+200D` can pass between characters in supported
+- *    scripts. In emoji, `U+200D` can join two pictographs, including
+- *    when the first has a skin tone or `U+FE0F`. The style selector
+- *    `U+FE0F` can follow a pictograph or appear between a digit or `#`
+- *    and the keycap mark `U+20E3`.
+- * 6. Private-use characters and noncharacters. Cygwin uses `U+F03A`
+- *    for a colon that Windows refuses in a filename.
+- * 7. `⁄`, `∕`, `∖`, and the yen and won signs `¥`, `￥`, `₩` and `￦`.
+- *    Windows can turn these into separators for older programs.
+- * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
+- *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
+- *    the start of a character written in too many UTF-8 bytes, such as
+- *    `%c0` or `%f0%80`, and `%u` followed by four hex digits.
+- *    Decoding a percent sign or hex digit can create another escape.
+- * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
+- *    or an escape from rule 8, or consists of dots and spaces starting
+- *    with a dot. A first character other than `.` that becomes `.` under
+- *    NFKC also fails. This catches path syntax another program could uncover.
+- * 10. An initial `.`, dash (including `−`), `~` or ASCII space. These can
+- *     introduce hidden names, command options or home folders.
+- * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+- *     most eight characters ending in `~` and ASCII digits, optionally
+- *     followed by one dot and one to three characters, can alias a file.
+- *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, and Japanese names with
+- * variant selectors. The byte limit allows fewer letters in scripts that
+- * use several bytes per letter.
+- *
+- * The check looks only at the filename. The caller handles links, name
+- * collisions, file contents and endings such as `.php` and `.exe`.
+- * Escapes outside ASCII can pass. Check again after decoding or
+- * otherwise converting a name.
+- *
+- * @see https://docs.kernel.org/filesystems/ext4/directory.html
+- * @see https://www.unicode.org/reports/tr9/
+- * @see https://www.unicode.org/reports/tr39/
+- * @see https://www.unicode.org/reports/tr51/
+- * @see https://cygwin.com/cygwin-ug-net/using-specialnames.html
+- * @see
+- * https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/
+- * @see https://www.unicode.org/reports/tr15/
+- * @see
+- * https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+- * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+- */
+-export const safeUploadSegment: ThisTarget["safeUploadSegment"] =
+-  /* @__PURE__ */ safeUploadFor("win32");
+-
+-/**
+- * Makes a name according to `safeUploadSegment`. On refusal throws a plain
+- * `Error` whose `cause` is the safe failure and whose message lists its code.
+- * An input that is not text gives `NotText`.
+- */
+-export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+-  safeUploadSegment,
+-  dataOrThrow,
+-);
+-
+ /**
+  * Checks each text as `safeSegment` does and makes the relative directory
+  * reached through them, in order. Returns only the first failure, with
+@@ -216,9 +143,11 @@ export const parseLenient =
+  * Returns a share root or the first failure, preserving the spelling
+  * of the server and share in the root.
+  * The server starts with an ASCII letter or digit, followed by ASCII
+- * letters, digits, dots, hyphens or underscores. The share is a valid
+- * Windows name other than the whole names `pipe`, `mailslot` and `IPC$` in
+- * any mix of ASCII letter case.
++ * letters, digits, dots, hyphens or underscores. The one other server is
++ * `wsl$`, in any mix of ASCII letter case. Windows shows the files of a
++ * Linux distribution below it (for example, `\\wsl$\Ubuntu\home\`).
++ * The share is a valid Windows name other than the whole names `pipe`,
++ * `mailslot` and `IPC$` in any mix of ASCII letter case.
+  *
+  * Named pipes and mailslots carry messages between programs (for example,
+  * `\\server\pipe\name` and `\\.\mailslot\name`). `IPC$` is the share through
+@@ -234,6 +163,8 @@ export const parseLenient =
+  * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
+  * @see Microsoft, IPC$ share and null session behavior in Windows
+  * https://support.microsoft.com/help/3034016
++ * @see Microsoft, Working across Windows and Linux file systems
++ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
+  */
+ export const safeShare = /* @__PURE__ */ flow(
+   readShare,
+diff --git a/src/features/invalid-upload.ts b/src/features/invalid-upload.ts
+index 477670d..9187eaa 100644
+--- a/src/features/invalid-upload.ts
++++ b/src/features/invalid-upload.ts
+@@ -12,6 +12,7 @@ export type UploadFault = TaggedUnion<{
+   LookAlikeName: object;
+   LeadingCharacter: object;
+   ShortName: object;
++  WhiteSpace: { index: number };
+ }>;
+ 
+ /**
+@@ -67,3 +68,9 @@ export const leadingCharacter = (): UploadFault => ({
+ 
+ /** The name has the shape of a Windows short name. */
+ export const shortName = (): UploadFault => ({ _tag: "ShortName" });
++
++/** White space ends the name or fills a long run, starting at this index. */
++export const whiteSpace = (index: number): UploadFault => ({
++  _tag: "WhiteSpace",
++  index,
++});
+diff --git a/src/features/upload-blank.ts b/src/features/upload-blank.ts
+new file mode 100644
+index 0000000..fa367ac
+--- /dev/null
++++ b/src/features/upload-blank.ts
+@@ -0,0 +1,84 @@
++import type { Option } from "../domain/option.ts";
++import { refuseMatch } from "../domain/segment-rules.ts";
++import type { InvalidUploadSegment } from "./invalid-upload.ts";
++import {
++  invisibleCharacter,
++  leadingCharacter,
++  whiteSpace,
++} from "./invalid-upload.ts";
++
++type BlankRule = (text: string) => Option<InvalidUploadSegment>;
++
++/**
++ * The 13 format characters that a font draws, as the inside of a character
++ * class: signs that enclose or precede letters and digits, such as the
++ * Arabic end of verse U+06DD, which has the number of the verse inside it.
++ * Unicode calls them Prepended_Concatenation_Mark, a property that regular
++ * expressions in JavaScript do not have.
++ * @see https://www.unicode.org/reports/tr44/#Prepended_Concatenation_Mark
++ */
++const visibleSigns =
++  "\\u0600-\\u0605\\u06dd\\u070f\\u0890\\u0891\\u08e2\\u{110bd}\\u{110cd}";
++
++/**
++ * U+2800 is the braille pattern with no raised dots, which looks like a
++ * space. The other branch is every character of the Unicode category Cf
++ * (format) that draws nothing, such as U+FFF9, which marks the start of a
++ * note that belongs between two lines of text.
++ *
++ * U+200C and U+200D are in Cf too. They are left out here because
++ * `refuseInvisible` has already checked them, and permits them between
++ * letters of some scripts and in emoji. That rule covers most of Cf. The
++ * characters that only this rule refuses are U+2800, U+FFF9 to U+FFFB and the
++ * marks U+13430 to U+1343F, which arrange Egyptian hieroglyphs.
++ * @see https://www.unicode.org/reports/tr44/#General_Category_Values
++ */
++const blankOrFormat = /* @__PURE__ */ new RegExp(
++  "\\u2800|(?![\\u200c\\u200d])(?![" + visibleSigns + "])\\p{Cf}",
++  "u",
++);
++
++/**
++ * White space at the start, such as the no-break space U+00A0. The
++ * property White_Space also has the ASCII space, tabs and line breaks,
++ * which earlier rules refuse at the start.
++ * @see https://www.unicode.org/reports/tr44/#White_Space
++ */
++const whiteStart = /^\p{White_Space}/u;
++
++/**
++ * Three white space characters in a row, or one or two before the end of the
++ * name. The first match is the first character of its run, because a longer
++ * run matches the first branch there. A match looks at three characters at
++ * most, so the time grows with the length of the name. The end of the name is
++ * written `(?![^])`, which means that no character follows.
++ */
++const runOrEnd = /\p{White_Space}{3}|\p{White_Space}{1,2}(?![^])/u;
++
++/**
++ * Refuses U+2800 and format characters anywhere in a name. Forty of them
++ * can push `.exe` out of view in `report.pdf`, 40 blanks, `.exe`.
++ */
++export const refuseBlank: BlankRule = /* @__PURE__ */ refuseMatch(
++  blankOrFormat,
++  invisibleCharacter,
++);
++
++/** Refuses a name that starts with white space of any kind. */
++export const refuseWhiteStart: BlankRule = /* @__PURE__ */ refuseMatch(
++  whiteStart,
++  leadingCharacter,
++);
++
++/**
++ * Refuses white space at the end of a name, and three or more white space
++ * characters in a row anywhere, because a long run can push the ending out
++ * of view. One or two between other characters pass, whether they are ASCII
++ * or, as in Japanese names, U+3000. People type two by accident, as in
++ * `Invoice  2026.pdf`. The fault has the index of the first character of the
++ * run.
++ */
++export const refuseWhiteSpace: BlankRule = /* @__PURE__ */ refuseMatch(
++  runOrEnd,
++  whiteSpace,
++);
+diff --git a/src/features/upload-segment.ts b/src/features/upload-segment.ts
+index 970eda6..c102726 100644
+--- a/src/features/upload-segment.ts
++++ b/src/features/upload-segment.ts
+@@ -17,6 +17,11 @@ import { admitChecked } from "../domain/segment.ts";
+ import { refuseMatch } from "../domain/segment-rules.ts";
+ import type { Target } from "../domain/target.ts";
+ import { windowsNameFault } from "../domain/win32-names.ts";
++import {
++  refuseBlank,
++  refuseWhiteSpace,
++  refuseWhiteStart,
++} from "./upload-blank.ts";
+ import { refuseInvisible } from "./upload-invisible.ts";
+ 
+ type UploadRule = (text: string) => Option<InvalidUploadSegment>;
+@@ -114,7 +119,7 @@ const normalizedPathSyntax = /[/\\]|^\.[ .]*$/u;
+ /**
+  * Refuse an initial ASCII dot, tilde or space, a Unicode dash or U+2212.
+  * These can introduce hidden names, home folders or command options.
+- * A no-break space is allowed.
++ * `refuseWhiteStart` refuses the other kinds of white space.
+  * @see
+  * https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+  */
+@@ -179,6 +184,10 @@ const refuseNormalized: UploadRule = text => {
+   return refused ? some(lookAlikeName()) : none();
+ };
+ 
++/**
++ * The first rule that a name breaks gives the fault. A new rule goes at the
++ * end, so that a name which an earlier version refused keeps its fault.
++ */
+ const uploadRules: ReadonlyArray<UploadRule> = [
+   /* @__PURE__ */ refuseMatch(extraControl, forbiddenCharacter),
+   /* @__PURE__ */ refuseMatch(direction, directionMark),
+@@ -189,4 +198,7 @@ const uploadRules: ReadonlyArray<UploadRule> = [
+   refuseNormalized,
+   /* @__PURE__ */ refuseMatch(unsafeStart, leadingCharacter),
+   /* @__PURE__ */ refuseMatch(shortNameShape, shortName),
++  refuseBlank,
++  refuseWhiteStart,
++  refuseWhiteSpace,
+ ];
+diff --git a/src/format/coded-failure.ts b/src/format/coded-failure.ts
+index 8a2ed25..41bb3c6 100644
+--- a/src/format/coded-failure.ts
++++ b/src/format/coded-failure.ts
+@@ -7,6 +7,7 @@ import type {
+ } from "./invalid-path.ts";
+ import type * as extension from "../domain/extension.ts";
+ import type * as segment from "../domain/invalid-segment.ts";
++import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
+ import type * as upload from "../features/invalid-upload.ts";
+ import type { InvalidShare as ShareFault } from "../domain/start.ts";
+ import type { Target } from "../domain/target.ts";
+@@ -59,8 +60,11 @@ export type InvalidText<T extends Target> = Coded<InvalidList<T>>;
+ /** Path failures that every target can report. */
+ export type CommonPathFailure<T extends Target> = Coded<CommonPathFault<T>>;
+ 
+-/** A refused name of a path or a list, with its position and reason. */
+-export type RefusedText<T extends Target> = Coded<InvalidName<T>>;
++/** The failure that says which name of a path or a list was refused. */
++export type NameFailure<T extends Target> = Coded<InvalidName<T>>;
++
++/** A refused name with its zero-based position and reason. */
++export type RefusedText<T extends Target> = Coded<TextFault<T>>;
+ 
+ /** Why a Windows server or share name was refused. */
+ export type InvalidShare = Coded<ShareFault>;
+diff --git a/src/format/public-failure.ts b/src/format/public-failure.ts
+index b2cac8f..5e7b6a1 100644
+--- a/src/format/public-failure.ts
++++ b/src/format/public-failure.ts
+@@ -6,7 +6,7 @@ import type {
+   InvalidShare,
+   InvalidText,
+   InvalidUploadSegment,
+-  RefusedText,
++  NameFailure,
+   UnwritablePath,
+ } from "./coded-failure.ts";
+ import type {
+@@ -107,6 +107,8 @@ const indexedUpload = (
+       return { code: "LookAlike", index: fault.index };
+     case "EscapedCharacter":
+       return { code: "EscapedCharacter", index: fault.index };
++    case "WhiteSpace":
++      return { code: "WhiteSpace", index: fault.index };
+     case "TrailingDotOrSpace":
+     case "UnpairedSurrogate":
+     case "ForbiddenCharacter":
+@@ -140,7 +142,7 @@ const textWith =
+   <T extends Target>(
+     convert: (reason: segment.InvalidSegment<T>) => InvalidSegment<T>,
+   ) =>
+-  (fault: TextFault<T>): RefusedText<T> => ({
++  (fault: TextFault<T>): NameFailure<T> => ({
+     code: "InvalidName",
+     position: fault.position,
+     reason: convert(fault.reason),
+@@ -160,7 +162,7 @@ const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
+ 
+ /** Writes the fault of a list using its target's name converter. */
+ const listWith =
+-  <T extends Target>(convert: (fault: TextFault<T>) => RefusedText<T>) =>
++  <T extends Target>(convert: (fault: TextFault<T>) => NameFailure<T>) =>
+   (fault: TextFault<T> | NotAList): InvalidText<T> =>
+     isRefusedText(fault) ? convert(fault) : { code: "NotAList" };
+ 
+@@ -178,7 +180,7 @@ export const nativeList = /* @__PURE__ */ listWith<"native">(nativeText);
+ 
+ /** Writes the path faults shared by all targets using their name converter. */
+ const pathWith =
+-  <T extends Target>(convert: (fault: TextFault<T>) => RefusedText<T>) =>
++  <T extends Target>(convert: (fault: TextFault<T>) => NameFailure<T>) =>
+   (fault: CommonPathFault<T>): CommonPathFailure<T> => {
+     switch (fault._tag) {
+       case "NotText":
+diff --git a/src/format/url-encoding.ts b/src/format/url-encoding.ts
+index c2193f2..8d8a8a6 100644
+--- a/src/format/url-encoding.ts
++++ b/src/format/url-encoding.ts
+@@ -54,10 +54,15 @@ const strictRaw = /[^A-Za-z0-9_.!~*'()-]/u;
+ 
+ /**
+  * Matches characters outside the strict set and the additional literal
+- * characters `$ & + , ; = : @`. A plus stays a plus (`a+b` gives `a+b`).
++ * characters `$ & + , ; = : @ [ ] ^ |`. A plus stays a plus (`a+b` gives
++ * `a+b`). RFC 3986 does not allow `[`, `]`, `^` or `|` in a path, but
++ * browsers follow the WHATWG URL standard, which sends `[`, `]` and `|`
++ * without escapes. `URL` on Node 22 follows an older form of that standard
++ * and leaves `^` as it is too, while later versions write `%5E`.
+  * Spaces, `?`, `#` and non-ASCII characters still require escapes.
++ * @see https://url.spec.whatwg.org/#path-percent-encode-set
+  */
+-const lenientRaw = /[^A-Za-z0-9_.!~*'()$&+,;=:@-]/u;
++const lenientRaw = /[^A-Za-z0-9_.!~*'()$&+,;=:@[\]^|-]/u;
+ 
+ /**
+  * Decodes one name after checking UTF-8 and raw characters. The re-encoding
+diff --git a/src/format/url-lenient.ts b/src/format/url-lenient.ts
+index ab8e9a2..54a1645 100644
+--- a/src/format/url-lenient.ts
++++ b/src/format/url-lenient.ts
+@@ -1,5 +1,7 @@
+-import type { Reader } from "./parse.ts";
+-import { lenientWith, parseWith } from "./parse.ts";
++import { fail } from "../domain/result.ts";
++import { invalidEncoding } from "./invalid-path.ts";
++import type { NameReader, Reader } from "./parse.ts";
++import { lenientWith, parseWith, readText } from "./parse.ts";
+ import { emptyText } from "./render.ts";
+ import { decodeLenient } from "./url-encoding.ts";
+ import { locate, readNameWith } from "./url-parse.ts";
+@@ -12,10 +14,22 @@ import { spelling } from "./url-syntax.ts";
+  */
+ const urlLeadingDot = /^\.\/(?=[^/])/u;
+ 
++/**
++ * Matches a colon before the first slash, as in `http:/etc/passwd`. A URL
++ * reader takes the word before that colon for a scheme (the `https` of
++ * `https://example.test`), so the rest leads somewhere else. RFC 3986
++ * forbids the colon there, even after a word that cannot be a scheme, such
++ * as `12:30`. It says to write `./a:b`, which does not match, because a slash
++ * comes before the colon. An absolute text such as `/a:b` does not match
++ * for the same reason.
++ * @see https://www.rfc-editor.org/rfc/rfc3986#section-4.2
++ */
++const colonInFirstName = /^[^/]*:/u;
++
+ /**
+  * Reads the remaining spelling after removal of the optional prefix.
+  */
+-const read = /* @__PURE__ */ parseWith<"url">({
++const readNames = /* @__PURE__ */ parseWith<"url">({
+   spelling,
+   readName: /* @__PURE__ */ readNameWith(decodeLenient),
+   locate,
+@@ -24,14 +38,37 @@ const read = /* @__PURE__ */ parseWith<"url">({
+ /** Removes one leading `./`, for a directory and a file alike. */
+ const respell = () => (text: string) => text.replace(urlLeadingDot, emptyText);
+ 
++/** Reads a text that cannot be taken for one with a scheme. */
++const readPlain = /* @__PURE__ */ lenientWith(readNames, respell);
++
++/** Refuses the spelling of a name, whatever the name is. */
++const refuseName: NameReader<"url"> = (_text, position) =>
++  fail(invalidEncoding(position));
++
++/**
++ * Refuses a text that has a colon in its first name. A wrong start or end is
++ * still reported first, as for any other text. Then the first name fails.
++ */
++const refuseColon = /* @__PURE__ */ parseWith<"url">({
++  spelling,
++  readName: refuseName,
++  locate,
++});
++
++/** Chooses the reader before `./` is removed, so `./a:b` can be read. */
++const readLenient: Reader<"url"> = (anchor, endpoint, text) => {
++  const read = colonInFirstName.test(text) ? refuseColon : readPlain;
++  return read(anchor, endpoint, text);
++};
++
+ /**
+  * Reads a URL pathname with the requested start and end, accepting lowercase
+- * or needless escapes, literal `$&+,;=:@` and one leading `./` before a
++ * or needless escapes, literal `$&+,;=:@[]^|` and one leading `./` before a
+  * character other than slash.
++ * Refuses a literal colon in the first name of a relative text, with
++ * `InvalidEncoding` at position 0. `./a:b` and `a%3Ab` are read.
+  * It preserves all other slashes. Positions count names after the prefix is
+  * dropped, and name indices count UTF-16 units of the decoded names.
+  */
+-export const parseLenient: Reader<"url"> = /* @__PURE__ */ lenientWith(
+-  read,
+-  respell,
+-);
++export const parseLenient: Reader<"url"> =
++  /* @__PURE__ */ readText(readLenient);
+diff --git a/test/domain/win32-admission.test.ts b/test/domain/win32-admission.test.ts
+index eaa87f5..1df9256 100644
+--- a/test/domain/win32-admission.test.ts
++++ b/test/domain/win32-admission.test.ts
+@@ -150,6 +150,43 @@ await test("share agrees with an independent server and name grammar", () => {
+   }
+ });
+ 
++/** Checks one server against the independent grammar. */
++const checkServer = (server: string) => {
++  const failure = shareFault(server, "docs");
++  const actual = win32.share(server, "docs");
++  const label = JSON.stringify(server);
++  if (failure !== undefined) {
++    assert.deepEqual(actual, { _tag: "Failure", failure }, label);
++  } else {
++    assert.ok("success" in actual, label);
++    const expected = { kind: "share", server, share: "docs" };
++    assert.deepEqual(rootOf(actual.success), expected, label);
++  }
++};
++
++await test("wsl$ is the only server with a dollar sign", () => {
++  const spellings = caseSpellings("wsl$");
++  assert.equal(new Set(spellings).size, 8);
++  for (const server of spellings) {
++    checkServer(server);
++    assert.ok("success" in win32.share(server, "docs"), server);
++  }
++  for (const server of shortTexts(["$", "w", "S", "l", "."], 5)) {
++    checkServer(server);
++  }
++});
++
++await test("no other character can stand in the name wsl$", () => {
++  for (let unit = 0; unit <= 0xffff; unit += 1) {
++    const character = String.fromCharCode(unit);
++    for (const position of [0, 1, 2, 3, 4]) {
++      const before = "wsl$".slice(0, position);
++      checkServer(before + character + "wsl$".slice(position + 1));
++      checkServer(before + character + "wsl$".slice(position));
++    }
++  }
++});
++
+ await test("all ASCII case mixtures of channel names are reserved", () => {
+   for (const channel of ["pipe", "mailslot", "ipc$"]) {
+     for (const spelling of caseSpellings(channel)) {
+diff --git a/test/domain/win32-name-oracle.ts b/test/domain/win32-name-oracle.ts
+index e0dcf4e..666b331 100644
+--- a/test/domain/win32-name-oracle.ts
++++ b/test/domain/win32-name-oracle.ts
+@@ -80,8 +80,13 @@ export const nameFault = (
+   return undefined;
+ };
+ 
+-/** The first invalid server unit. The initial alphabet is narrower. */
++/**
++ * Whether a server is the one that Windows gives to the files of a Linux
++ * distribution, or has only server characters. The initial alphabet is
++ * narrower.
++ */
+ const validServer = (server: string) => {
++  if (asciiUpper(server) === "WSL$") return true;
+   const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+   const initial = letters + "0123456789";
+   if (server.length === 0 || !initial.includes(server.charAt(0))) return false;
+diff --git a/test/facade/attack-shares.ts b/test/facade/attack-shares.ts
+index 3ab0c3d..029307b 100644
+--- a/test/facade/attack-shares.ts
++++ b/test/facade/attack-shares.ts
+@@ -66,6 +66,10 @@ export const shareAttacks: ReadonlyArray<Group<ShareAttack>> = [
+         answer: badServer,
+       },
+       serverOf("a redirector", ";LanmanRedirector", badServer),
++      serverOf("a sign alone", "$", badServer),
++      serverOf("a second sign after WSL's name", "wsl$$", badServer),
++      serverOf("a letter before WSL's name", "xwsl$", badServer),
++      serverOf("a long s in WSL's name", "wſl$", badServer),
+     ],
+   },
+   {
+@@ -87,6 +91,7 @@ export const shareAttacks: ReadonlyArray<Group<ShareAttack>> = [
+       shareOf("a whole drive", "C$", legal),
+       shareOf("the Windows folder", "ADMIN$", legal),
+       shareOf("the printer drivers", "print$", legal),
++      serverOf("the files of a Linux distribution", "wsl$", legal),
+       {
+         attack: "this computer's drive",
+         server: "127.0.0.1",
+diff --git a/test/facade/attack-text-names.ts b/test/facade/attack-text-names.ts
+index 6332806..02d7b6b 100644
+--- a/test/facade/attack-text-names.ts
++++ b/test/facade/attack-text-names.ts
+@@ -128,7 +128,7 @@ export const textNames: ReadonlyArray<Group<NameAttack>> = [
+       converted(
+         "a space that does not break",
+         "a.php\u00a0",
+-        accepted(convertedName),
++        uploadRefused({ code: "WhiteSpace", index: 5 }),
+       ),
+     ],
+   },
+diff --git a/test/facade/attack-url-paths.ts b/test/facade/attack-url-paths.ts
+index 544b3cc..756f7ac 100644
+--- a/test/facade/attack-url-paths.ts
++++ b/test/facade/attack-url-paths.ts
+@@ -180,7 +180,7 @@ export const urlPaths: ReadonlyArray<Group<PathAttack<"url">>> = [
+       link(
+         "a whole address as a link",
+         "https://evil.example/x",
+-        respelled(at(1, empty)),
++        both(badEscape(0)),
+       ),
+       link(
+         "a server after a person's name",
+@@ -202,19 +202,11 @@ export const urlPaths: ReadonlyArray<Group<PathAttack<"url">>> = [
+   {
+     family: "a scheme in a relative URL",
+     attacks: [
+-      link(
+-        "a script",
+-        "javascript:alert(1)",
+-        respelled(
+-          reads(["javascript:alert(1)"], "javascript%3Aalert(1)", escapedInUrl),
+-        ),
+-      ),
++      link("a script", "javascript:alert(1)", both(badEscape(0))),
+       link(
+         "a scheme without slashes",
+         "https:evil.example",
+-        respelled(
+-          reads(["https:evil.example"], "https%3Aevil.example", escapedInUrl),
+-        ),
++        both(badEscape(0)),
+       ),
+     ],
+   },
+diff --git a/test/facade/attacks.test.ts b/test/facade/attacks.test.ts
+index 7604c9b..5060d3e 100644
+--- a/test/facade/attacks.test.ts
++++ b/test/facade/attacks.test.ts
+@@ -10,11 +10,11 @@ import { posixNativeAttacks } from "./attack-native-paths.ts";
+ 
+ const everyCase = Object.values(cases).flat();
+ 
+-await test("upload name rules refuse 96 of the 119 name attacks", () => {
++await test("upload name rules refuse 97 of the 119 name attacks", () => {
+   const rows = attacks.names.flatMap(({ attacks: names }) => names);
+   assert.equal(rows.length, 119);
+   const refused = rows.filter(({ upload }) => "refused" in upload);
+-  assert.equal(refused.length, 96);
++  assert.equal(refused.length, 97);
+ });
+ 
+ /** Compares each answer, naming the function and the text of the attack. */
+diff --git a/test/facade/reserved-names-oracle.test.ts b/test/facade/reserved-names-oracle.test.ts
+new file mode 100644
+index 0000000..4ffff82
+--- /dev/null
++++ b/test/facade/reserved-names-oracle.test.ts
+@@ -0,0 +1,56 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { win32 } from "../../src/facade/index.ts";
++
++// An independent reference for the Windows name rules: CPython's
++// `ntpath._isreservedname`, transcribed from
++// https://raw.githubusercontent.com/python/cpython/main/Lib/ntpath.py
++// (lines 302 to 333 on 2026-12-25).
++
++const reservedCharacter = /["*:<>?|/\\]|(?!\u007f)(?=\p{ASCII})\p{Cc}/u;
++const digits = Array.from("123456789\u00b9\u00b2\u00b3");
++const reservedNames = new Set([
++  ...["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"],
++  ...digits.map(digit => "COM" + digit),
++  ...digits.map(digit => "LPT" + digit),
++]);
++
++/** A dot or space at the end, a reserved character, or a device name. */
++const pythonReserves = (name: string): boolean => {
++  if (/[. ]$/.test(name)) return name !== "." && name !== "..";
++  if (reservedCharacter.test(name)) return true;
++  const stem = name.replace(/\..*$/su, "").replace(/ +$/u, "");
++  return reservedNames.has(stem.toUpperCase());
++};
++
++const nearNames = ["COM0", "LPT0", "COM10", "NULL", "CONIN", "CLOCK$"];
++const bases = [...reservedNames, ...nearNames, "CO", "a"];
++const starts = ["", " ", "x", "."];
++const endings = [
++  ...["", " ", "  ", ".", ".txt", " .txt", "  .tar.gz", ".txt "],
++  ...[":", ":x", "0", "x", " x", "$", ".a.b", "\t"],
++];
++const spellings = (base: string) => [
++  base,
++  base.toLowerCase(),
++  base.slice(0, 1) + base.slice(1).toLowerCase(),
++];
++const around = (base: string) =>
++  starts.flatMap(start => endings.map(ending => start + base + ending));
++const names = bases.flatMap(spellings).flatMap(around);
++
++const hodosReserves = (name: string) => !win32.safeSegment(name).success;
++
++await test("win32.segment refuses exactly the names that CPython does", () => {
++  const isDisputed = (name: string) =>
++    pythonReserves(name) !== hodosReserves(name);
++  assert.ok(names.length > 5000);
++  assert.deepEqual(names.filter(isDisputed), []);
++});
++
++// CPython upper-cases the dotless i to `I` and so reads `CONIN$`. Hodos
++// ignores case as Unicode case folding does, which keeps the two apart.
++await test("the one difference is CONIN$ with a dotless i", () => {
++  assert.equal(pythonReserves("con\u0131n$"), true);
++  assert.equal(hodosReserves("con\u0131n$"), false);
++});
+diff --git a/test/facade/upload-blank-sweep.test.ts b/test/facade/upload-blank-sweep.test.ts
+new file mode 100644
+index 0000000..5fd9bdb
+--- /dev/null
++++ b/test/facade/upload-blank-sweep.test.ts
+@@ -0,0 +1,103 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { InvalidUploadSegment } from "../../src/facade/index.ts";
++import { posix } from "../../src/facade/index.ts";
++
++// Every format character (category Cf), every space (category Zs) and
++// U+2800, first in a name, last in it and between two letters.
++
++type Fault = InvalidUploadSegment | undefined;
++
++const answer = (name: string): Fault => {
++  const result = posix.safeUploadSegment(name);
++  return result.success ? undefined : result.error;
++};
++
++const allCharacters = Array.from({ length: 0x11_0000 }, (_, point) =>
++  String.fromCodePoint(point),
++);
++const matching = (pattern: RegExp) =>
++  allCharacters.filter(character => pattern.test(character));
++
++/** The 13 format characters that a font draws, such as U+06DD. */
++const visibleSigns = Array.from(
++  "\u0600\u0601\u0602\u0603\u0604\u0605\u06dd\u070f\u0890\u0891\u08e2"
++    + "\u{110bd}\u{110cd}",
++);
++
++const isMark = (character: string) => /\p{Bidi_Control}/u.test(character);
++
++/** The answers of a name with the character first, inside and last. */
++const answers = (character: string) =>
++  [character + "b", "a" + character + "b", "a" + character].map(answer);
++
++await test("the 13 visible format characters pass in any place", () => {
++  assert.equal(visibleSigns.length, 13);
++  for (const sign of visibleSigns) {
++    assert.match(sign, /^\p{Cf}$/u);
++    assert.deepEqual(answers(sign), [undefined, undefined, undefined]);
++  }
++});
++
++await test("no other format character and no blank braille passes", () => {
++  const isOther = (character: string) => !visibleSigns.includes(character);
++  const characters = [...matching(/\p{Cf}/u).filter(isOther), "\u2800"];
++  assert.ok(characters.length >= 158);
++  for (const character of characters) {
++    const code = isMark(character) ? "DirectionMark" : "InvisibleCharacter";
++    assert.deepEqual(
++      answers(character),
++      [0, 1, 1].map(index => ({ code, index })),
++      character.codePointAt(0)?.toString(16),
++    );
++  }
++});
++
++/** The code points of category Zs, which no Unicode since 6.3 has changed. */
++const spaces = Array.from(
++  " \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006"
++    + "\u2007\u2008\u2009\u200a\u202f\u205f\u3000",
++);
++
++await test("one space passes inside a name and at neither end", () => {
++  assert.deepEqual(matching(/\p{Zs}/u), spaces);
++  for (const space of spaces) {
++    const code = space === " " ? "TrailingDotOrSpace" : "WhiteSpace";
++    assert.deepEqual(
++      answers(space),
++      [{ code: "LeadingCharacter" }, undefined, { code, index: 1 }],
++      space.codePointAt(0)?.toString(16),
++    );
++  }
++});
++
++await test("three spaces are refused at the first, and two pass", () => {
++  for (const first of spaces) {
++    for (const second of spaces) {
++      const run = first + second;
++      const fault = { code: "WhiteSpace", index: 2 };
++      assert.equal(answer("\u{1f600}" + run + "b"), undefined);
++      for (const third of spaces) {
++        assert.deepEqual(answer("\u{1f600}" + run + third + "b"), fault);
++      }
++      const atEnd = second === " " ? "TrailingDotOrSpace" : "WhiteSpace";
++      assert.equal(answer("\u{1f600}" + run)?.code, atEnd);
++      assert.deepEqual(answer("\u{1f600}" + run + " ".repeat(9) + "b"), fault);
++      assert.deepEqual(answer(run + "b"), { code: "LeadingCharacter" });
++    }
++  }
++});
++
++await test("nothing else is called invisible inside a name", () => {
++  const known = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u;
++  const isInvisible = (character: string) =>
++    answer("a" + character + "b")?.code === "InvisibleCharacter";
++  const expected = (character: string) =>
++    known.test(character)
++    && !isMark(character)
++    && !visibleSigns.includes(character);
++  assert.deepEqual(
++    allCharacters.filter(isInvisible),
++    allCharacters.filter(expected),
++  );
++});
+diff --git a/test/facade/upload-invisible-format.test.ts b/test/facade/upload-invisible-format.test.ts
+new file mode 100644
+index 0000000..dc3dce2
+--- /dev/null
++++ b/test/facade/upload-invisible-format.test.ts
+@@ -0,0 +1,22 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix } from "../../src/facade/index.ts";
++
++// The README says that `uploadSegment` refuses "invisible characters,
++// except where a script such as Persian or an emoji needs them". These
++// have no visible shape and are outside `Default_Ignorable_Code_Point`.
++// The tests assume the decision that the README's sentence is the rule.
++
++/** Characters that draw nothing: annotation marks and the blank braille. */
++const blanks = ["\ufff9", "\ufffa", "\ufffb", "\u2800"];
++
++for (const blank of blanks) {
++  const code = blank.codePointAt(0)?.toString(16) ?? "";
++  const title = `uploadSegment refuses the invisible U+${code} inside a name`;
++  await test(title, () => {
++    const result = posix.safeUploadSegment("a" + blank + "b");
++    const answer = result.success ? { code: "accepted" } : result.error;
++    const expected = { code: "InvisibleCharacter", index: 1 };
++    assert.deepEqual(answer, expected);
++  });
++}
+diff --git a/test/facade/upload-ordinary-names.test.ts b/test/facade/upload-ordinary-names.test.ts
+new file mode 100644
+index 0000000..19e4198
+--- /dev/null
++++ b/test/facade/upload-ordinary-names.test.ts
+@@ -0,0 +1,22 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix, url, win32 } from "../../src/facade/index.ts";
++import { ordinaryNames } from "./upload-ordinary-names.ts";
++
++// A rule against attacks can also refuse names that people really use. This
++// table keeps both kinds in view, so that a new rule shows its price.
++
++for (const [label, text, fault] of ordinaryNames) {
++  await test("ordinary upload name: " + label, () => {
++    for (const { safeUploadSegment } of [posix, win32, url]) {
++      const checked = safeUploadSegment(text);
++      assert.deepEqual(checked.success ? undefined : checked.error, fault);
++    }
++  });
++}
++
++await test("the table has at least 60 different names", () => {
++  const texts = new Set(ordinaryNames.map(([, text]) => text));
++  assert.equal(texts.size, ordinaryNames.length);
++  assert.ok(texts.size >= 60);
++});
+diff --git a/test/facade/upload-ordinary-names.ts b/test/facade/upload-ordinary-names.ts
+new file mode 100644
+index 0000000..1eb7604
+--- /dev/null
++++ b/test/facade/upload-ordinary-names.ts
+@@ -0,0 +1,153 @@
++import type { InvalidUploadSegment } from "../../src/facade/index.ts";
++
++/** A real kind of name, and its refusal, or undefined when it passes. */
++type OrdinaryName = readonly [
++  label: string,
++  text: string,
++  fault: InvalidUploadSegment | undefined,
++];
++
++const leading: InvalidUploadSegment = { code: "LeadingCharacter" };
++const spaceAt = (index: number): InvalidUploadSegment => ({
++  code: "WhiteSpace",
++  index,
++});
++const invisibleAt = (index: number): InvalidUploadSegment => ({
++  code: "InvisibleCharacter",
++  index,
++});
++
++/** What cameras, screenshot tools, browsers and phones call a file. */
++const toolNames: ReadonlyArray<OrdinaryName> = [
++  [
++    "some macOS versions, U+202F before PM",
++    "Screenshot 2026-01-02 at 3.04.05\u202fPM.png",
++    undefined,
++  ],
++  [
++    "the second macOS screenshot in a second",
++    "Screenshot 2026-01-02 at 3.04.05\u202fPM (2).png",
++    undefined,
++  ],
++  [
++    "older macOS, an ordinary space",
++    "Screen Shot 2021-05-06 at 9.15.30 AM.png",
++    undefined,
++  ],
++  [
++    "macOS in French",
++    "Capture d\u2019\u00e9cran 2026-01-02 \u00e0 15.04.05.png",
++    undefined,
++  ],
++  ["macOS in German", "Bildschirmfoto 2026-01-02 um 15.04.05.png", undefined],
++  [
++    "macOS in Japanese",
++    "スクリーンショット 2026-01-02 15.04.05.png",
++    undefined,
++  ],
++  [
++    "macOS screen recording",
++    "Screen Recording 2026-01-02 at 3.04.05\u202fPM.mov",
++    undefined,
++  ],
++  ["Windows screenshot", "Screenshot 2026-01-02 150405.png", undefined],
++  ["Android screenshot", "Screenshot_20260102-150405_Maps.jpg", undefined],
++  ["iPhone photo", "IMG_4032.HEIC", undefined],
++  ["Pixel photo", "PXL_20260102_150405123.MP.jpg", undefined],
++  ["WhatsApp", "WhatsApp Image 2026-01-02 at 15.04.05.jpeg", undefined],
++  ["Signal", "signal-2026-01-02-15-04-05-123.jpg", undefined],
++  ["Zoom", "GMT20260102-150405_Recording_1920x1080.mp4", undefined],
++  ["browser copy", "report (1).pdf", undefined],
++  ["Windows copy", "report - Copy (2).docx", undefined],
++  ["Google Docs copy", "Copy of Budget 2026.xlsx", undefined],
++  ["encoded by a browser", "My%20Report%202026.pdf", undefined],
++];
++
++/** Names that people type, with at most two spaces in each place. */
++const typedNames: ReadonlyArray<OrdinaryName> = [
++  ["one space after a full stop", "St. John vs. Smith.pdf", undefined],
++  ["space before the ending", "Invoice 2026 .pdf", undefined],
++  ["space after a dash", "Smith - CV - final.docx", undefined],
++  ["ampersand", "Terms & Conditions.pdf", undefined],
++  ["percentage", "50%fat.jpg", undefined],
++  ["narrow space between digits", "Total 12\u202f500 EUR.xlsx", undefined],
++  ["two spaces after a full stop", "Smith v. Jones.  Brief.pdf", undefined],
++  ["two spaces by accident", "Invoice  2026.pdf", undefined],
++  ["two spaces after a dash", "Track 01 -  Intro.mp3", undefined],
++  ["two spaces where a word went", "Report  (final).docx", undefined],
++  ["two spaces before the ending", "scan  .pdf", undefined],
++  ["ls -l date", "backup Jan  2 2026.tar.gz", undefined],
++  ["thin space before a unit", "Sample 10\u2009mg.csv", undefined],
++];
++
++/** Spaces and joiners where a language needs them. */
++const languageNames: ReadonlyArray<OrdinaryName> = [
++  ["French, before !", "Joyeux No\u00ebl\u00a0!.jpg", undefined],
++  ["French, narrow", "Bonne ann\u00e9e\u202f!.jpg", undefined],
++  ["French, before ;", "Budget\u00a0; annexe.pdf", undefined],
++  ["French, quotes", "\u00ab\u00a0Le Horla\u00a0\u00bb.epub", undefined],
++  ["French, a typed space and U+00A0", "Bravo \u00a0!.jpg", undefined],
++  ["French, number", "Facture n\u00ba\u00a012.pdf", undefined],
++  ["Spanish", "\u00a1Feliz cumplea\u00f1os!.jpg", undefined],
++  ["Portuguese", "Declara\u00e7\u00e3o de renda.pdf", undefined],
++  ["Czech", "P\u0159\u00edloha \u010d.\u00a05.pdf", undefined],
++  ["Polish", "Zaświadczenie o zarobkach.pdf", undefined],
++  ["Turkish", "Fatura \u0130stanbul \u0131\u015f\u0131k.pdf", undefined],
++  ["Greek", "Βιογραφικό σημείωμα.pdf", undefined],
++  ["Russian", "Договор №\u00a05 от 02.01.2026.docx", undefined],
++  ["Japanese, U+3000", "会議\u3000資料\u30002026.pdf", undefined],
++  ["Japanese, two U+3000", "議事録\u3000\u3000最終.docx", undefined],
++  ["Japanese person", "山田\u3000太郎_履歴書.xlsx", undefined],
++  ["Chinese", "合同（最终版）.docx", undefined],
++  ["Korean", "이력서 최종.hwp", undefined],
++  ["Vietnamese", "Hợp đồng thuê nhà.pdf", undefined],
++  ["Thai", "ใบเสร็จรับเงิน.pdf", undefined],
++  ["Khmer", "របាយការណ៍.pdf", undefined],
++  ["Arabic", "السيرة الذاتية.pdf", undefined],
++  ["Arabic with vowels", "القُرْآن الكَرِيم.pdf", undefined],
++  ["Quran verse, U+06DD", "البقرة \u06dd٢٥٥.pdf", undefined],
++  ["Arabic number sign", "\u0600١٢.pdf", undefined],
++  ["Arabic year sign", "\u0601١٤٤٦.pdf", undefined],
++  ["Persian, U+200C", "گزارش می\u200cخواهم.pdf", undefined],
++  ["Persian plural", "کتاب\u200cها.docx", undefined],
++  ["Urdu", "درخواست برائے چھٹی.pdf", undefined],
++  ["Hebrew", "חוזה שכירות.pdf", undefined],
++  ["Hindi", "रिपोर्ट 2026.pdf", undefined],
++  ["Hindi, U+200D", "क्\u200dषमा.pdf", undefined],
++  ["Marathi, U+200D", "दुसऱ्या.pdf", undefined],
++  ["Bengali", "প্রতিবেদন.pdf", undefined],
++  ["Sinhala, U+200D", "ශ්\u200dරී ලංකා.pdf", undefined],
++  ["Tamil", "அறிக்கை.pdf", undefined],
++];
++
++const emojiNames: ReadonlyArray<OrdinaryName> = [
++  ["heart, U+FE0F", "love \u2764\ufe0f.png", undefined],
++  ["family", "\u{1f468}\u200d\u{1f469}\u200d\u{1f467} trip.jpg", undefined],
++  ["technologist", "\u{1f469}\u{1f3fd}\u200d\u{1f4bb}.png", undefined],
++  ["keycap", "step 1\ufe0f\u20e3.png", undefined],
++  ["flag", "\u{1f1eb}\u{1f1f7} visa.pdf", undefined],
++  ["at both ends", "\u{1f389}party\u{1f389}", undefined],
++];
++
++/** Harmless names that the check refuses, which is the price of its rules. */
++const refusedNames: ReadonlyArray<OrdinaryName> = [
++  ["three spaces by accident", "Invoice   2026.pdf", spaceAt(7)],
++  ["columns lined up with spaces", "Plan A    v2.docx", spaceAt(6)],
++  ["Japanese, three U+3000", "議事録\u3000\u3000\u3000最終.docx", spaceAt(3)],
++  ["Japanese, indented title", "\u3000はじめに.txt", leading],
++  ["pasted from a web page, before", "\u00a0Invoice.pdf", leading],
++  ["pasted, after, with no ending", "Invoice 2026\u00a0", spaceAt(12)],
++  ["braille with a blank cell", "\u2803\u2800\u2807.brf", invisibleAt(1)],
++  ["soft hyphen", "Donau\u00addampf.pdf", invisibleAt(5)],
++  ["Persian joiner before the ending", "نامه\u200c.pdf", invisibleAt(4)],
++  ["Unicode BOM first", "\ufeffexport.csv", invisibleAt(0)],
++];
++
++/** Realistic names with their exact answers. */
++export const ordinaryNames: ReadonlyArray<OrdinaryName> = [
++  ...toolNames,
++  ...typedNames,
++  ...languageNames,
++  ...emojiNames,
++  ...refusedNames,
++];
+diff --git a/test/facade/upload-rule-order.test.ts b/test/facade/upload-rule-order.test.ts
+new file mode 100644
+index 0000000..f005ce9
+--- /dev/null
++++ b/test/facade/upload-rule-order.test.ts
+@@ -0,0 +1,75 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { InvalidUploadSegment } from "../../src/facade/index.ts";
++import { posix } from "../../src/facade/index.ts";
++
++// Version 1.0.0 had no rule for U+2800 and none for white space other than
++// the ASCII space at an end. A name that it refused keeps its code and its
++// index, so these two faults come last.
++
++type Row = readonly [text: string, fault: InvalidUploadSegment];
++
++const checkRows = (rows: ReadonlyArray<Row>) => {
++  for (const [text, error] of rows) {
++    const label = JSON.stringify(text);
++    const answer = posix.safeUploadSegment(text);
++    assert.deepEqual(answer, { success: false, error }, label);
++  }
++};
++
++const blank = "\u2800";
++const spaces = "\u00a0\u00a0";
++const wide = "\u6f22".repeat(85);
++
++/** A name that breaks an older rule after its first unit. */
++const olderFaults = (start: string): ReadonlyArray<Row> => [
++  [start + wide, { code: "NameTooLong", bytes: 255 + byteLength(start) }],
++  [start + "?", { code: "ForbiddenCharacter", index: start.length }],
++  [start + "b.", { code: "TrailingDotOrSpace", index: start.length + 1 }],
++  [start + "\u009b", { code: "ForbiddenCharacter", index: start.length }],
++  [start + "\u200f", { code: "DirectionMark", index: start.length }],
++  [start + "\u200b", { code: "InvisibleCharacter", index: start.length }],
++  [start + "\uf03a", { code: "PrivateCharacter", index: start.length }],
++  [start + "\u2044", { code: "LookAlike", index: start.length }],
++  [start + "%2f", { code: "EscapedCharacter", index: start.length }],
++  [start + "\uff0f", { code: "LookAlikeName" }],
++  [start + "~1", { code: "ShortName" }],
++];
++
++const byteLength = (text: string) => new TextEncoder().encode(text).length;
++
++await test("the older faults come before the new ones", () => {
++  checkRows(olderFaults(blank));
++  checkRows(olderFaults(spaces));
++  checkRows(olderFaults("a" + spaces));
++  checkRows([
++    ["-a" + blank, { code: "LeadingCharacter" }],
++    [" a" + blank, { code: "LeadingCharacter" }],
++  ]);
++});
++
++await test("an invisible character comes before white space", () => {
++  checkRows([
++    ["\u00a0a   b" + blank, { code: "InvisibleCharacter", index: 6 }],
++    ["a   b\ufff9", { code: "InvisibleCharacter", index: 5 }],
++  ]);
++});
++
++await test("white space at the start comes before a run", () => {
++  checkRows([
++    ["\u3000a   b", { code: "LeadingCharacter" }],
++    ["a \u00a0 b\u3000", { code: "WhiteSpace", index: 1 }],
++    ["a \u00a0b\u3000", { code: "WhiteSpace", index: 4 }],
++    ["a b\u3000\u3000", { code: "WhiteSpace", index: 3 }],
++  ]);
++});
++
++await test("a permitted joiner does not hide a later format character", () => {
++  checkRows([
++    ["\u0628\u200c\u0628\ufff9", { code: "InvisibleCharacter", index: 3 }],
++    [
++      "\u0628\u200c\u0628\u06dd\u2800",
++      { code: "InvisibleCharacter", index: 4 },
++    ],
++  ]);
++});
+diff --git a/test/facade/upload-segment-examples.ts b/test/facade/upload-segment-examples.ts
+index f9afbbb..ec44b85 100644
+--- a/test/facade/upload-segment-examples.ts
++++ b/test/facade/upload-segment-examples.ts
+@@ -322,7 +322,7 @@ export const uploadExamples: ReadonlyArray<Example> = [
+     "\u{1f600}\u009b",
+     { code: "ForbiddenCharacter", index: 2 },
+   ],
+-  ["no-break space first", "\u00a0a.txt", undefined],
++  ["no-break space first", "\u00a0a.txt", { code: "LeadingCharacter" }],
+   ["two endings", "FILE~1.tar.gz", undefined],
+   ["long ending", "FILE~1.html", undefined],
+   [
+diff --git a/test/facade/upload-white-space.test.ts b/test/facade/upload-white-space.test.ts
+new file mode 100644
+index 0000000..aa95ffb
+--- /dev/null
++++ b/test/facade/upload-white-space.test.ts
+@@ -0,0 +1,36 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix } from "../../src/facade/index.ts";
++
++// `uploadSegment` refuses any character with the Unicode property White_Space
++// at either end of a name, and a run of three or more anywhere. One or two
++// inside a name pass, because people type two by accident. Chromium treats
++// white space at the ends as illegal, and Firefox collapses runs.
++
++const accepted = (text: string) => posix.safeUploadSegment(text).success;
++
++await test("white space at either end is refused", () => {
++  const names = [
++    ...["a\u00a0", "\u00a0a", "a\u3000", "\u3000a", "a\u2003"],
++    ...["a\u00a0\u00a0", "\u00a0\u00a0a", "a\u3000\u3000"],
++  ];
++  assert.deepEqual(names.filter(accepted), []);
++});
++
++await test("three white spaces in a row inside a name are refused", () => {
++  const names = [
++    `invoice.pdf${" ".repeat(60)}.exe`,
++    "a   b",
++    "a \u00a0 b",
++    "a\u3000\u3000\u3000b",
++  ];
++  assert.deepEqual(names.filter(accepted), []);
++});
++
++await test("one or two spaces inside a name still pass", () => {
++  const names = [
++    ...["my report.pdf", "a b c", "a\u00a0b"],
++    ...["Invoice  2026.pdf", "a \u00a0b", "a\u3000\u3000b", "a  b  c"],
++  ];
++  assert.deepEqual(names.filter(accepted), names);
++});
+diff --git a/test/facade/url-lenient-scheme.test.ts b/test/facade/url-lenient-scheme.test.ts
+new file mode 100644
+index 0000000..5508953
+--- /dev/null
++++ b/test/facade/url-lenient-scheme.test.ts
+@@ -0,0 +1,57 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { pipe } from "effect";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import { url } from "../../src/facade/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++
++// RFC 3986 section 4.2: the first name of a relative reference must not
++// hold a colon, because a reader takes the text before it for a scheme.
++// `parseLenient` refuses such a text and still reads `./a:b`, which is how
++// RFC 3986 says to write it.
++
++/** Where a browser resolves the relative texts below. */
++const base = "http://h.test/base/dir/";
++
++/** Relative texts whose first name has a colon after a scheme-like word. */
++const schemeTexts = [
++  "http:/etc/passwd",
++  "http:../x",
++  "http:%2e%2e/x",
++  "https:evil.example/x",
++  "javascript:alert(1)",
++  "a:b",
++];
++
++/** What `parseLenient` made of a relative text, as the text it writes. */
++const accepted = (text: string): ReadonlyArray<string> => {
++  const result = url.safeParseLenient("rel", "noTrailingSlash", text);
++  return result.success ? [url.render(result.data)] : [];
++};
++
++for (const text of schemeTexts) {
++  await test(`parseLenient agrees with URL on ${text}, or refuses it`, () => {
++    const viaHodos = accepted(text).map(written => new URL(written, base).href);
++    const viaBrowser = viaHodos.map(() => new URL(text, base).href);
++    assert.deepEqual(viaHodos, viaBrowser);
++  });
++}
++
++/** Whether each entry of the package reads a relative text. */
++const readBy = (text: string) => {
++  const file = "noTrailingSlash";
++  const { parseLenient } = forFpTs.url;
++  return [
++    url.safeParseLenient("rel", file, text).success,
++    "success" in forEffect.url.parseLenient("rel", file, text),
++    forNeverthrow.url.parseLenient("rel", file, text).isOk(),
++    "right" in pipe(text, parseLenient("rel", file)),
++  ];
++};
++
++await test("every entry refuses a:b and reads ./a:b and [id]|a", () => {
++  assert.deepEqual(readBy("a:b"), [false, false, false, false]);
++  assert.deepEqual(readBy("./a:b"), [true, true, true, true]);
++  assert.deepEqual(readBy("[id]|a"), [true, true, true, true]);
++});
+diff --git a/test/facade/url-lenient-whatwg.test.ts b/test/facade/url-lenient-whatwg.test.ts
+new file mode 100644
+index 0000000..185702f
+--- /dev/null
++++ b/test/facade/url-lenient-whatwg.test.ts
+@@ -0,0 +1,43 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { segmentsOf, textOf, url } from "../../src/facade/index.ts";
++
++/**
++ * A server gets the pathname of a request as a WHATWG URL parser wrote it.
++ * That standard leaves `[`, `]` and `|` literal in a path:
++ * https://url.spec.whatwg.org/#path-percent-encode-set
++ * It left `^` literal as well until `^` joined that set, and `URL` on Node 22
++ * still does. Node 24.11.1 and later write `%5E`.
++ */
++
++/** The decoded names of an absolute pathname, or the failure. */
++const namesOf = (pathname: string) => {
++  const read = url.safeParseLenient("abs", "noTrailingSlash", pathname);
++  return read.success ? segmentsOf(read.data).map(textOf) : read.error;
++};
++
++await test("lenient reader reads [ and ] as a browser sends them", () => {
++  assert.deepEqual(namesOf("/pages/[id].js"), ["pages", "[id].js"]);
++});
++
++await test("lenient reader reads a literal | as a browser sends it", () => {
++  assert.deepEqual(namesOf("/a|b"), ["a|b"]);
++});
++
++await test("lenient reader reads a literal ^ as Node 22 sends it", () => {
++  assert.deepEqual(namesOf("/a^b"), ["a^b"]);
++});
++
++await test("lenient reader reads the ASCII characters that URL writes", () => {
++  const delimiters = new Set(["/", "\\", "?", "#", "%"]);
++  const printable = Array.from({ length: 95 }, (_, offset) =>
++    String.fromCharCode(0x20 + offset),
++  ).filter(character => !delimiters.has(character));
++  const refused = printable.filter(character => {
++    const name = `a${character}b`;
++    const pathname = new URL(`http://host.test/${name}`).pathname;
++    const names = namesOf(pathname);
++    return !(Array.isArray(names) && names[0] === name);
++  });
++  assert.deepEqual(refused, []);
++});
+diff --git a/test/facade/wsl-share.test.ts b/test/facade/wsl-share.test.ts
+new file mode 100644
+index 0000000..2f2e13b
+--- /dev/null
++++ b/test/facade/wsl-share.test.ts
+@@ -0,0 +1,100 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { append, equals, win32, win32Paths } from "../../src/facade/index.ts";
++
++/** The server of the files of a Linux distribution, in several cases. */
++const servers = ["wsl$", "WSL$", "Wsl$", "wSl$"];
++
++/** Texts that look like the root of a distribution or name a device. */
++const refused = [
++  "\\\\?\\C:\\a\\",
++  "\\\\?\\UNC\\wsl$\\Ubuntu\\",
++  "\\\\.\\COM1\\a\\",
++  "\\\\$\\a\\b\\",
++  "\\\\wsl$$\\a\\",
++  "\\\\xwsl$\\a\\",
++  "\\\\wsl$x\\a\\",
++  "\\\\wsl$.localhost\\a\\",
++  "\\\\ws$\\a\\",
++  "\\\\server$\\a\\",
++  "\\\\wſl$\\a\\",
++  "\\\\wsl＄\\a\\",
++  "\\\\wsl$\\",
++  "\\\\wsl$",
++  "\\\\wsl$\\IPC$\\",
++];
++
++const directory = win32.parse("rel", "dir", "home\\ada\\");
++const file = win32.parse("rel", "file", "notes.txt");
++
++await test("the WSL share root reads as a share", () => {
++  for (const text of [
++    "\\\\wsl$\\Ubuntu\\home\\",
++    "\\\\WSL$\\Debian\\",
++    "\\\\wsl$\\Ubuntu-22.04\\",
++  ]) {
++    const read = win32.safeParse("abs", "dir", text);
++    assert.ok(read.success, text);
++    assert.equal(win32.render(read.data), text);
++    const native = win32Paths.safeParse("abs", "dir", text);
++    assert.ok(native.success, text);
++    assert.deepEqual(win32Paths.safeRender(native.data), {
++      success: true,
++      data: text,
++    });
++  }
++});
++
++await test("the lenient readers accept slashes and an open end", () => {
++  const written = "\\\\wsl$\\Ubuntu\\home\\";
++  const texts = ["//wsl$/Ubuntu//home", "\\\\wsl$\\Ubuntu\\home"];
++  for (const text of texts) {
++    const read = win32.safeParseLenient("abs", "dir", text);
++    assert.ok(read.success, text);
++    assert.equal(win32.render(read.data), written);
++    const native = win32Paths.safeParseLenient("abs", "dir", text);
++    assert.ok(native.success, text);
++    assert.deepEqual(win32Paths.safeRender(native.data), {
++      success: true,
++      data: written,
++    });
++  }
++});
++
++await test("the device namespaces and near misses stay refused", () => {
++  for (const text of refused) {
++    for (const paths of [win32, win32Paths]) {
++      for (const read of [
++        paths.safeParse("abs", "dir", text),
++        paths.safeParseLenient("abs", "dir", text),
++      ]) {
++        const expected = { success: false, error: { code: "InvalidRoot" } };
++        assert.deepEqual(read, expected, text);
++      }
++    }
++  }
++});
++
++await test("a WSL share keeps its letters through every operation", () => {
++  for (const server of servers) {
++    const root = win32.share(server, "Ubuntu");
++    const expected = { kind: "share", server, share: "Ubuntu" };
++    const path = append(append(root, directory), file);
++    const text = `\\\\${server}\\Ubuntu\\home\\ada\\notes.txt`;
++    assert.deepEqual(win32.rootOf(path), expected);
++    assert.equal(win32.render(path), text);
++    assert.ok(equals(win32.parse("abs", "file", text), path));
++  }
++});
++
++await test("equality keeps the letter case of a WSL server", () => {
++  for (const [index, first] of servers.entries()) {
++    for (const [other, second] of servers.entries()) {
++      const roots = [
++        win32.share(first, "Ubuntu"),
++        win32.share(second, "Ubuntu"),
++      ] as const;
++      assert.equal(equals(...roots), index === other, first + second);
++    }
++  }
++});
+diff --git a/test/format/url-grammar.test.ts b/test/format/url-grammar.test.ts
+index caf5829..a31c364 100644
+--- a/test/format/url-grammar.test.ts
++++ b/test/format/url-grammar.test.ts
+@@ -18,7 +18,7 @@ const ends: ReadonlyArray<Endpoint<"url">> = [
+ 
+ /** Independent grammar over short separated pieces. */
+ const raw = /^[A-Za-z0-9_.!~*'()-]*$/u;
+-const alternate = /^[A-Za-z0-9_.!~*'()$&+,;=:@-]*$/u;
++const alternate = /^[A-Za-z0-9_.!~*'()$&+,;=:@[\]^|-]*$/u;
+ const escape = /%[0-9A-Fa-f]{2}/gu;
+ const nameOutcome = (piece: string, position: number, lenient: boolean) => {
+   const residue = piece.replace(escape, "");
+@@ -75,6 +75,9 @@ const expected = (
+   if (closing !== (endpoint === "trailingSlash")) {
+     return { failure: { _tag: "WrongEndpoint", expected: endpoint } };
+   }
++  if (lenient && input.split("/")[0]?.includes(":")) {
++    return { failure: { _tag: "InvalidEncoding", position: 0 } };
++  }
+   const parts = text.split("/");
+   if (absolute) parts.shift();
+   if (closing) parts.pop();
+@@ -102,6 +105,10 @@ await test("URL readers agree with a separate grammar and fault order", () => {
+       "%C3%A9",
+       "%c3%a9",
+       "+",
++      ":",
++      "[",
++      "|",
++      "^",
+       "é",
+       "?",
+       " ",
+diff --git a/test/format/url-scheme.test.ts b/test/format/url-scheme.test.ts
+new file mode 100644
+index 0000000..649ce28
+--- /dev/null
++++ b/test/format/url-scheme.test.ts
+@@ -0,0 +1,169 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { Anchor, Endpoint } from "../../src/domain/target.ts";
++import { parseLenient } from "../../src/format/url-lenient.ts";
++import { parse } from "../../src/format/url-parse.ts";
++import { render } from "../../src/format/url-render.ts";
++import { textsOf } from "../domain/fixtures.ts";
++import { returns } from "./returns.ts";
++
++/** The fault of a text whose first name could be taken for a scheme. */
++const refusedFirst = { _tag: "InvalidEncoding", position: 0 };
++
++/**
++ * A URL reader can take the text before a colon for a scheme (`http:`), so
++ * RFC 3986 section 4.2 forbids a colon in the first name of a relative text.
++ * The last rows also have a second fault, which must not be the one reported.
++ */
++const refused: ReadonlyArray<string> = [
++  "http:/etc/passwd",
++  "http://example.test/x",
++  "https:evil.example",
++  "javascript:alert(1)",
++  "a:b",
++  "a:",
++  ":a",
++  ":",
++  "1:2",
++  "a%41:b",
++  "@scope:x/b",
++  "a:b/c:d",
++  "a:b/%",
++  "a:b//c",
++  "a:%2F",
++  "a:%",
++  "a:b/..",
++];
++
++await test("a colon in the first name of a relative text is refused", () => {
++  for (const text of refused) {
++    const read = () => parseLenient("rel", "noTrailingSlash", text);
++    assert.deepEqual(
++      returns(read),
++      { _tag: "Failure", failure: refusedFirst },
++      text,
++    );
++  }
++  for (const text of ["a:/", "a:b/c/", "http://", "http:///"]) {
++    const read = () => parseLenient("rel", "trailingSlash", text);
++    assert.deepEqual(
++      returns(read),
++      { _tag: "Failure", failure: refusedFirst },
++      text,
++    );
++  }
++});
++
++type Wrong = readonly [Anchor, Endpoint<"url">, string, object];
++
++/** The start and the end are checked before any name, as for other names. */
++const wrongShape: ReadonlyArray<Wrong> = [
++  [
++    "abs",
++    "noTrailingSlash",
++    "http://example.test/x",
++    { _tag: "WrongAnchor", expected: "abs" },
++  ],
++  ["abs", "trailingSlash", "a:b", { _tag: "WrongAnchor", expected: "abs" }],
++  [
++    "rel",
++    "noTrailingSlash",
++    "a:b/",
++    { _tag: "WrongEndpoint", expected: "noTrailingSlash" },
++  ],
++  [
++    "rel",
++    "trailingSlash",
++    "a:b",
++    { _tag: "WrongEndpoint", expected: "trailingSlash" },
++  ],
++];
++
++await test("the wrong start or end is reported before the colon", () => {
++  for (const [anchor, endpoint, text, failure] of wrongShape) {
++    const read = () => parseLenient(anchor, endpoint, text);
++    assert.deepEqual(returns(read), { _tag: "Failure", failure }, text);
++  }
++});
++
++type Read = readonly [
++  Anchor,
++  Endpoint<"url">,
++  string,
++  ReadonlyArray<string>,
++  string,
++];
++
++/** Texts in which no reader can take the colon for the end of a scheme. */
++const allowed: ReadonlyArray<Read> = [
++  ["rel", "noTrailingSlash", "./a:b", ["a:b"], "a%3Ab"],
++  ["rel", "trailingSlash", "./a:b/", ["a:b"], "a%3Ab/"],
++  ["rel", "noTrailingSlash", "./a:b/c:d", ["a:b", "c:d"], "a%3Ab/c%3Ad"],
++  ["rel", "noTrailingSlash", "a%3Ab", ["a:b"], "a%3Ab"],
++  ["rel", "noTrailingSlash", "a%3ab", ["a:b"], "a%3Ab"],
++  ["rel", "noTrailingSlash", "a/b:c", ["a", "b:c"], "a/b%3Ac"],
++  ["rel", "noTrailingSlash", "a/:", ["a", ":"], "a/%3A"],
++  ["abs", "noTrailingSlash", "/a:b", ["a:b"], "/a%3Ab"],
++  ["abs", "noTrailingSlash", "/http:/x", ["http:", "x"], "/http%3A/x"],
++  [
++    "abs",
++    "noTrailingSlash",
++    "/wiki/Talk:A",
++    ["wiki", "Talk:A"],
++    "/wiki/Talk%3AA",
++  ],
++];
++
++await test("a colon anywhere else is read, and written escaped", () => {
++  for (const [anchor, endpoint, text, names, written] of allowed) {
++    const result = returns(() => parseLenient(anchor, endpoint, text));
++    assert.ok("success" in result, text);
++    assert.deepEqual(
++      returns(() => textsOf(result.success)),
++      names,
++    );
++    assert.equal(
++      returns(() => render(result.success)),
++      written,
++    );
++  }
++});
++
++await test("a text with ./ counts positions without that prefix", () => {
++  for (const [text, position] of [
++    ["./a:%", 0],
++    ["./a:b/%", 1],
++  ] as const) {
++    assert.deepEqual(
++      returns(() => parseLenient("rel", "noTrailingSlash", text)),
++      { _tag: "Failure", failure: { _tag: "InvalidEncoding", position } },
++      text,
++    );
++  }
++});
++
++await test("the strict reader refuses each of the literals [ ] | ^ :", () => {
++  for (const character of ["[", "]", "|", "^", ":"]) {
++    for (const [anchor, text] of [
++      ["rel", `a/b${character}`],
++      ["abs", `/a/b${character}`],
++    ] as const) {
++      const result = returns(() =>
++        parseLenient(anchor, "noTrailingSlash", text),
++      );
++      assert.ok("success" in result, text);
++      assert.deepEqual(
++        returns(() => textsOf(result.success)),
++        ["a", `b${character}`],
++      );
++      assert.equal(
++        returns(() => render(result.success)),
++        text.replace(character, encodeURIComponent),
++      );
++      assert.deepEqual(
++        returns(() => parse(anchor, "noTrailingSlash", text)),
++        { _tag: "Failure", failure: { _tag: "InvalidEncoding", position: 1 } },
++      );
++    }
++  }
++});
+diff --git a/test/format/url-standard.test.ts b/test/format/url-standard.test.ts
+new file mode 100644
+index 0000000..7e13850
+--- /dev/null
++++ b/test/format/url-standard.test.ts
+@@ -0,0 +1,113 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { Anchor, Endpoint } from "../../src/domain/target.ts";
++import { parseLenient } from "../../src/format/url-lenient.ts";
++import { parse } from "../../src/format/url-parse.ts";
++import { render } from "../../src/format/url-render.ts";
++import { shortTexts, textsOf } from "../domain/fixtures.ts";
++import { returns } from "./returns.ts";
++
++const origin = "http://h.test";
++const folder = "/base/dir/";
++const anchors: ReadonlyArray<Anchor> = ["rel", "abs"];
++
++/** The end that a text states, so that the reader can only refuse its names. */
++const endOf = (text: string): Endpoint<"url"> =>
++  text.endsWith("/") ? "trailingSlash" : "noTrailingSlash";
++
++/** Where a browser goes from a page in the folder. */
++const target = (text: string) => new URL(text, origin + folder).href;
++
++/** The address with these names, each escaped, made without Hodos. */
++const address = (
++  anchor: Anchor,
++  names: ReadonlyArray<string>,
++  end: Endpoint<"url">,
++) => {
++  const start = anchor === "abs" ? "/" : folder;
++  const closing = end === "trailingSlash" && names.length > 0 ? "/" : "";
++  return origin + start + names.map(encodeURIComponent).join("/") + closing;
++};
++
++/** Escapes what `encodeURIComponent` does, so two spellings compare equal. */
++const escaped = (href: string) => {
++  const respell = (piece: string) =>
++    encodeURIComponent(decodeURIComponent(piece));
++  return origin + href.slice(origin.length).split("/").map(respell).join("/");
++};
++
++/**
++ * Has every character that ends a scheme, separates names or starts a query,
++ * the literals that only the lenient reader takes, and white space, which
++ * `URL` drops from the ends and, for a tab, from anywhere.
++ */
++const alphabet = [
++  "a",
++  ":",
++  "/",
++  "\\",
++  ".",
++  "?",
++  "#",
++  "%",
++  "[",
++  "]",
++  "|",
++  "^",
++  "\t",
++  " ",
++  "%3A",
++  "%2e",
++];
++
++await test("what the lenient reader accepts leads where URL leads", () => {
++  let accepted = 0;
++  for (const text of shortTexts(alphabet, 4)) {
++    for (const anchor of anchors) {
++      const end = endOf(text);
++      const result = returns(() => parseLenient(anchor, end, text));
++      if ("success" in result) {
++        accepted += 1;
++        const message = JSON.stringify(text);
++        const names = returns(() => textsOf(result.success));
++        const href = target(text);
++        assert.equal(escaped(href), address(anchor, names, end), message);
++        const written = returns(() => render(result.success));
++        assert.equal(target(written), address(anchor, names, end), message);
++        assert.deepEqual(
++          returns(() => parse(anchor, end, written)),
++          result,
++          message,
++        );
++      }
++    }
++  }
++  assert.ok(
++    accepted > 4_000,
++    `the sweep accepted only ${String(accepted)} texts`,
++  );
++});
++
++/** Every character that can stand unescaped in a name, for each reader. */
++const strictLiterals =
++  "!'()*-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz~";
++const lenientLiterals =
++  "!$&'()*+,-.0123456789:;=@ABCDEFGHIJKLMNOPQRSTUVWXYZ"
++  + "[]^_abcdefghijklmnopqrstuvwxyz|~";
++
++await test("each reader takes exactly its own literal characters", () => {
++  const everyUnit = Array.from({ length: 0x1_00_00 }, (_, unit) =>
++    String.fromCharCode(unit),
++  );
++  for (const [read, literals] of [
++    [parse, strictLiterals],
++    [parseLenient, lenientLiterals],
++  ] as const) {
++    const isLiteral = (character: string) => {
++      const text = `/a${character}b`;
++      const result = returns(() => read("abs", "noTrailingSlash", text));
++      return "success" in result && textsOf(result.success).length === 1;
++    };
++    assert.equal(everyUnit.filter(isLiteral).join(""), literals);
++  }
++});
+diff --git a/test/format/url-text.test.ts b/test/format/url-text.test.ts
+index 89115f6..e3b5d6e 100644
+--- a/test/format/url-text.test.ts
++++ b/test/format/url-text.test.ts
+@@ -135,7 +135,8 @@ await test("lenient URL spellings canonicalize once", () => {
+   const cases: ReadonlyArray<readonly [string, string]> = [
+     ["%41", "A"],
+     ["%c3%a9", "%C3%A9"],
+-    ["$&+,;=:@", "%24%26%2B%2C%3B%3D%3A%40"],
++    ["./$&+,;=:@", "%24%26%2B%2C%3B%3D%3A%40"],
++    ["[id]|a", "%5Bid%5D%7Ca"],
+     ["./a", "a"],
+     ["%252F", "%252F"],
+   ];
+diff --git a/tools/gates/adapter-types.test.ts b/tools/gates/adapter-types.test.ts
+index a7ed602..5cfc836 100644
+--- a/tools/gates/adapter-types.test.ts
++++ b/tools/gates/adapter-types.test.ts
+@@ -8,19 +8,20 @@ import { repository } from "./lint-fixtures.ts";
+ const path = "test/facade/adapter-probe.ts";
+ const adapters = ["effect", "fp-ts", "neverthrow"] as const;
+ const shared =
+-  "AbsoluteRoot Anchor AnyPath DirectoryEndpoint DotName DriveLetter Endpoint "
+-  + "Extension FileEndpoint InvalidExtension InvalidPath InvalidSegment "
+-  + "InvalidShare InvalidText InvalidUploadSegment NativeRoot NativeTarget "
+-  + "NoRoot Path Segment Target UnwritablePath WindowsRoot "
++  "AbsoluteRoot Anchor AnyPath CommonPathFault DirectoryEndpoint DotName "
++  + "DriveLetter Endpoint Extension FileEndpoint InvalidExtension InvalidPath "
++  + "InvalidSegment InvalidShare InvalidText InvalidUploadSegment NativeRoot "
++  + "NativeTarget NoRoot Path RefusedText Segment Target UnwritablePath "
++  + "WindowsRoot "
+   + "anchorOf append endpointOf equals posix segmentsOf targetOf "
+   + "textOf url win32";
+ const specific = {
+   effect:
+-    "CommonPathFault RefusedText RelativeDirectory "
++    "RelativeDirectory "
+     + "NativePaths PathFromString Paths SegmentFromString native posixPaths "
+     + "win32Paths",
+   "fp-ts":
+-    "CommonPathFault RefusedText RelativeDirectory "
++    "RelativeDirectory "
+     + "PathsService PosixPathsProvider Win32PathsProvider native",
+   neverthrow: "NativePaths posixPaths win32Paths",
+ };
+@@ -180,6 +181,38 @@ for (const adapter of adapters) {
+   });
+ }
+ 
++await test("every entry gives the parts of a failure one shape", () => {
++  const partChecks = (target: (typeof targets)[number]) => {
++    const path = `Neverthrow.InvalidPath<"${target}">`;
++    const common = `CommonPathFault<"${target}">`;
++    const refused = `RefusedText<"${target}">`;
++    return [
++      check(
++        `Neverthrow.${common}`,
++        `Exclude<${path}, { readonly code: "InvalidEncoding" }>`,
++      ),
++      check(
++        `Neverthrow.${refused}`,
++        `Omit<Extract<${path}, { readonly code: "InvalidName" }>, "code">`,
++      ),
++      check(`Main.${common}`, `Neverthrow.${common}`),
++      check(`Main.${refused}`, `Neverthrow.${refused}`),
++      check(`Effect.${common}`, `Tagged<Neverthrow.${common}>`),
++      check(`Effect.${refused}`, `Tagged<Neverthrow.${refused}>`),
++      check(`FpTs.${common}`, `Effect.${common}`),
++      check(`FpTs.${refused}`, `Effect.${refused}`),
++    ];
++  };
++  const lines = [
++    ...imports,
++    `import type * as Effect from "${source}effect/index.ts"`,
++    `import type * as FpTs from "${source}fp-ts/index.ts"`,
++    `import type * as Neverthrow from "${source}neverthrow/index.ts"`,
++    ...targets.flatMap(partChecks),
++  ];
++  assert.deepEqual(compileText(lines.join("\n"), path), []);
++});
++
+ const effectService = [
+   'import { Effect } from "effect"',
+   `import { Paths } from "${source}effect/index.ts"`,
+diff --git a/tools/gates/bundle-markers.fixtures.ts b/tools/gates/bundle-markers.fixtures.ts
+index 9cda648..2a035fb 100644
+--- a/tools/gates/bundle-markers.fixtures.ts
++++ b/tools/gates/bundle-markers.fixtures.ts
+@@ -41,7 +41,7 @@ export const windowsSpelling = [JSON.stringify("\\"), JSON.stringify(".\\")];
+ export const nativeSpellings = [...posixSpelling, ...windowsSpelling];
+ /** URL format markers, each controlled by a URL member bundle. */
+ export const urlReading = ["decodeURIComponent", "InvalidEncoding"];
+-export const urlLeniency = ["urlLeadingDot", "lenientRaw"];
++export const urlLeniency = ["urlLeadingDot", "colonInFirstName", "lenientRaw"];
+ export const urlText = ["encodeURIComponent", ...urlReading, ...urlLeniency];
+ /** Admission markers for every target. */
+ export const allRules = [
+diff --git a/tools/gates/engines.test.ts b/tools/gates/engines.test.ts
+new file mode 100644
+index 0000000..1adb05f
+--- /dev/null
++++ b/tools/gates/engines.test.ts
+@@ -0,0 +1,32 @@
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { test } from "node:test";
++
++// `engines` names the oldest Node line that is still maintained and on which
++// the built library runs. With `>=24`, npm warns on Node 22, and pnpm and yarn
++// refuse the install when engines are strict. The job `oldest-node` in
++// .github/workflows/check.yml runs the packed library on the version below.
++
++const manifest: unknown = JSON.parse(readFileSync("package.json", "utf8"));
++const field = (name: string): unknown => {
++  assert.ok(typeof manifest === "object" && manifest !== null);
++  return Reflect.get(manifest, name);
++};
++
++await test("package.json admits the maintained Node 22 line", () => {
++  assert.deepEqual(field("engines"), { node: ">=22" });
++});
++
++await test("package.json has the words that people search npm for", () => {
++  assert.deepEqual(field("keywords"), [
++    "path",
++    "filename",
++    "sanitize",
++    "path-traversal",
++    "zip-slip",
++    "windows",
++    "url",
++    "effect",
++    "typescript",
++  ]);
++});
+diff --git a/tools/gates/facade-types.test.ts b/tools/gates/facade-types.test.ts
+index b06525b..b8afb1b 100644
+--- a/tools/gates/facade-types.test.ts
++++ b/tools/gates/facade-types.test.ts
+@@ -20,6 +20,7 @@ await test("the facade exports exactly the approved values and types", () => {
+     "AbsoluteRoot",
+     "Anchor",
+     "AnyPath",
++    "CommonPathFault",
+     "Constructors",
+     "DirectoryEndpoint",
+     "DotName",
+@@ -38,6 +39,7 @@ await test("the facade exports exactly the approved values and types", () => {
+     "NativeTarget",
+     "NoRoot",
+     "Path",
++    "RefusedText",
+     "RootedConstructors",
+     "SafeReader",
+     "SafeResult",
+diff --git a/tools/gates/package.test.ts b/tools/gates/package.test.ts
+index 7540659..dd45a92 100644
+--- a/tools/gates/package.test.ts
++++ b/tools/gates/package.test.ts
+@@ -1,5 +1,5 @@
+ import assert from "node:assert/strict";
+-import { statSync, writeFileSync } from "node:fs";
++import { cpSync, statSync, writeFileSync } from "node:fs";
+ import { join } from "node:path";
+ import { test } from "node:test";
+ import ts from "typescript";
+@@ -230,4 +230,17 @@ await test("packed npm package", async context => {
+     const flags = ["--preserve-symlinks", "shared.mjs"];
+     assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
+   });
++
++  await context.test("the four entries give the expected answers", () => {
++    const program = "answers.mjs";
++    cpSync(
++      join(repository, "tools/packed-library", program),
++      join(consumer, program),
++    );
++    const flags = ["--preserve-symlinks", program];
++    assert.match(
++      run(process.execPath, flags, consumer),
++      /^(?:hodos-path(?:\/[a-z-]+)?: [1-9]\d* answers\n){4}$/,
++    );
++  });
+ });
+diff --git a/tools/gates/real-windows.fixtures.ts b/tools/gates/real-windows.fixtures.ts
+index c38e17a..76300e8 100644
+--- a/tools/gates/real-windows.fixtures.ts
++++ b/tools/gates/real-windows.fixtures.ts
+@@ -11,6 +11,7 @@ import {
+ import { fileURLToPath } from "node:url";
+ import { test } from "node:test";
+ import type { TestContext } from "node:test";
++import { win32 } from "../../src/facade/index.ts";
+ import {
+   cases,
+   longName,
+@@ -18,6 +19,7 @@ import {
+   verifyNames,
+ } from "./windows-cases.fixtures.ts";
+ import type { Request } from "./windows-cases.fixtures.ts";
++import { isDevicePath, observeBareNames } from "./windows-devices.fixtures.ts";
+ import { observeNode } from "./windows-node.fixtures.ts";
+ import {
+   compareAnswer,
+@@ -212,3 +214,15 @@ await test("Windows creates, lists and opens expected names", async context => {
+   assert.ok(!root.includes("~"), root);
+   await run(root, context);
+ });
++
++await test("Windows leads only names that Hodos refuses to a device", () => {
++  assert.equal(process.platform, "win32", "check:windows requires Windows");
++  const observed = observeBareNames();
++  console.log(JSON.stringify(observed, undefined, 2));
++  const devices = observed
++    .filter(([, path]) => isDevicePath(path))
++    .map(([name]) => name);
++  assert.ok(devices.includes("NUL"), "The probe no longer finds devices");
++  const isAccepted = (name: string) => win32.safeSegment(name).success;
++  assert.deepEqual(devices.filter(isAccepted), []);
++});
+diff --git a/tools/gates/real-windows.test.ts b/tools/gates/real-windows.test.ts
+index 533da92..c2cbe97 100644
+--- a/tools/gates/real-windows.test.ts
++++ b/tools/gates/real-windows.test.ts
+@@ -9,6 +9,12 @@ import {
+   verifyAnswers,
+   verifyNames,
+ } from "./windows-cases.fixtures.ts";
++import {
++  bareNames,
++  decodeLines,
++  encodeTexts,
++  isDevicePath,
++} from "./windows-devices.fixtures.ts";
+ import { refusalRows } from "./windows-refusals.fixtures.ts";
+ import type { Name, Request } from "./windows-cases.fixtures.ts";
+ import type { RefusalRow } from "./windows-refusals.fixtures.ts";
+@@ -37,7 +43,7 @@ await test("all A01 names and all generated names reach the cases", () => {
+     }
+   }
+   assert.equal(generatedNames.length, 300);
+-  assert.equal(fixedNames.length, 198);
++  assert.equal(fixedNames.length, 201);
+   assert.equal(new Set(generatedNames.map(textOf)).size, 300);
+   assert.equal(cases.length, (fixedNames.length + 300 - 1) * 4);
+   assert.equal(new Set(cases.map(requestId)).size, cases.length);
+@@ -78,3 +84,17 @@ await test("answer identities must match the complete request set", () => {
+     verifyAnswers(cases, [...answers, ...answers]);
+   });
+ });
++
++await test("the names without a folder survive the trip as numbers", () => {
++  const lines = encodeTexts(bareNames).replaceAll(";", "\r\n") + "\r\n";
++  assert.deepEqual(decodeLines(lines), bareNames);
++  for (const name of ["COM0", "LPT0", "CLOCK$", "con\u0131n$"]) {
++    assert.ok(bareNames.includes(name), name);
++    assert.ok(
++      cases.some(request => request.text === name),
++      name,
++    );
++  }
++  assert.equal(isDevicePath("\\\\.\\NUL"), true);
++  assert.equal(isDevicePath("C:\\work\\report"), false);
++});
+diff --git a/tools/gates/windows-cases.fixtures.ts b/tools/gates/windows-cases.fixtures.ts
+index 1143cf5..10d2c9e 100644
+--- a/tools/gates/windows-cases.fixtures.ts
++++ b/tools/gates/windows-cases.fixtures.ts
+@@ -34,9 +34,16 @@ const controls = (start: number, count: number) => {
+     "a" + String.fromCharCode(start + index) + "b";
+   return Array.from({ length: count }, betweenLetters);
+ };
++/**
++ * Three names that Hodos accepts and that other checks reserve. CPython's
++ * `ntpath.isreserved` upper-cases the dotless i, so it reads the last name
++ * as `CONIN$`. `COM0`, below, was in the trial of 2026-12-23.
++ */
++export const doubtfulNames = ["LPT0", "CLOCK$", "con\u0131n$"];
+ const additionalAccepted = [
+   ".temp",
+   " lead",
++  ...doubtfulNames,
+   "COM0",
+   "COM10",
+   "NULL",
+diff --git a/tools/gates/windows-devices.fixtures.ts b/tools/gates/windows-devices.fixtures.ts
+new file mode 100644
+index 0000000..27eb3a5
+--- /dev/null
++++ b/tools/gates/windows-devices.fixtures.ts
+@@ -0,0 +1,73 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { doubtfulNames } from "./windows-cases.fixtures.ts";
++import { units } from "./windows-observations.fixtures.ts";
++
++// The trial in `real-windows.fixtures.ts` makes each name by its full path.
++// Both tested versions of Windows made `CON` and `CONIN$` that way as
++// ordinary files, so the trial cannot tell a device from another name. A
++// name with no folder in front of it can. `Path.GetFullPath` asks Windows for
++// its path and opens nothing. For a device it gives `\\.\NUL`, and for another
++// name a path in the current directory. Go recognizes devices in this way, in
++// `src/internal/filepathlite/path_windows.go`.
++
++/** Names that the job prints beside the doubtful ones, for comparison. */
++const knownNames = [
++  "NUL",
++  "CON",
++  "COM1",
++  "LPT1",
++  "CONIN$",
++  "CONOUT$",
++  "report",
++];
++
++/** Every name that the job asks Windows about. */
++export const bareNames: ReadonlyArray<string> = [
++  ...knownNames,
++  "COM0",
++  ...doubtfulNames,
++];
++
++/** Writes texts as numbers, which no console encoding can change. */
++export const encodeTexts = (texts: ReadonlyArray<string>): string =>
++  texts.map(text => units(text).join(",")).join(";");
++
++/** Reads one text from each line of numbers. */
++export const decodeLines = (output: string): ReadonlyArray<string> => {
++  const decode = (line: string) =>
++    String.fromCharCode(...line.split(",").map(Number));
++  return output.trim().split(/\r?\n/).map(decode);
++};
++
++/** Whether Windows leads a path to a device instead of a folder. */
++export const isDevicePath = (path: string): boolean =>
++  path.startsWith("\\\\.\\");
++
++const script = [
++  "$ErrorActionPreference = 'Stop'",
++  "foreach ($Units in ($env:HODOS_NAMES -split ';')) {",
++  "  $Name = -join [char[]] [int[]] ($Units -split ',')",
++  "  $Path = [IO.Path]::GetFullPath($Name)",
++  "  ([int[]] $Path.ToCharArray()) -join ','",
++  "}",
++].join("\n");
++
++/** The path that Windows gives to each bare name, in the same order. */
++export const observeBareNames = (): ReadonlyArray<
++  readonly [name: string, path: string]
++> => {
++  const result = spawnSync(
++    "pwsh",
++    ["-NoProfile", "-NonInteractive", "-Command", script],
++    {
++      encoding: "utf8",
++      env: { ...process.env, HODOS_NAMES: encodeTexts(bareNames) },
++    },
++  );
++  assert.ifError(result.error);
++  assert.equal(result.status, 0, result.stdout + result.stderr);
++  const paths = decodeLines(result.stdout);
++  assert.equal(paths.length, bareNames.length, result.stdout);
++  return bareNames.map((name, index) => [name, paths[index] ?? ""]);
++};
+diff --git a/tools/gates/workflow-jobs.test.ts b/tools/gates/workflow-jobs.test.ts
+new file mode 100644
+index 0000000..4b53295
+--- /dev/null
++++ b/tools/gates/workflow-jobs.test.ts
+@@ -0,0 +1,86 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import { Result, Schema } from "effect";
++import { repository } from "./lint-fixtures.ts";
++import { run } from "./package.fixtures.ts";
++
++/** The most jobs that one push may run at once on the owner's account. */
++const mostAtOnce = 6;
++
++const Matrix = Schema.Struct({
++  runner: Schema.Array(Schema.String),
++  node: Schema.optionalKey(Schema.Array(Schema.String)),
++  include: Schema.optionalKey(Schema.Array(Schema.Unknown)),
++});
++
++const Job = Schema.Struct({
++  needs: Schema.optionalKey(Schema.String),
++  if: Schema.optionalKey(Schema.String),
++  strategy: Schema.optionalKey(
++    Schema.Struct({
++      "max-parallel": Schema.optionalKey(Schema.Number),
++      matrix: Matrix,
++    }),
++  ),
++  steps: Schema.Array(
++    Schema.Struct({
++      with: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
++    }),
++  ),
++});
++type Job = typeof Job.Type;
++
++const Workflow = Schema.fromJsonString(
++  Schema.Struct({ jobs: Schema.Record(Schema.String, Job) }),
++);
++
++/** Bun reads YAML, and Node does not. */
++const printJson =
++  "const text = await Bun.file(process.argv[1]).text();"
++  + "console.log(JSON.stringify(Bun.YAML.parse(text)))";
++
++const readJobs = () => {
++  const file = join(repository, ".github/workflows/check.yml");
++  const json = run("bun", ["--eval", printJson, file], repository);
++  const read = Schema.decodeUnknownResult(Workflow)(json);
++  assert.ok(Result.isSuccess(read));
++  return read.success.jobs;
++};
++
++/** How many copies of a job can run at once. */
++const copiesOf = ({ strategy }: Job): number => {
++  if (strategy === undefined) return 1;
++  const { runner, node, include } = strategy.matrix;
++  const added = include?.length ?? 0;
++  const copies = runner.length * (node?.length ?? 1) + added;
++  return Math.min(copies, strategy["max-parallel"] ?? copies);
++};
++
++const jobs = readJobs();
++
++await test("a push starts at most six jobs at once", () => {
++  const first = Object.values(jobs).filter(({ needs }) => needs === undefined);
++  const waiting = Object.values(jobs).filter(job => !first.includes(job));
++  const copies = first.map(copiesOf);
++  const sum = (left: number, right: number) => left + right;
++  assert.equal(copies.reduce(sum, 0), mostAtOnce);
++  // A job that waits takes the place of the one job that it waits for.
++  const awaited = waiting.map(({ needs }) => needs);
++  assert.equal(new Set(awaited).size, awaited.length);
++  for (const job of waiting) {
++    assert.ok(job.needs !== undefined);
++    const before = jobs[job.needs];
++    assert.ok(before !== undefined);
++    assert.ok(copiesOf(job) <= copiesOf(before), job.needs);
++  }
++});
++
++await test("the job on the oldest Node runs even after a failure", () => {
++  const job = jobs["oldest-node"];
++  assert.ok(job !== undefined);
++  assert.equal(job.if, "${{ !cancelled() }}");
++  const versions = job.steps.map(step => step.with?.["node-version"]);
++  const isGiven = (version: unknown) => version !== undefined;
++  assert.deepEqual(versions.filter(isGiven), ["22.0.0"]);
++});
+diff --git a/tools/packed-library/answers.mjs b/tools/packed-library/answers.mjs
+new file mode 100644
+index 0000000..08b7504
+--- /dev/null
++++ b/tools/packed-library/answers.mjs
+@@ -0,0 +1,171 @@
++/**
++ * Calls the four entries of the installed package and compares each answer
++ * with the one written here. Run it in a project that has `hodos-path`,
++ * `effect`, `fp-ts` and `neverthrow` installed.
++ *
++ * It is JavaScript because Node 22.0.0, the oldest version that package.json
++ * allows, cannot run TypeScript. An answer that depends on the Unicode version
++ * of the runtime does not belong here.
++ */
++import assert from "node:assert/strict";
++import { Effect, Result, Schema, pipe } from "effect";
++import { isLeft, left } from "fp-ts/lib/Either.js";
++import * as main from "hodos-path";
++import * as forEffect from "hodos-path/effect";
++import * as forFpTs from "hodos-path/fp-ts";
++import * as forNeverthrow from "hodos-path/neverthrow";
++
++const { append, posix, url, win32 } = main;
++
++/** The text of a relative file below a directory. */
++const below = (library, folder, name) =>
++  library.render(append(folder, library.file(library.segment(name))));
++
++/** A share of a Linux distribution, and a path on a drive. */
++const linuxFile = String.raw`\\wsl$\Ubuntu\home\ada\notes.txt`;
++const driveFile = String.raw`C:\docs\plan.txt`;
++
++const climbing = "../../etc/passwd";
++const slashAt = index => ({ code: "ForbiddenCharacter", index });
++const taggedSlashAt = index => ({ _tag: "ForbiddenCharacter", index });
++
++const mainAnswers = [
++  [posix.render(posix.root), "/"],
++  [posix.render(posix.empty), "./"],
++  [below(posix, posix.parse("abs", "dir", "/srv/"), "a b"), "/srv/a b"],
++  [
++    below(url, url.root, "what now? é😀"),
++    "/what%20now%3F%20%C3%A9%F0%9F%98%80",
++  ],
++  [below(win32, win32.drive("C"), "plan.txt"), String.raw`C:\plan.txt`],
++  [win32.render(win32.parse("abs", "file", linuxFile)), linuxFile],
++  [
++    win32.rootOf(win32.parse("abs", "file", linuxFile)),
++    { kind: "share", server: "wsl$", share: "Ubuntu" },
++  ],
++  [
++    win32.render(win32.parseLenient("abs", "dir", "c:/docs//new")),
++    "C:\\docs\\new\\",
++  ],
++  [posix.render(posix.fromWin32(win32.parse("rel", "file", "a\\b"))), "a/b"],
++  [
++    main
++      .segmentsOf(url.parse("abs", "noTrailingSlash", "/caf%C3%A9/x"))
++      .map(main.textOf),
++    ["café", "x"],
++  ],
++  [
++    main.textOf(
++      posix.withExtension(posix.extension("json"))(posix.segment("ada")),
++    ),
++    "ada.json",
++  ],
++  [main.equals(posix.root, posix.parse("abs", "dir", "/")), true],
++  [
++    posix.safeSegment(climbing),
++    { success: false, error: slashAt(climbing.indexOf("/")) },
++  ],
++  [
++    posix.safeSegment("\ud800"),
++    { success: false, error: { code: "UnpairedSurrogate", index: 0 } },
++  ],
++  [
++    win32.safeSegment("nul.txt"),
++    { success: false, error: { code: "ReservedName" } },
++  ],
++  [
++    win32.safeSegment("a. ."),
++    { success: false, error: { code: "TrailingDotOrSpace", index: 1 } },
++  ],
++  [
++    win32.safeParse("abs", "dir", String.raw`\\?\C:\a` + "\\"),
++    { success: false, error: { code: "InvalidRoot" } },
++  ],
++  [
++    url.safeParse("abs", "noTrailingSlash", "/a/%ff"),
++    { success: false, error: { code: "InvalidEncoding", position: 1 } },
++  ],
++  [
++    url.safeDirectoryFrom(["a", ".."]),
++    {
++      success: false,
++      error: {
++        code: "InvalidName",
++        position: 1,
++        reason: { code: "DotSegment", text: ".." },
++      },
++    },
++  ],
++  [main.textOf(main.posixPaths.uploadSegment("report.pdf")), "report.pdf"],
++  [
++    main.win32Paths.safeUploadSegment(climbing),
++    { success: false, error: slashAt(climbing.indexOf("/")) },
++  ],
++  [main.posixPaths.safeUploadSegment("a%2fb").success, false],
++  [
++    main.posixPaths.safeRender(main.win32Paths.parse("abs", "file", driveFile)),
++    { success: false, error: { code: "InvalidRoot" } },
++  ],
++];
++
++const { native, posix: effectPosix, posixPaths, Paths } = forEffect;
++
++/** Reads and writes a native path with the service of the program. */
++const respelled = Effect.gen(function* () {
++  const paths = yield* Paths;
++  const path = yield* Effect.fromResult(
++    paths.parseLenient("abs", "dir", "/srv//data"),
++  );
++  return yield* Effect.fromResult(paths.render(path));
++});
++
++const decoded = pipe(
++  Schema.decodeEffect(native.PathFromString("abs", "file"))(driveFile),
++  Effect.map(main.segmentsOf),
++  Effect.map(names => names.map(main.textOf)),
++);
++
++const effectAnswers = [
++  [Effect.runSync(Effect.provide(respelled, Paths.layerPosix)), "/srv/data/"],
++  [
++    Effect.runSync(Effect.provide(decoded, Paths.layerWin32)),
++    ["docs", "plan.txt"],
++  ],
++  [Result.isSuccess(posixPaths.segment("a")), true],
++  [effectPosix.segment("a/b").failure, taggedSlashAt(1)],
++];
++
++const nativeFile = forFpTs.native.parse("abs", "file")(driveFile);
++
++const fpTsAnswers = [
++  [isLeft(nativeFile(forFpTs.Win32PathsProvider)), false],
++  [
++    nativeFile(forFpTs.PosixPathsProvider),
++    left({ _tag: "WrongAnchor", expected: "abs" }),
++  ],
++  [forFpTs.url.segment("a/b"), left(taggedSlashAt(1))],
++];
++
++const written = forNeverthrow.win32Paths
++  .parse("abs", "file", driveFile)
++  .andThen(forNeverthrow.win32Paths.render);
++
++const neverthrowAnswers = [
++  [written.unwrapOr("refused"), driveFile],
++  [forNeverthrow.win32.segment("a/b").error, slashAt(1)],
++  [forNeverthrow.win32.share("wsl$$", "a").error, { code: "InvalidServer" }],
++];
++
++const answers = Object.entries({
++  "hodos-path": mainAnswers,
++  "hodos-path/effect": effectAnswers,
++  "hodos-path/fp-ts": fpTsAnswers,
++  "hodos-path/neverthrow": neverthrowAnswers,
++});
++
++for (const [entry, pairs] of answers) {
++  for (const [index, [actual, expected]] of pairs.entries()) {
++    assert.deepEqual(actual, expected, `${entry}, answer ${index}`);
++  }
++  console.log(`${entry}: ${pairs.length} answers`);
++}
