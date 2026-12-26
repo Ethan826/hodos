@@ -3,9 +3,13 @@ import type {
   InvalidList,
   InvalidName,
   InvalidPath as PathFault,
-  RootFault,
+  UnwritablePath as WriteFault,
 } from "./invalid-path.ts";
+import type { RootFault } from "./invalid-path.ts";
 import type * as extension from "../domain/extension.ts";
+import type { NotAList } from "../domain/list.ts";
+import type { NotAName } from "../domain/name-kind.ts";
+import type { NotAPath } from "../domain/path-kind.ts";
 import type * as segment from "../domain/invalid-segment.ts";
 import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
 import type * as upload from "../features/invalid-upload.ts";
@@ -46,7 +50,9 @@ export type InvalidUploadSegment = Coded<upload.InvalidUploadSegment>;
  * Why a text failed to give the requested path. A name position counts
  * names from zero. URL encoding failures hold only their code and that
  * position. A URL name failure's index counts UTF-16 units of the decoded
- * name.
+ * name. `expected` is the anchor or the endpoint that the caller asked for.
+ * It is missing when a program without types asked for some other value, so
+ * that a failure never repeats that value.
  */
 export type InvalidPath<T extends Target> = Coded<PathFault<T>>;
 
@@ -75,5 +81,25 @@ export type InvalidShare = Coded<ShareFault>;
  */
 export type InvalidExtension = Coded<extension.InvalidExtension>;
 
-/** A root that the supplied path service cannot write. */
-export type UnwritablePath = Coded<RootFault>;
+/**
+ * Why a path service cannot write a value. `InvalidRoot` means that the root
+ * of the path belongs to the other system. `NotAPath` means that the value is
+ * not a path of a path service, which TypeScript refuses in most calls. It
+ * cannot refuse a copy that `structuredClone` made.
+ */
+export type UnwritablePath = Coded<WriteFault>;
+
+/** Why a value is not a path that a function takes. */
+export type PathRefusal = Coded<NotAPath>;
+
+/** Why a value is not a name of the target. */
+export type NameRefusal = Coded<NotAName>;
+
+/** Why a value is not an extension. */
+export type ExtensionRefusal = Coded<extension.NotAnExtension>;
+
+/** Why a value is not a list. */
+export type ListRefusal = Coded<NotAList>;
+
+/** The refusal of a root. */
+export type RootFailure = Coded<RootFault>;

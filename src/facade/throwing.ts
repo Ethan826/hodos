@@ -1,5 +1,7 @@
-import { pipe } from "../domain/flow.ts";
+import { flow, identity, pipe } from "../domain/flow.ts";
 import type { Path } from "../domain/path.ts";
+import type { Result } from "../domain/result.ts";
+import { match } from "../domain/result.ts";
 import type { Anchor, Endpoint, Target } from "../domain/target.ts";
 import type { FailureCodes } from "../format/failure-message.ts";
 import { failureMessage } from "../format/failure-message.ts";
@@ -31,6 +33,15 @@ export type ThrowingReader<T extends Target> = <
 export const dataOrThrow = <Data>(
   result: SafeResult<Data, FailureCodes>,
 ): Data => (result.success ? result.data : refuse(result.error));
+
+/**
+ * Gives the value of a core result, or throws a plain Error whose cause is
+ * the written failure. It is for a function that has no safe form.
+ */
+export const valueOrThrow = <Fault>(
+  convert: (fault: Fault) => FailureCodes,
+): (<Data>(result: Result<Data, Fault>) => Data) =>
+  match({ onSuccess: identity, onFailure: flow(convert, refuse) });
 
 /**
  * Takes a safe reader and returns a reader with the same path type.

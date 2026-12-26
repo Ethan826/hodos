@@ -8,12 +8,12 @@ import type {
 } from "../domain/target.ts";
 
 /** The arguments of `append(child)`, which waits for the base. */
-type Piped<T extends Target, E extends Endpoint<T>> = readonly [
+export type Piped<T extends Target, E extends Endpoint<T>> = readonly [
   child: Path<T, "rel", E>,
 ];
 
 /** The arguments of `append(base, child)`, which joins them at once. */
-type Direct<
+export type Direct<
   T extends Target,
   A extends Anchor,
   E extends Endpoint<T>,
@@ -69,7 +69,11 @@ export function append<
 }
 
 /** Whether `append` got the child alone and has to wait for the base. */
-const isPiped = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
+export const isPiped = <
+  T extends Target,
+  A extends Anchor,
+  E extends Endpoint<T>,
+>(
   paths: Piped<T, E> | Direct<T, A, E>,
 ): paths is Piped<T, E> => paths.length === 1;
 

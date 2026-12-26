@@ -103,18 +103,23 @@ An archive can contain a name such as `../.ssh/config`, and a program that follo
 that name writes outside the folder. We read every entry as a relative path, and
 report all the bad ones before we write a file.
 
+A zip file has `img/logo.png` with a slash on every system, so we read each entry
+with `posixPaths`, on Windows too. An entry that ends in a slash is a folder. We
+write the path with `paths`, the path functions of the system.
+
 With Effect:
 
 ```ts
 import { Console, Effect, pipe, Result } from "effect";
-import { append, Paths } from "hodos-path/effect";
+import { append, Paths, posixPaths } from "hodos-path/effect";
 import type { NativePaths } from "hodos-path/effect";
 
 const targetOf = (paths: NativePaths, entry: string) =>
   Result.gen(function* () {
     const site = yield* paths.directoryFrom(["site"]);
-    const file = yield* paths.parse("rel", "file", entry);
-    return yield* paths.render(append(site, file));
+    const endpoint = entry.endsWith("/") ? "dir" : "file";
+    const inside = yield* posixPaths.parse("rel", endpoint, entry);
+    return yield* paths.render(append(site, inside));
   });
 
 const planExtraction = Effect.fn("planExtraction")(function* (
@@ -133,13 +138,18 @@ const show = (entries: ReadonlyArray<string>) =>
     Effect.catch(Console.log),
   );
 
-const onServer = Effect.provide(Paths.layerPosix);
-await Effect.runPromise(pipe(show(["index.html", "img/logo.png"]), onServer));
-await Effect.runPromise(pipe(show(["../.ssh/config", "/etc/hosts"]), onServer));
+const good = ["index.html", "img/", "img/logo.png"];
+const bad = ["../.ssh/config", "/etc/hosts"];
+const onLinux = Effect.provide(Paths.layerPosix);
+const onWindows = Effect.provide(Paths.layerWin32);
+await Effect.runPromise(pipe(show(good), onLinux));
+await Effect.runPromise(pipe(show(good), onWindows));
+await Effect.runPromise(pipe(show(bad), onWindows));
 ```
 
 ```text
-[ 'site/index.html', 'site/img/logo.png' ]
+[ 'site/index.html', 'site/img/', 'site/img/logo.png' ]
+[ 'site\\index.html', 'site\\img\\', 'site\\img\\logo.png' ]
 [
   {
     _tag: 'InvalidName',
@@ -156,27 +166,34 @@ With neverthrow:
 
 ```ts
 import { Result } from "neverthrow";
-import { append, posixPaths } from "hodos-path/neverthrow";
+import { append, posixPaths, win32Paths } from "hodos-path/neverthrow";
 import type { NativePaths } from "hodos-path/neverthrow";
+
+const endpointOf = (entry: string) => (entry.endsWith("/") ? "dir" : "file");
 
 const targetOf = (paths: NativePaths, entry: string) =>
   Result.combine([
     paths.directoryFrom(["site"]),
-    paths.parse("rel", "file", entry),
+    posixPaths.parse("rel", endpointOf(entry), entry),
   ])
-    .map(([site, file]) => append(site, file))
+    .map(([site, inside]) => append(site, inside))
     .andThen(paths.render)
     .mapErr(({ code }) => `${entry}: ${code}`);
 
 const planExtraction = (paths: NativePaths, entries: ReadonlyArray<string>) =>
   Result.combineWithAllErrors(entries.map(entry => targetOf(paths, entry)));
 
-console.log(planExtraction(posixPaths, ["index.html", "img/logo.png"]));
-console.log(planExtraction(posixPaths, ["../.ssh/config", "/etc/hosts"]));
+const good = ["index.html", "img/", "img/logo.png"];
+console.log(planExtraction(posixPaths, good));
+console.log(planExtraction(win32Paths, good));
+console.log(planExtraction(win32Paths, ["../.ssh/config", "/etc/hosts"]));
 ```
 
 ```text
-Ok { value: [ 'site/index.html', 'site/img/logo.png' ] }
+Ok { value: [ 'site/index.html', 'site/img/', 'site/img/logo.png' ] }
+Ok {
+  value: [ 'site\\index.html', 'site\\img\\', 'site\\img\\logo.png' ]
+}
 Err {
   error: [ '../.ssh/config: InvalidName', '/etc/hosts: WrongAnchor' ]
 }

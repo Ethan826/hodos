@@ -44,16 +44,18 @@ const constructorCase = (name: string) => {
   const keepRoot = name.endsWith(".root") ? "singleRoot" : "driveStart";
   const requiredRoots =
     name.endsWith(".root") || name === "win32.drive" ? [keepRoot] : [];
-  const unusedRoot = (root: string) => !requiredRoots.includes(root);
+  // A drive checks its letter, so it needs the check and its failure.
+  const checks = name === "win32.drive" ? ["isDriveLetter", "InvalidRoot"] : [];
+  const needed = [...requiredRoots, ...checks];
+  const isUnused = (marker: string) => !needed.includes(marker);
   return {
     name,
-    keeps: [...paths, start, ...requiredRoots],
+    keeps: [...paths, start, ...needed],
     drops: [
       ...allRules,
-      ...readerFaults,
       ...nativeSpellings,
       "function pipe",
-      ...rootConstructors.filter(unusedRoot),
+      ...[...readerFaults, ...rootConstructors].filter(isUnused),
     ],
   };
 };

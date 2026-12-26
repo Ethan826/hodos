@@ -1,4 +1,5 @@
 import { fail } from "../domain/result.ts";
+import { expectedUrlEnd } from "./expected-word.ts";
 import { invalidEncoding } from "./invalid-path.ts";
 import type { NameReader, Reader } from "./parse.ts";
 import { lenientWith, parseWith, readText } from "./parse.ts";
@@ -31,6 +32,7 @@ const colonInFirstName = /^[^/]*:/u;
  */
 const readNames = /* @__PURE__ */ parseWith<"url">({
   spelling,
+  expectedEnd: expectedUrlEnd,
   readName: /* @__PURE__ */ readNameWith(decodeLenient),
   locate,
 });
@@ -51,6 +53,7 @@ const refuseName: NameReader<"url"> = (_text, position) =>
  */
 const refuseColon = /* @__PURE__ */ parseWith<"url">({
   spelling,
+  expectedEnd: expectedUrlEnd,
   readName: refuseName,
   locate,
 });

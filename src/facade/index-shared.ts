@@ -1,4 +1,4 @@
-/** What every entry exports unchanged, because it cannot fail. */
+/** What every entry exports unchanged, because none of it has a safe form. */
 export type { AnyPath, Path } from "../domain/path.ts";
 export {
   anchorOf,
@@ -6,11 +6,11 @@ export {
   equals,
   segmentsOf,
   targetOf,
-} from "../domain/path.ts";
+  textOf,
+} from "./shared-checked.ts";
 export type { Extension } from "../domain/extension.ts";
 export type { Segment } from "../domain/segment.ts";
-export { textOf } from "../domain/segment.ts";
-export { append } from "../features/append.ts";
+export { append } from "./append.ts";
 export type { DriveLetter } from "../domain/drive-letter.ts";
 export type { DotName } from "../domain/invalid-segment.ts";
 export type {

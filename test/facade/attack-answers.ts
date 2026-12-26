@@ -7,6 +7,7 @@ import type {
 } from "../../src/facade/index.ts";
 import type {
   Accepted,
+  Advisory,
   Because,
   NameAnswer,
   NameAttack,
@@ -116,3 +117,9 @@ export const asked =
     text: string,
     answers: Pick<PathAttack<T>, "strict" | "lenient">,
   ): PathAttack<T> => ({ attack, anchor, endpoint, text, ...answers });
+
+/** A row whose text comes from these advisories. */
+export const cited = <Attack extends NameAttack | PathAttack<Target>>(
+  advisories: ReadonlyArray<Advisory>,
+  attack: Attack,
+): Attack => ({ ...attack, advisories });

@@ -7,6 +7,7 @@ import type { Result } from "./result.ts";
 import { fail, flip, fromOption } from "./result.ts";
 import { firstFault } from "./segment-rules.ts";
 import type { Rule } from "./segment-rules.ts";
+import { shownBy } from "./shown.ts";
 import type { Target } from "./target.ts";
 import type { NotText } from "./text.ts";
 import { isText, notText } from "./text.ts";
@@ -102,8 +103,18 @@ export const textOf = <T extends Target>(name: Segment<T>): string =>
  * relies on its callers in this module to supply a checked name.
  */
 const seal = <T extends Target>(target: T, text: string): Segment<T> =>
-  Object.freeze({ [contents]: Object.freeze({ target, text }) });
+  Object.freeze({
+    __proto__: shownName,
+    [contents]: Object.freeze({ target, text }),
+  });
 
 /** Whether an unknown value holds the private key of a name. */
-const isAnySegment = (input: unknown): input is Segment<Target> =>
+export const isAnySegment = (input: unknown): input is Segment<Target> =>
   typeof input === "object" && input !== null && contents in input;
+
+/** What `console.log` prints for a name. Another value stays as it is. */
+const describeName = (value: unknown): unknown =>
+  isAnySegment(value) ? value[contents] : value;
+
+/** The prototype of every name. */
+const shownName = /* @__PURE__ */ shownBy(describeName);

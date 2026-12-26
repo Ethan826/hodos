@@ -1,32 +1,30 @@
 import { flow } from "../domain/flow.ts";
-import { withExtension as extendName } from "../domain/segment.ts";
 import {
   directoryFrom as readDirectory,
   segment as readSegment,
 } from "../domain/url.ts";
 import { parse as readPath } from "../format/url-parse.ts";
 import { parseLenient as readLenient } from "../format/url-lenient.ts";
-import { commonSegment, urlList, urlPath } from "../format/public-failure.ts";
+import { commonSegment, urlPath } from "../format/public-failure.ts";
+import { urlList } from "../format/list-failure.ts";
 import type { Constructors } from "./constructors.ts";
 import { safeReader, toSafe } from "./safe-result.ts";
 import { safeUploadFor } from "./safe-upload-segment.ts";
 import { dataOrThrow, throwingReader } from "./throwing.ts";
 
-export { directory, empty, file, root } from "../domain/url.ts";
-export { render } from "../format/url-render.ts";
+export {
+  directory,
+  empty,
+  file,
+  render,
+  root,
+  withExtension,
+} from "./url-checked.ts";
 
 /** The constructors of this target. */
 type ThisTarget = Constructors<"url">;
 
 export { extension, safeExtension } from "./extensions.ts";
-
-/**
- * Adds a dot and the extension to a checked URL name. The suffix adds
- * only characters allowed in URL names and ends in a letter or digit,
- * so it leaves no trailing dot or space.
- * The result can exceed the 255-byte limit of `uploadSegment`.
- */
-export const withExtension: ThisTarget["withExtension"] = extendName<"url">;
 
 /**
  * Checks decoded text and returns a URL name (`é`, for example) or its

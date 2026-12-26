@@ -4,23 +4,29 @@ import type {
   InvalidPath,
   InvalidSegment,
   InvalidShare,
-  InvalidText,
   InvalidUploadSegment,
   NameFailure,
+  RootFailure,
   UnwritablePath,
 } from "./coded-failure.ts";
+import type { Expected } from "./expected-word.ts";
+import {
+  expectedAnchor,
+  expectedNativeEnd,
+  expectedUrlEnd,
+} from "./expected-word.ts";
 import type {
   CommonPathFault,
   InvalidPath as PathFault,
 } from "./invalid-path.ts";
+import type { UnwritablePath as WriteFault } from "./invalid-path.ts";
+import { pathFailure } from "./kind-failure.ts";
 import type * as extension from "../domain/extension.ts";
 import type * as segment from "../domain/invalid-segment.ts";
 import type * as upload from "../features/invalid-upload.ts";
 import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
-import { isRefusedText } from "../domain/invalid-text.ts";
-import type { NotAList } from "../domain/list.ts";
 import type { InvalidShare as ShareFault } from "../domain/start.ts";
-import type { Target } from "../domain/target.ts";
+import type { Endpoint, Target } from "../domain/target.ts";
 
 /** Writes the reason an extension was refused. */
 export const extensionFailure = (
@@ -37,7 +43,17 @@ export const extensionFailure = (
 };
 
 /** Writes the reason a root cannot be read or written. */
-export const rootFailure = (): UnwritablePath => ({ code: "InvalidRoot" });
+export const rootFailure = (): RootFailure => ({ code: "InvalidRoot" });
+
+/** Writes the refusal of a value that a path service cannot write. */
+export const writeFailure = (fault: WriteFault): UnwritablePath => {
+  switch (fault._tag) {
+    case "InvalidRoot":
+      return rootFailure();
+    case "NotAPath":
+      return pathFailure(fault);
+  }
+};
 
 /** Writes a refused character's index in the original text. */
 const forbiddenFailure = (
@@ -149,38 +165,23 @@ const textWith =
   });
 
 /** Writes a refused name in a POSIX list or path. */
-const posixText = /* @__PURE__ */ textWith<"posix">(commonSegment);
+export const posixText = /* @__PURE__ */ textWith<"posix">(commonSegment);
 
 /** Writes a refused name in a URL list or path. */
-const urlText = /* @__PURE__ */ textWith<"url">(commonSegment);
+export const urlText = /* @__PURE__ */ textWith<"url">(commonSegment);
 
 /** Writes a refused name in a Windows list or path. */
-const windowsText = /* @__PURE__ */ textWith<"win32">(windowsSegment);
+export const windowsText = /* @__PURE__ */ textWith<"win32">(windowsSegment);
 
 /** Writes a refused native name using the Windows name codes. */
-const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
+export const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
 
-/** Writes the fault of a list using its target's name converter. */
-const listWith =
-  <T extends Target>(convert: (fault: TextFault<T>) => NameFailure<T>) =>
-  (fault: TextFault<T> | NotAList): InvalidText<T> =>
-    isRefusedText(fault) ? convert(fault) : { code: "NotAList" };
-
-/** Writes the fault of a list of POSIX names. */
-export const posixList = /* @__PURE__ */ listWith<"posix">(posixText);
-
-/** Writes the fault of a list of URL names. */
-export const urlList = /* @__PURE__ */ listWith<"url">(urlText);
-
-/** Writes the fault of a list of Windows names. */
-export const windowsList = /* @__PURE__ */ listWith<"win32">(windowsText);
-
-/** Writes the fault of a list of native names. */
-export const nativeList = /* @__PURE__ */ listWith<"native">(nativeText);
-
-/** Writes the path faults shared by all targets using their name converter. */
+/** Writes the path faults shared by all targets, with their own words. */
 const pathWith =
-  <T extends Target>(convert: (fault: TextFault<T>) => NameFailure<T>) =>
+  <T extends Target>(
+    convert: (fault: TextFault<T>) => NameFailure<T>,
+    expectedEnd: (word: Endpoint<T>) => Expected<Endpoint<T>>,
+  ) =>
   (fault: CommonPathFault<T>): CommonPathFailure<T> => {
     switch (fault._tag) {
       case "NotText":
@@ -188,24 +189,33 @@ const pathWith =
       case "InvalidRoot":
         return rootFailure();
       case "WrongAnchor":
-        return { code: "WrongAnchor", expected: fault.expected };
+        return { code: "WrongAnchor", ...expectedAnchor(fault.expected) };
       case "WrongEndpoint":
-        return { code: "WrongEndpoint", expected: fault.expected };
+        return { code: "WrongEndpoint", ...expectedEnd(fault.expected) };
       case "InvalidName":
         return convert(fault);
     }
   };
 
 /** Writes a fault found while reading a POSIX path. */
-export const posixPath = /* @__PURE__ */ pathWith<"posix">(posixText);
+export const posixPath = /* @__PURE__ */ pathWith<"posix">(
+  posixText,
+  expectedNativeEnd,
+);
 
 /** Writes a fault found while reading a Windows path. */
-export const windowsPath = /* @__PURE__ */ pathWith<"win32">(windowsText);
+export const windowsPath = /* @__PURE__ */ pathWith<"win32">(
+  windowsText,
+  expectedNativeEnd,
+);
 
 /** Writes a fault found while reading a native path. */
-export const nativePath = /* @__PURE__ */ pathWith<"native">(nativeText);
+export const nativePath = /* @__PURE__ */ pathWith<"native">(
+  nativeText,
+  expectedNativeEnd,
+);
 
-const urlCommonPath = /* @__PURE__ */ pathWith<"url">(urlText);
+const urlCommonPath = /* @__PURE__ */ pathWith<"url">(urlText, expectedUrlEnd);
 
 /** Writes a URL path fault, including invalid percent encoding or spelling. */
 export const urlPath = (fault: PathFault<"url">): InvalidPath<"url"> => {

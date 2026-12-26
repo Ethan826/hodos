@@ -1,3 +1,4 @@
+import type { Expected } from "./expected-word.ts";
 import type { InvalidPath } from "./invalid-path.ts";
 import { flow, pipe } from "../domain/flow.ts";
 import { invalidTextAt } from "../domain/invalid-text.ts";
@@ -33,6 +34,7 @@ export interface Located<T extends Target, A extends Anchor = Anchor> {
 /** One target's text grammar and name admission policy. */
 export interface Grammar<T extends Target> {
   readonly spelling: Spelling<T>;
+  readonly expectedEnd: (word: Endpoint<T>) => Expected<Endpoint<T>>;
   readonly readName: NameReader<T>;
   readonly locate: (text: string) => Result<Located<T>, InvalidPath<T>>;
 }
@@ -110,7 +112,7 @@ const readGrammar =
   (anchor, endpoint, text) => {
     const checkAnchor = requireAnchor<T, typeof anchor>(anchor);
     const checkEndpoint = requireEndpoint<T, typeof anchor>(
-      grammar.spelling,
+      grammar,
       endpoint,
       text,
     );
@@ -140,12 +142,12 @@ const requireAnchor =
 
 /** Checks the endpoint after the root and before any names. */
 const requireEndpoint = <T extends Target, A extends Anchor>(
-  spelling: Spelling<T>,
+  { spelling, expectedEnd }: Grammar<T>,
   endpoint: Endpoint<T>,
   text: string,
 ) => {
   const endsRight = () => endpointIn(spelling, text) === endpoint;
-  const fault = () => wrongEndpoint<T>(endpoint);
+  const fault = () => wrongEndpoint<T>(expectedEnd(endpoint));
   return filterOrFail<Located<T, A>, InvalidPath<T>>(endsRight, fault);
 };
 

@@ -1,14 +1,8 @@
-import type { InvalidUploadSegment } from "../../src/facade/index.ts";
-
-/** A name and its exact refusal, or undefined when it passes. */
-type Example = readonly [
-  label: string,
-  text: string,
-  fault: InvalidUploadSegment | undefined,
-];
+import type { UploadExample } from "./upload-segment-advisories.ts";
+import { uploadAdvisories } from "./upload-segment-advisories.ts";
 
 /** The design's answers, independent of the implementation. */
-export const uploadExamples: ReadonlyArray<Example> = [
+export const uploadExamples: ReadonlyArray<UploadExample> = [
   ["84", "\u0915".repeat(84) + ".txt", { code: "NameTooLong", bytes: 256 }],
   [
     "Persian",
@@ -339,4 +333,5 @@ export const uploadExamples: ReadonlyArray<Example> = [
     "/" + "a".repeat(300),
     { code: "NameTooLong", bytes: 301 },
   ],
+  ...uploadAdvisories,
 ];

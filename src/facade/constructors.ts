@@ -66,6 +66,11 @@ interface ExtensionConstructors<T extends Target> {
  * Its first failure has code `InvalidName`, a zero-based name position
  * and the reason. An empty list makes `empty`. An input that is not a list
  * gives `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+ *
+ * `directory`, `file` and `withExtension` have no safe form, because the
+ * compiler refuses every wrong argument but a list with a hole. At run time
+ * they throw a plain Error whose cause has the code `NotAList`, `NotAName` or
+ * `NotAnExtension`.
  */
 export interface Constructors<T extends Target>
   extends UploadConstructors<T>, ExtensionConstructors<T> {

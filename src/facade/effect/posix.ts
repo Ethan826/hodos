@@ -1,8 +1,6 @@
 import { tagDirectoryFailure } from "../tagged-failures.ts";
-import type { Constructors } from "../constructors.ts";
 import { flow } from "effect";
 import { readExtension } from "../../domain/extension.ts";
-import { withExtension as extendName } from "../../domain/segment.ts";
 import * as upload from "../../features/upload-segment.ts";
 import {
   directory,
@@ -17,9 +15,15 @@ import { reducerAppendIn } from "./reducer.ts";
 import { toResult } from "./result.ts";
 import { pathFromStringIn, segmentFromStringIn } from "./schema.ts";
 
-export { directory, empty, file, root } from "../../domain/posix.ts";
-export { fromWin32 } from "../../features/from-win32.ts";
-export { render } from "../../format/posix-render.ts";
+export {
+  directory,
+  empty,
+  file,
+  fromWin32,
+  render,
+  root,
+  withExtension,
+} from "../posix-checked.ts";
 
 /**
  * Checks a text and returns a POSIX name or its failure. Refuses empty
@@ -192,12 +196,3 @@ export const uploadSegment = /* @__PURE__ */ flow(
  * Reports failures in Effect's `Result` with `_tag`.
  */
 export const extension = /* @__PURE__ */ flow(readExtension, toResult);
-
-/**
- * Adds a dot and the extension to a checked POSIX name. The suffix adds
- * only characters allowed in POSIX names and ends in a letter or digit,
- * so it leaves no trailing dot or space.
- * The result can exceed the 255-byte limit of `uploadSegment`.
- */
-export const withExtension: Constructors<"posix">["withExtension"] =
-  extendName<"posix">;

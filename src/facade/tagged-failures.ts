@@ -12,10 +12,7 @@ export type { InvalidExtension } from "../domain/extension.ts";
 export type { InvalidSegment } from "../domain/invalid-segment.ts";
 export type { InvalidList as InvalidText } from "../format/invalid-path.ts";
 export type { InvalidShare } from "../domain/start.ts";
-export type {
-  InvalidPath,
-  RootFault as UnwritablePath,
-} from "../format/invalid-path.ts";
+export type { InvalidPath, UnwritablePath } from "../format/invalid-path.ts";
 
 /** A refused name with its zero-based position and reason. */
 export type { InvalidText as RefusedText } from "../domain/invalid-text.ts";

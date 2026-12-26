@@ -1,8 +1,6 @@
 import { tagDirectoryFailure } from "../tagged-failures.ts";
-import type { Constructors } from "../constructors.ts";
 import { flow } from "effect";
 import { readExtension } from "../../domain/extension.ts";
-import { withExtension as extendName } from "../../domain/segment.ts";
 import * as upload from "../../features/upload-segment.ts";
 import {
   directory,
@@ -17,8 +15,14 @@ import { reducerAppendIn } from "./reducer.ts";
 import { toResult } from "./result.ts";
 import { pathFromStringIn, segmentFromStringIn } from "./schema.ts";
 
-export { directory, empty, file, root } from "../../domain/url.ts";
-export { render } from "../../format/url-render.ts";
+export {
+  directory,
+  empty,
+  file,
+  render,
+  root,
+  withExtension,
+} from "../url-checked.ts";
 
 /**
  * Checks decoded text and returns a URL name (`é`, for example) or its
@@ -196,12 +200,3 @@ export const uploadSegment = /* @__PURE__ */ flow(
  * Reports failures in Effect's `Result` with `_tag`.
  */
 export const extension = /* @__PURE__ */ flow(readExtension, toResult);
-
-/**
- * Adds a dot and the extension to a checked URL name. The suffix adds
- * only characters allowed in URL names and ends in a letter or digit,
- * so it leaves no trailing dot or space.
- * The result can exceed the 255-byte limit of `uploadSegment`.
- */
-export const withExtension: Constructors<"url">["withExtension"] =
-  extendName<"url">;

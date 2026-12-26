@@ -11,6 +11,15 @@ const nativeAnswers: Readonly<
   "a Windows path with slashes": both(at(0, forbidden(1))),
   "a file address": both(at(0, forbidden(4))),
   "Windows climbing in one name": both(at(0, forbidden(1))),
+  "what a filter turns into a climb": both(at(0, trailing(0))),
+  "a link target up from a drive": both(at(0, forbidden(1))),
+  "a link target far up from a drive": both(at(0, forbidden(1))),
+  "a backslash and a climb": both(at(0, forbidden(1))),
+  "a climb written with backslashes": both(at(0, forbidden(1))),
+  "a return at the end": both(at(0, forbidden(3))),
+  "a second record after a new line": both(at(0, forbidden(1))),
+  "the main stream of a denied file": both(at(0, forbidden(4))),
+  "an upload identifier and a dot": both(at(0, trailing(8))),
 };
 
 /** Keep an explicit answer for each reader when only name rules differ. */

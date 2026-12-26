@@ -2,11 +2,8 @@ import { tagDirectoryFailure } from "../tagged-failures.ts";
 import type { Reducer, Result } from "effect";
 import { flow } from "effect";
 import {
-  directory,
   directoryFrom as directoryFromCore,
   empty,
-  file,
-  rootOf,
   segment as segmentCore,
 } from "../../domain/native.ts";
 import type { Extension, InvalidExtension } from "../../domain/extension.ts";
@@ -16,12 +13,12 @@ import type { InvalidText } from "../tagged-failures.ts";
 import type { AnyPath, Path } from "../../domain/path.ts";
 import type { RelativeDirectory } from "../../domain/path-instances.ts";
 import type { Segment } from "../../domain/segment.ts";
-import { withExtension } from "../../domain/segment.ts";
 import type { NativeRoot } from "../../domain/start.ts";
 import type { Anchor, Endpoint } from "../../domain/target.ts";
-import type { InvalidPath, RootFault } from "../../format/invalid-path.ts";
+import type { InvalidPath, UnwritablePath } from "../../format/invalid-path.ts";
 import type { NativeFormat } from "../../format/native.ts";
 import { posixNative, win32Native } from "../../format/native-systems.ts";
+import { directory, file, rootOf, withExtension } from "../native-checked.ts";
 import * as upload from "./native-upload.ts";
 import { reducerAppendIn } from "./reducer.ts";
 import { toResult } from "./result.ts";
@@ -154,13 +151,14 @@ export interface NativePaths
     NativeReaders {
   /**
    * Writes canonical text in the supplied system's spelling. Returns
-   * `InvalidRoot` when an absolute path has a root of the other system.
+   * `InvalidRoot` when an absolute path has a root of the other system, and
+   * `NotAPath` for a value that is not a native path.
    *
    * Reports failures in Effect's `Result` with a `_tag`.
    */
   readonly render: (
     path: AnyPath<"native">,
-  ) => Result.Result<string, RootFault>;
+  ) => Result.Result<string, UnwritablePath>;
   /**
    * Returns the frozen root description, preserving the anchor in its type.
    * A relative path has no root.

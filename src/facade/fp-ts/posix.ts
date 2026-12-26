@@ -1,8 +1,6 @@
 import { tagDirectoryFailure } from "../tagged-failures.ts";
-import type { Constructors } from "../constructors.ts";
 import { flow } from "fp-ts/lib/function.js";
 import { readExtension } from "../../domain/extension.ts";
-import { withExtension as extendName } from "../../domain/segment.ts";
 import {
   directoryFrom as directoryFromCore,
   empty,
@@ -16,9 +14,15 @@ import { readWith } from "./read.ts";
 import { eqPathOf } from "./eq.ts";
 import { monoidDirectoryIn } from "./monoid.ts";
 
-export { directory, empty, file, root } from "../../domain/posix.ts";
-export { render } from "../../format/posix-render.ts";
-export { fromWin32 } from "../../features/from-win32.ts";
+export {
+  directory,
+  empty,
+  file,
+  fromWin32,
+  render,
+  root,
+  withExtension,
+} from "../posix-checked.ts";
 
 /**
  * Checks a text and returns a POSIX name or its failure. Refuses empty
@@ -111,14 +115,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
  * Reports failures in `Either` with `_tag` in its left value.
  */
 export const extension = /* @__PURE__ */ flow(readExtension, toEither);
-/**
- * Adds a dot and the extension to a checked POSIX name. The suffix adds
- * only characters allowed in POSIX names and ends in a letter or digit,
- * so it leaves no trailing dot or space.
- * The result can exceed the 255-byte limit of `uploadSegment`.
- */
-export const withExtension: Constructors<"posix">["withExtension"] =
-  extendName<"posix">;
 /**
  * Checks each text as `segment` does and makes the relative directory
  * reached through them, in order. Returns only the first failure, with

@@ -1,3 +1,4 @@
+import { urlAdvisories } from "./attack-advisories-url.ts";
 import {
   asked,
   at,
@@ -37,6 +38,7 @@ const unchanged = (
 
 /** URL pathnames that try to leave the place or the site. */
 export const urlPaths: ReadonlyArray<Group<PathAttack<"url">>> = [
+  ...urlAdvisories,
   {
     family: "climbing out",
     attacks: [

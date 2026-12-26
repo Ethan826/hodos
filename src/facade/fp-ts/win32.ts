@@ -1,8 +1,6 @@
 import { tagDirectoryFailure } from "../tagged-failures.ts";
-import type { Constructors } from "../constructors.ts";
 import { flow } from "fp-ts/lib/function.js";
 import { readExtension } from "../../domain/extension.ts";
-import { withExtension as extendName } from "../../domain/segment.ts";
 import {
   directoryFrom as directoryFromCore,
   empty,
@@ -17,8 +15,15 @@ import { readWith } from "./read.ts";
 import { eqPathOf } from "./eq.ts";
 import { monoidDirectoryIn } from "./monoid.ts";
 
-export { directory, drive, empty, file, rootOf } from "../../domain/win32.ts";
-export { render } from "../../format/win32-render.ts";
+export {
+  directory,
+  drive,
+  empty,
+  file,
+  render,
+  rootOf,
+  withExtension,
+} from "../win32-checked.ts";
 
 /**
  * Checks a Windows name, returning its original text as a name or its
@@ -126,15 +131,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
  * Reports failures in `Either` with `_tag` in its left value.
  */
 export const extension = /* @__PURE__ */ flow(readExtension, toEither);
-/**
- * Adds a dot and the extension to a checked Windows name. The suffix adds
- * only characters allowed in Windows names and ends in a letter or digit,
- * so it leaves no trailing dot or space. The original name check would
- * already have refused a Windows device name.
- * The result can exceed the 255-byte limit of `uploadSegment`.
- */
-export const withExtension: Constructors<"win32">["withExtension"] =
-  extendName<"win32">;
 /**
  * Checks each text as `segment` does and makes the relative directory
  * reached through them, in order. Returns only the first failure, with

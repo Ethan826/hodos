@@ -1,3 +1,4 @@
+import { posixAdvisories } from "./attack-advisories-posix.ts";
 import {
   asked,
   at,
@@ -27,6 +28,7 @@ const whole = asked<"posix">("abs", "file");
 
 /** POSIX texts that try to leave the place the caller meant. */
 export const posixPaths: ReadonlyArray<Group<PathAttack<"posix">>> = [
+  ...posixAdvisories,
   {
     family: "climbing out",
     attacks: [

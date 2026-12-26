@@ -1,14 +1,12 @@
 import { tagDirectoryFailure } from "../tagged-failures.ts";
-import type { Constructors } from "../constructors.ts";
 import type { ReaderEither } from "fp-ts/lib/ReaderEither.js";
 import { flow } from "fp-ts/lib/function.js";
 import * as native from "../../domain/native.ts";
 import { readExtension } from "../../domain/extension.ts";
 import type { AnyPath, Path } from "../../domain/path.ts";
-import { withExtension as extendName } from "../../domain/segment.ts";
 import type { Anchor, Endpoint } from "../../domain/target.ts";
 import * as upload from "../../features/upload-segment.ts";
-import type { InvalidPath, RootFault } from "../../format/invalid-path.ts";
+import type { InvalidPath, UnwritablePath } from "../../format/invalid-path.ts";
 import type { NativeFormat } from "../../format/native.ts";
 import { posixNative, win32Native } from "../../format/native-systems.ts";
 import { toEither } from "./either.ts";
@@ -70,13 +68,14 @@ export const parseLenient =
     toEither(format.parseLenient(anchor, endpoint, text));
 /**
  * Writes canonical text in the supplied system's spelling. Returns
- * `InvalidRoot` when an absolute path has a root of the other system.
+ * `InvalidRoot` when an absolute path has a root of the other system, and
+ * `NotAPath` for a value that is not a native path.
  *
  * The resulting reader takes a supplied `PathsService`.
  * Reports failures in `Either` with a `_tag` on the left.
  */
 export const render =
-  (path: AnyPath<"native">): Using<RootFault, string> =>
+  (path: AnyPath<"native">): Using<UnwritablePath, string> =>
   ({ [service]: format }) =>
     toEither(format.render(path));
 
@@ -187,15 +186,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
  */
 export const extension = /* @__PURE__ */ flow(readExtension, toEither);
 /**
- * Adds a dot and the extension to a checked Windows name. The suffix adds
- * only characters allowed in Windows names and ends in a letter or digit,
- * so it leaves no trailing dot or space. The original name check would
- * already have refused a Windows device name.
- * The result can exceed the 255-byte limit of `uploadSegment`.
- */
-export const withExtension: Constructors<"native">["withExtension"] =
-  extendName<"native">;
-/**
  * Checks each text as `segment` does and makes the relative directory
  * reached through them, in order. Returns only the first failure, with
  * tag `InvalidName`, its zero-based name position and the reason.
@@ -209,7 +199,13 @@ export const directoryFrom = /* @__PURE__ */ flow(
   /* @__PURE__ */ tagDirectoryFailure<"native">(),
   toEither,
 );
-export { directory, empty, file, rootOf } from "../../domain/native.ts";
+export {
+  directory,
+  empty,
+  file,
+  rootOf,
+  withExtension,
+} from "../native-checked.ts";
 /**
  * Appends relative native directories in order, with `empty` as the
  * identity on either side.

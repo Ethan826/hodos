@@ -1,6 +1,7 @@
 import { Array, Reducer, flow } from "effect";
 import type { Constructors } from "../../domain/constructors.ts";
-import { compose, segmentsOf } from "../../domain/path.ts";
+import { segmentsOf } from "../../domain/path.ts";
+import { joinDirectoriesOf, requireDirectoryLike } from "../checked.ts";
 import type { RelativeDirectory } from "../../domain/path-instances.ts";
 import type { Target } from "../../domain/target.ts";
 
@@ -14,9 +15,13 @@ export const reducerAppendIn = <T extends Target>({
   directory,
 }: Pick<Constructors<T>, "directory" | "empty">): Reducer.Reducer<
   RelativeDirectory<T>
-> =>
-  Reducer.make<RelativeDirectory<T>>(
-    compose,
+> => {
+  const requireDirectory = requireDirectoryLike(empty);
+  const namesOf = (path: RelativeDirectory<T>) =>
+    segmentsOf(requireDirectory(path));
+  return Reducer.make<RelativeDirectory<T>>(
+    joinDirectoriesOf(empty),
     empty,
-    flow(Array.fromIterable, Array.flatMap(segmentsOf<T>), directory),
+    flow(Array.fromIterable, Array.flatMap(namesOf), directory),
   );
+};

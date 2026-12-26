@@ -1,6 +1,9 @@
+import type { Expected } from "./expected-word.ts";
+import { expectedAnchor } from "./expected-word.ts";
 import type { InvalidText } from "../domain/invalid-text.ts";
 import { isRefusedText } from "../domain/invalid-text.ts";
 import type { NotAList } from "../domain/list.ts";
+import type { NotAPath } from "../domain/path-kind.ts";
 import type { TaggedUnion } from "../domain/tagged.ts";
 import type { NotText } from "../domain/text.ts";
 import type { Anchor, Endpoint, Target } from "../domain/target.ts";
@@ -43,22 +46,31 @@ export const invalidEncoding = (position: number): InvalidEncoding => ({
 /** The failure of a text whose root the target does not allow. */
 export const invalidRoot = (): RootFault => ({ _tag: "InvalidRoot" });
 
+/**
+ * Why a path service cannot write a value: it is not a native path, or its
+ * root belongs to the other system.
+ */
+export type UnwritablePath = NotAPath | RootFault;
+
 /** The root is unsupported by the reader or writer. */
 export type RootFault = Extract<
   CommonPathFault<never>,
   { readonly _tag: "InvalidRoot" }
 >;
 
-/** The failure of a path that does not start where it was expected to. */
-export const wrongAnchor = (expected: Anchor): InvalidPath<never> => ({
+/**
+ * The failure of a path that does not start where it was expected to. It has
+ * no `expected` when the caller asked for something other than an anchor.
+ */
+export const wrongAnchor = (anchor: Anchor): InvalidPath<never> => ({
   _tag: "WrongAnchor",
-  expected,
+  ...expectedAnchor(anchor),
 });
 
 /** The failure of a path that does not end as it was expected to. */
 export const wrongEndpoint = <T extends Target>(
-  expected: Endpoint<T>,
-): InvalidPath<T> => ({ _tag: "WrongEndpoint", expected });
+  expectedEnd: Expected<Endpoint<T>>,
+): InvalidPath<T> => ({ _tag: "WrongEndpoint", ...expectedEnd });
 
 /** Tags the refused name of a list, and leaves `NotAList` as it is. */
 export const invalidList = <T extends Target>(

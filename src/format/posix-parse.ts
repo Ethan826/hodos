@@ -4,6 +4,7 @@ import { segment } from "../domain/posix.ts";
 import type { Result } from "../domain/result.ts";
 import { fail, succeed } from "../domain/result.ts";
 import { relativeStart, singleRoot } from "../domain/start.ts";
+import { expectedNativeEnd } from "./expected-word.ts";
 import type { Located, Reader } from "./parse.ts";
 import { admitNameWith, parseWith } from "./parse.ts";
 import { spelling } from "./posix-syntax.ts";
@@ -43,6 +44,7 @@ const locateRelative = (text: string): Location =>
  */
 export const parse: Reader<Posix> = /* @__PURE__ */ parseWith<Posix>({
   spelling,
+  expectedEnd: expectedNativeEnd,
   readName: /* @__PURE__ */ admitNameWith(segment),
   locate,
 });
