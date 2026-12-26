@@ -6,8 +6,9 @@ import { segmentsOf, textOf, url } from "../../src/facade/index.ts";
  * A server gets the pathname of a request as a WHATWG URL parser wrote it.
  * That standard leaves `[`, `]` and `|` literal in a path:
  * https://url.spec.whatwg.org/#path-percent-encode-set
- * The path encode set now includes `^`. Node 22.15.0 through 22.21.1
- * leave it literal in the coordinator's measurements.
+ * The path encode set now includes `^`. Measurements of `URL` show that
+ * Node 22.15.0 through 22.21.1 leave `^` literal in a pathname and
+ * Node 24.11.1 through 26.7.0 write `%5E`.
  */
 
 /** The decoded names of an absolute pathname, or the failure. */

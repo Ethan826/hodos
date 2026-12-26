@@ -143,7 +143,7 @@ await test("a text with ./ counts positions without that prefix", () => {
   }
 });
 
-await test("the strict reader refuses each of the literals [ ] | ^ :", () => {
+await test("lenient reads and strict refuses the literals [ ] | ^ :", () => {
   for (const character of ["[", "]", "|", "^", ":"]) {
     const paths: ReadonlyArray<readonly [Anchor, string]> = [
       ["rel", `a/b${character}`],

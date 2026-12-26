@@ -191,13 +191,15 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
  *     most eight characters ending in `~` and ASCII digits, optionally
  *     followed by one dot and one to three characters, can alias a file.
- * 12. `U+2800`, the blank braille pattern, and every format character
- *     (Unicode category Cf) except joiners allowed in rule 5 and the
- *     13 signs such as the Arabic end of verse `U+06DD`, which pass anywhere.
+ * 12. `U+2800` (blank braille) and Unicode format characters (Cf), except
+ *     joiners allowed by rule 5 and 13 signs a font draws, such as the
+ *     Arabic end of verse `U+06DD`. These signs pass anywhere in a name.
+ *     The JavaScript runtime's Unicode version determines membership in Cf.
  * 13. Other Unicode white space at the start, such as `U+00A0`.
- * 14. Unicode white space at the end, or three or more white space
- *     characters in a row. `WhiteSpace` gives the start of the run as a
- *     zero-based UTF-16 index. One or two spaces inside a name pass.
+ * 14. Unicode white space at the end, or three or more in a row. A long
+ *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+ *     the run's zero-based UTF-16 start index. One or two white space
+ *     characters inside a name pass.
  *
  * Some harmless names fail, including `.gitignore`, names with yen or
  * won signs, names with escaped percent signs, Japanese names with

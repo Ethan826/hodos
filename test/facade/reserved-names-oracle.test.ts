@@ -4,8 +4,8 @@ import { win32 } from "../../src/facade/index.ts";
 
 // An independent reference for the Windows name rules: CPython's
 // `ntpath._isreservedname`, transcribed from
-// https://raw.githubusercontent.com/python/cpython/main/Lib/ntpath.py
-// (lines 302 to 333 on 2026-12-25).
+// lines 300 to 333 of CPython v3.14.0.
+// https://github.com/python/cpython/blob/v3.14.0/Lib/ntpath.py#L300-L333
 
 const reservedCharacter = /["*:<>?|/\\]|(?!\u007f)(?=\p{ASCII})\p{Cc}/u;
 const digits = Array.from("123456789\u00b9\u00b2\u00b3");

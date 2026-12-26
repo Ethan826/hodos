@@ -215,7 +215,7 @@ await test("Windows creates, lists and opens expected names", async context => {
   await run(root, context);
 });
 
-await test("Windows leads only names that Hodos refuses to a device", () => {
+await test("Hodos refuses every name Windows resolves to a device", () => {
   assert.equal(process.platform, "win32", "check:windows requires Windows");
   const observed = observeBareNames();
   console.log(JSON.stringify(observed, undefined, 2));
