@@ -14,11 +14,15 @@ const web = url.directoryFrom(texts);
 const slashes = texts.join("/") + "/";
 const backslashes = texts.join("\\") + "\\";
 
-/** Each count is that of 1.0.1. A change may lower it but not raise it. */
+/**
+ * Each count is that of 1.0.1, except that `directory` had 5. Since 1.1.0 it
+ * also checks that every item is a name. A change may lower a count but not
+ * raise it.
+ */
 const calls: ReadonlyArray<readonly [string, number, () => unknown]> = [
   ["append(many, one)", 3, () => append(many, one)],
   ["append(one, many)", 2, () => append(one, many)],
-  ["directory", 5, () => posix.directory(names)],
+  ["directory", 6, () => posix.directory(names)],
   ["directoryFrom", 9, () => posix.directoryFrom(texts)],
   ["posix.parse", 8, () => posix.parse("rel", "dir", slashes)],
   ["win32.parse", 8, () => win32.parse("rel", "dir", backslashes)],

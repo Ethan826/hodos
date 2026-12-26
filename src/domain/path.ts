@@ -2,7 +2,7 @@ import type { Segment } from "./segment.ts";
 import { textOf } from "./segment.ts";
 import { shownBy } from "./shown.ts";
 import type { Start } from "./start.ts";
-import { sameRoot, startAnchor, startTarget } from "./start.ts";
+import { sameRoot, startAnchor, startRoot, startTarget } from "./start.ts";
 import type { Anchor, DirectoryEndpoint, Endpoint, Target } from "./target.ts";
 
 /** What a path is made of. */
@@ -172,6 +172,7 @@ const describePath = (value: unknown): unknown =>
     ? {
         target: targetOf(value),
         anchor: anchorOf(value),
+        root: startRoot(startOf(value)),
         endpoint: endpointOf(value),
         names: textsOf(value),
       }

@@ -54,7 +54,8 @@ const holes = (size: number) => {
   const name = win32.segment("a");
   const names = Array<typeof name>(size).fill(name);
   Reflect.deleteProperty(names, 0);
-  assert.equal(segmentsOf(win32.directory(names)).length, size - 1);
+  const refused = { cause: { code: "NotAList" } };
+  assert.throws(() => win32.directory(names), refused);
 };
 
 const join = (size: number) => {

@@ -54,44 +54,46 @@ const plainGrow = () => {
 };
 
 /**
- * The calls that programs make all the time. Each `usual` is the ratio that
- * the gate printed for 1.0.1. Change it only for an intended change of speed.
+ * The calls that programs make all the time. Each `usual` is the middle of the
+ * ratios that the gate printed for 1.1.0 on the five machines of the check
+ * workflow: the square root of the lowest times the highest. Change it only
+ * for an intended change of speed.
  */
 export const comparedCalls: ReadonlyArray<ComparedCall> = [
   {
     name: "append to a short path",
-    usual: 1.3,
+    usual: 2.1,
     hodos: () => append(folder, file),
     plain: () => plainAppend(plainFolder, plainFile),
   },
-  { name: "append 50 times", usual: 1.3, hodos: grow, plain: plainGrow },
+  { name: "append 50 times", usual: 1.8, hodos: grow, plain: plainGrow },
   {
     name: "posix.parse",
-    usual: 8,
+    usual: 9.7,
     hodos: () => posix.parse("abs", "file", posixText),
     plain: () => plainPosixParse(posixText),
   },
   {
     name: "win32.parse",
-    usual: 8,
+    usual: 9,
     hodos: () => win32.parse("abs", "file", windowsText),
     plain: () => plainWindowsParse(windowsText),
   },
   {
     name: "url.parse",
-    usual: 3,
+    usual: 3.5,
     hodos: () => url.parse("abs", "noTrailingSlash", urlText),
     plain: () => plainUrlParse(urlText),
   },
   {
     name: "posix.render",
-    usual: 1.1,
+    usual: 1.2,
     hodos: () => posix.render(posixPath),
     plain: () => plainRender(plainPosixPath, "/"),
   },
   {
     name: "win32.render",
-    usual: 1.1,
+    usual: 1.3,
     hodos: () => win32.render(windowsPath),
     plain: () => plainRender(plainWindowsPath, "\\"),
   },
@@ -103,19 +105,19 @@ export const comparedCalls: ReadonlyArray<ComparedCall> = [
   },
   {
     name: "posix.segment",
-    usual: 7.5,
+    usual: 8.5,
     hodos: () => posix.segment(photo),
     plain: () => plainName(photo),
   },
   {
     name: "posix.directoryFrom",
-    usual: 9.5,
+    usual: 12.5,
     hodos: () => posix.directoryFrom(folders),
     plain: () => plainPath("", folders),
   },
   {
     name: "posix.safeUploadSegment",
-    usual: 4.5,
+    usual: 5.9,
     hodos: () => posix.safeUploadSegment(upload),
     plain: () => plainUpload(upload),
   },
