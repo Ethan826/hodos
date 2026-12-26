@@ -44,6 +44,9 @@ jobs:
   real-windows:
     strategy:
       fail-fast: false
+      # One at a time beside the five check jobs, so that a push never starts
+      # more than six jobs at once. Other projects share the account's limit.
+      max-parallel: 1
       matrix:
         runner: [windows-2025, windows-11-arm]
     runs-on: ${{ matrix.runner }}

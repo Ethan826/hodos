@@ -677,6 +677,8 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-24 | File extensions | `extension` checks one or more ASCII letters and digits, and `withExtension` adds it to a checked name. Adding cannot fail. A name is not pasted together from strings. The [design](plans/2026-12-24-a05-native-paths-design.md) has the proof. |
 | 2026-12-24 | Adapters in 1.0 | 1.0 has adapters for Effect, fp-ts and neverthrow, each at an entry point of its own. A failure has `_tag` for Effect and fp-ts, and `code` for neverthrow. This replaces "Adapters after 1.0". Built on 2026-12-25. |
 | 2026-12-25 | Schemas for native paths | The Effect entry has `native.PathFromString`, which asks for the service `Paths` to decode and to encode, and `native.SegmentFromString`, which needs no service. Built on 2026-12-25. |
+| 2026-12-25 | Input of the wrong type | A value that is not text gives `NotText`, and `directoryFrom` gives `NotAList` for a value that is not an array. Both add to the decision of 2026-12-22 on public errors, which knew only `InvalidName` for a list. A Windows server name that is not text gives the present `InvalidServer`. An array that runs code of its own when it is read can still get around the checks. |
+| 2026-12-25 | Failure codes in 1.x | No later 1.x version adds a code, except to `uploadSegment`, whose check may need a new rule for a newly found attack. |
 
 ### First acceptance workflow in the Skills repository
 
