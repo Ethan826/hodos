@@ -1,4 +1,9 @@
-import type { ConversionParts, Presence, Shape } from "../domain/conversion.ts";
+import type {
+  Codec,
+  ConversionParts,
+  Presence,
+  Shape,
+} from "../domain/conversion.ts";
 import { flow, pipe } from "../domain/flow.ts";
 import type { NonEmpty } from "../domain/list.ts";
 import { isNonEmpty, isSingleton } from "../domain/list.ts";
@@ -58,42 +63,52 @@ const readTexts = (
   { codec, shape, presence }: ConversionParts<Shape, Presence>,
   texts: ReadonlyArray<string>,
 ): Result<ReadonlyArray<Entry>, UnreadableParameter> => {
-  const invalid = (expected: string): UnreadableParameter => ({
-    _tag: "InvalidValue",
-    name,
-    expected,
-  });
-  const readOne = flow(codec.read, mapError(invalid));
   const read = shape === "single" ? readSingle : readList;
   if (isNonEmpty(texts))
-    return pipe(read(name, texts, readOne), map(flow(toEntry(name), toList)));
+    return pipe(read(name, texts, codec), map(flow(toEntry(name), toList)));
   return presence === "optional"
     ? succeed([])
     : fail({ _tag: "MissingParameter", name });
 };
 
-type ReadOne = (text: string) => Result<unknown, UnreadableParameter>;
-
 const readSingle = (
   name: string,
   [text = emptyText, ...others]: ReadonlyArray<string>,
-  readOne: ReadOne,
-): Result<unknown, UnreadableParameter> =>
-  isNonEmpty(others)
+  { read }: Codec,
+): Result<unknown, UnreadableParameter> => {
+  const invalid = (expected: string): UnreadableParameter => ({
+    _tag: "InvalidValue",
+    name,
+    expected,
+  });
+  return isNonEmpty(others)
     ? fail({ _tag: "RepeatedParameter", name })
-    : readOne(text);
+    : pipe(read(text), mapError(invalid));
+};
 
-/** `tag=` alone is the empty list, so no item can be an empty text. */
+/**
+ * Reads each item, or gives the fault of the first bad one. `tag=` alone is
+ * the empty list, so no item can be an empty text.
+ */
 const readList = (
   name: string,
   texts: ReadonlyArray<string>,
-  readOne: ReadOne,
+  { read }: Codec,
 ): Result<unknown, UnreadableParameter> => {
   const isEmpty = (text: string) => text === emptyText;
   if (isSingleton(texts) && texts.some(isEmpty)) return succeed([]);
-  const readItem = (text: string) =>
+  const readItem = (text: string, position: number) =>
     isEmpty(text)
-      ? fail<UnreadableParameter>({ _tag: "EmptyItem", name })
-      : readOne(text);
+      ? fail<UnreadableParameter>({ _tag: "EmptyItem", name, position })
+      : pipe(read(text), mapError(invalidItem(name, position)));
   return all(texts.map(readItem));
 };
+
+const invalidItem =
+  (name: string, position: number) =>
+  (expected: string): UnreadableParameter => ({
+    _tag: "InvalidValue",
+    name,
+    position,
+    expected,
+  });

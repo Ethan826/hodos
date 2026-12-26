@@ -136,24 +136,29 @@ await test("every fault of a query is reported, in the route's order", () => {
     failures: [
       { _tag: "UnwritableValue", name: "a", expected: "a whole number" },
       { _tag: "MissingValue", name: "b" },
-      { _tag: "EmptyItem", name: "c" },
+      { _tag: "EmptyItem", name: "c", position: 1 },
       { _tag: "UnwritableValue", name: "d", expected: "a list" },
       { _tag: "UnwritableValue", name: "e", expected: "a whole number" },
     ],
   });
 });
 
-await test("a list with several bad items is one fault, its first", () => {
+await test("a list has one fault, the first, with its position", () => {
   const route = routeOf([], { t: list(text) });
   const failuresOf = (t: unknown) =>
     failureOf(renderRoute(route, { query: { t } }));
-  const empty = { _tag: "EmptyItem", name: "t" };
-  const unwritable = { _tag: "UnwritableValue", name: "t", expected: "a text" };
-  assert.deepEqual(failuresOf([1, "", 2]), {
+  const empty = { _tag: "EmptyItem", name: "t", position: 1 };
+  const unwritable = {
+    _tag: "UnwritableValue",
+    name: "t",
+    position: 1,
+    expected: "a text",
+  };
+  assert.deepEqual(failuresOf(["a", 1, "", 2]), {
     _tag: "InvalidQuery",
     failures: [unwritable],
   });
-  assert.deepEqual(failuresOf(["", 1, ""]), {
+  assert.deepEqual(failuresOf(["a", "", 1]), {
     _tag: "InvalidQuery",
     failures: [empty],
   });
@@ -172,7 +177,9 @@ await test("a hole in a list is a value that is not there", () => {
   Reflect.deleteProperty(holed, 0);
   assert.deepEqual(failureOf(renderRoute(route, { query: { t: holed } })), {
     _tag: "InvalidQuery",
-    failures: [{ _tag: "UnwritableValue", name: "t", expected: "a text" }],
+    failures: [
+      { _tag: "UnwritableValue", name: "t", position: 0, expected: "a text" },
+    ],
   });
 });
 

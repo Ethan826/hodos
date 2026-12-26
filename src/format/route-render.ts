@@ -1,4 +1,9 @@
-import type { ConversionParts, Presence, Shape } from "../domain/conversion.ts";
+import type {
+  Codec,
+  ConversionParts,
+  Presence,
+  Shape,
+} from "../domain/conversion.ts";
 import { flow, pipe } from "../domain/flow.ts";
 import type { NonEmpty } from "../domain/list.ts";
 import { isList, isNonEmpty, itemsOf } from "../domain/list.ts";
@@ -151,36 +156,50 @@ const writeTexts = (
     name,
     expected,
   });
-  const writeOne = flow(writeValue(codec), mapError(unwritable));
   const toList = (text: string) => [text];
-  const write = (found: unknown) =>
-    shape === "single"
-      ? pipe(writeOne(found), map(toList))
-      : pipe(found, writeList(name, writeOne));
+  const writeSingle = (found: unknown) =>
+    pipe(found, writeValue(codec), mapError(unwritable), map(toList));
+  const write = shape === "single" ? writeSingle : writeList(name, codec);
   const missing = (): UnwritableParameter => ({ _tag: "MissingValue", name });
   return presence === "optional" && !("value" in value)
     ? succeed([])
     : pipe(value, fromOption(missing), flatMap(write));
 };
 
-/** Writes each item. A hole in the list is a value that is not there. */
+/**
+ * Writes each item, or gives the fault of the first bad one. A hole in the
+ * list is a value that is not there.
+ */
 const writeList =
-  (
-    name: string,
-    writeOne: (value: unknown) => Result<string, UnwritableParameter>,
-  ) =>
+  (name: string, codec: Codec) =>
   (value: unknown): Result<ReadonlyArray<string>, UnwritableParameter> => {
     if (!isList(value))
       return fail({ _tag: "UnwritableValue", name, expected: "a list" });
-    const refuseEmpty = (text: string) =>
-      text === emptyText ? fail(emptyItem(name)) : succeed(text);
-    const writeItem = flow(writeOne, flatMap(refuseEmpty));
+    const writeItem = (item: unknown, position: number) =>
+      pipe(
+        item,
+        writeValue(codec),
+        mapError(unwritableItem(name, position)),
+        flatMap(refuseEmpty(name, position)),
+      );
     const orEmptyList = (texts: ReadonlyArray<string>) =>
       isNonEmpty(value) ? texts : emptyList;
     return pipe(all(itemsOf(value).map(writeItem)), map(orEmptyList));
   };
 
-const emptyItem = (name: string): UnwritableParameter => ({
-  _tag: "EmptyItem",
-  name,
-});
+const unwritableItem =
+  (name: string, position: number) =>
+  (expected: string): UnwritableParameter => ({
+    _tag: "UnwritableValue",
+    name,
+    position,
+    expected,
+  });
+
+/** An empty item would read back as an empty list. */
+const refuseEmpty =
+  (name: string, position: number) =>
+  (text: string): Result<string, UnwritableParameter> =>
+    text === emptyText
+      ? fail({ _tag: "EmptyItem", name, position })
+      : succeed(text);

@@ -83,7 +83,7 @@ const refusals: ReadonlyArray<readonly [url: unknown, failure: object]> = [
     inQuery({ _tag: "InvalidValue", name: "page", expected: "a whole number" }),
   ],
   ["/u/7?q=a&q=a", inQuery({ _tag: "RepeatedParameter", name: "q" })],
-  ["/u/7?tag=a&tag=", inQuery({ _tag: "EmptyItem", name: "tag" })],
+  ["/u/7?tag=a&tag=", inQuery({ _tag: "EmptyItem", name: "tag", position: 1 })],
   [
     "/u/7?page=",
     inQuery({ _tag: "InvalidValue", name: "page", expected: "a whole number" }),
@@ -114,16 +114,16 @@ await test("every fault of a query is reported, in the route's order", () => {
   });
 });
 
-await test("a list with several bad items is one fault, its first", () => {
+await test("a list has one fault, the first, with its position", () => {
   const route = routeOf([], { t: list(integer) });
-  const invalid = { name: "t", expected: "a whole number" };
+  const invalid = { name: "t", position: 1, expected: "a whole number" };
   assert.deepEqual(
-    failureOf(parseRoute(route, "/?t=x&t=&t=y")),
+    failureOf(parseRoute(route, "/?t=1&other=x&t=x&t=&t=y")),
     inQuery({ _tag: "InvalidValue", ...invalid }),
   );
   assert.deepEqual(
     failureOf(parseRoute(route, "/?t=&t=x&t=")),
-    inQuery({ _tag: "EmptyItem", name: "t" }),
+    inQuery({ _tag: "EmptyItem", name: "t", position: 0 }),
   );
 });
 
