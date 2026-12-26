@@ -9,7 +9,7 @@ import type * as ForNeverthrow from "../../src/facade/neverthrow/index.ts";
 
 // The answers that the installed package has to give, for each of its four
 // entries. Node 22.0.0, the oldest version that package.json allows, cannot
-// run TypeScript, so Bun removes the types first and
+// run TypeScript, so the types are removed first and
 // `tools/packed-library/answers.mjs` runs the result. An answer that depends
 // on the Unicode version of the runtime does not belong here.
 

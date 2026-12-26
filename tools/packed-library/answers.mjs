@@ -1,9 +1,9 @@
 /**
  * Checks the answers of the installed package. Run it in a project that has
  * `hodos-path`, `effect`, `fp-ts` and `neverthrow` installed, beside
- * `packed-answers.mjs`, which Bun makes from
- * `tools/gates/packed-answers.fixtures.ts`. Keep logic out of this file, because
- * the lint and the type checks do not read it.
+ * `packed-answers.mjs`, which is `tools/gates/packed-answers.fixtures.ts`
+ * without its types. Keep logic out of this file, because the lint and the type
+ * checks do not read it.
  */
 import { Effect } from "effect";
 import * as main from "hodos-path";

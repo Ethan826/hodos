@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
@@ -238,10 +238,16 @@ await test("packed npm package", async context => {
       join(consumer, program),
     );
     const typed = join(repository, "tools/gates/packed-answers.fixtures.ts");
-    // Bun prints the code. With `--outfile` and a path on another drive than
-    // the repository, Bun on Windows writes no file there.
-    const plain = run("bun", ["build", typed, "--no-bundle"], consumer);
-    writeFileSync(join(consumer, "packed-answers.mjs"), plain);
+    // The compiler works in memory. `bun build --no-bundle`, which the job
+    // oldest-node uses on Linux, printed no code here on Windows.
+    const { outputText } = ts.transpileModule(readFileSync(typed, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ES2022,
+        verbatimModuleSyntax: true,
+      },
+    });
+    writeFileSync(join(consumer, "packed-answers.mjs"), outputText);
     const flags = ["--preserve-symlinks", program];
     assert.match(
       run(process.execPath, flags, consumer),
