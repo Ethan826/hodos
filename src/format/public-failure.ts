@@ -6,7 +6,7 @@ import type {
   InvalidShare,
   InvalidText,
   InvalidUploadSegment,
-  RefusedText,
+  NameFailure,
   UnwritablePath,
 } from "./coded-failure.ts";
 import type {
@@ -107,6 +107,8 @@ const indexedUpload = (
       return { code: "LookAlike", index: fault.index };
     case "EscapedCharacter":
       return { code: "EscapedCharacter", index: fault.index };
+    case "WhiteSpace":
+      return { code: "WhiteSpace", index: fault.index };
     case "TrailingDotOrSpace":
     case "UnpairedSurrogate":
     case "ForbiddenCharacter":
@@ -140,7 +142,7 @@ const textWith =
   <T extends Target>(
     convert: (reason: segment.InvalidSegment<T>) => InvalidSegment<T>,
   ) =>
-  (fault: TextFault<T>): RefusedText<T> => ({
+  (fault: TextFault<T>): NameFailure<T> => ({
     code: "InvalidName",
     position: fault.position,
     reason: convert(fault.reason),
@@ -160,7 +162,7 @@ const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
 
 /** Writes the fault of a list using its target's name converter. */
 const listWith =
-  <T extends Target>(convert: (fault: TextFault<T>) => RefusedText<T>) =>
+  <T extends Target>(convert: (fault: TextFault<T>) => NameFailure<T>) =>
   (fault: TextFault<T> | NotAList): InvalidText<T> =>
     isRefusedText(fault) ? convert(fault) : { code: "NotAList" };
 
@@ -178,7 +180,7 @@ export const nativeList = /* @__PURE__ */ listWith<"native">(nativeText);
 
 /** Writes the path faults shared by all targets using their name converter. */
 const pathWith =
-  <T extends Target>(convert: (fault: TextFault<T>) => RefusedText<T>) =>
+  <T extends Target>(convert: (fault: TextFault<T>) => NameFailure<T>) =>
   (fault: CommonPathFault<T>): CommonPathFailure<T> => {
     switch (fault._tag) {
       case "NotText":

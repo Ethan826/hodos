@@ -66,6 +66,10 @@ export const shareAttacks: ReadonlyArray<Group<ShareAttack>> = [
         answer: badServer,
       },
       serverOf("a redirector", ";LanmanRedirector", badServer),
+      serverOf("a sign alone", "$", badServer),
+      serverOf("a second sign after WSL's name", "wsl$$", badServer),
+      serverOf("a letter before WSL's name", "xwsl$", badServer),
+      serverOf("a long s in WSL's name", "wſl$", badServer),
     ],
   },
   {
@@ -87,6 +91,7 @@ export const shareAttacks: ReadonlyArray<Group<ShareAttack>> = [
       shareOf("a whole drive", "C$", legal),
       shareOf("the Windows folder", "ADMIN$", legal),
       shareOf("the printer drivers", "print$", legal),
+      serverOf("the files of a Linux distribution", "wsl$", legal),
       {
         attack: "this computer's drive",
         server: "127.0.0.1",

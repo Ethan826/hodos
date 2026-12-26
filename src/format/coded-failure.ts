@@ -7,6 +7,7 @@ import type {
 } from "./invalid-path.ts";
 import type * as extension from "../domain/extension.ts";
 import type * as segment from "../domain/invalid-segment.ts";
+import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
 import type * as upload from "../features/invalid-upload.ts";
 import type { InvalidShare as ShareFault } from "../domain/start.ts";
 import type { Target } from "../domain/target.ts";
@@ -59,8 +60,11 @@ export type InvalidText<T extends Target> = Coded<InvalidList<T>>;
 /** Path failures that every target can report. */
 export type CommonPathFailure<T extends Target> = Coded<CommonPathFault<T>>;
 
-/** A refused name of a path or a list, with its position and reason. */
-export type RefusedText<T extends Target> = Coded<InvalidName<T>>;
+/** The failure that says which name of a path or a list was refused. */
+export type NameFailure<T extends Target> = Coded<InvalidName<T>>;
+
+/** A refused name with its zero-based position and reason. */
+export type RefusedText<T extends Target> = Coded<TextFault<T>>;
 
 /** Why a Windows server or share name was refused. */
 export type InvalidShare = Coded<ShareFault>;

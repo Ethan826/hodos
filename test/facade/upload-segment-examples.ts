@@ -322,7 +322,7 @@ export const uploadExamples: ReadonlyArray<Example> = [
     "\u{1f600}\u009b",
     { code: "ForbiddenCharacter", index: 2 },
   ],
-  ["no-break space first", "\u00a0a.txt", undefined],
+  ["no-break space first", "\u00a0a.txt", { code: "LeadingCharacter" }],
   ["two endings", "FILE~1.tar.gz", undefined],
   ["long ending", "FILE~1.html", undefined],
   [

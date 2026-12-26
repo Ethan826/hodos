@@ -135,7 +135,8 @@ await test("lenient URL spellings canonicalize once", () => {
   const cases: ReadonlyArray<readonly [string, string]> = [
     ["%41", "A"],
     ["%c3%a9", "%C3%A9"],
-    ["$&+,;=:@", "%24%26%2B%2C%3B%3D%3A%40"],
+    ["./$&+,;=:@", "%24%26%2B%2C%3B%3D%3A%40"],
+    ["[id]|a", "%5Bid%5D%7Ca"],
     ["./a", "a"],
     ["%252F", "%252F"],
   ];

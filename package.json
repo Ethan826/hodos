@@ -2,6 +2,17 @@
   "name": "hodos-path",
   "version": "1.0.1",
   "description": "A TypeScript library for building and reading file paths and URL paths.",
+  "keywords": [
+    "path",
+    "filename",
+    "sanitize",
+    "path-traversal",
+    "zip-slip",
+    "windows",
+    "url",
+    "effect",
+    "typescript"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -32,7 +43,7 @@
     "THIRD_PARTY_NOTICES.txt"
   ],
   "engines": {
-    "node": ">=24"
+    "node": ">=22"
   },
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",

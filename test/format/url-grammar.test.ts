@@ -18,7 +18,7 @@ const ends: ReadonlyArray<Endpoint<"url">> = [
 
 /** Independent grammar over short separated pieces. */
 const raw = /^[A-Za-z0-9_.!~*'()-]*$/u;
-const alternate = /^[A-Za-z0-9_.!~*'()$&+,;=:@-]*$/u;
+const alternate = /^[A-Za-z0-9_.!~*'()$&+,;=:@[\]^|-]*$/u;
 const escape = /%[0-9A-Fa-f]{2}/gu;
 const nameOutcome = (piece: string, position: number, lenient: boolean) => {
   const residue = piece.replace(escape, "");
@@ -75,6 +75,9 @@ const expected = (
   if (closing !== (endpoint === "trailingSlash")) {
     return { failure: { _tag: "WrongEndpoint", expected: endpoint } };
   }
+  if (lenient && input.split("/")[0]?.includes(":")) {
+    return { failure: { _tag: "InvalidEncoding", position: 0 } };
+  }
   const parts = text.split("/");
   if (absolute) parts.shift();
   if (closing) parts.pop();
@@ -102,6 +105,10 @@ await test("URL readers agree with a separate grammar and fault order", () => {
       "%C3%A9",
       "%c3%a9",
       "+",
+      ":",
+      "[",
+      "|",
+      "^",
       "é",
       "?",
       " ",

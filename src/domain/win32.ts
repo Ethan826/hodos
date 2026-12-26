@@ -66,9 +66,11 @@ export const drive = (letter: DriveLetter): Path<"win32", "abs", "dir"> =>
 /**
  * Makes a share root, preserving the spelling of the server and share.
  * The server starts with an ASCII letter or digit, followed by ASCII
- * letters, digits, dots, hyphens or underscores. The share is a valid
- * Windows name other than the whole names `pipe`, `mailslot` and `IPC$` in
- * any mix of ASCII letter case.
+ * letters, digits, dots, hyphens or underscores. The one other server is
+ * `wsl$`, in any mix of ASCII letter case. Windows shows the files of a
+ * Linux distribution below it (for example, `\\wsl$\Ubuntu\home\`).
+ * The share is a valid Windows name other than the whole names `pipe`,
+ * `mailslot` and `IPC$` in any mix of ASCII letter case.
  *
  * Named pipes and mailslots carry messages between programs (for example,
  * `\\server\pipe\name` and `\\.\mailslot\name`). `IPC$` is the share through
@@ -82,6 +84,8 @@ export const drive = (letter: DriveLetter): Path<"win32", "abs", "dir"> =>
  * https://learn.microsoft.com/en-us/windows/win32/ipc/mailslot-names
  * @see Microsoft, IPC$ share and null session behavior in Windows
  * https://support.microsoft.com/help/3034016
+ * @see Microsoft, Working across Windows and Linux file systems
+ * https://learn.microsoft.com/en-us/windows/wsl/filesystems
  */
 export const share = (
   server: string,

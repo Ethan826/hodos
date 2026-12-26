@@ -54,10 +54,15 @@ const strictRaw = /[^A-Za-z0-9_.!~*'()-]/u;
 
 /**
  * Matches characters outside the strict set and the additional literal
- * characters `$ & + , ; = : @`. A plus stays a plus (`a+b` gives `a+b`).
+ * characters `$ & + , ; = : @ [ ] ^ |`. A plus stays a plus (`a+b` gives
+ * `a+b`). RFC 3986 does not allow `[`, `]`, `^` or `|` in a path, but
+ * browsers follow the WHATWG URL standard, which sends `[`, `]` and `|`
+ * without escapes. `URL` on Node 22 follows an older form of that standard
+ * and leaves `^` as it is too, while later versions write `%5E`.
  * Spaces, `?`, `#` and non-ASCII characters still require escapes.
+ * @see https://url.spec.whatwg.org/#path-percent-encode-set
  */
-const lenientRaw = /[^A-Za-z0-9_.!~*'()$&+,;=:@-]/u;
+const lenientRaw = /[^A-Za-z0-9_.!~*'()$&+,;=:@[\]^|-]/u;
 
 /**
  * Decodes one name after checking UTF-8 and raw characters. The re-encoding

@@ -180,7 +180,7 @@ export const urlPaths: ReadonlyArray<Group<PathAttack<"url">>> = [
       link(
         "a whole address as a link",
         "https://evil.example/x",
-        respelled(at(1, empty)),
+        both(badEscape(0)),
       ),
       link(
         "a server after a person's name",
@@ -202,19 +202,11 @@ export const urlPaths: ReadonlyArray<Group<PathAttack<"url">>> = [
   {
     family: "a scheme in a relative URL",
     attacks: [
-      link(
-        "a script",
-        "javascript:alert(1)",
-        respelled(
-          reads(["javascript:alert(1)"], "javascript%3Aalert(1)", escapedInUrl),
-        ),
-      ),
+      link("a script", "javascript:alert(1)", both(badEscape(0))),
       link(
         "a scheme without slashes",
         "https:evil.example",
-        respelled(
-          reads(["https:evil.example"], "https%3Aevil.example", escapedInUrl),
-        ),
+        both(badEscape(0)),
       ),
     ],
   },

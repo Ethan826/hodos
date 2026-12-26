@@ -41,7 +41,7 @@ export const windowsSpelling = [JSON.stringify("\\"), JSON.stringify(".\\")];
 export const nativeSpellings = [...posixSpelling, ...windowsSpelling];
 /** URL format markers, each controlled by a URL member bundle. */
 export const urlReading = ["decodeURIComponent", "InvalidEncoding"];
-export const urlLeniency = ["urlLeadingDot", "lenientRaw"];
+export const urlLeniency = ["urlLeadingDot", "colonInFirstName", "lenientRaw"];
 export const urlText = ["encodeURIComponent", ...urlReading, ...urlLeniency];
 /** Admission markers for every target. */
 export const allRules = [

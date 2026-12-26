@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { statSync, writeFileSync } from "node:fs";
+import { cpSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
@@ -229,5 +229,18 @@ await test("packed npm package", async context => {
     writeFileSync(join(consumer, "shared.mjs"), lines.join("\n") + "\n");
     const flags = ["--preserve-symlinks", "shared.mjs"];
     assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
+  });
+
+  await context.test("the four entries give the expected answers", () => {
+    const program = "answers.mjs";
+    cpSync(
+      join(repository, "tools/packed-library", program),
+      join(consumer, program),
+    );
+    const flags = ["--preserve-symlinks", program];
+    assert.match(
+      run(process.execPath, flags, consumer),
+      /^(?:hodos-path(?:\/[a-z-]+)?: [1-9]\d* answers\n){4}$/,
+    );
   });
 });
