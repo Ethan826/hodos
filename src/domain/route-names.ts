@@ -8,17 +8,23 @@ import { hasLoneSurrogate } from "./segment-rules.ts";
 
 /**
  * A parameter name that Express, Fastify, Hono, React Router, Effect and
- * URLPattern all read: a letter or `_`, then letters, digits and `_`.
+ * URLPattern all read. Start with an ASCII letter or `_`, then use ASCII
+ * letters, digits and `_`, as in `user_id`. A hyphen would end the name
+ * in some routers.
  */
 const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 
-/** JavaScript moves a name of digits to the front of an object. */
+/**
+ * Matches an empty name or one made only of ASCII digits. JavaScript puts
+ * integer index keys such as `"2"` before other keys, which could change
+ * the order of the written query.
+ */
 const onlyDigits = /^[0-9]*$/u;
 
-/** The names that every object has, such as `constructor`. */
+/** Names supplied by Object.prototype, such as `constructor`. */
 const inherited = Object.getOwnPropertyNames(Object.prototype);
 
-/** Whether an absent value of this name would read as a function. */
+/** An absent property such as `toString` would still resolve on `{}`. */
 const isInherited = (name: string): boolean => inherited.includes(name);
 
 /** Whether a path parameter may have this name. */
@@ -34,19 +40,23 @@ const invalidName = (name: string): InvalidRoute => ({
   name,
 });
 
-/** Checks the name of a path parameter. */
+/** Checks the common router name rules and excludes Object.prototype names. */
 export const admitPathName = /* @__PURE__ */ liftPredicate(
   isPathName,
   invalidName,
 );
 
-/** Checks the name of a query parameter. */
+/**
+ * Checks a query name. `tag[]` and `é` are allowed. An empty name, digits
+ * alone, a name from Object.prototype or half of a Unicode surrogate pair
+ * is refused. A lone half has no UTF-8 spelling for the writer to escape.
+ */
 export const admitQueryName = /* @__PURE__ */ liftPredicate(
   isQueryName,
   invalidName,
 );
 
-/** Refuses a list in which a name is twice, in n log n steps. */
+/** Refuses repeated names using a sort followed by one pass. */
 export const refuseRepeats =
   <Value>(value: Value) =>
   (names: ReadonlyArray<string>): Result<Value, InvalidRoute> =>

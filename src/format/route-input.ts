@@ -13,7 +13,7 @@ type QueryInput<Query> = Flat<
   }
 >;
 
-/** An object that may have no names at all. */
+/** Uses a record with no possible values for a part with no declared keys. */
 type Closed<T> = [keyof T] extends [never]
   ? Readonly<Record<string, never>>
   : T;
@@ -23,7 +23,11 @@ type Half<Name extends string, T> = object extends T
   ? Partial<Readonly<Record<Name, Closed<T>>>>
   : Readonly<Record<Name, T>>;
 
-/** The values that a route writes. An optional one may be `undefined`. */
+/**
+ * The values a route writes, grouped into `path` and `query`. Either may
+ * be omitted when it has no required properties. An optional property can
+ * be passed as `undefined` in either exactOptionalPropertyTypes mode.
+ */
 export type RouteInput<R> =
   R extends Route<infer Path, infer Query>
     ? Flat<Half<"path", PathValues<Path>> & Half<"query", QueryInput<Query>>>

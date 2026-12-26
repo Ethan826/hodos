@@ -4,11 +4,12 @@ import type { TaggedUnion } from "../domain/tagged.ts";
 import type { AnyRoute, PathPiece } from "../domain/route.ts";
 import { isParameter, routeParts } from "../domain/route.ts";
 import { textOf } from "../domain/segment.ts";
+import { emptyText } from "./render.ts";
 
 /** The route has a fixed name that the routers write in different ways. */
 export type NoCommonPattern = TaggedUnion<{ NoCommonPattern: object }>;
 
-/** The characters that mean themselves in every router's patterns. */
+/** The common set of literal characters is ASCII letters, digits and `._~-`. */
 const common = /^[A-Za-z0-9._~-]*$/u;
 
 const pieceOf = (piece: PathPiece): string =>
@@ -17,11 +18,14 @@ const pieceOf = (piece: PathPiece): string =>
 const isCommon = (piece: PathPiece): boolean =>
   isParameter(piece) || common.test(textOf(piece.fixed));
 
-/** The pattern of a route for a router, such as `/users/:user_id`. */
+/**
+ * Gives a route pattern such as `/users/:user_id`, with the trailing slash
+ * if specified. Fixed names must use the common literal characters.
+ * A fixed name like `"a:b"` would need a router-specific escape.
+ */
 export const patternOf = (route: AnyRoute): Result<string, NoCommonPattern> => {
   const { path, hasTrailingSlash } = routeParts(route);
-  const end = hasTrailingSlash ? "/" : "";
-  return path.every(isCommon)
-    ? succeed("/" + path.map(pieceOf).join("/") + end)
-    : fail({ _tag: "NoCommonPattern" });
+  if (!path.every(isCommon)) return fail({ _tag: "NoCommonPattern" });
+  const end = hasTrailingSlash ? "/" : emptyText;
+  return succeed("/" + path.map(pieceOf).join("/") + end);
 };

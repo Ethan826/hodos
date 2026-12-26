@@ -165,6 +165,18 @@ await test("one name may be in the path and in the query", () => {
   assert.doesNotThrow(() => routeOf([param("id", text)], { id: text }));
 });
 
+await test("a parameter keeps the name first read from its getter", () => {
+  let reads = 0;
+  const parameter = {
+    as: integer,
+    get name() {
+      reads += 1;
+      return reads === 1 ? "id" : "1";
+    },
+  };
+  assert.deepEqual(namesOf(routeOf(["u", parameter])), ["u", ":id"]);
+});
+
 await test("a route keeps a copy of its description", () => {
   const path: Array<unknown> = ["u", { ...param("id", text) }];
   const query: Record<string, unknown> = { a: text };

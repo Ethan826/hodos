@@ -1,6 +1,6 @@
 import { pipe } from "../domain/flow.ts";
 import type { Option } from "../domain/option.ts";
-import { fromNullishOr, map, none, some } from "../domain/option.ts";
+import { fromNullishOr, map, match, none, some } from "../domain/option.ts";
 import type { PlainObject } from "../domain/plain-object.ts";
 import { isPlainObject, ownNames } from "../domain/plain-object.ts";
 import type { Result } from "../domain/result.ts";
@@ -14,13 +14,14 @@ export type Half = "path" | "query";
 const noValues: PlainObject = {};
 
 /**
- * A value of an object's own, if it has one. `undefined` means that it has
- * none, and `null` is a value.
+ * Reads an own property once so a getter supplies the same value for the
+ * presence check and the write. `undefined` means absent. `null` is a value.
  */
-export const valueAt = (object: PlainObject, name: string): Option<unknown> =>
-  Object.hasOwn(object, name) && object[name] !== undefined
-    ? some(object[name])
-    : none();
+export const valueAt = (object: PlainObject, name: string): Option<unknown> => {
+  if (!Object.hasOwn(object, name)) return none();
+  const value = object[name];
+  return value === undefined ? none() : some(value);
+};
 
 const refusePart = (part: ValuePart): Result<never, UnwritableRoute> =>
   fail({ _tag: "InvalidValues", part });
@@ -39,10 +40,15 @@ export const admitValues = (
 export const admitHalf =
   (half: Half, declared: ReadonlyArray<string>) =>
   (values: PlainObject): Result<PlainObject, UnwritableRoute> => {
-    const found = values[half] === undefined ? noValues : values[half];
-    return isPlainObject(found)
-      ? refuseUndeclared(half, declared, found)
-      : refusePart(half);
+    const admit = (found: unknown) =>
+      isPlainObject(found)
+        ? refuseUndeclared(half, declared, found)
+        : refusePart(half);
+    const whenAbsent = () => succeed(noValues);
+    return pipe(
+      valueAt(values, half),
+      match({ onNone: whenAbsent, onSome: admit }),
+    );
   };
 
 /** A value for a name that the route does not have would be lost. */

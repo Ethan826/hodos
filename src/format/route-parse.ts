@@ -35,7 +35,10 @@ export type LenientReading = ExactReading & QueryReading;
 /** Where a path ends: at the first `?`, or at the end of the text. */
 const pathEnd = /\?|$/u;
 
+/** The marker that starts a fragment, as in `/u#intro`. */
 const fragmentStart = /#/u;
+
+/** U+0000 through U+001F and U+007F, when written outside an escape. */
 const asciiControl = /(?=\p{ASCII})\p{Cc}/u;
 
 /**
@@ -69,7 +72,11 @@ const refuseUnknown = (
     ? fail({ _tag: "UnknownParameter" })
     : succeed(reading);
 
-/** Reads the values of a route from every spelling that means the same. */
+/**
+ * Reads a path and its query without requiring the writer's exact spelling.
+ * For example, `%61` and `a` can name the same path segment. Unrecognized
+ * query pairs are returned in input order.
+ */
 export const parseRouteLenient = (
   route: AnyRoute,
   text: string,
@@ -78,7 +85,12 @@ export const parseRouteLenient = (
     ? pipe(refuseCharacters(text), flatMap(readParts(route)))
     : fail(notText());
 
-/** Refuses a fragment and raw control characters, which no URL path has. */
+/**
+ * Routes cover only the path and query. A raw `#` starts a fragment and
+ * is checked first. Raw ASCII controls are refused before URL parsing
+ * could discard a tab or newline. The escapes `%23` and `%09` can still
+ * be read as query data.
+ */
 const refuseCharacters = (text: string): Result<string, UnreadableRoute> => {
   const refuse = (pattern: RegExp, tag: "Fragment" | "ControlCharacter") =>
     pipe(

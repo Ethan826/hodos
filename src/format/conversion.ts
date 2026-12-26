@@ -37,7 +37,9 @@ const anotherValue = "another value";
 
 /**
  * Makes a conversion from a program's own two functions. `read` must undo
- * `write`. `undefined` means that a value is absent, so `read` may not give it.
+ * `write`. Both functions must be pure, and exceptions reach the caller.
+ * Hodos escapes the text, so a writer for `"A B"` returns it with the space.
+ * `undefined` is reserved for absence.
  */
 export const conversion = <A extends Present>(
   functions: Functions<A>,
@@ -52,9 +54,9 @@ const erase = (functions: ErasedFunctions): Codec => ({
   choices: [],
 });
 
+/** Reads the result once, including when its data comes from a getter. */
 const fromReading = (reading: Reading<unknown>): Result<unknown, string> => {
   if (!reading.success) return fail(reading.error);
-  return reading.data === undefined
-    ? fail(anotherValue)
-    : succeed(reading.data);
+  const data = reading.data;
+  return data === undefined ? fail(anotherValue) : succeed(data);
 };

@@ -183,6 +183,49 @@ await test("a hole in a list is a value that is not there", () => {
   });
 });
 
+await test("a value read from a getter is the value that gets written", () => {
+  let reads = 0;
+  const query = {
+    get page() {
+      reads += 1;
+      return reads === 1 ? 2 : undefined;
+    },
+  };
+  assert.deepEqual(renderRoute(search, { query }), {
+    _tag: "Success",
+    success: "/s?page=2",
+  });
+});
+
+await test("a values object from a getter is read once", () => {
+  let reads = 0;
+  const values = {
+    get query() {
+      reads += 1;
+      return reads === 1 ? { page: 2 } : null;
+    },
+  };
+  assert.deepEqual(renderRoute(search, values), {
+    _tag: "Success",
+    success: "/s?page=2",
+  });
+});
+
+await test("a list writes the item its getter gave before shrinking it", () => {
+  const route = routeOf([], { t: list(text) });
+  const t = ["a"];
+  Object.defineProperty(t, 0, {
+    get: () => {
+      t.length = 0;
+      return "a";
+    },
+  });
+  assert.deepEqual(renderRoute(route, { query: { t } }), {
+    _tag: "Success",
+    success: "/?t=a",
+  });
+});
+
 await test("a pattern names each parameter for a router", () => {
   const patterns = [
     [reports, "/users/:user_id/reports"],

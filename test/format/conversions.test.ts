@@ -154,6 +154,23 @@ await test("a conversion of the program's own", () => {
   assert.equal(failureOf(write(upper, { code: "ab" })), "capital letters");
 });
 
+await test("a conversion keeps the value first read from its result", () => {
+  const as = conversion({
+    read: written => {
+      let reads = 0;
+      return {
+        success: true,
+        get data() {
+          reads += 1;
+          return reads === 1 ? written : "another value";
+        },
+      };
+    },
+    write: (value: string) => value,
+  });
+  assert.deepEqual(read(as, "a"), { _tag: "Success", success: "a" });
+});
+
 await test("a value that its own text does not give back is refused", () => {
   const always = (data: unknown): AnyConversion => {
     const read = () => ({ success: true, data });

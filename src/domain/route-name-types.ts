@@ -58,7 +58,11 @@ type CheckPart<P, Seen> = P extends string
     ? CheckName<Name, Seen, P>
     : never;
 type NameOf<P> = P extends Param<infer Name, AnyConversion> ? Name : never;
-/** Checks each piece, with the checked ones collected, so it is a tail call. */
+/**
+ * Checks the path from left to right. Each step carries earlier names in
+ * `Seen` and the checked tuple in `Done`. Returning the next step directly
+ * lets TypeScript check long tuples without nested type instantiations.
+ */
 export type CheckPath<
   Path extends ReadonlyArray<Part>,
   Seen = never,

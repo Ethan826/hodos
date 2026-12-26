@@ -4,7 +4,7 @@ import { isConversion, isPlain, partsOf } from "./conversion.ts";
 import { pipe } from "./flow.ts";
 import type { InvalidRoute } from "./invalid-route.ts";
 import type { InvalidSegment } from "./invalid-segment.ts";
-import { isList, itemsOf } from "./list.ts";
+import { isList, isNonEmpty, itemsOf } from "./list.ts";
 import { isPlainObject, ownNames } from "./plain-object.ts";
 import type { PlainObject } from "./plain-object.ts";
 import type { Result } from "./result.ts";
@@ -56,24 +56,33 @@ export const routeParts = (route: AnyRoute): RouteParts => route[contents];
 export const isParameter = (piece: PathPiece): piece is PathParameter =>
   "codec" in piece;
 
-/** Checks a description from the program and makes a route of it. */
+/**
+ * Checks fixed names and parameters in a path list, then conversions in a
+ * plain query object. The route keeps frozen copies in description order.
+ * Names must be distinct within the path and within the query.
+ */
 export const describeRoute = (
   path: unknown,
   query: unknown,
 ): Result<AnyRoute, InvalidRoute> => {
   if (!isList(path)) return invalidDescription("path");
   if (!isPlainObject(query)) return invalidDescription("query");
-  const withQuery = (pieces: ReadonlyArray<PathPiece>) =>
-    pipe(
+  const withQuery = (pieces: ReadonlyArray<PathPiece>) => {
+    const finish = (parameters: ReadonlyArray<QueryParameter>) =>
+      distinctRoute(pieces, parameters, false);
+    return pipe(
       all(ownNames(query).map(admitParameter(query))),
-      flatMap(parameters => distinctRoute(pieces, parameters, false)),
+      flatMap(finish),
     );
+  };
   return pipe(all(itemsOf(path).map(admitPiece)), flatMap(withQuery));
 };
 
 /**
- * Joins two routes. The first must not end with a slash, and no parameter
- * may be in both paths or in both queries.
+ * Appends the second path and query to the first in order. The second route
+ * determines the trailing slash. Joining refuses a slash at the end of the
+ * first route, which would become a separator in the middle, and shared
+ * parameter names within either part.
  */
 export const joinRoutes = (
   first: AnyRoute,
@@ -92,7 +101,7 @@ export const joinRoutes = (
 /** The same route with a slash at its end. `/` has one already. */
 export const closeRoute = (route: AnyRoute): AnyRoute => {
   const parts = routeParts(route);
-  const hasTrailingSlash = parts.path.length > 0;
+  const hasTrailingSlash = isNonEmpty(parts.path);
   return seal({ ...parts, hasTrailingSlash });
 };
 
@@ -129,15 +138,15 @@ const invalidDescription = (
   part: "path" | "query",
 ): Result<never, InvalidRoute> => fail({ _tag: "InvalidDescription", part });
 
-/** Checks one piece of the described path: a text or a parameter. */
+/** Reads the parameter name once so both checks see the same value. */
 const admitPiece = (piece: unknown): Result<PathPiece, InvalidRoute> => {
   if (isText(piece)) return admitFixed(piece);
-  return isDescribedParameter(piece)
-    ? pipe(
-        admitPathName(piece.name),
-        flatMap(name => admitPathConversion(name, piece.as)),
-      )
-    : misplaced("");
+  if (!isPlainObject(piece)) return misplaced("");
+  const name = piece["name"];
+  if (!isText(name)) return misplaced("");
+  const withConversion = (checked: string) =>
+    admitPathConversion(checked, piece["as"]);
+  return pipe(admitPathName(name), flatMap(withConversion));
 };
 
 const admitFixed = (name: string): Result<PathPiece, InvalidRoute> => {
@@ -150,12 +159,11 @@ const admitFixed = (name: string): Result<PathPiece, InvalidRoute> => {
   return pipe(segment(name), map(fixedPiece), mapError(invalidFixed));
 };
 
-const isDescribedParameter = (
-  piece: unknown,
-): piece is { readonly name: string; readonly as: unknown } =>
-  isPlainObject(piece) && isText(piece["name"]);
-
-/** A path takes a conversion of one value whose listed texts are names. */
+/**
+ * A path parameter occupies one whole name, such as `7` in `/users/7`.
+ * It must be present and have one value. Every choice listed with `oneOf`
+ * must fit there, so a choice like `"a/b"` refuses the description.
+ */
 const admitPathConversion = (
   name: string,
   value: unknown,
@@ -164,12 +172,9 @@ const admitPathConversion = (
   const { codec, ...rest } = partsOf(value);
   const choices = all(codec.choices.map(segment));
   const parameter = () => Object.freeze({ name, codec });
+  const invalidChoice = () => misplacedFault(name);
   return isPlain(rest)
-    ? pipe(
-        choices,
-        map(parameter),
-        mapError(() => misplacedFault(name)),
-      )
+    ? pipe(choices, map(parameter), mapError(invalidChoice))
     : misplaced(name);
 };
 
@@ -181,13 +186,13 @@ const misplacedFault = (name: string): InvalidRoute => ({
 /** Checks one entry of the described query. */
 const admitParameter =
   (query: PlainObject) =>
-  (key: string | symbol): Result<QueryParameter, InvalidRoute> =>
-    isText(key)
-      ? pipe(
-          admitQueryName(key),
-          flatMap(name => admitQueryConversion(name, query[name])),
-        )
-      : fail({ _tag: "InvalidParameterName", name: String(key) });
+  (key: string | symbol): Result<QueryParameter, InvalidRoute> => {
+    if (!isText(key))
+      return fail({ _tag: "InvalidParameterName", name: String(key) });
+    const withConversion = (name: string) =>
+      admitQueryConversion(name, query[name]);
+    return pipe(admitQueryName(key), flatMap(withConversion));
+  };
 
 const admitQueryConversion = (
   name: string,

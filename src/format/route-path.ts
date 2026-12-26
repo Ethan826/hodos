@@ -1,5 +1,6 @@
 import { flow, pipe } from "../domain/flow.ts";
 import { haveSameLength, isNonEmpty } from "../domain/list.ts";
+import type { AnyPath } from "../domain/path.ts";
 import { segmentsOf } from "../domain/path.ts";
 import type { Result } from "../domain/result.ts";
 import { all, filterOrFail, flatMap, map, mapError } from "../domain/result.ts";
@@ -14,7 +15,11 @@ import { parseLenient as parsePath } from "./url-lenient.ts";
 
 const noMatch = (): UnreadableRoute => ({ _tag: "NoMatch" });
 
-/** Reads the names of a path and gives them to the route's pieces. */
+/**
+ * Reads a path rooted at `/` with the lenient URL path reader. A valid
+ * path must match the route's fixed names, number of names and trailing
+ * slash before any path conversion runs.
+ */
 export const readPath = (
   route: AnyRoute,
   text: string,
@@ -22,31 +27,49 @@ export const readPath = (
   const { path, hasTrailingSlash } = routeParts(route);
   const isClosed = text.endsWith("/");
   const endpoint = isClosed ? "trailingSlash" : "noTrailingSlash";
+  const hasExpectedSlash = isClosed === hasTrailingSlash;
   const invalidPath = flow(
     parsePath,
     mapError((reason): UnreadableRoute => ({ _tag: "InvalidPath", reason })),
   );
-  const isRouteLike = (names: ReadonlyArray<string>) =>
-    haveSameLength(names, path)
-    && (!isNonEmpty(names) || isClosed === hasTrailingSlash)
-    && path.every((piece, index) => matches(piece, names[index]));
-  const readNames = (names: ReadonlyArray<string>) =>
-    all(path.flatMap((piece, index) => readPiece(piece, names[index])));
   return pipe(
-    pipe(
-      invalidPath("abs", endpoint, text),
-      map(found => segmentsOf(found).map(textOf)),
-      filterOrFail(isRouteLike, noMatch),
-    ),
-    flatMap(readNames),
+    invalidPath("abs", endpoint, text),
+    map(namesOf),
+    filterOrFail(matchesRoute(path, hasExpectedSlash), noMatch),
+    flatMap(readNames(path)),
     map(toValues),
   );
 };
 
+const namesOf = (path: AnyPath<"url">) => segmentsOf(path).map(textOf);
+
+/** The root `/` already has its separator and has no trailing slash flag. */
+const matchesRoute =
+  (path: ReadonlyArray<PathPiece>, hasExpectedSlash: boolean) =>
+  (names: ReadonlyArray<string>): boolean => {
+    const matchesName = (piece: PathPiece, index: number) =>
+      matches(piece, names[index]);
+    return (
+      haveSameLength(names, path)
+      && (!isNonEmpty(names) || hasExpectedSlash)
+      && path.every(matchesName)
+    );
+  };
+const readNames =
+  (path: ReadonlyArray<PathPiece>) => (names: ReadonlyArray<string>) => {
+    const readAt = (piece: PathPiece, index: number) =>
+      readPiece(piece, names[index]);
+    return all(path.flatMap(readAt));
+  };
+
 const matches = (piece: PathPiece, name: string | undefined): boolean =>
   isParameter(piece) || textOf(piece.fixed) === name;
 
-/** The value of a parameter, or nothing for a fixed name. */
+/**
+ * Reads one parameter's value. Fixed names have already matched and
+ * contribute no value. The length check ensures the text exists at this
+ * position, so the default for an unchecked array index is never used.
+ */
 const readPiece = (
   piece: PathPiece,
   text = emptyText,

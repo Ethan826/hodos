@@ -11,9 +11,10 @@ const wholeCharacters = "a text without half of a surrogate pair";
 const readableValue = "a value that reads back as it was written";
 
 /**
- * Writes one value, reads the text and writes it again. A value is refused
- * if its own conversion does not take its text back, because it would be
- * lost without a word.
+ * Writes one value, reads that text, then writes the result again. For
+ * example, if the first write gives `"01"` and the second gives `"1"`,
+ * the first spelling cannot be emitted as this conversion's canonical text.
+ * A lone surrogate, such as `"\uD800"`, also fails before URL escaping.
  */
 export const writeValue =
   ({ read, write }: Codec) =>

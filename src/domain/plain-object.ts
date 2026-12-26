@@ -2,9 +2,10 @@
 export type PlainObject = Readonly<Record<string, unknown>>;
 
 /**
- * Whether a value is a plain object. An instance of a class is not one, since
- * its getters and inherited names would be missed. Neither is an object whose
- * prototype has names of its own.
+ * Accepts a value whose prototype is this frame's `Object.prototype` or
+ * null. Class instances can hold getters on their prototype, whose values
+ * would be missed when reading own properties. Objects from another frame
+ * have a different `Object.prototype` and are refused too.
  */
 export const isPlainObject = (value: unknown): value is PlainObject => {
   if (typeof value !== "object" || value === null) return false;

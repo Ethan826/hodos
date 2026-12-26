@@ -16,7 +16,10 @@ export type QueryPart = AnyConversion;
 /** The query of a route that has none. */
 export type NoQuery = object;
 
-/** A key that no value has. It keeps the types of a route apart. */
+/**
+ * This key exists only in types. It records the description so TypeScript
+ * can recover the names and their conversions from a checked route.
+ */
 declare const described: unique symbol;
 
 /** A checked route, with its description in its type. */
@@ -27,7 +30,7 @@ export interface Route<
   readonly [described]?: (path: Path, query: Query) => readonly [Path, Query];
 }
 
-/** Shows an intersection as one object. */
+/** Shows a type like `{ a: string } & { b: number }` as one object. */
 export type Flat<T> = { readonly [Key in keyof T]: T[Key] };
 
 /** The type of the value that a conversion reads and writes. */

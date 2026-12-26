@@ -1,6 +1,6 @@
 import type { Result } from "./result.ts";
 
-/** Whether a conversion takes one text or a repeated name. */
+/** Whether a conversion takes one text or a list written as a repeated name. */
 export type Shape = "single" | "list";
 
 /** Whether a value may be left out. */
@@ -13,23 +13,27 @@ export type Presence = "required" | "optional";
 export interface Codec {
   readonly read: (text: string) => Result<unknown, string>;
   readonly write: (value: unknown) => Result<string, string>;
-  /** The only texts that it has, if the program listed them. */
+  /** The texts declared by `oneOf`, for checking their use in a path. */
   readonly choices: ReadonlyArray<string>;
 }
 
-/** What a conversion is made of. */
+/** One codec for an item, with the rules for repetition and absence. */
 export interface ConversionParts<S extends Shape, P extends Presence> {
   readonly codec: Codec;
   readonly shape: S;
   readonly presence: P;
-  /** Whether it was built from a conversion that cannot be inside it. */
+  /** Records invalid nesting such as `list(optional(text))`. */
   readonly isMisplaced: boolean;
 }
 
 /** The private key of a conversion's data, as in `Segment`. */
 const contents: unique symbol = Symbol("hodos/Conversion");
 
-/** A key that no value has. It keeps the type `A` apart from other types. */
+/**
+ * This key exists only in types. Using `A` for the argument and result
+ * makes TypeScript keep `Conversion<string>` and `Conversion<number>`
+ * distinct, though both carry the same kind of codec at runtime.
+ */
 declare const valueType: unique symbol;
 
 /** A conversion whose value type is not known here. */
@@ -70,14 +74,21 @@ export const single = <A>(codec: Codec): Conversion<A> =>
     isMisplaced: false,
   });
 
-/** Makes a list of values, written as a repeated name. */
+/**
+ * Makes a query conversion for a repeated name, as in `tag=a&tag=b`.
+ * Takes a required single conversion, so every item has one text.
+ */
 export const list = <A>(item: Conversion<A>): List<A> => {
   const { codec, ...inner } = partsOf(item);
   const isMisplaced = !isPlain(inner);
   return seal({ codec, shape: "list", presence: "required", isMisplaced });
 };
 
-/** Lets a value be left out. */
+/**
+ * Lets a single value or an entire list be left out of the query. For
+ * example, `optional(list(text))` allows an absent tag list as well as an
+ * empty one, which has the spelling `tag=`.
+ */
 export const optional = <S extends Shape, A>(
   inner: Sealed<S, "required", A>,
 ): Sealed<S, "optional", A> => {

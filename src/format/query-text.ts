@@ -10,8 +10,10 @@ import { emptyText } from "./render.ts";
 export type Pair = readonly [name: string, text: string];
 
 /**
- * Splits a query into its decoded pairs. `start` is where the query begins
- * in the whole URL, so that the index of a broken escape is of the whole.
+ * Reads the part after `?` as pairs separated by `&`. It skips empty
+ * pieces, as in `a=1&&b=2`, and splits each pair before decoding so that
+ * `%26` can belong to a value. `start` is the query's offset in the URL
+ * in UTF-16 units, allowing errors to point into the original string.
  */
 export const readPairs = (
   query: string,
@@ -25,21 +27,29 @@ export const readPairs = (
 
 const hasText = (piece: string): boolean => piece !== emptyText;
 
-/** A piece with no `=` is a name with an empty text. */
+/**
+ * The first `=` divides a name and value, so `q=a=b` has the value `a=b`.
+ * A piece with no `=`, such as `q`, has an empty value.
+ */
 const readPair = (piece: string): Pair => {
   const [name = emptyText, ...rest] = piece.split("=");
   return [decodeQuery(name), pipe(rest.join("="), decodeQuery)];
 };
 
 /**
- * Groups texts by name. The sort is stable, so repeats keep their order. The
- * time is in proportion to the query, apart from the sort.
+ * Groups equal decoded names beside each other. Equal names keep their
+ * input order, so `tag=b&x=1&tag=a` gives `["b", "a"]` for `tag`.
+ * The two maps bound each group so lookup only visits its own values.
  */
 export const textsByName = (
   pairs: ReadonlyArray<Pair>,
 ): ((name: string) => ReadonlyArray<string>) => {
   const sorted = [...pairs].sort(byName);
-  const places = sorted.map(([name], index) => [name, index] as const);
+  const placeOf = ([name]: Pair, index: number): readonly [string, number] => [
+    name,
+    index,
+  ];
+  const places = sorted.map(placeOf);
   const last = new Map(places);
   const first = new Map([...places].reverse());
   const textOf = ([, text]: Pair): string => text;

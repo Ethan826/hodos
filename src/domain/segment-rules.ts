@@ -73,7 +73,10 @@ const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
   refuseMatch(refusedCharacter, forbiddenCharacter),
 ];
 
-/** Whether a text has half of a surrogate pair. */
+/**
+ * Whether a text contains a lone UTF-16 unit such as `"\uD800"` where two
+ * units are needed to form a character. An emoji such as `😀` has both units.
+ */
 export const hasLoneSurrogate = (text: string): boolean =>
   loneSurrogate.test(text);
 

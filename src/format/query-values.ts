@@ -35,11 +35,16 @@ export interface QueryReading {
 
 const toList = (entry: Entry): ReadonlyArray<Entry> => [entry];
 
-/** Reads each declared parameter, and keeps the others as pairs. */
+/**
+ * Reads declared parameters in route order and collects one fault per
+ * parameter. Pairs the route does not declare stay in URL order, including
+ * any repeated names.
+ */
 export const readQuery =
   (query: ReadonlyArray<QueryParameter>) =>
   (pairs: ReadonlyArray<Pair>): Result<QueryReading, UnreadableRoute> => {
-    const declared = new Set(query.map(({ name }) => name));
+    const nameOf = ({ name }: QueryParameter) => name;
+    const declared = new Set(query.map(nameOf));
     const isUnknown = ([name]: Pair) => !declared.has(name);
     const textsOf = textsByName(pairs);
     const read = ({ name, conversion }: QueryParameter) =>
@@ -47,14 +52,11 @@ export const readQuery =
     const refuse = (
       failures: NonEmpty<UnreadableParameter>,
     ): UnreadableRoute => ({ _tag: "InvalidQuery", failures });
-    return pipe(
-      validateAll(query.map(read)),
-      mapError(refuse),
-      map(entries => ({
-        query: toValues(entries.flat()),
-        unknown: pairs.filter(isUnknown),
-      })),
-    );
+    const toReading = (entries: ReadonlyArray<ReadonlyArray<Entry>>) => ({
+      query: toValues(entries.flat()),
+      unknown: pairs.filter(isUnknown),
+    });
+    return pipe(validateAll(query.map(read)), mapError(refuse), map(toReading));
   };
 
 /** One parameter's entry, or none if it is optional and not there. */
@@ -71,6 +73,11 @@ const readTexts = (
     : fail({ _tag: "MissingParameter", name });
 };
 
+/**
+ * A single parameter takes exactly one occurrence. For example, `a=1&a=1`
+ * is refused even though the occurrences agree. The caller has already
+ * checked that there is at least one text.
+ */
 const readSingle = (
   name: string,
   [text = emptyText, ...others]: ReadonlyArray<string>,

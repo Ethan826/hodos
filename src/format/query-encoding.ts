@@ -3,7 +3,7 @@ import { fromNullishOr, map } from "../domain/option.ts";
 import { pipe } from "../domain/flow.ts";
 import { escapedScalar } from "./url-encoding.ts";
 
-/** What `encodeURIComponent` leaves as it is and RFC 3986 reserves. */
+/** These five characters need escaping beyond what encodeURIComponent does. */
 const leftRaw = /[!'()*]/gu;
 
 /** Escapes are written with hexadecimal digits. */
@@ -12,7 +12,12 @@ const hexadecimal = 16;
 const escapeAscii = (character: string): string =>
   "%" + character.charCodeAt(0).toString(hexadecimal).toUpperCase();
 
-/** Escapes every character but the letters, digits and `- . _ ~`. */
+/**
+ * Leaves ASCII letters, digits and `- . _ ~` as written. Every other
+ * character becomes the UTF-8 bytes for that character, each written as
+ * `%` and two hexadecimal digits. For example, `é` becomes `%C3%A9`,
+ * a space becomes `%20`, and a literal plus becomes `%2B`.
+ */
 export const encodeQuery = (text: string): string =>
   encodeURIComponent(text).replace(leftRaw, escapeAscii);
 
@@ -20,7 +25,11 @@ export const encodeQuery = (text: string): string =>
 const plus = "+";
 const space = " ";
 
-/** Decodes a name or a value whose escapes were checked before. */
+/**
+ * Decodes a checked query name or value. A raw `+` means space, as in
+ * browser form submissions. `%2B` still gives a literal plus because
+ * escape decoding comes after this replacement.
+ */
 export const decodeQuery = (text: string): string =>
   decodeURIComponent(text.replaceAll(plus, space));
 
@@ -33,7 +42,11 @@ const filler = "x";
 
 const fill = (escape: string): string => escape.replaceAll(/./gu, filler);
 
-/** What is wrong with a query after its good escapes are filled in. */
+/**
+ * After valid escapes are filled in, a remaining percent sign starts a
+ * broken escape. A lone UTF-16 unit such as `"\uD800"` is also invalid
+ * because it has no UTF-8 representation.
+ */
 const broken = /[%\p{Surrogate}]/u;
 
 const indexOf = ({ index }: RegExpExecArray): number => index;

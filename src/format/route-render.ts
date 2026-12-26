@@ -8,6 +8,7 @@ import { flow, pipe } from "../domain/flow.ts";
 import type { NonEmpty } from "../domain/list.ts";
 import { isList, isNonEmpty, itemsOf } from "../domain/list.ts";
 import type { Option } from "../domain/option.ts";
+import { isSome } from "../domain/option.ts";
 import { makePath } from "../domain/path.ts";
 import type { PlainObject } from "../domain/plain-object.ts";
 import type { Result } from "../domain/result.ts";
@@ -39,10 +40,14 @@ import { render } from "./url-render.ts";
 /** What a value should have been if there was none. */
 const anyValue = "a value";
 
-/** An empty list is written as its name with an empty text. */
+/** An empty list writes `tag=`, distinct from an omitted optional list. */
 const emptyList: ReadonlyArray<string> = [emptyText];
 
-/** Writes the URL of a route from its values, or says why it cannot. */
+/**
+ * Writes the path followed by query pairs in description order. An omitted
+ * optional value writes no pair. Values must be in plain objects and every
+ * supplied property must be declared, so a misspelling cannot disappear.
+ */
 export const renderRoute = (
   route: AnyRoute,
   values: unknown,
@@ -161,7 +166,7 @@ const writeTexts = (
     pipe(found, writeValue(codec), mapError(unwritable), map(toList));
   const write = shape === "single" ? writeSingle : writeList(name, codec);
   const missing = (): UnwritableParameter => ({ _tag: "MissingValue", name });
-  return presence === "optional" && !("value" in value)
+  return presence === "optional" && !isSome(value)
     ? succeed([])
     : pipe(value, fromOption(missing), flatMap(write));
 };
@@ -183,7 +188,7 @@ const writeList =
         flatMap(refuseEmpty(name, position)),
       );
     const orEmptyList = (texts: ReadonlyArray<string>) =>
-      isNonEmpty(value) ? texts : emptyList;
+      isNonEmpty(texts) ? texts : emptyList;
     return pipe(all(itemsOf(value).map(writeItem)), map(orEmptyList));
   };
 
