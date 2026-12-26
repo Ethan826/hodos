@@ -52,7 +52,7 @@ export type InvalidPath<T extends Target> = Coded<PathFault<T>>;
 /**
  * Why a list of texts gave no directory. The code is `InvalidName` for the
  * first refused name, with its zero-based position in the list and the
- * reason, or `NotAList` when the input is not a list.
+ * reason, or `NotAList` when the input is not a list or has a hole.
  */
 export type InvalidText<T extends Target> = Coded<InvalidList<T>>;
 

@@ -3,12 +3,14 @@ import { test } from "node:test";
 import * as fc from "fast-check";
 import type { Constructors } from "../../src/domain/constructors.ts";
 import type { InvalidText } from "../../src/domain/invalid-text.ts";
-import { equals, segmentsOf } from "../../src/domain/path.ts";
+import { equals } from "../../src/domain/path.ts";
 import type { Target } from "../../src/domain/target.ts";
 import * as posix from "../../src/domain/posix.ts";
 import * as url from "../../src/domain/url.ts";
 import type { Vocabulary } from "./fixtures.ts";
 import { partsOf, sameTexts, textsOf, win32 } from "./fixtures.ts";
+
+const notAList = { _tag: "Failure", failure: { _tag: "NotAList" } };
 
 /** Finds the first text that `segment` refuses, one text at a time. */
 const expectedFailure = <T extends Target>(
@@ -96,19 +98,17 @@ const suite = async <T extends Target>(
     },
   );
 
-  await test(target + " directoryFrom skips holes and counts them", () => {
+  await test(target + " directoryFrom refuses a list with a hole", () => {
     const texts = new Array<string>(4);
     texts[0] = "a";
-    texts[2] = "c";
-    const makePath = () => madeFrom(texts);
-    assert.doesNotThrow(makePath);
-    assert.equal(segmentsOf(madeFrom(texts)).length, 2);
-    assert.deepEqual(partsOf(madeFrom(texts)), partsWith(["a", "c"]));
-    texts[3] = "";
-    assert.deepEqual(constructors.directoryFrom(texts), {
-      _tag: "Failure",
-      failure: { position: 3, reason: { _tag: "EmptySegment" } },
-    });
+    texts[2] = "..";
+    assert.deepEqual(constructors.directoryFrom(texts), notAList);
+  });
+
+  await test(target + " directoryFrom ignores properties beside texts", () => {
+    const complete = ["a", "b"];
+    Object.assign(complete, { map: "c", constructor: "c" });
+    assert.deepEqual(partsOf(madeFrom(complete)), partsWith(["a", "b"]));
   });
 
   await test(target + " directoryFrom leaves the caller's array alone", () => {
@@ -136,26 +136,13 @@ const suite = async <T extends Target>(
     assert.doesNotThrow(check);
   });
 
-  await test(target + " directoryFrom counts holes in 200,000 slots", () => {
+  await test(target + " directoryFrom refuses holes in 200,000 slots", () => {
     const texts = new Array<string>(200_000);
     texts[0] = "a";
     texts[texts.length - 1] = "b";
-    const check = () => {
-      const { texts: actual, ...ends } = partsOf(madeFrom(texts));
-      const { texts: expected, ...expectedEnds } = partsWith(["a", "b"]);
-      assert.deepEqual(ends, expectedEnds);
-      assert.equal(sameTexts(actual, expected), true);
-      assert.equal(Object.isFrozen(texts), false);
-      assert.equal(1 in texts, false);
-      texts[texts.length - 1] = "..";
-      const result = constructors.directoryFrom(texts);
-      assert.ok("failure" in result);
-      assert.deepEqual(result.failure, {
-        position: texts.length - 1,
-        reason: { _tag: "DotSegment", text: ".." },
-      });
-    };
-    assert.doesNotThrow(check);
+    assert.deepEqual(constructors.directoryFrom(texts), notAList);
+    assert.equal(1 in texts, false);
+    assert.equal(Object.isFrozen(texts), false);
   });
 };
 

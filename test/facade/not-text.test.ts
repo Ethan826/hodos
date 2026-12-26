@@ -85,15 +85,12 @@ const inList = refusal(
   { code: "InvalidName", position: 1, reason: notText },
   value => [["a", value]],
 );
-/** Puts the value after a hole, which counts towards its position. */
-const afterHole = refusal(
-  { code: "InvalidName", position: 2, reason: notText },
-  value => {
-    const list: Array<unknown> = ["a"];
-    list[2] = value;
-    return [list];
-  },
-);
+/** Puts the value after a hole, so the list is refused as a whole. */
+const afterHole = refusal({ code: "NotAList" }, value => {
+  const list: Array<unknown> = ["a"];
+  list[2] = value;
+  return [list];
+});
 /** The first fault wins, whichever of the two kinds it is. */
 const beforeDots = refusal(
   { code: "InvalidName", position: 0, reason: notText },

@@ -65,7 +65,7 @@ interface ExtensionConstructors<T extends Target> {
  * `safeDirectoryFrom` checks texts in order as `safeSegment` does.
  * Its first failure has code `InvalidName`, a zero-based name position
  * and the reason. An empty list makes `empty`. An input that is not a list
- * gives `NotAList`.
+ * gives `NotAList`, and so does a list with a hole, such as `new Array(3)`.
  */
 export interface Constructors<T extends Target>
   extends UploadConstructors<T>, ExtensionConstructors<T> {

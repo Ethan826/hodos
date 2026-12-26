@@ -96,8 +96,8 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
  *    Windows can turn these into separators for older programs.
  * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
  *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
- *    `%c0`, `%c1` and `%e0%80` through `%e0%9f` (overlong UTF-8 starts),
- *    and `%u` followed by four hex digits.
+ *    the start of a character written in too many UTF-8 bytes, such as
+ *    `%c0` or `%f0%80`, and `%u` followed by four hex digits.
  *    Decoding a percent sign or hex digit can create another escape.
  * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
  *    or an escape from rule 8, or consists of dots and spaces starting
@@ -149,7 +149,7 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
  * reached through them, in order. Returns only the first failure, with
  * code `InvalidName`, its zero-based name position and the reason.
  * An empty list makes `empty`. An input that is not a list gives
- * `NotAList`.
+ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
  */
 export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
   /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(windowsList));
@@ -157,7 +157,7 @@ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
 /**
  * Makes a relative directory from texts according to `safeDirectoryFrom`,
  * retaining `rel` and `dir` in the path type.
- * An input that is not a list gives `NotAList`.
+ * An input that is not a list, or that has a hole, gives `NotAList`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeDirectoryFrom` and whose message lists only the failure codes.
  */

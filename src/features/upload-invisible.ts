@@ -34,8 +34,17 @@ const joiningScriptCharacter =
   + "\\p{Script_Extensions=Kannada}\\p{Script_Extensions=Malayalam}"
   + "\\p{Script_Extensions=Sinhala}]";
 
+/**
+ * Require the script character immediately before the joiner. `(?![^])`
+ * means that no character follows in the text before the joiner. This
+ * avoids a fault in Node 26.6.0 and 26.7.0, where the script class with `$`
+ * misses letters of two UTF-16 units, such as U+1EE00. The emoji patterns
+ * use property escapes outside a class, which work with `$` on those
+ * versions. The keycap class contains only one-unit characters.
+ * See `test/facade/upload-astral-joiner.test.ts`.
+ */
 const scriptBeforeJoiner = /* @__PURE__ */ new RegExp(
-  joiningScriptCharacter + "$",
+  joiningScriptCharacter + "(?![^])",
   "u",
 );
 const scriptAfterJoiner = /* @__PURE__ */ new RegExp(
