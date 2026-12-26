@@ -66,9 +66,22 @@ const overlongNames = ({ leads, length, mask, least }: Form) => {
 await test("no accepted name has a character in needless bytes", () => {
   const names = forms.flatMap(overlongNames);
   assert.equal(names.length, 6656);
+  const inCapitals = names.map(name => name.toUpperCase());
+  const inArabic = [...names, ...inCapitals].map(name =>
+    name.replaceAll("%", "\u066a"),
+  );
   for (const { safeUploadSegment } of [posix, win32, url]) {
-    const isAccepted = (name: string) => safeUploadSegment(name).success;
-    assert.deepEqual(names.filter(isAccepted), []);
+    const isMissed = (name: string) => {
+      const result = safeUploadSegment(name);
+      return result.success || result.error.code !== "EscapedCharacter";
+    };
+    assert.deepEqual(names.concat(inCapitals, inArabic).filter(isMissed), []);
+  }
+});
+
+await test("an escape that is broken in another way still passes", () => {
+  for (const name of ["a%e1%af", "a%80", "a%c2", "a%f5%80%80%af", "a%f8%88"]) {
+    assert.equal(posix.safeUploadSegment(name).success, true, name);
   }
 });
 

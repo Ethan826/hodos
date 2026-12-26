@@ -96,6 +96,13 @@ const suite = async <T extends Target>(
     assert.deepEqual(rest, names.slice(1));
   });
 
+  await test(target + " directory keeps a name that loops do not see", () => {
+    const names = [name(constructors, "a"), name(constructors, "b")];
+    const list = [...names];
+    Object.defineProperty(list, 0, { enumerable: false });
+    assert.deepEqual(segmentsOf(constructors.directory(list)), names);
+  });
+
   await test(target + " directory skips holes in an ordinary array", () => {
     const admitted = new Array<Segment<T>>(4);
     admitted[0] = name(constructors, "a");

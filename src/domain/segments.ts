@@ -1,4 +1,4 @@
-import { hasHoles } from "./holes.ts";
+import { hasHole } from "./holes.ts";
 import { pipe } from "./flow.ts";
 import type { InvalidSegment } from "./invalid-segment.ts";
 import type { InvalidText } from "./invalid-text.ts";
@@ -25,7 +25,7 @@ export const admitAll =
   ): Result<ReadonlyArray<Segment<T>>, InvalidText<T> | NotAList> => {
     const admitEach = (text: string, position: number) =>
       pipe(text, admit, mapError(invalidTextAt<T>(position)));
-    return isList(texts) && !hasHoles(texts)
+    return isList(texts) && !hasHole(texts)
       ? pipe(texts.map(admitEach), all)
       : fail(notAList());
   };

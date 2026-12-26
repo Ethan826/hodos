@@ -68,7 +68,7 @@ interface NativeDirectories {
    * reached through them, in order. Returns only the first failure, with
    * code `InvalidName`, its zero-based name position and the reason.
    * An empty list makes `empty`. An input that is not a list gives
-   * `NotAList`.
+   * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
    *
    * Reports failures in neverthrow's `Result` with a `code`.
    */

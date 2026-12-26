@@ -4,8 +4,10 @@ import { test } from "node:test";
 
 /** The longest list that JavaScript allows, with no item in it. */
 const script = [
-  'import { withoutHoles } from "./src/domain/holes.ts";',
-  "console.log(withoutHoles(new Array(2 ** 32 - 1)).length);",
+  'import { posix, segmentsOf } from "./src/facade/index.ts";',
+  "const holes = new Array(2 ** 32 - 1);",
+  "console.log(posix.safeDirectoryFrom(holes).success);",
+  "console.log(segmentsOf(posix.directory(holes)).length);",
 ].join("\n");
 
 /** Far more than a list with no items should need. */
@@ -23,5 +25,5 @@ await test("a list of holes takes time in proportion to its items", () => {
       stdio: ["ignore", "pipe", "ignore"],
     },
   );
-  assert.equal(printed, "0\n");
+  assert.equal(printed, "false\n0\n");
 });

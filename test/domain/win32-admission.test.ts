@@ -178,6 +178,9 @@ await test("directoryFrom refuses holes before a fault in a name", () => {
     failure: { _tag: "NotAList" },
   });
   assert.equal(0 in texts, false);
+  assert.equal(2 in texts, false);
+  assert.equal(4 in texts, false);
   assert.equal(Object.isFrozen(texts), false);
   assert.equal(texts[3], "😀. ");
+  assert.equal(texts[5], "NUL.txt");
 });

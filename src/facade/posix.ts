@@ -133,7 +133,7 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
  * reached through them, in order. Returns only the first failure, with
  * code `InvalidName`, its zero-based name position and the reason.
  * An empty list makes `empty`. An input that is not a list gives
- * `NotAList`.
+ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
  */
 export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
   /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(posixList));
@@ -141,7 +141,7 @@ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
 /**
  * Makes a relative directory from texts according to `safeDirectoryFrom`,
  * retaining `rel` and `dir` in the path type.
- * An input that is not a list gives `NotAList`.
+ * An input that is not a list, or that has a hole, gives `NotAList`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeDirectoryFrom` and whose message lists only the failure codes.
  */

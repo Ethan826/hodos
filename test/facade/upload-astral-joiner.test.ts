@@ -21,4 +21,10 @@ await test("a joiner passes between Arabic letters of one unit", () => {
 
 await test("a joiner passes between Arabic letters of two units", () => {
   assert.equal(answer("\u{1ee00}\u200c\u{1ee00}"), "accepted");
+  assert.equal(answer("\u{1ee00}\u200d\u{1ee00}"), "accepted");
+});
+
+await test("a joiner needs such a letter right beside it", () => {
+  assert.equal(answer("\u{1ee00}x\u200c\u{1ee00}"), "InvisibleCharacter");
+  assert.equal(answer("\u{1ee00}\u200cx\u{1ee00}"), "InvisibleCharacter");
 });

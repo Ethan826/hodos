@@ -39,6 +39,8 @@ const joiningScriptCharacter =
  * follows. On Node 26.6.0 and 26.7.0, a class before `$` does not match a
  * final character of two UTF-16 units, such as U+1EE00, so the usual `$`
  * refused a joiner after such a letter. Node 24 and Bun match it.
+ * The emoji patterns above end in a property escape and `$`, with no class
+ * around it, which Node 26 matches. `[0-9#]` has characters of one unit only.
  * The regression test is `test/facade/upload-astral-joiner.test.ts`.
  */
 const scriptBeforeJoiner = /* @__PURE__ */ new RegExp(
