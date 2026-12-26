@@ -1,13 +1,9 @@
-import type { Option } from "../domain/option.ts";
 import { refuseMatch } from "../domain/segment-rules.ts";
-import type { InvalidUploadSegment } from "./invalid-upload.ts";
 import {
   invisibleCharacter,
   leadingCharacter,
   whiteSpace,
 } from "./invalid-upload.ts";
-
-type BlankRule = (text: string) => Option<InvalidUploadSegment>;
 
 /**
  * The 13 format characters that a font draws, as the inside of a character
@@ -28,9 +24,10 @@ const visibleSigns =
  *
  * U+200C and U+200D are in Cf too. They are left out here because
  * `refuseInvisible` has already checked them, and permits them between
- * letters of some scripts and in emoji. That rule covers most of Cf. The
- * characters that only this rule refuses are U+2800, U+FFF9 to U+FFFB and the
- * marks U+13430 to U+1343F, which arrange Egyptian hieroglyphs.
+ * letters of some scripts and in emoji. Earlier rules report their own
+ * faults for characters such as direction marks. This rule also covers
+ * U+FFF9 to U+FFFB and marks such as U+13430, which arranges Egyptian
+ * hieroglyphs. The JavaScript runtime supplies the category Cf.
  * @see https://www.unicode.org/reports/tr44/#General_Category_Values
  */
 const blankOrFormat = /* @__PURE__ */ new RegExp(
@@ -56,17 +53,17 @@ const whiteStart = /^\p{White_Space}/u;
 const runOrEnd = /\p{White_Space}{3}|\p{White_Space}{1,2}(?![^])/u;
 
 /**
- * Refuses U+2800 and format characters anywhere in a name. A long row of
- * U+2800 looks like empty space, so in `report.pdf`, 40 of them and `.exe`, a
- * reader can miss the real ending.
+ * Reports `InvisibleCharacter` for U+2800 or a format character anywhere
+ * in a name, with the joiner and visible-sign exceptions above. A row of
+ * U+2800 can hide a suffix such as `.exe` from view.
  */
-export const refuseBlank: BlankRule = /* @__PURE__ */ refuseMatch(
+export const refuseBlank = /* @__PURE__ */ refuseMatch(
   blankOrFormat,
   invisibleCharacter,
 );
 
 /** Refuses a name that starts with white space of any kind. */
-export const refuseWhiteStart: BlankRule = /* @__PURE__ */ refuseMatch(
+export const refuseWhiteStart = /* @__PURE__ */ refuseMatch(
   whiteStart,
   leadingCharacter,
 );
@@ -76,10 +73,10 @@ export const refuseWhiteStart: BlankRule = /* @__PURE__ */ refuseMatch(
  * characters in a row anywhere, because a long run can push the ending out
  * of view. One or two between other characters pass, whether they are ASCII
  * or, as in Japanese names, U+3000. People type two by accident, as in
- * `Invoice  2026.pdf`. The fault has the index of the first character of the
- * run.
+ * `Invoice  2026.pdf`. The fault has the zero-based UTF-16 index of the
+ * first character of the run.
  */
-export const refuseWhiteSpace: BlankRule = /* @__PURE__ */ refuseMatch(
+export const refuseWhiteSpace = /* @__PURE__ */ refuseMatch(
   runOrEnd,
   whiteSpace,
 );

@@ -33,11 +33,25 @@ export const bareNames: ReadonlyArray<string> = [
 export const encodeTexts = (texts: ReadonlyArray<string>): string =>
   texts.map(text => units(text).join(",")).join(";");
 
-/** Reads one text from each line of numbers. */
+/** The console writes each UTF-16 unit as an unsigned decimal integer. */
+const unitSpelling = /^(?:0|[1-9][0-9]{0,4})$/u;
+const largestUnit = 0xffff;
+
+/** Decodes one unit, preserving lone surrogates in the probe output. */
+const decodeUnit = (text: string): string => {
+  assert.match(text, unitSpelling, "Invalid UTF-16 unit: " + text);
+  const unit = Number(text);
+  assert.ok(unit <= largestUnit, "Invalid UTF-16 unit: " + text);
+  return String.fromCharCode(unit);
+};
+
+/** Reads one text from each line, allowing the final console line break. */
 export const decodeLines = (output: string): ReadonlyArray<string> => {
-  const decode = (line: string) =>
-    String.fromCharCode(...line.split(",").map(Number));
-  return output.trim().split(/\r?\n/).map(decode);
+  const decode = (line: string) => line.split(",").map(decodeUnit).join("");
+  return output
+    .replace(/\r?\n$/u, "")
+    .split(/\r?\n/u)
+    .map(decode);
 };
 
 /** Whether Windows leads a path to a device instead of a folder. */
@@ -69,5 +83,13 @@ export const observeBareNames = (): ReadonlyArray<
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const paths = decodeLines(result.stdout);
   assert.equal(paths.length, bareNames.length, result.stdout);
-  return bareNames.map((name, index) => [name, paths[index] ?? ""]);
+  const pairWithPath = (
+    name: string,
+    index: number,
+  ): readonly [string, string] => {
+    const path = paths[index];
+    assert.ok(path !== undefined, name);
+    return [name, path];
+  };
+  return bareNames.map(pairWithPath);
 };

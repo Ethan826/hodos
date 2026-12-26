@@ -104,10 +104,11 @@ await test("each reader takes exactly its own literal characters", () => {
   const everyUnit = Array.from({ length: 0x1_00_00 }, (_, unit) =>
     String.fromCharCode(unit),
   );
-  for (const [read, literals] of [
+  const readers: ReadonlyArray<readonly [typeof parse, string]> = [
     [parse, strictLiterals],
     [parseLenient, lenientLiterals],
-  ] as const) {
+  ];
+  for (const [read, literals] of readers) {
     const isLiteral = (character: string) => {
       const text = `/a${character}b`;
       const result = returns(() => read("abs", "noTrailingSlash", text));

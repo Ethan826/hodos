@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { Effect, Result, Schema, pipe } from "effect";
 import { left, right } from "fp-ts/lib/Either.js";
+import { flatMap } from "fp-ts/lib/ReaderEither.js";
 import { err, ok } from "neverthrow";
 import type * as Main from "../../src/facade/index.ts";
 import type * as ForEffect from "../../src/facade/effect/index.ts";
@@ -38,6 +39,7 @@ const taggedSlashAt = (index: number) => ({
 
 const mainAnswers = (main: Entries["main"]): Answers => {
   const { append, posix, url, win32 } = main;
+  const addJson = posix.withExtension(posix.extension("json"));
   return [
     [posix.render(posix.root), "/"],
     [posix.render(posix.empty), "./"],
@@ -76,12 +78,7 @@ const mainAnswers = (main: Entries["main"]): Answers => {
         .map(main.textOf),
       ["café", "x"],
     ],
-    [
-      main.textOf(
-        posix.withExtension(posix.extension("json"))(posix.segment("ada")),
-      ),
-      "ada.json",
-    ],
+    [pipe("ada", posix.segment, addJson, main.textOf), "ada.json"],
     [main.equals(posix.root, posix.parse("abs", "dir", "/")), true],
     [
       posix.safeSegment(climbing),
@@ -145,10 +142,12 @@ const effectAnswers = Effect.fn("effectAnswers")(function* (
     );
     return yield* Effect.fromResult(paths.render(path));
   });
+  const nameTexts = (names: ReadonlyArray<ForEffect.Segment<"native">>) =>
+    names.map(textOf);
   const decoded = pipe(
     Schema.decodeEffect(native.PathFromString("abs", "file"))(driveFile),
     Effect.map(segmentsOf),
-    Effect.map(names => names.map(textOf)),
+    Effect.map(nameTexts),
   );
   const answers: Answers = [
     [yield* Effect.provide(respelled, Paths.layerPosix), "/srv/data/"],
@@ -161,12 +160,10 @@ const effectAnswers = Effect.fn("effectAnswers")(function* (
 
 const fpTsAnswers = (library: Entries["forFpTs"]): Answers => {
   const { native, url, PosixPathsProvider, Win32PathsProvider } = library;
-  const nativeFile = native.parse("abs", "file")(driveFile);
-  const written = pipe(nativeFile(Win32PathsProvider), either =>
-    "right" in either ? native.render(either.right) : undefined,
-  );
+  const nativeFile = pipe(driveFile, native.parse("abs", "file"));
+  const written = flatMap(nativeFile, native.render);
   return [
-    [written?.(Win32PathsProvider), right(driveFile)],
+    [written(Win32PathsProvider), right(driveFile)],
     [
       nativeFile(PosixPathsProvider),
       left({ _tag: "WrongAnchor", expected: "abs" }),
@@ -197,11 +194,14 @@ export const checkAnswers = Effect.fn("checkAnswers")(function* (
     "hodos-path/fp-ts": fpTsAnswers(entries.forFpTs),
     "hodos-path/neverthrow": neverthrowAnswers(entries.forNeverthrow),
   });
-  return answers.map(([entry, pairs]) => {
-    for (const [index, [actual, expected]] of pairs.entries()) {
-      const label = `${entry}, answer ${String(index)}`;
-      assert.deepEqual(actual, expected, label);
-    }
-    return `${entry}: ${String(pairs.length)} answers`;
-  });
+  return answers.map(checkEntry);
 });
+
+/** Reports the entry and position if a packed answer differs. */
+const checkEntry = ([entry, pairs]: readonly [string, Answers]): string => {
+  for (const [index, [actual, expected]] of pairs.entries()) {
+    const label = `${entry}, answer ${String(index)}`;
+    assert.deepEqual(actual, expected, label);
+  }
+  return `${entry}: ${String(pairs.length)} answers`;
+};

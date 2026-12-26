@@ -172,7 +172,13 @@ export const safeShare = /* @__PURE__ */ flow(
 );
 
 /**
- * Makes an absolute Windows share directory as `safeShare` does.
+ * Makes an absolute Windows share directory, preserving both spellings.
+ * The server starts with an ASCII letter or digit. The rest can contain
+ * ASCII letters, digits, dots, hyphens and underscores. The Windows
+ * Subsystem for Linux server `wsl$` also passes in any ASCII letter case.
+ * The share follows Windows name rules and refuses
+ * the whole names `pipe`, `mailslot` and `IPC$` in any ASCII letter case.
+ * Checks the server before the share.
  * A value other than text gives `InvalidServer` for the server or
  * `InvalidShareName` with reason `NotText` for the share.
  * On refusal throws a plain Error whose `cause` is the failure returned by

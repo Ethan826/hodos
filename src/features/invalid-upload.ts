@@ -69,7 +69,7 @@ export const leadingCharacter = (): UploadFault => ({
 /** The name has the shape of a Windows short name. */
 export const shortName = (): UploadFault => ({ _tag: "ShortName" });
 
-/** White space ends the name or fills a long run, starting at this index. */
+/** A trailing run or at least three spaces, with its UTF-16 start index. */
 export const whiteSpace = (index: number): UploadFault => ({
   _tag: "WhiteSpace",
   index,

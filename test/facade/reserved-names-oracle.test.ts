@@ -9,10 +9,12 @@ import { win32 } from "../../src/facade/index.ts";
 
 const reservedCharacter = /["*:<>?|/\\]|(?!\u007f)(?=\p{ASCII})\p{Cc}/u;
 const digits = Array.from("123456789\u00b9\u00b2\u00b3");
+const comName = (digit: string) => "COM" + digit;
+const lptName = (digit: string) => "LPT" + digit;
 const reservedNames = new Set([
   ...["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"],
-  ...digits.map(digit => "COM" + digit),
-  ...digits.map(digit => "LPT" + digit),
+  ...digits.map(comName),
+  ...digits.map(lptName),
 ]);
 
 /** A dot or space at the end, a reserved character, or a device name. */
@@ -35,13 +37,18 @@ const spellings = (base: string) => [
   base.toLowerCase(),
   base.slice(0, 1) + base.slice(1).toLowerCase(),
 ];
-const around = (base: string) =>
-  starts.flatMap(start => endings.map(ending => start + base + ending));
+const around = (base: string) => {
+  const withStart = (start: string) => {
+    const withEnding = (ending: string) => start + base + ending;
+    return endings.map(withEnding);
+  };
+  return starts.flatMap(withStart);
+};
 const names = bases.flatMap(spellings).flatMap(around);
 
 const hodosReserves = (name: string) => !win32.safeSegment(name).success;
 
-await test("win32.segment refuses exactly the names that CPython does", () => {
+await test("win32.segment and CPython agree on the name table", () => {
   const isDisputed = (name: string) =>
     pythonReserves(name) !== hodosReserves(name);
   assert.ok(names.length > 5000);
@@ -50,7 +57,7 @@ await test("win32.segment refuses exactly the names that CPython does", () => {
 
 // CPython upper-cases the dotless i to `I` and so reads `CONIN$`. Hodos
 // ignores case as Unicode case folding does, which keeps the two apart.
-await test("the one difference is CONIN$ with a dotless i", () => {
+await test("only CPython reserves dotless-i CONIN$", () => {
   assert.equal(pythonReserves("con\u0131n$"), true);
   assert.equal(hodosReserves("con\u0131n$"), false);
 });

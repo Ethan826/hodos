@@ -6,8 +6,8 @@ import { segmentsOf, textOf, url } from "../../src/facade/index.ts";
  * A server gets the pathname of a request as a WHATWG URL parser wrote it.
  * That standard leaves `[`, `]` and `|` literal in a path:
  * https://url.spec.whatwg.org/#path-percent-encode-set
- * It left `^` literal as well until `^` joined that set, and `URL` on Node 22
- * still does. Node 24.11.1 and later write `%5E`.
+ * The path encode set now includes `^`. Node 22.15.0 through 22.21.1
+ * leave it literal in the coordinator's measurements.
  */
 
 /** The decoded names of an absolute pathname, or the failure. */
@@ -24,7 +24,7 @@ await test("lenient reader reads a literal | as a browser sends it", () => {
   assert.deepEqual(namesOf("/a|b"), ["a|b"]);
 });
 
-await test("lenient reader reads a literal ^ as Node 22 sends it", () => {
+await test("lenient reader reads a literal ^", () => {
   assert.deepEqual(namesOf("/a^b"), ["a^b"]);
 });
 

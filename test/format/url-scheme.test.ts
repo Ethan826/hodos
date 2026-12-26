@@ -130,10 +130,11 @@ await test("a colon anywhere else is read, and written escaped", () => {
 });
 
 await test("a text with ./ counts positions without that prefix", () => {
-  for (const [text, position] of [
+  const failures: ReadonlyArray<readonly [string, number]> = [
     ["./a:%", 0],
     ["./a:b/%", 1],
-  ] as const) {
+  ];
+  for (const [text, position] of failures) {
     assert.deepEqual(
       returns(() => parseLenient("rel", "noTrailingSlash", text)),
       { _tag: "Failure", failure: { _tag: "InvalidEncoding", position } },
@@ -144,10 +145,11 @@ await test("a text with ./ counts positions without that prefix", () => {
 
 await test("the strict reader refuses each of the literals [ ] | ^ :", () => {
   for (const character of ["[", "]", "|", "^", ":"]) {
-    for (const [anchor, text] of [
+    const paths: ReadonlyArray<readonly [Anchor, string]> = [
       ["rel", `a/b${character}`],
       ["abs", `/a/b${character}`],
-    ] as const) {
+    ];
+    for (const [anchor, text] of paths) {
       const result = returns(() =>
         parseLenient(anchor, "noTrailingSlash", text),
       );

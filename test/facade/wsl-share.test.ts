@@ -90,10 +90,9 @@ await test("a WSL share keeps its letters through every operation", () => {
 await test("equality keeps the letter case of a WSL server", () => {
   for (const [index, first] of servers.entries()) {
     for (const [other, second] of servers.entries()) {
-      const roots = [
-        win32.share(first, "Ubuntu"),
-        win32.share(second, "Ubuntu"),
-      ] as const;
+      const root = win32.share(first, "Ubuntu");
+      const otherRoot = win32.share(second, "Ubuntu");
+      const roots: readonly [typeof root, typeof otherRoot] = [root, otherRoot];
       assert.equal(equals(...roots), index === other, first + second);
     }
   }

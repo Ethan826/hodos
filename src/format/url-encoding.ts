@@ -57,8 +57,8 @@ const strictRaw = /[^A-Za-z0-9_.!~*'()-]/u;
  * characters `$ & + , ; = : @ [ ] ^ |`. A plus stays a plus (`a+b` gives
  * `a+b`). RFC 3986 does not allow `[`, `]`, `^` or `|` in a path, but
  * browsers follow the WHATWG URL standard, which sends `[`, `]` and `|`
- * without escapes. `URL` on Node 22 follows an older form of that standard
- * and leaves `^` as it is too. On Node 24.11.1 and later it writes `%5E`.
+ * without escapes. The WHATWG path encode set now includes `^`. We accept
+ * it literally too, as written by Node 22.15.0 through 22.21.1 in our tests.
  * Spaces, `?`, `#` and non-ASCII characters still require escapes.
  * @see https://url.spec.whatwg.org/#path-percent-encode-set
  */

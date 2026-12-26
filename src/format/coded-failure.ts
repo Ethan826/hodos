@@ -60,10 +60,10 @@ export type InvalidText<T extends Target> = Coded<InvalidList<T>>;
 /** Path failures that every target can report. */
 export type CommonPathFailure<T extends Target> = Coded<CommonPathFault<T>>;
 
-/** The failure that says which name of a path or a list was refused. */
+/** An `InvalidName` fault with a zero-based name position and its reason. */
 export type NameFailure<T extends Target> = Coded<InvalidName<T>>;
 
-/** A refused name with its zero-based position and reason. */
+/** A name's zero-based position and the reason, which carries the code. */
 export type RefusedText<T extends Target> = Coded<TextFault<T>>;
 
 /** Why a Windows server or share name was refused. */

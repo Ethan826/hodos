@@ -1,7 +1,7 @@
 import { fail } from "../domain/result.ts";
 import { invalidEncoding } from "./invalid-path.ts";
 import type { NameReader, Reader } from "./parse.ts";
-import { lenientWith, parseWith, readText } from "./parse.ts";
+import { readGrammar, readText } from "./parse.ts";
 import { emptyText } from "./render.ts";
 import { decodeLenient } from "./url-encoding.ts";
 import { locate, readNameWith } from "./url-parse.ts";
@@ -15,31 +15,26 @@ import { spelling } from "./url-syntax.ts";
 const urlLeadingDot = /^\.\/(?=[^/])/u;
 
 /**
- * Matches a colon before the first slash, as in `http:/etc/passwd`. A URL
- * reader takes the word before that colon for a scheme (the `https` of
- * `https://example.test`), so the rest leads somewhere else. RFC 3986
- * forbids the colon there, even after a word that cannot be a scheme, such
- * as `12:30`. It says to write `./a:b`, which does not match, because a slash
- * comes before the colon. An absolute text such as `/a:b` does not match
- * for the same reason.
+ * Matches a colon before the first slash, as in `https:example.test`.
+ * A URL reader can take the part before the colon for a scheme, such as
+ * the `https` in `https://example.test`. RFC 3986 also forbids the colon
+ * after a prefix that cannot be a scheme, such as `12:30`. In `./a:b`
+ * and `/a:b`, the slash comes first.
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-4.2
  */
-const colonInFirstName = /^[^/]*:/u;
+const colonInFirstName = /^[^/:]*:/u;
 
-/**
- * Reads the remaining spelling after removal of the optional prefix.
- */
-const readNames = /* @__PURE__ */ parseWith<"url">({
-  spelling,
-  readName: /* @__PURE__ */ readNameWith(decodeLenient),
-  locate,
-});
+/** Uses the URL root and endpoint grammar with the chosen name reader. */
+const readWithName = (readName: NameReader<"url">): Reader<"url"> =>
+  readGrammar({ spelling, readName, locate });
+
+/** Reads the remaining spelling after removal of the optional prefix. */
+const readNames = /* @__PURE__ */ readWithName(
+  /* @__PURE__ */ readNameWith(decodeLenient),
+);
 
 /** Removes one leading `./`, for a directory and a file alike. */
-const respell = () => (text: string) => text.replace(urlLeadingDot, emptyText);
-
-/** Reads a text that cannot be taken for one with a scheme. */
-const readPlain = /* @__PURE__ */ lenientWith(readNames, respell);
+const respell = (text: string) => text.replace(urlLeadingDot, emptyText);
 
 /** Refuses the spelling of a name, whatever the name is. */
 const refuseName: NameReader<"url"> = (_text, position) =>
@@ -49,16 +44,12 @@ const refuseName: NameReader<"url"> = (_text, position) =>
  * Refuses a text that has a colon in its first name. A wrong start or end is
  * still reported first, as for any other text. Then the first name fails.
  */
-const refuseColon = /* @__PURE__ */ parseWith<"url">({
-  spelling,
-  readName: refuseName,
-  locate,
-});
+const refuseColon = /* @__PURE__ */ readWithName(refuseName);
 
 /** Chooses the reader before `./` is removed, so `./a:b` can be read. */
 const readLenient: Reader<"url"> = (anchor, endpoint, text) => {
-  const read = colonInFirstName.test(text) ? refuseColon : readPlain;
-  return read(anchor, endpoint, text);
+  if (colonInFirstName.test(text)) return refuseColon(anchor, endpoint, text);
+  return readNames(anchor, endpoint, respell(text));
 };
 
 /**

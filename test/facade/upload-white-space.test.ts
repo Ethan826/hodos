@@ -4,8 +4,7 @@ import { posix } from "../../src/facade/index.ts";
 
 // `uploadSegment` refuses any character with the Unicode property White_Space
 // at either end of a name, and a run of three or more anywhere. One or two
-// inside a name pass, because people type two by accident. Chromium treats
-// white space at the ends as illegal, and Firefox collapses runs.
+// inside a name pass, as in "Invoice  2026.pdf".
 
 const accepted = (text: string) => posix.safeUploadSegment(text).success;
 

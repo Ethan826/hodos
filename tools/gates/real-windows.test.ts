@@ -98,3 +98,9 @@ await test("the names without a folder survive the trip as numbers", () => {
   assert.equal(isDevicePath("\\\\.\\NUL"), true);
   assert.equal(isDevicePath("C:\\work\\report"), false);
 });
+
+await test("the Windows probe refuses malformed UTF-16 unit lines", () => {
+  for (const output of ["65,,66\n", "65, 66\n", "0x41\n", "65536\n"]) {
+    assert.throws(() => decodeLines(output), /invalid UTF-16 unit/i, output);
+  }
+});

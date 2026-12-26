@@ -89,12 +89,12 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
  *     most eight characters ending in `~` and ASCII digits, optionally
  *     followed by one dot and one to three characters, can alias a file.
  * 12. `U+2800`, the blank braille pattern, and every format character
- *     (Unicode category Cf) that rule 5 does not permit. The 13 that a
- *     font draws, such as the Arabic end of verse `U+06DD`, pass.
+ *     (Unicode category Cf) except joiners allowed in rule 5 and the
+ *     13 signs such as the Arabic end of verse `U+06DD`, which pass anywhere.
  * 13. Other Unicode white space at the start, such as `U+00A0`.
  * 14. Unicode white space at the end, or three or more white space
- *     characters in a row, which can push an ending such as `.exe` out of
- *     view. One or two spaces inside a name pass.
+ *     characters in a row. `WhiteSpace` gives the start of the run as a
+ *     zero-based UTF-16 index. One or two spaces inside a name pass.
  *
  * Some harmless names fail, including `.gitignore`, names with yen or
  * won signs, names with escaped percent signs, Japanese names with
@@ -196,9 +196,11 @@ export const safeParseLenient = /* @__PURE__ */ safeReader<"url">(
 );
 
 /**
- * Reads URL pathnames with the extra spellings accepted by
- * `safeParseLenient`, keeping the requested anchor and endpoint in the
- * path type.
+ * Reads a URL pathname, keeping the requested anchor and endpoint in the
+ * path type. Accepts lowercase hex, unnecessary escapes, literal
+ * `$&+,;=:@[]^|` and one leading `./` before a character other than slash.
+ * A literal colon in the first name of a relative text gives
+ * `InvalidEncoding` at position 0. Reads `./a:b` and `a%3Ab`.
  * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParseLenient` and whose message lists only the failure codes.
