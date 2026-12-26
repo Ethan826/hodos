@@ -88,10 +88,10 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
  * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
  *     most eight characters ending in `~` and ASCII digits, optionally
  *     followed by one dot and one to three characters, can alias a file.
- * 12. `U+2800` (blank braille) and Unicode format characters (Cf), except
- *     joiners allowed by rule 5 and 13 signs a font draws, such as the
- *     Arabic end of verse `U+06DD`. These signs pass anywhere in a name.
- *     The JavaScript runtime's Unicode version determines membership in Cf.
+ * 12. `U+2800` (blank braille) and Unicode format characters (Cf) such as
+ *     `U+FFF9`. The joiners that rule 5 permits pass, and so do the 13 signs
+ *     that a font draws, such as the Arabic end of verse `U+06DD`. The
+ *     JavaScript runtime's Unicode version decides which characters are in Cf.
  * 13. Other Unicode white space at the start, such as `U+00A0`.
  * 14. Unicode white space at the end, or three or more in a row. A long
  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
@@ -203,6 +203,8 @@ export const safeParseLenient = /* @__PURE__ */ safeReader<"url">(
  * `$&+,;=:@[]^|` and one leading `./` before a character other than slash.
  * A literal colon in the first name of a relative text gives
  * `InvalidEncoding` at position 0. Reads `./a:b` and `a%3Ab`.
+ * Preserves all other slashes. See `safeParseLenient` for the order of the
+ * checks and how positions are counted.
  * An input that is not text gives `NotText`.
  * On refusal throws a plain Error whose `cause` is the failure returned by
  * `safeParseLenient` and whose message lists only the failure codes.

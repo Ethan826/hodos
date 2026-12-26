@@ -47,8 +47,8 @@ const whiteStart = /^\p{White_Space}/u;
  * Three white space characters in a row, or one or two before the end of the
  * name. The first match is the first character of its run, because a longer
  * run matches the first branch there. A match looks at three characters at
- * most, so the time grows with the length of the name. The end of the name is
- * written `(?![^])`, which means that no character follows.
+ * most, so the time grows in proportion to the length of the name. The end of
+ * the name is written `(?![^])`, which means that no character follows.
  */
 const runOrEnd = /\p{White_Space}{3}|\p{White_Space}{1,2}(?![^])/u;
 
@@ -72,9 +72,9 @@ export const refuseWhiteStart = /* @__PURE__ */ refuseMatch(
  * Refuses white space at the end of a name, and three or more white space
  * characters in a row anywhere, because a long run can push the ending out
  * of view. One or two between other characters pass, whether they are ASCII
- * or, as in Japanese names, U+3000. People type two by accident, as in
- * `Invoice  2026.pdf`. The fault has the zero-based UTF-16 index of the
- * first character of the run.
+ * or, as in Japanese names, U+3000. So a name such as `Invoice  2026.pdf`
+ * passes. The fault has the zero-based UTF-16 index of the first character
+ * of the run.
  */
 export const refuseWhiteSpace = /* @__PURE__ */ refuseMatch(
   runOrEnd,
