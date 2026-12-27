@@ -65,8 +65,8 @@ export const relativeDirectoryOf = (target: Target): PathKind => {
 };
 
 /**
- * Keeps an input that is a path of the kind, or gives the failure. It reads
- * the fields of the path once, however many names the path has.
+ * Keeps a path of the required kind. Checking its target, anchor or endpoint
+ * takes the same work regardless of how many names the path holds.
  */
 export const checkPath =
   (kind: PathKind) =>
@@ -82,10 +82,13 @@ export const checkAnyPath = <P>(input: P): Result<P, NotAPath> =>
 /** The failure of an input that is no path. */
 const notAPath = (): NotAPath => ({ _tag: "NotAPath" });
 
-/** The failure of a path that has another target, anchor or endpoint. */
+/**
+ * Reports the required kind of path. Each failure gets a copy so its caller
+ * cannot change the description for later calls.
+ */
 const anotherKind = ({ expected }: PathKind): NotAPath => ({
   _tag: "NotAPath",
-  expected,
+  expected: { ...expected },
 });
 
 /** The words for a path that ends at a directory, as their type has them. */

@@ -83,3 +83,13 @@ await test("counting leaves the built-in functions as they were", () => {
   const after = [Array.from, Object.freeze, RegExp, texts.map];
   assert.ok(before.every((original, index) => original === after[index]));
 });
+
+await test("counting restores built-in functions if the call throws", () => {
+  const original = Object.freeze;
+  const error = new Error("workload failed");
+  const fail = () => {
+    assert.fail(error);
+  };
+  assert.throws(() => workOf(size, fail), { cause: error });
+  assert.equal(Object.freeze, original);
+});

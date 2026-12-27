@@ -32,3 +32,9 @@ await test("the message of a schema does not repeat a wrong word", () => {
     assert.equal(said.includes(fromOutside), false);
   }
 });
+
+await test("the schema message checks each word in its own vocabulary", () => {
+  assert.match(refusalOf("file", "dir"), /Expected posix dir path/u);
+  assert.match(refusalOf("rel", "trailingSlash"), /Expected posix rel path/u);
+  assert.match(refusalOf("rel", "abs"), /Expected posix rel path/u);
+});

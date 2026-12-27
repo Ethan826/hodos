@@ -1,3 +1,6 @@
+import assert from "node:assert/strict";
+import { Result, identity } from "effect";
+
 /** What a call did while its work was counted. */
 export interface Work {
   /** How often a built-in function went over a list of the counted length. */
@@ -91,8 +94,18 @@ export const workOf = (length: number, call: () => unknown): Work => {
       replace(Array.prototype, key, noteSelf),
     ),
   ];
-  call();
-  const work = { passes, patterns };
-  restores.map(restore => restore());
-  return work;
+  const count = (): Work => {
+    call();
+    return { passes, patterns };
+  };
+  const restoreOriginal = (restore: () => void) => {
+    restore();
+  };
+  const counted = Result.try({ try: count, catch: identity });
+  restores.forEach(restoreOriginal);
+  return Result.match(counted, { onFailure: failCount, onSuccess: identity });
 };
+
+/** Reports a failed workload after restoring the original built-ins. */
+const failCount = (reason: unknown): never =>
+  assert.fail(new Error("The counted call failed", { cause: reason }));

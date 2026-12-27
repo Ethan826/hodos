@@ -30,7 +30,7 @@ await test("a slower call is refused", () => {
   ]);
 });
 
-await test("a slowdown of five times is refused from any ratio allowed", () => {
+await test("five times a ratio above the lower limit is refused", () => {
   for (const share of [lowestShare * 1.01, 1, slowdownLimit]) {
     const before = call.usual * share;
     assert.deepEqual(ratioFaults(call, [times(before, 1)]), []);

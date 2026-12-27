@@ -1,6 +1,6 @@
 /**
  * The key of the method that `console.log` calls in Node and Bun to ask a value
- * how to show it. `Symbol.for` gives every program the same symbol,
+ * how to show it. `Symbol.for` looks up the same key that the runtime uses,
  * so this needs no import from Node.
  * @see https://nodejs.org/api/util.html#utilinspectcustom
  */

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import * as forEffect from "../../src/facade/effect/index.ts";
 import { append, posix, posixPaths, win32 } from "../../src/facade/index.ts";
 
 // TypeScript refuses every call in this file. A program can still make one
@@ -26,7 +27,7 @@ const posixFolder = append(posix.root, posix.directoryFrom(["a"]));
 const windowsFolder = win32.directoryFrom(["x"]);
 const posixFile = posix.file(posix.segment("a"));
 
-/** What `structuredClone`, `postMessage` and a second copy of Hodos give. */
+/** A copy without the private symbol that identifies the original path. */
 const withoutItsKey: unknown = structuredClone(posixFolder);
 
 await test("render refuses a value that has lost its private key", () => {
@@ -81,5 +82,39 @@ await test("a path of another kind says what was expected", () => {
   assert.deepEqual(written, {
     success: false,
     error: { code: "NotAPath", expected: { target: "native" } },
+  });
+});
+
+await test("changing a returned failure cannot change later failures", () => {
+  const refuse = (): unknown =>
+    Reflect.apply(posixPaths.safeRender, undefined, [posixFolder]);
+  const written = refuse();
+  assert.ok(typeof written === "object" && written !== null);
+  const error: unknown = Reflect.get(written, "error");
+  assert.ok(typeof error === "object" && error !== null);
+  const expected: unknown = Reflect.get(error, "expected");
+  assert.ok(typeof expected === "object" && expected !== null);
+  Reflect.set(expected, "target", "posix");
+  assert.deepEqual(refuse(), {
+    success: false,
+    error: { code: "NotAPath", expected: { target: "native" } },
+  });
+});
+
+await test("changing an Effect failure cannot change later failures", () => {
+  const refuse = (): unknown =>
+    Reflect.apply(forEffect.posixPaths.render, undefined, [posixFolder]);
+  const written = refuse();
+  assert.ok(typeof written === "object" && written !== null);
+  const failure: unknown = Reflect.get(written, "failure");
+  assert.ok(typeof failure === "object" && failure !== null);
+  const expected: unknown = Reflect.get(failure, "expected");
+  assert.ok(typeof expected === "object" && expected !== null);
+  Reflect.set(expected, "target", "posix");
+  const next = refuse();
+  assert.ok(typeof next === "object" && next !== null);
+  assert.deepEqual(Reflect.get(next, "failure"), {
+    _tag: "NotAPath",
+    expected: { target: "native" },
   });
 });
