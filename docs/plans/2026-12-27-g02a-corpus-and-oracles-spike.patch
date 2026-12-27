@@ -247,10 +247,10 @@ index 0000000..e164cf3
 +};
 diff --git a/tools/gates/corpus-files.fixtures.ts b/tools/gates/corpus-files.fixtures.ts
 new file mode 100644
-index 0000000..fbc3eae
+index 0000000..a9b16d3
 --- /dev/null
 +++ b/tools/gates/corpus-files.fixtures.ts
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,165 @@
 +import type { Library } from "./corpus-answers.fixtures.ts";
 +import { answerLine } from "./corpus-answers.fixtures.ts";
 +import { quote } from "./corpus-lines.fixtures.ts";
@@ -259,9 +259,6 @@ index 0000000..fbc3eae
 +
 +/** The folder of the recorded answers, from the root of the repository. */
 +export const corpusFolder = "tools/gates/runtime-corpus";
-+
-+/** What writes the answers of the runtime that runs it. */
-+export const recordCommand = "node tools/gates/runtime-corpus.ts record";
 +
 +/** The answers that every runtime has to give. */
 +const sharedFile = "every-runtime.txt";
@@ -401,11 +398,13 @@ index 0000000..fbc3eae
 +
 +/**
 + * Compares the answers with the recorded files. `read` gives the content of a
-+ * file in the folder of the corpus, or `undefined` when it is not there.
++ * file in the folder of the corpus, or `undefined` when it is not there. A
++ * report on a missing file names the command that records it.
 + */
 +export const checkCorpus = (
 +  files: ReadonlyArray<CorpusFile>,
 +  read: (name: string) => string | undefined,
++  recordCommand: string,
 +): ReadonlyArray<string> => {
 +  const check = ({ name, content }: CorpusFile): ReadonlyArray<string> => {
 +    const recorded = read(name);
@@ -419,10 +418,10 @@ index 0000000..fbc3eae
 +};
 diff --git a/tools/gates/corpus-lines.fixtures.ts b/tools/gates/corpus-lines.fixtures.ts
 new file mode 100644
-index 0000000..061076c
+index 0000000..17f92f7
 --- /dev/null
 +++ b/tools/gates/corpus-lines.fixtures.ts
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,110 @@
 +/** What a function said about a text, such as `ReservedName`. */
 +export interface Answer {
 +  readonly reader: string;
@@ -448,8 +447,10 @@ index 0000000..061076c
 + * shows it when a failure starts to repeat the text that was refused.
 + */
 +export const describeFailure = (failure: Failure): string => {
-+  const { code, index, position, bytes, reason, ...others } = failure;
++  const { code, index, position, bytes, reason, ...rest } = failure;
 +  const place = position ?? index;
++  const hasBoth = position !== undefined && index !== undefined;
++  const others = hasBoth ? { index, ...rest } : rest;
 +  return [
 +    code,
 +    ...(place === undefined ? [] : ["@" + String(place)]),
@@ -533,10 +534,10 @@ index 0000000..061076c
 +};
 diff --git a/tools/gates/corpus-run.fixtures.ts b/tools/gates/corpus-run.fixtures.ts
 new file mode 100644
-index 0000000..4f6de81
+index 0000000..b8a47c6
 --- /dev/null
 +++ b/tools/gates/corpus-run.fixtures.ts
-@@ -0,0 +1,44 @@
+@@ -0,0 +1,52 @@
 +import { existsSync, readFileSync, writeFileSync } from "node:fs";
 +import { join } from "node:path";
 +import type { Library } from "./corpus-answers.fixtures.ts";
@@ -550,6 +551,9 @@ index 0000000..4f6de81
 +/** The version of Unicode that this runtime has, such as `17.0`. */
 +export const unicodeVersion = process.versions["unicode"] ?? "unknown";
 +
++/** The program that runs this, as one starts it. */
++const runtimeName = process.versions["bun"] === undefined ? "node" : "bun";
++
 +/** Reads a file of the corpus from a folder, if it is there. */
 +export const readFrom =
 +  (folder: string) =>
@@ -562,19 +566,24 @@ index 0000000..4f6de81
 + * Compares the answers of a library on this runtime with a recorded folder.
 + * Prints the number of texts. If something differs, it also writes what differs
 + * to `stderr`, and the exit code is 1. With `record`, it first writes the
-+ * answers.
++ * answers. `recording` is what the runtime has to be given for that.
 + */
 +export const runCorpus = (
 +  library: Library,
 +  folder: string,
 +  mode: "check" | "record",
++  recording: string,
 +): void => {
 +  const files = answersNow(library, unicodeVersion);
 +  const write = ({ name, content }: CorpusFile) => {
 +    writeFileSync(join(folder, name), content);
 +  };
 +  if (mode === "record") files.forEach(write);
-+  const problems = checkCorpus(files, readFrom(folder));
++  const problems = checkCorpus(
++    files,
++    readFrom(folder),
++    `${runtimeName} ${recording}`,
++  );
 +  const count = `${String(corpusSize)} texts, Unicode ${unicodeVersion}`;
 +  // A test that runs this shows what a failed process wrote to `stderr`.
 +  for (const problem of problems) console.error(problem);
@@ -996,7 +1005,7 @@ index 0000000..51e04f4
 +];
 diff --git a/tools/gates/oracle-lists.fixtures.ts b/tools/gates/oracle-lists.fixtures.ts
 new file mode 100644
-index 0000000..40d5788
+index 0000000..c393ab8
 --- /dev/null
 +++ b/tools/gates/oracle-lists.fixtures.ts
 @@ -0,0 +1,102 @@
@@ -1057,7 +1066,7 @@ index 0000000..40d5788
 +  createHash("sha256").update(text).digest("hex");
 +
 +/** Refuses a list that somebody changed by hand, or a new recording. */
-+export const checkDigest = (text: string, { file, digest }: Recorded): void => {
++const checkDigest = (text: string, { file, digest }: Recorded): void => {
 +  assert.equal(digestOf(text), digest, file + " is not the recorded list");
 +};
 +
@@ -1326,10 +1335,10 @@ index 0000000..cd4e5da
 +};
 diff --git a/tools/gates/oracles.test.ts b/tools/gates/oracles.test.ts
 new file mode 100644
-index 0000000..c2bc478
+index 0000000..19562b7
 --- /dev/null
 +++ b/tools/gates/oracles.test.ts
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,179 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { posix, win32 } from "../../src/facade/index.ts";
@@ -1341,10 +1350,11 @@ index 0000000..c2bc478
 +} from "./oracle-decoders.fixtures.ts";
 +import {
 +  charactersFrom,
-+  checkDigest,
 +  readRecorded,
 +  ReservedNames,
 +  reservedNames,
++  unicodeSets,
++  UnicodeSets,
 +} from "./oracle-lists.fixtures.ts";
 +import { compareNames } from "./oracle-names.fixtures.ts";
 +import {
@@ -1368,8 +1378,9 @@ index 0000000..c2bc478
 +
 +/**
 + * CPython makes capitals of a name with Unicode's rules, which turn the
-+ * dotless i (U+0131) into `I`, so it reads this name as `CONIN$`. The rule
-+ * waits for a trial on real Windows. Until then Hodos accepts the name.
++ * dotless i (U+0131) into `I`, so it reads this name as `CONIN$`. Windows
++ * Server 2025 and Windows 11 took `con\u0131n$` for an ordinary name in the
++ * trial that `docs/windows-names.md` describes, so Hodos accepts it.
 + */
 +const disputed = ["CON\u0131N$"];
 +
@@ -1388,9 +1399,16 @@ index 0000000..c2bc478
 +});
 +
 +await test("a changed list is refused", () => {
-+  assert.throws(() => {
-+    checkDigest("{}", reservedNames);
-+  }, /reserved-names\.json is not the recorded list/u);
++  const other = { ...reservedNames, digest: unicodeSets.digest };
++  assert.throws(
++    () => readRecorded(other, ReservedNames),
++    /reserved-names\.json is not the recorded list/u,
++  );
++  const otherSets = { ...unicodeSets, digest: reservedNames.digest };
++  assert.throws(
++    () => readRecorded(otherSets, UnicodeSets),
++    /unicode-sets\.json is not the recorded list/u,
++  );
 +});
 +
 +const lastUnit = 0xffff;
@@ -1608,19 +1626,19 @@ index 0000000..d5cea53
 +)
 diff --git a/tools/gates/record-unicode-sets.pl b/tools/gates/record-unicode-sets.pl
 new file mode 100644
-index 0000000..499c3ce
+index 0000000..a57d3bc
 --- /dev/null
 +++ b/tools/gates/record-unicode-sets.pl
 @@ -0,0 +1,44 @@
 +# Records the characters of the Unicode properties that `uploadSegment` uses.
 +#
-+# Run it with Perl 5.36 or later. Perl builds these sets from the files of
-+# Unicode, and JavaScript takes its own from ICU, so the two are independent:
++# Run it with Perl 5.36 or later. Perl reads these sets with `Unicode::UCD`, and
++# JavaScript with its regular expressions, so no code is shared:
 +#
 +#     perl tools/gates/record-unicode-sets.pl > tools/gates/unicode-sets.json
 +#
-+# `oracles.test.ts` compares the answers of Hodos with the list.
-+# https://www.unicode.org/reports/tr44/
++# `oracle-characters.test.ts` compares the answers of Hodos with the list.
++# https://perldoc.perl.org/Unicode::UCD
 +use strict;
 +use warnings;
 +use Unicode::UCD;
@@ -1871,12 +1889,13 @@ index 0000000..d08aeb7
 +}
 diff --git a/tools/gates/runtime-corpus.test.ts b/tools/gates/runtime-corpus.test.ts
 new file mode 100644
-index 0000000..3751946
+index 0000000..7b8b281
 --- /dev/null
 +++ b/tools/gates/runtime-corpus.test.ts
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,163 @@
 +import assert from "node:assert/strict";
-+import { readdirSync } from "node:fs";
++import { mkdtempSync, readdirSync, rmSync } from "node:fs";
++import { tmpdir } from "node:os";
 +import { join } from "node:path";
 +import { test } from "node:test";
 +import * as library from "../../src/facade/index.ts";
@@ -1887,6 +1906,7 @@ index 0000000..3751946
 +  corpusFolder,
 +  corpusSize,
 +} from "./corpus-files.fixtures.ts";
++import { describeFailure } from "./corpus-lines.fixtures.ts";
 +import { readFrom, unicodeVersion } from "./corpus-run.fixtures.ts";
 +import { sweeps, texts, unicodeSweeps } from "./corpus-texts.fixtures.ts";
 +import { repository } from "./lint-fixtures.ts";
@@ -1903,15 +1923,35 @@ index 0000000..3751946
 +const folder = join(repository, corpusFolder);
 +const read = readFrom(folder);
 +const files = answersNow(library, unicodeVersion);
++const recordCommand = "node tools/gates/runtime-corpus.ts record";
 +
 +await test("this Node gives the recorded answers", () => {
-+  assert.deepEqual(checkCorpus(files, read), []);
++  assert.deepEqual(checkCorpus(files, read, recordCommand), []);
 +});
 +
 +await test("Bun gives the recorded answers", () => {
 +  const output = run("bun", ["tools/gates/runtime-corpus.ts"], repository);
 +  assert.match(output, /^[1-9]\d* texts, Unicode \d+\.\d+\n$/u);
 +});
++
++const program = "tools/gates/runtime-corpus.ts";
++
++for (const name of ["node", "bun"]) {
++  await test("a run fails without its recording: " + name, context => {
++    const empty = mkdtempSync(join(tmpdir(), "hodos-corpus-"));
++    context.after(() => {
++      rmSync(empty, { recursive: true });
++    });
++    const command = name === "node" ? process.execPath : name;
++    const check = () => run(command, [program, "check", empty], repository);
++    assert.throws(
++      check,
++      new RegExp(`is missing\\. Record it: ${name} ${program} record`, "u"),
++    );
++    const recorded = run(command, [program, "record", empty], repository);
++    assert.match(recorded, /^[1-9]\d* texts, Unicode/u);
++  });
++}
 +
 +await test("the corpus has texts of every kind", () => {
 +  assert.ok(corpusSize >= 4_000, String(corpusSize));
@@ -1930,7 +1970,7 @@ index 0000000..3751946
 +await test("a changed answer is reported with both lines", () => {
 +  const changed = (name: string) =>
 +    read(name)?.replace("NameTooLong=256: upload", "NameTooLong=255: upload");
-+  const [title, before, after] = checkCorpus(files, changed);
++  const [title, before, after] = checkCorpus(files, changed, recordCommand);
 +  assert.equal(title, "every-runtime.txt has other answers:");
 +  assert.match(before ?? "", /^- .*NameTooLong=255: upload/u);
 +  assert.match(after ?? "", /^\+ .*NameTooLong=256: upload/u);
@@ -1943,22 +1983,29 @@ index 0000000..3751946
 +  const problems = checkCorpus(
 +    answersNow({ ...library, posix }, unicodeVersion),
 +    read,
++    recordCommand,
 +  );
 +  assert.equal(problems[0], "every-runtime.txt has other answers:");
 +  assert.ok(problems.length > 1);
 +});
 +
 +await test("a missing Unicode version names the command", () => {
-+  assert.deepEqual(checkCorpus(answersNow(library, "99.0"), read), [
-+    "unicode-99.0.txt is missing. "
-+      + "Record it: node tools/gates/runtime-corpus.ts record",
-+  ]);
++  assert.deepEqual(
++    checkCorpus(answersNow(library, "99.0"), read, recordCommand),
++    [
++      "unicode-99.0.txt is missing. "
++        + "Record it: node tools/gates/runtime-corpus.ts record",
++    ],
++  );
 +});
 +
 +await test("an empty recording is reported", () => {
 +  const empty = () => "";
 +  const isTitle = (line: string) => line.endsWith("has other answers:");
-+  assert.equal(checkCorpus(files, empty).filter(isTitle).length, 2);
++  assert.equal(
++    checkCorpus(files, empty, recordCommand).filter(isTitle).length,
++    2,
++  );
 +});
 +
 +await test("a line has every answer, or the number that follow", () => {
@@ -1993,31 +2040,45 @@ index 0000000..3751946
 +  assert.deepEqual(refused.filter(isUpload), []);
 +});
 +
++await test("a failure with one more field is written with it", () => {
++  const failure = { code: "InvalidName", position: 1 };
++  assert.equal(describeFailure(failure), "InvalidName@1");
++  const more = { ...failure, index: 3, actualText: "a" };
++  assert.equal(
++    describeFailure(more),
++    'InvalidName@1{"index":3,"actualText":"a"}',
++  );
++});
++
 +await test("no failure repeats a refused text, but for the dot names", () => {
 +  const recorded = files.map(({ content }) => content).join("\n");
-+  const fields = recorded.match(/\{"[a-z]+":[^}]*\}/gu) ?? [];
++  const fields = recorded.match(/\{"[^"]+":[^}]*\}/gu) ?? [];
 +  const dotNames = new Set(['{"text":"."}', '{"text":".."}']);
 +  assert.deepEqual(new Set(fields), dotNames);
 +});
 diff --git a/tools/gates/runtime-corpus.ts b/tools/gates/runtime-corpus.ts
 new file mode 100644
-index 0000000..26fcc25
+index 0000000..028502c
 --- /dev/null
 +++ b/tools/gates/runtime-corpus.ts
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,17 @@
 +import * as library from "../../src/facade/index.ts";
 +import { corpusFolder } from "./corpus-files.fixtures.ts";
 +import { runCorpus } from "./corpus-run.fixtures.ts";
 +
 +/**
 + * Compares what the library says on this runtime with the recorded answers, or
-+ * records them with the argument `record`. It runs on Node and on Bun:
++ * records them. It runs on Node and on Bun. A test gives another folder:
 + *
-+ *     node tools/gates/runtime-corpus.ts
-+ *     bun tools/gates/runtime-corpus.ts
++ *     node tools/gates/runtime-corpus.ts [check | record] [folder]
 + */
-+const mode = process.argv.includes("record") ? "record" : "check";
-+runCorpus(library, corpusFolder, mode);
++const [mode = "check", folder = corpusFolder] = process.argv.slice(2);
++runCorpus(
++  library,
++  folder,
++  mode === "record" ? mode : "check",
++  "tools/gates/runtime-corpus.ts record",
++);
 diff --git a/tools/gates/runtime-corpus/every-runtime.txt b/tools/gates/runtime-corpus/every-runtime.txt
 new file mode 100644
 index 0000000..e3df70b
@@ -3455,10 +3516,10 @@ index 0000000..dfc04c3
 +}
 diff --git a/tools/packed-library/corpus.mjs b/tools/packed-library/corpus.mjs
 new file mode 100644
-index 0000000..34712cb
+index 0000000..94134d3
 --- /dev/null
 +++ b/tools/packed-library/corpus.mjs
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +/**
 + * Compares the answers of the installed package with the recorded corpus. Run
 + * it in a project that has `hodos-path` installed, beside `corpus-run.mjs`,
@@ -3471,4 +3532,5 @@ index 0000000..34712cb
 +import * as library from "hodos-path";
 +import { runCorpus } from "./corpus-run.mjs";
 +
-+runCorpus(library, process.argv[2], process.argv[3] ?? "check");
++const [folder, mode = "check"] = process.argv.slice(2);
++runCorpus(library, folder, mode, `corpus.mjs ${folder} record`);
