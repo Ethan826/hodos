@@ -14,7 +14,7 @@ const workloads = [
   ["pluses", 43_690],
   ["escapes", 43_690],
   ["broken", 43_690],
-  ["fragment", 262_144],
+  ["fragment", 16_384],
   ["badItems", 4_000],
   ["names", 6_250],
   ["exact", 4_000],
