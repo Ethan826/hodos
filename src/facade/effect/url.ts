@@ -172,11 +172,12 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
  *     `Š` can become `\`, and the accent `U+0301` can become `/`. They fail
  *     at the start, also as `S` or `Ｓ` with `U+030C` and as `U+0341`.
  *     `•`, `·` and `U+066C` can become dots. A name fails if it is one dot,
- *     or if two or more dots stand between two of those characters or the
- *     ends of the name, with or without spaces. A character such as `：` can
- *     become a colon. It fails after one other character, as in `Q：a.txt`,
- *     unless that is a digit or a Chinese, Japanese or Korean character.
- *     Later in a name it passes, as in `議事録：最終.docx`.
+ *     or if a run of two or more dots has `Š`, `U+0301` or an end of the
+ *     name on each side, as in `aŠ..Šb`. Spaces may follow the dots.
+ *     A character such as `：` can become a colon. It fails after one other
+ *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
+ *     Japanese or Korean character. Later in a name it passes, as in
+ *     `議事録：最終.docx`.
  *
  * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
  * yen or won signs, names with escaped percent signs, Japanese names with
