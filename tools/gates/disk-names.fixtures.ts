@@ -19,11 +19,13 @@ export const accepts = process.platform === "win32" ? onWindows : onPosix;
 
 /**
  * A name with U+0378, which Unicode has not assigned. The disk of macOS refuses
- * such a character. So the generated names have none on macOS, and this name
- * shows the refusal.
+ * it. On macOS the generated cases exclude characters that Node's Unicode
+ * tables mark as unassigned. This fixed case checks the refusal.
  */
 export const unassigned = "n\u0378z";
-const isKnownToDisk: Accepts = text =>
+
+/** Node may know characters that the macOS disk cannot store yet. */
+const canTryOnDisk: Accepts = text =>
   process.platform !== "darwin" || !/\p{Cn}/u.test(text);
 
 const surrogateStart = 0xd800;
@@ -50,7 +52,7 @@ const nameFrom = (
   isAccepted: Accepts,
 ): fc.Arbitrary<string> => {
   const isUsable = (text: string) =>
-    isAccepted(`a${text}b`) && isKnownToDisk(text);
+    isAccepted(`a${text}b`) && canTryOnDisk(text);
   const admit = (text: string) => (isUsable(text) ? text : "x");
   const build = (pieces: ReadonlyArray<string>) =>
     `n${pieces.map(admit).join("")}z`;
@@ -61,7 +63,7 @@ const anyCharacter = fc.integer({ min: 1, max: lastPoint }).map(characterAt);
 const lowCharacter = fc.integer({ min: 1, max: 0x2fff }).map(characterAt);
 const ordinary = fc.constantFrom(...parts);
 
-/** Names of every character that the rule of the system accepts. */
+/** Names drawn from Unicode and filtered by the system's segment rule. */
 export const segmentNames = nameFrom(
   fc.oneof(ordinary, lowCharacter, anyCharacter),
   accepts,

@@ -43,13 +43,16 @@ export interface Report {
   readonly calls: number;
 }
 
+/** A row for an export that has no callable members. */
 export const constant: Constant = { kind: "constant" };
 
+/** A row for an export recognized by the library that defines it. */
 export const foreign = (recognize: Foreign["recognize"]): Foreign => ({
   kind: "foreign",
   recognize,
 });
 
+/** An argument whose wrong values all have the same allowed refusal codes. */
 export const parameter = (
   name: string,
   right: unknown,

@@ -6,16 +6,21 @@ import { samples } from "../../test/facade/wrong-kinds.ts";
 import { listParameter, parameter } from "./untyped-calls.fixtures.ts";
 import type { Parameter } from "./untyped-trials.fixtures.ts";
 
+/** Tests every supplied value as a wrong argument. */
 export const never = (): boolean => false;
 const isText = (value: unknown): boolean => typeof value === "string";
+/** Recognizes arguments from the given list of valid values. */
 export const isOneOf =
   (rights: ReadonlyArray<unknown>) =>
   (value: unknown): boolean =>
     rights.includes(value);
 
 const extension = posix.extension("json");
+/** A text argument for a name or path reader. */
 export const text = parameter("text", "a", ["NotText"], isText);
+/** A text argument for an extension reader. */
 export const suffix = parameter("text", "json", ["NotText"], isText);
+/** A checked extension passed to `withExtension`. */
 export const added = parameter(
   "extension",
   extension,
@@ -53,6 +58,7 @@ const isTextList = (value: unknown): boolean =>
   && !(1 in value)
   && value.length < 2
   && value.every(isText);
+/** The list of strings passed to `directoryFrom`. */
 export const texts = listParameter(
   "texts",
   ["a"],
@@ -79,27 +85,35 @@ export const path = (name: string, needed: Partial<Kind>): Parameter => {
   return parameter(name, relative, ["NotAPath"], isOneOf(rights));
 };
 
+/** Whether the value is an array with no items to check. */
 export const isEmptyList = (value: unknown): boolean =>
   Array.isArray(value) && value.length === 0;
 
+/** The directory and file endpoints, in that order, for a target. */
 export const wordsOf = (target: Target): readonly [string, string] =>
   target === "url" ? ["trailingSlash", "noTrailingSlash"] : ["dir", "file"];
 
+/** The starting point passed to a reader, absolute or relative. */
 export const anchor = parameter(
   "anchor",
   "rel",
   ["WrongAnchor"],
   isOneOf(["abs", "rel"]),
 );
+/** The ending point passed to a reader, using the words of its target. */
 export const endpointOf = (target: Target): Parameter => {
   const words = wordsOf(target);
   return parameter("endpoint", words[1], ["WrongEndpoint"], isOneOf(words));
 };
 
+/** The server argument of a Windows share. */
 export const server = parameter("server", "server", ["InvalidServer"], never);
+/** The folder name argument of a Windows share. */
 export const shareName = parameter("name", "docs", ["InvalidShareName"], never);
+/** The uppercase ASCII letter of a Windows drive. */
 export const letter = parameter("letter", "C", ["InvalidRoot"], never);
 
+/** A relative directory of the target, as required by its reducer. */
 export const directoryPath = (name: string, target: Target): Parameter =>
   path(name, { target, anchor: "rel", endpoint: wordsOf(target)[0] });
 

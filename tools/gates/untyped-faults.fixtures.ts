@@ -1,9 +1,8 @@
 /**
- * The findings that stay. The provider of the fp-ts entry gives the path
- * functions to a `Reader`, a program that waits for its environment. An
- * application passes it once, where the program starts, and it is no path,
- * name or text. So a wrong provider is a mistake in the setup, like a missing
- * layer of Effect, and it has no failure code.
+ * The fp-ts provider supplies path functions to a `Reader`, a function that
+ * waits for its environment. An application supplies it at startup. A wrong
+ * provider is a setup mistake, like a missing Effect layer, and has no Hodos
+ * failure code.
  *
  * The gate also fails when one of these findings no longer occurs.
  */

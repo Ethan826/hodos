@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import { Schema } from "effect";
 import { sentencesOf, testNames } from "./claims-documents.fixtures.ts";
 import type { Example } from "./claims-examples.fixtures.ts";
@@ -52,15 +53,17 @@ type Section = Ledger["sections"][number];
 /** Gives the content of a file of the repository, if it is there. */
 type Read = (file: string) => string | undefined;
 
-/** The files that the check runs. A test in another file shows nothing. */
-const runsInCheck = /^(?:test|tools\/gates)\/.*\.test\.ts$/u;
+/** The check runs tests named by their path from the repository root. */
+const runsInCheck = (file: string): boolean =>
+  /^(?:test|tools\/gates)\/[^\\]+\.test\.ts$/u.test(file)
+  && posix.normalize(file) === file;
 
 const checkClaim =
   (read: Read) =>
   (claim: Claim): ReadonlyArray<string> => {
     if (!("tests" in claim)) return [];
     const isGone = ({ file, name }: typeof NamedTest.Type) =>
-      !runsInCheck.test(file) || !testNames(read(file) ?? "").has(name);
+      !runsInCheck(file) || !testNames(read(file) ?? "").has(name);
     const report = ({ file, name }: typeof NamedTest.Type) =>
       `${file} has no test "${name}"`;
     return claim.tests.filter(isGone).map(report);

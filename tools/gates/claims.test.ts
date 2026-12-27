@@ -197,6 +197,27 @@ await test("a repeated sentence needs its own ledger entry", () => {
   );
 });
 
+await test("a claim cannot name a test outside the check's folders", () => {
+  const file = "test/../docs/a.test.ts";
+  const readOutside = (name: string) =>
+    name === file ? testFile : readFixture(name);
+  const section = {
+    document: "page.md",
+    heading: "Names",
+    claims: [
+      {
+        sentence: "A slash fails.",
+        tests: [{ file, name: "a slash fails" }] as const,
+      },
+      advice,
+    ],
+  };
+  assert.deepEqual(
+    checkClaims({ ...ledger, sections: [section] }, readOutside),
+    ['test/../docs/a.test.ts has no test "a slash fails"'],
+  );
+});
+
 const exampleLine = "const name = posixPaths.segment(text);";
 const examplePage = [
   "```ts",
