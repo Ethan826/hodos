@@ -168,15 +168,16 @@ export const isAnyPath = (input: unknown): input is AnyPath<Target> =>
 
 /** What `console.log` prints for a path. Another value stays as it is. */
 const describePath = (value: unknown): unknown =>
-  isAnyPath(value)
-    ? {
-        target: targetOf(value),
-        anchor: anchorOf(value),
-        root: startRoot(startOf(value)),
-        endpoint: endpointOf(value),
-        names: textsOf(value),
-      }
-    : value;
+  isAnyPath(value) ? shownParts(value) : value;
+
+/** The parts of a path that inspection prints. */
+const shownParts = <T extends Target>(path: AnyPath<T>) => ({
+  target: targetOf(path),
+  anchor: anchorOf(path),
+  root: startRoot(startOf(path)),
+  endpoint: endpointOf(path),
+  names: textsOf(path),
+});
 
 /** The prototype of every path. */
 const shownPath = /* @__PURE__ */ shownBy(describePath);

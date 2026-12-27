@@ -68,10 +68,10 @@ interface ExtensionConstructors<T extends Target> {
  * gives `NotAList`, and so does a list with a hole, such as `new Array(3)`.
  *
  * `directory`, `file` and `withExtension` have no safe form, because the
- * compiler refuses every wrong argument but a list with a hole and a copy
- * that `structuredClone` made. At run time
- * they throw a plain Error whose cause has the code `NotAList`, `NotAName` or
- * `NotAnExtension`.
+ * compiler can catch wrong argument types. It still accepts a sparse array
+ * from `new Array(3)` and a copy made by `structuredClone`. At run time these
+ * constructors throw a plain Error whose cause has the code `NotAList`,
+ * `NotAName` or `NotAnExtension` for a wrong argument.
  */
 export interface Constructors<T extends Target>
   extends UploadConstructors<T>, ExtensionConstructors<T> {

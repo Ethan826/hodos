@@ -8,9 +8,8 @@ import { append, posix, posixPaths, win32 } from "../../src/facade/index.ts";
 // calls go through `Reflect.apply`.
 //
 // A value that is not a path of the function's own kind is the failure
-// `NotAPath`. A safe form returns it, and a
-// plain form throws an Error with it as the cause. It is never a TypeError
-// about `undefined`, and never a text.
+// `NotAPath`. A safe form returns it, and a plain form throws an Error with
+// it as the cause. It is never a TypeError about `undefined`, and never a text.
 
 /** The code of the failure that a plain form throws. */
 const thrownCode = (call: () => unknown): unknown => {

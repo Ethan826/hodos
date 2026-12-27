@@ -59,7 +59,7 @@ const checkItems = <T extends Target>(
   names: ReadonlyArray<Segment<T>>,
 ): Result<ReadonlyArray<Segment<T>>, NotAList | NotANameAt> => {
   const items = withoutHoles(names);
-  return items.length === names.length
+  return keptEveryItem(names, items)
     ? checkEach(target, items)
     : fail(notAList());
 };
@@ -72,5 +72,14 @@ const checkEach = <T extends Target>(
   const isName = isSegment(target);
   const isOther = (item: unknown) => !isName(item);
   const position = items.findIndex(isOther);
-  return position < 0 ? succeed(items) : fail(notANameAt(position));
+  return allNames(position) ? succeed(items) : fail(notANameAt(position));
 };
+
+/** Whether the copy kept an item for every position in the original. */
+const keptEveryItem = (
+  names: ReadonlyArray<unknown>,
+  items: ReadonlyArray<unknown>,
+): boolean => items.length === names.length;
+
+/** Whether the search found no item to refuse. */
+const allNames = (position: number): boolean => position < 0;
