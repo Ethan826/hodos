@@ -8,9 +8,11 @@ export interface Conversion {
 /**
  * A code page is a character set of older Windows programs, such as 1253 for
  * Greek. When a page lacks a character, Windows can write a similar one. These
- * are all characters from U+0080 to U+FFFF that become `/`, `\\`, `.` or `:`.
- * Windows Server 2025 and Windows 11 on ARM gave the same answers for 137 code
- * pages on 2026-12-26. The test on real Windows asks them again.
+ * are the observed characters from U+0080 to U+FFFF that become `/`, `\`,
+ * `.` or `:` after round-tripping through one of the code pages in the probe.
+ * The probe omits surrogate code points and UTF-7, UTF-8 and GB18030.
+ * Windows Server 2025 and Windows 11 on ARM gave the same answers for 137
+ * code pages on 2026-12-26. The test on real Windows asks them again.
  * @see https://learn.microsoft.com/en-us/windows/win32/intl/code-pages
  */
 export const conversions: ReadonlyArray<Conversion> = [

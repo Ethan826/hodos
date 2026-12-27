@@ -58,7 +58,10 @@ export const escapedCharacter = (index: number): UploadFault => ({
   index,
 });
 
-/** The name acquires unsafe text when another program converts it. */
+/**
+ * The name can acquire unsafe text after Unicode normalization or conversion
+ * to an older Windows character set (a code page).
+ */
 export const lookAlikeName = (): UploadFault => ({ _tag: "LookAlikeName" });
 
 /** The first character can give the name a special meaning. */

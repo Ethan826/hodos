@@ -25,8 +25,7 @@ import {
 import {
   refuseAccent,
   refuseDriveName,
-  refuseParentName,
-  refuseRootName,
+  refuseRootOrDotName,
 } from "./upload-converted.ts";
 import { refuseInvisible } from "./upload-invisible.ts";
 
@@ -208,7 +207,6 @@ const uploadRules: ReadonlyArray<UploadRule> = [
   refuseWhiteStart,
   refuseWhiteSpace,
   refuseAccent,
-  refuseRootName,
-  refuseParentName,
+  refuseRootOrDotName,
   refuseDriveName,
 ];

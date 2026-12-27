@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { InvalidUploadSegment } from "../../src/facade/index.ts";
 import { posix, url, win32 } from "../../src/facade/index.ts";
+import type { Conversion } from "./code-pages.fixtures.ts";
 import { conversions } from "./code-pages.fixtures.ts";
 
 // A program can check a name and then convert it to a Windows code page. These
@@ -28,6 +29,7 @@ const refused: ReadonlyArray<readonly [string, InvalidUploadSegment]> = [
   ["a\u1ffdb.txt", lookAlikeAt(1)],
   ["\u0160koda.pdf", lookAlikeAt(0)],
   ["S\u030ckoda.pdf", lookAlikeAt(0)],
+  ["\uff33\u030ckoda.pdf", lookAlikeAt(0)],
   ["\u0160\u0323a.pdf", lookAlikeAt(0)],
   ["a\u0341..\u0341b.pdf", lookAlikeName],
   ["aS\u030c..S\u030cb.pdf", lookAlikeName],
@@ -64,6 +66,8 @@ const accepted: ReadonlyArray<string> = [
   "\u0161unka.pdf",
   "hm...\u0160tefan.txt",
   "a\u0160.\u0160b",
+  "a\u0160. \u0160b",
+  "\u3105\uff1a.txt",
   "caf\u00e9.txt",
   "cafe\u0301.txt",
   "Vie\u0302\u0301t.pdf",
@@ -105,50 +109,86 @@ await test("a name that 1.0.1 refused keeps its fault", () => {
     ["PROGR\u00b4~1", { code: "ShortName" }],
     ["a\u00b4%2f", { code: "EscapedCharacter", index: 2 }],
     ["C\uff1aa   b", { code: "WhiteSpace", index: 3 }],
+    ["S\u030ckoda   b", { code: "WhiteSpace", index: 6 }],
+    ["a\u0160..\u0160b   c", { code: "WhiteSpace", index: 6 }],
   ];
   for (const [name, fault] of rows) assert.deepEqual(faultOf(name), fault);
 });
 
 /** The characters that a page changes, with the text that they become. */
-const pageOf = (page: number): ReadonlyMap<string, string> =>
-  new Map(
-    conversions
-      .filter(({ pages }) => pages.includes(page))
-      .map(({ character, result }) => [character, result]),
-  );
+const pageOf = (page: number): ReadonlyMap<string, string> => {
+  const isOnPage = ({ pages }: Conversion) => pages.includes(page);
+  const replacement = ({
+    character,
+    result,
+  }: Conversion): readonly [string, string] => [character, result];
+  return new Map(conversions.filter(isOnPage).map(replacement));
+};
 
-const pages = [...new Set(conversions.flatMap(row => row.pages))];
+const pagesOf = ({ pages }: Conversion) => pages;
+const pages = [...new Set(conversions.flatMap(pagesOf))];
+const emptyText = "";
 
-/** Every text of one to `length` characters from the list. */
-const textsOf = (
-  characters: ReadonlyArray<string>,
-  length: number,
-): ReadonlyArray<string> => {
-  const longer = (texts: ReadonlyArray<string>) =>
-    texts.flatMap(text => characters.map(character => text + character));
-  const lengths = Array.from({ length }, (_, index) => index);
-  return lengths.reduce<ReadonlyArray<string>>(
-    texts => ["", ...longer(texts)],
-    [""],
-  );
+/** Every text of up to three pieces from the list, including empty text. */
+const shortTexts = (pieces: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const extend = (prefix: string) => {
+    const append = (piece: string) => prefix + piece;
+    return pieces.map(append);
+  };
+  const pairs = pieces.flatMap(extend);
+  const triples = pairs.flatMap(extend);
+  return [emptyText, ...pieces, ...pairs, ...triples];
 };
 
 /** Whether a converted name leaves its folder or is only dots. */
 const leadsAway = (path: string): boolean =>
   /(?:^|[/\\])\.[ .]*\.[ .]*(?:[/\\]|$)|^[ .]+$|^[a-z]:|^[/\\]/iu.test(path);
 
+/** A program can also normalize a name before it converts it. */
+const spellings = (name: string): ReadonlyArray<string> => {
+  const normalize = (form: string) => name.normalize(form);
+  return [name, ...["NFC", "NFD", "NFKC", "NFKD"].map(normalize)];
+};
+
+/** Pieces that become `\u0160`, dots or a colon under normalization. */
+const pieces = ["a", ".", " ", "\uff33", "\u030c", "\u2025", "\ufe13"];
+
+const converter = (changes: ReadonlyMap<string, string>) => {
+  const change = (character: string) => changes.get(character) ?? character;
+  return (name: string) => Array.from(name, change).join(emptyText);
+};
+
+const isAccepted = (name: string) => faultOf(name) === undefined;
+
 await test("no short name leads out of its folder", () => {
   assert.equal(conversions.length, 25);
   for (const page of pages) {
     const changes = pageOf(page);
-    const convert = (name: string) =>
-      Array.from(name, character => changes.get(character) ?? character).join(
-        "",
-      );
-    const names = textsOf(["a", ".", " ", ...changes.keys()], 4);
-    const unsafe = names.filter(name => leadsAway(convert(name)));
+    const convert = converter(changes);
+    const leadsAwayAfterConversion = (spelling: string) =>
+      leadsAway(convert(spelling));
+    const isUnsafe = (name: string) =>
+      spellings(name).some(leadsAwayAfterConversion);
+    const names = shortTexts([...pieces, ...changes.keys()]);
+    const unsafe = names.filter(isUnsafe);
     assert.ok(unsafe.length > 0);
-    const passed = unsafe.filter(name => faultOf(name) === undefined);
+    const passed = unsafe.filter(isAccepted);
     assert.deepEqual(passed, [], "code page " + String(page));
+  }
+});
+
+await test("a leading character that composes with a caron to Š fails", () => {
+  const characterAt = (_: unknown, point: number) =>
+    String.fromCodePoint(point);
+  const startsWithS = (character: string) =>
+    character.normalize("NFKD").startsWith("S");
+  const leads = Array.from({ length: 0x11_0000 }, characterAt).filter(
+    startsWithS,
+  );
+  assert.ok(leads.includes("\uff33"));
+  for (const lead of leads) {
+    const name = lead + "\u030ckoda.pdf";
+    const isRoot = name.normalize("NFKC").startsWith("\u0160");
+    if (isRoot) assert.notEqual(faultOf(name), undefined, name);
   }
 });

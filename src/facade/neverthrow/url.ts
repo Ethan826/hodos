@@ -65,9 +65,19 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
  *     the run's zero-based UTF-16 start index. One or two white space
  *     characters inside a name pass.
+ * 15. Names that can change meaning in an older Windows character set
+ *     (a code page), including after Unicode normalization. Refuses `´`,
+ *     `ˊ` and `U+1FFD` anywhere, and `Š` or the accent `U+0301` (including
+ *     their equivalent spellings) at the start. Refuses a lone dot
+ *     look-alike such as `•`, or two or more dots or dot look-alikes
+ *     between separators like `Š` and `U+0301` or the ends of the name.
+ *     Spaces may follow the dots. Also refuses one character, optionally
+ *     with combining marks, before a colon look-alike, as in `Q：a.txt`.
+ *     Digits and Chinese, Japanese and Korean characters may precede it.
+ *     A colon look-alike later in the name, as in `議事録：最終.docx`, passes.
  *
- * Some harmless names fail, including `.gitignore`, names with yen or
- * won signs, names with escaped percent signs, Japanese names with
+ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
+ * yen or won signs, names with escaped percent signs, Japanese names with
  * variant selectors and names with three spaces in a row. The byte limit
  * allows fewer letters in scripts that use several bytes per letter.
  *
