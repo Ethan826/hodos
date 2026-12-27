@@ -116,10 +116,10 @@ index 1b18c86..dae8918 100644
    hasText(text) ? admitCharacters(text) : fail({ _tag: "EmptyExtension" });
 diff --git a/src/domain/name-kind.ts b/src/domain/name-kind.ts
 new file mode 100644
-index 0000000..27ba5d0
+index 0000000..d5eeceb
 --- /dev/null
 +++ b/src/domain/name-kind.ts
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,35 @@
 +import type { Result } from "./result.ts";
 +import { fail, succeed } from "./result.ts";
 +import { isAnySegment, isSegment } from "./segment.ts";
@@ -129,13 +129,15 @@ index 0000000..27ba5d0
 +/**
 + * The input is not a name of the target. TypeScript refuses such a call, but
 + * a value of type `any` can still be a text, or a name of another target whose
-+ * rules are different. In a list, `position` is the index of the first item
-+ * that is not a name.
++ * rules are different.
 + */
-+export type NotAName = TaggedUnion<{ NotAName: { position?: number } }>;
++export type NotAName = TaggedUnion<{ NotAName: object }>;
++
++/** An item of a list is not a name. `position` is the index of the first. */
++export type NotANameAt = TaggedUnion<{ NotAName: { position: number } }>;
 +
 +/** The failure of an item of a list that is not a name. */
-+export const notANameAt = (position: number): NotAName => ({
++export const notANameAt = (position: number): NotANameAt => ({
 +  _tag: "NotAName",
 +  position,
 +});
@@ -155,10 +157,10 @@ index 0000000..27ba5d0
 +const notAName = (): NotAName => ({ _tag: "NotAName" });
 diff --git a/src/domain/path-kind.ts b/src/domain/path-kind.ts
 new file mode 100644
-index 0000000..bf63812
+index 0000000..e4da462
 --- /dev/null
 +++ b/src/domain/path-kind.ts
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,97 @@
 +import type { AnyPath } from "./path.ts";
 +import { anchorOf, endpointOf, isAnyPath, targetOf } from "./path.ts";
 +import type { Result } from "./result.ts";
@@ -208,7 +210,7 @@ index 0000000..bf63812
 +
 +/** The directories of a target, which are the paths that can be appended to. */
 +export const directoryPathOf = (target: Target): PathKind => {
-+  const endpoint = directoryWord(target);
++  const endpoint = directoryWords[target];
 +  return {
 +    expected: { target, endpoint },
 +    accepts: path => targetOf(path) === target && endpointOf(path) === endpoint,
@@ -249,9 +251,13 @@ index 0000000..bf63812
 +  expected,
 +});
 +
-+/** The word of a target for a path that ends at a directory. */
-+const directoryWord = (target: Target): DirectoryEndpoint<Target> =>
-+  target === "url" ? "trailingSlash" : "dir";
++/** The words for a path that ends at a directory, as their type has them. */
++const directoryWords: { readonly [T in Target]: DirectoryEndpoint<T> } = {
++  posix: "dir",
++  win32: "dir",
++  url: "trailingSlash",
++  native: "dir",
++};
 diff --git a/src/domain/path.ts b/src/domain/path.ts
 index 056dc60..db7d80f 100644
 --- a/src/domain/path.ts
@@ -334,7 +340,7 @@ index 744b195..c3db98f 100644
 +/** The prototype of every name. */
 +const shownName = /* @__PURE__ */ shownBy(describeName);
 diff --git a/src/domain/segments.ts b/src/domain/segments.ts
-index 7ee611b..c1abfdf 100644
+index 7ee611b..dbd8d1c 100644
 --- a/src/domain/segments.ts
 +++ b/src/domain/segments.ts
 @@ -1,14 +1,17 @@
@@ -346,7 +352,7 @@ index 7ee611b..c1abfdf 100644
  import { invalidTextAt } from "./invalid-text.ts";
  import type { NotAList } from "./list.ts";
  import { isList, notAList } from "./list.ts";
-+import type { NotAName } from "./name-kind.ts";
++import type { NotANameAt } from "./name-kind.ts";
 +import { notANameAt } from "./name-kind.ts";
  import { fromNullishOr, match } from "./option.ts";
  import type { Result } from "./result.ts";
@@ -372,14 +378,14 @@ index 7ee611b..c1abfdf 100644
 +  <T extends Target>(target: T) =>
 +  (
 +    names: ReadonlyArray<Segment<T>>,
-+  ): Result<ReadonlyArray<Segment<T>>, NotAList | NotAName> =>
++  ): Result<ReadonlyArray<Segment<T>>, NotAList | NotANameAt> =>
 +    isList(names) ? checkItems(target, names) : fail(notAList());
 +
 +/** Refuses a hole, wherever it is, before any item is checked. */
 +const checkItems = <T extends Target>(
 +  target: T,
 +  names: ReadonlyArray<Segment<T>>,
-+): Result<ReadonlyArray<Segment<T>>, NotAList | NotAName> => {
++): Result<ReadonlyArray<Segment<T>>, NotAList | NotANameAt> => {
 +  const items = withoutHoles(names);
 +  return items.length === names.length
 +    ? checkEach(target, items)
@@ -390,7 +396,7 @@ index 7ee611b..c1abfdf 100644
 +const checkEach = <T extends Target>(
 +  target: T,
 +  items: ReadonlyArray<Segment<T>>,
-+): Result<ReadonlyArray<Segment<T>>, NotAName> => {
++): Result<ReadonlyArray<Segment<T>>, NotANameAt> => {
 +  const isName = isSegment(target);
 +  const isOther = (item: unknown) => !isName(item);
 +  const position = items.findIndex(isOther);
@@ -430,16 +436,15 @@ index 0000000..8617f7e
 +  });
 diff --git a/src/facade/append.ts b/src/facade/append.ts
 new file mode 100644
-index 0000000..991ec82
+index 0000000..3b1465f
 --- /dev/null
 +++ b/src/facade/append.ts
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,78 @@
 +import type { Path } from "../domain/path.ts";
-+import { targetOf } from "../domain/path.ts";
-+import { directoryPathOf, relativePathOf } from "../domain/path-kind.ts";
 +import type { Direct, Piped } from "../features/append.ts";
-+import { append as join, isPiped } from "../features/append.ts";
-+import { requireAnyPath, requirePath } from "./checked.ts";
++import { isPiped } from "../features/append.ts";
++import { checkChild, joinChecked } from "../features/checked-paths.ts";
++import { pathOrThrow } from "./checked.ts";
 +import type {
 +  Anchor,
 +  DirectoryEndpoint,
@@ -449,10 +454,10 @@ index 0000000..991ec82
 +
 +/**
 + * Waits for a directory and appends the relative path `child` to it. Use it
-+ * in a pipe: `pipe(base, append(child))`. It cannot fail for arguments that
-+ * the compiler accepts. In every call style, a base that is not a directory
-+ * path, or a child that is not a relative path of the same target, throws a
-+ * plain Error whose `cause` has the code `NotAPath`.
++ * in a pipe: `pipe(base, append(child))`. In every call style, a base that
++ * is not a directory path, or a child that is not a relative path of the same
++ * target, throws a plain Error whose `cause` has the code `NotAPath`. The
++ * compiler refuses such a call, except for a copy that `structuredClone` made.
 + */
 +export function append<T extends Target, E extends Endpoint<T>>(
 +  child: Path<T, "rel", E>,
@@ -503,46 +508,36 @@ index 0000000..991ec82
 +const appending = <T extends Target, E extends Endpoint<T>>(
 +  child: Path<T, "rel", E>,
 +) => {
-+  const requireChild = requirePath(
-+    relativePathOf(targetOf(requireAnyPath(child))),
-+  );
-+  const checked = requireChild(child);
++  const checked = pathOrThrow(checkChild(child));
 +  return <A extends Anchor>(base: Path<T, A, DirectoryEndpoint<T>>) =>
 +    joining(base, checked);
 +};
 +
-+/** Checks the base and then the child, which must have the same target. */
++/** Joins both paths, or throws the first fault. */
 +const joining = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
 +  base: Path<T, A, DirectoryEndpoint<T>>,
 +  child: Path<T, "rel", E>,
-+): Path<T, A, E> => {
-+  const target = targetOf(requireAnyPath(base));
-+  const requireBase = requirePath(directoryPathOf(target));
-+  const requireChild = requirePath(relativePathOf(target));
-+  return join<T, A, E>(requireBase(base), requireChild(child));
-+};
++): Path<T, A, E> => pathOrThrow(joinChecked<T, A, E>(base, child));
 diff --git a/src/facade/checked.ts b/src/facade/checked.ts
 new file mode 100644
-index 0000000..9118ff3
+index 0000000..3d2b8a3
 --- /dev/null
 +++ b/src/facade/checked.ts
-@@ -0,0 +1,87 @@
-+import { checkExtension } from "../domain/extension.ts";
+@@ -0,0 +1,77 @@
 +import type { Extension } from "../domain/extension.ts";
-+import { flow } from "../domain/flow.ts";
++import { flow, pipe } from "../domain/flow.ts";
 +import { checkAnyName, checkName } from "../domain/name-kind.ts";
-+import { compose, targetOf } from "../domain/path.ts";
 +import type { RelativeDirectory } from "../domain/path-instances.ts";
 +import type { PathKind } from "../domain/path-kind.ts";
-+import {
-+  checkAnyPath,
-+  checkPath,
-+  relativeDirectoryOf,
-+} from "../domain/path-kind.ts";
-+import { withExtension } from "../domain/segment.ts";
++import { checkAnyPath, checkPath } from "../domain/path-kind.ts";
 +import type { Segment } from "../domain/segment.ts";
 +import { checkNames } from "../domain/segments.ts";
 +import type { Target } from "../domain/target.ts";
++import {
++  checkDirectoryLike,
++  extendChecked,
++  joinDirectoriesLike,
++} from "../features/checked-paths.ts";
 +import {
 +  extensionKindFailure,
 +  nameFailure,
@@ -551,12 +546,11 @@ index 0000000..9118ff3
 +} from "../format/kind-failure.ts";
 +import { valueOrThrow } from "./throwing.ts";
 +
-+// The compiler already refuses the wrong values that these functions refuse.
-+// They are for values that reach Hodos without a type, such as a part of
-+// `JSON.parse(body)`. Each returns its argument, or throws a plain Error whose
-+// cause is the failure.
++// Domain and Features check the values. The functions below throw a plain
++// Error whose cause is the failure, or give the value.
 +
-+const pathOrThrow = /* @__PURE__ */ valueOrThrow(pathFailure);
++/** Gives the value, or throws because a path was of the wrong kind. */
++export const pathOrThrow = /* @__PURE__ */ valueOrThrow(pathFailure);
 +const nameOrThrow = /* @__PURE__ */ valueOrThrow(nameFailure);
 +const namesOrThrow = /* @__PURE__ */ valueOrThrow(namesFailure);
 +const extensionOrThrow = /* @__PURE__ */ valueOrThrow(extensionKindFailure);
@@ -579,26 +573,20 @@ index 0000000..9118ff3
 +export const requireNames = <T extends Target>(target: T) =>
 +  flow(checkNames(target), namesOrThrow);
 +
-+/** Requires an extension. */
-+const requireExtension = /* @__PURE__ */ flow(checkExtension, extensionOrThrow);
-+
-+/**
-+ * Makes the `withExtension` of a target. Both checks run when the name
-+ * arrives, the extension first.
-+ */
++/** Makes the `withExtension` of a target, which waits for the name. */
 +export const checkedExtension = <T extends Target>(target: T) => {
-+  const requireOwnName = requireName(target);
++  const extend = extendChecked(target);
 +  return (extension: Extension) =>
 +    (name: Segment<T>): Segment<T> => {
-+      const extend = withExtension<T>(requireExtension(extension));
-+      return extend(requireOwnName(name));
++      const extendName = extensionOrThrow(extend(extension));
++      return pipe(name, extendName, nameOrThrow);
 +    };
 +};
 +
 +/** Requires a relative directory of the same target as another one. */
 +export const requireDirectoryLike = <T extends Target>(
 +  empty: RelativeDirectory<T>,
-+) => requirePath(relativeDirectoryOf(targetOf(empty)));
++) => flow(checkDirectoryLike(empty), pathOrThrow);
 +
 +/**
 + * Joins the relative directories of the target of `empty`. The monoid of the
@@ -607,24 +595,24 @@ index 0000000..9118ff3
 +export const joinDirectoriesOf = <T extends Target>(
 +  empty: RelativeDirectory<T>,
 +) => {
-+  const requireDirectory = requireDirectoryLike(empty);
++  const join = joinDirectoriesLike(empty);
 +  return (
 +    left: RelativeDirectory<T>,
 +    right: RelativeDirectory<T>,
-+  ): RelativeDirectory<T> =>
-+    compose(requireDirectory(left), requireDirectory(right));
++  ): RelativeDirectory<T> => pathOrThrow(join(left, right));
 +};
 diff --git a/src/facade/constructors.ts b/src/facade/constructors.ts
-index 8094a8e..6f8f2d8 100644
+index 8094a8e..4901916 100644
 --- a/src/facade/constructors.ts
 +++ b/src/facade/constructors.ts
-@@ -66,6 +66,11 @@ interface ExtensionConstructors<T extends Target> {
+@@ -66,6 +66,12 @@ interface ExtensionConstructors<T extends Target> {
   * Its first failure has code `InvalidName`, a zero-based name position
   * and the reason. An empty list makes `empty`. An input that is not a list
   * gives `NotAList`, and so does a list with a hole, such as `new Array(3)`.
 + *
 + * `directory`, `file` and `withExtension` have no safe form, because the
-+ * compiler refuses every wrong argument but a list with a hole. At run time
++ * compiler refuses every wrong argument but a list with a hole and a copy
++ * that `structuredClone` made. At run time
 + * they throw a plain Error whose cause has the code `NotAList`, `NotAName` or
 + * `NotAnExtension`.
   */
@@ -754,6 +742,30 @@ index e4e7026..34b49da 100644
 +    flow(Array.fromIterable, Array.flatMap(namesOf), directory),
    );
 +};
+diff --git a/src/facade/effect/schema.ts b/src/facade/effect/schema.ts
+index cc40dc7..bae71d8 100644
+--- a/src/facade/effect/schema.ts
++++ b/src/facade/effect/schema.ts
+@@ -15,6 +15,7 @@ import type { Result } from "../../domain/result.ts";
+ import type { Segment } from "../../domain/segment.ts";
+ import { isSegment, textOf } from "../../domain/segment.ts";
+ import type { Anchor, Endpoint, Target } from "../../domain/target.ts";
++import { isPathWord } from "../../format/expected-word.ts";
+ import type { Reader } from "../../format/parse.ts";
+ import type { Paths } from "./paths.ts";
+ import { toResult } from "./result.ts";
+@@ -74,8 +75,10 @@ export const pathFromStringWith =
+     anchor: A,
+     endpoint: E,
+   ): PathFromString<T, A, E> => {
++    // A wrong word comes from outside, and a message must not repeat it.
++    const words = [anchor, endpoint].filter(isPathWord);
+     const value = Schema.declare(isPath(target, anchor, endpoint), {
+-      expected: [target, anchor, endpoint, "path"].join(" "),
++      expected: [target, ...words, "path"].join(" "),
+     });
+     return pipe(
+       Schema.String,
 diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
 index 330f642..a1e4c6a 100644
 --- a/src/facade/effect/url.ts
@@ -1385,16 +1397,16 @@ index 3af7443..3fa0585 100644
   * text, `.` and `..`, slash, NUL (U+0000) and unpaired surrogates.
 diff --git a/src/facade/shared-checked.ts b/src/facade/shared-checked.ts
 new file mode 100644
-index 0000000..059ac31
+index 0000000..e8d8146
 --- /dev/null
 +++ b/src/facade/shared-checked.ts
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,43 @@
 +import * as core from "../domain/path.ts";
 +import type { AnyPath } from "../domain/path.ts";
 +import type { Target } from "../domain/target.ts";
 +import { textOf as readText } from "../domain/segment.ts";
-+import { pathOf } from "../domain/path-kind.ts";
-+import { requireAnyName, requireAnyPath, requirePath } from "./checked.ts";
++import { equalsChecked } from "../features/checked-paths.ts";
++import { pathOrThrow, requireAnyName, requireAnyPath } from "./checked.ts";
 +
 +/**
 + * Whether two paths of one target have the same root, the same endpoint and
@@ -1405,12 +1417,7 @@ index 0000000..059ac31
 +export const equals: typeof core.equals = <T extends Target>(
 +  left: AnyPath<T>,
 +  right: AnyPath<NoInfer<T>>,
-+): boolean => {
-+  const requireSameTarget = requirePath(
-+    pathOf(core.targetOf(requireAnyPath(left))),
-+  );
-+  return core.equals(left, requireSameTarget(right));
-+};
++): boolean => pathOrThrow(equalsChecked<T>(left, right));
 +
 +/**
 + * The target whose rules a path follows. The functions below read one part of
@@ -1804,8 +1811,139 @@ index 12a0ba8..bbaae4c 100644
    paths: Piped<T, E> | Direct<T, A, E>,
  ): paths is Piped<T, E> => paths.length === 1;
  
+diff --git a/src/features/checked-paths.ts b/src/features/checked-paths.ts
+new file mode 100644
+index 0000000..1fb16e1
+--- /dev/null
++++ b/src/features/checked-paths.ts
+@@ -0,0 +1,125 @@
++import { checkExtension } from "../domain/extension.ts";
++import type { Extension, NotAnExtension } from "../domain/extension.ts";
++import { flow, pipe } from "../domain/flow.ts";
++import type { NotAName } from "../domain/name-kind.ts";
++import { checkName } from "../domain/name-kind.ts";
++import type { AnyPath, Path } from "../domain/path.ts";
++import { compose, equals, targetOf } from "../domain/path.ts";
++import type { RelativeDirectory } from "../domain/path-instances.ts";
++import type { NotAPath, PathKind } from "../domain/path-kind.ts";
++import {
++  checkAnyPath,
++  checkPath,
++  directoryPathOf,
++  pathOf,
++  relativeDirectoryOf,
++  relativePathOf,
++} from "../domain/path-kind.ts";
++import type { Result } from "../domain/result.ts";
++import { flatMap, map } from "../domain/result.ts";
++import { withExtension } from "../domain/segment.ts";
++import type { Segment } from "../domain/segment.ts";
++import type {
++  Anchor,
++  DirectoryEndpoint,
++  Endpoint,
++  Target,
++} from "../domain/target.ts";
++
++// TypeScript refuses most of the values that these functions refuse. The rest
++// have lost their type, such as a part of `JSON.parse(body)`, or kept it
++// without the private key, such as a copy by `structuredClone`.
++
++/** Keeps a path that is of a certain kind for its own target. */
++const checkOwnKind =
++  (kindOf: (target: Target) => PathKind) =>
++  <T extends Target, A extends Anchor, E extends Endpoint<T>>(
++    path: Path<T, A, E>,
++  ): Result<Path<T, A, E>, NotAPath> => {
++    const checkKind = () => {
++      const check = checkPath(kindOf(targetOf(path)));
++      return check(path);
++    };
++    const checkBoth = flow(checkAnyPath<typeof path>, flatMap(checkKind));
++    return checkBoth(path);
++  };
++
++/** Keeps a path that can be appended: a relative path of any target. */
++export const checkChild = /* @__PURE__ */ checkOwnKind(relativePathOf);
++
++/** Keeps a path that another can be appended to. */
++const checkBase = /* @__PURE__ */ checkOwnKind(directoryPathOf);
++
++/**
++ * Joins a relative path to a directory of the same target. It gives the fault
++ * of the base first, and then that of the child.
++ */
++export const joinChecked = <
++  T extends Target,
++  A extends Anchor,
++  E extends Endpoint<T>,
++>(
++  base: Path<T, A, DirectoryEndpoint<T>>,
++  child: Path<T, "rel", E>,
++): Result<Path<T, A, E>, NotAPath> => {
++  const checkSameTarget = () => {
++    const check = checkPath(relativePathOf(targetOf(base)));
++    return check(child);
++  };
++  const join = () => compose(base, child);
++  const joinChild = flow(checkSameTarget, map(join));
++  const joinBoth = flow(checkBase, flatMap(joinChild));
++  return joinBoth(base);
++};
++
++/** Compares two paths, and refuses a second path of another target. */
++export const equalsChecked = <T extends Target>(
++  left: AnyPath<T>,
++  right: AnyPath<NoInfer<T>>,
++): Result<boolean, NotAPath> => {
++  const checkSameTarget = () => {
++    const check = checkPath(pathOf(targetOf(left)));
++    return check(right);
++  };
++  const compare = () => equals<T>(left, right);
++  const compareRight = flow(checkSameTarget, map(compare));
++  const compareBoth = flow(checkAnyPath, flatMap(compareRight));
++  return compareBoth(left);
++};
++
++/** Keeps a relative directory of the same target as another one. */
++export const checkDirectoryLike = <T extends Target>(
++  empty: RelativeDirectory<T>,
++) => checkPath(relativeDirectoryOf(targetOf(empty)));
++
++/** Joins two relative directories of the target of `empty`. */
++export const joinDirectoriesLike = <T extends Target>(
++  empty: RelativeDirectory<T>,
++) => {
++  const check = checkDirectoryLike(empty);
++  return (
++    left: RelativeDirectory<T>,
++    right: RelativeDirectory<T>,
++  ): Result<RelativeDirectory<T>, NotAPath> => {
++    const checkRight = () => check(right);
++    const join = () => compose(left, right);
++    return pipe(left, check, flatMap(checkRight), map(join));
++  };
++};
++
++/**
++ * Checks an extension, and gives the function that adds it to a name of the
++ * target. So the extension is always checked before the name.
++ */
++export const extendChecked =
++  <T extends Target>(target: T) =>
++  (
++    extension: Extension,
++  ): Result<
++    (name: Segment<T>) => Result<Segment<T>, NotAName>,
++    NotAnExtension
++  > => {
++    const extendWith = (checked: Extension) => (name: Segment<T>) =>
++      pipe(name, checkName(target), map(withExtension<T>(checked)));
++    return pipe(extension, checkExtension, map(extendWith));
++  };
 diff --git a/src/format/coded-failure.ts b/src/format/coded-failure.ts
-index bb1046c..8540624 100644
+index bb1046c..8531140 100644
 --- a/src/format/coded-failure.ts
 +++ b/src/format/coded-failure.ts
 @@ -3,9 +3,13 @@ import type {
@@ -1818,7 +1956,7 @@ index bb1046c..8540624 100644
 +import type { RootFault } from "./invalid-path.ts";
  import type * as extension from "../domain/extension.ts";
 +import type { NotAList } from "../domain/list.ts";
-+import type { NotAName } from "../domain/name-kind.ts";
++import type { NotAName, NotANameAt } from "../domain/name-kind.ts";
 +import type { NotAPath } from "../domain/path-kind.ts";
  import type * as segment from "../domain/invalid-segment.ts";
  import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
@@ -1834,7 +1972,7 @@ index bb1046c..8540624 100644
   */
  export type InvalidPath<T extends Target> = Coded<PathFault<T>>;
  
-@@ -75,5 +81,25 @@ export type InvalidShare = Coded<ShareFault>;
+@@ -75,5 +81,28 @@ export type InvalidShare = Coded<ShareFault>;
   */
  export type InvalidExtension = Coded<extension.InvalidExtension>;
  
@@ -1854,6 +1992,9 @@ index bb1046c..8540624 100644
 +/** Why a value is not a name of the target. */
 +export type NameRefusal = Coded<NotAName>;
 +
++/** Why an item of a list is not a name of the target. */
++export type ItemRefusal = Coded<NotANameAt>;
++
 +/** Why a value is not an extension. */
 +export type ExtensionRefusal = Coded<extension.NotAnExtension>;
 +
@@ -1864,11 +2005,16 @@ index bb1046c..8540624 100644
 +export type RootFailure = Coded<RootFault>;
 diff --git a/src/format/expected-word.ts b/src/format/expected-word.ts
 new file mode 100644
-index 0000000..2671938
+index 0000000..2117513
 --- /dev/null
 +++ b/src/format/expected-word.ts
-@@ -0,0 +1,44 @@
-+import type { Anchor, Endpoint, NativeTarget } from "../domain/target.ts";
+@@ -0,0 +1,63 @@
++import type {
++  Anchor,
++  Endpoint,
++  NativeTarget,
++  Target,
++} from "../domain/target.ts";
 +
 +/**
 + * The field of a failure that says which word the caller asked for. A program
@@ -1912,6 +2058,20 @@ index 0000000..2671938
 +      return { expected: word };
 +  }
 +};
++
++/** Every anchor and endpoint, which the compiler keeps complete. */
++const pathWords: Readonly<Record<Anchor | Endpoint<Target>, true>> = {
++  abs: true,
++  rel: true,
++  dir: true,
++  file: true,
++  trailingSlash: true,
++  noTrailingSlash: true,
++};
++
++/** Whether a word is one that a message can repeat. */
++export const isPathWord = (word: string): boolean =>
++  Object.keys(pathWords).includes(word);
 diff --git a/src/format/invalid-path.ts b/src/format/invalid-path.ts
 index 19c80d4..f9c989f 100644
 --- a/src/format/invalid-path.ts
@@ -1965,15 +2125,16 @@ index 19c80d4..f9c989f 100644
  export const invalidList = <T extends Target>(
 diff --git a/src/format/kind-failure.ts b/src/format/kind-failure.ts
 new file mode 100644
-index 0000000..19aafc1
+index 0000000..229932e
 --- /dev/null
 +++ b/src/format/kind-failure.ts
 @@ -0,0 +1,35 @@
 +import type { NotAList } from "../domain/list.ts";
-+import type { NotAName } from "../domain/name-kind.ts";
++import type { NotANameAt } from "../domain/name-kind.ts";
 +import type { NotAPath } from "../domain/path-kind.ts";
 +import type {
 +  ExtensionRefusal,
++  ItemRefusal,
 +  ListRefusal,
 +  NameRefusal,
 +  PathRefusal,
@@ -1986,19 +2147,18 @@ index 0000000..19aafc1
 +    : { code: "NotAPath", expected };
 +
 +/** Writes the refusal of an input that is not a name of the target. */
-+export const nameFailure = ({ position }: NotAName): NameRefusal =>
-+  position === undefined
-+    ? { code: "NotAName" }
-+    : { code: "NotAName", position };
++export const nameFailure = (): NameRefusal => ({ code: "NotAName" });
 +
 +/** Writes the refusal of an input that is not a list. */
 +export const listFailure = (): ListRefusal => ({ code: "NotAList" });
 +
-+/** Writes the refusal of a list of names. */
++/** Writes the refusal of a list of names, or of the item at a position. */
 +export const namesFailure = (
-+  fault: NotAList | NotAName,
-+): ListRefusal | NameRefusal =>
-+  "position" in fault ? nameFailure(fault) : listFailure();
++  fault: NotAList | NotANameAt,
++): ListRefusal | ItemRefusal =>
++  "position" in fault
++    ? { code: "NotAName", position: fault.position }
++    : listFailure();
 +
 +/** Writes the refusal of an input that is not an extension. */
 +export const extensionKindFailure = (): ExtensionRefusal => ({
@@ -2165,7 +2325,7 @@ index 16dbd52..7ead0f1 100644
    locate,
  });
 diff --git a/src/format/public-failure.ts b/src/format/public-failure.ts
-index 5e7b6a1..4ccfb92 100644
+index 5e7b6a1..9a95f83 100644
 --- a/src/format/public-failure.ts
 +++ b/src/format/public-failure.ts
 @@ -4,23 +4,29 @@ import type {
@@ -2221,7 +2381,7 @@ index 5e7b6a1..4ccfb92 100644
  
  /** Writes a refused character's index in the original text. */
  const forbiddenFailure = (
-@@ -149,38 +165,23 @@ const textWith =
+@@ -149,38 +165,27 @@ const textWith =
    });
  
  /** Writes a refused name in a POSIX list or path. */
@@ -2259,7 +2419,11 @@ index 5e7b6a1..4ccfb92 100644
 -export const nativeList = /* @__PURE__ */ listWith<"native">(nativeText);
 -
 -/** Writes the path faults shared by all targets using their name converter. */
-+/** Writes the path faults shared by all targets, with their own words. */
++/**
++ * Writes the path faults shared by all targets, with their own words. A wrong
++ * word is already gone from the fault, which then has no `expected`. The types
++ * leave that out, so the words are looked up again here.
++ */
  const pathWith =
 -  <T extends Target>(convert: (fault: TextFault<T>) => NameFailure<T>) =>
 +  <T extends Target>(
@@ -2269,7 +2433,7 @@ index 5e7b6a1..4ccfb92 100644
    (fault: CommonPathFault<T>): CommonPathFailure<T> => {
      switch (fault._tag) {
        case "NotText":
-@@ -188,24 +189,33 @@ const pathWith =
+@@ -188,24 +193,33 @@ const pathWith =
        case "InvalidRoot":
          return rootFailure();
        case "WrongAnchor":
@@ -3547,6 +3711,46 @@ index 0000000..1569f84
 +      assert.throws(make(module.directory, value), refused("NotAList"));
 +  });
 +}
+diff --git a/test/facade/schema-words.test.ts b/test/facade/schema-words.test.ts
+new file mode 100644
+index 0000000..3c81b8c
+--- /dev/null
++++ b/test/facade/schema-words.test.ts
+@@ -0,0 +1,34 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { Exit, Schema } from "effect";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import { callWith } from "./wrong-kinds.ts";
++
++// The message of a schema says which path it expected. TypeScript refuses a
++// wrong anchor or endpoint, but a program without types can pass a text from
++// a request, and a message must not repeat it.
++
++const fromOutside = "secret-token-from-a-request";
++
++/** What the schema says about a value that is no path. */
++const refusalOf = (anchor: unknown, endpoint: unknown): string => {
++  const { PathFromString } = forEffect.posix;
++  const schema = callWith(PathFromString, anchor, endpoint)();
++  const exit = callWith(callWith(Schema.encodeUnknownExit, schema)(), 7)();
++  assert.ok(Exit.isExit(exit) && Exit.isFailure(exit));
++  return String(exit.cause);
++};
++
++await test("the message of a schema names the right words", () => {
++  assert.match(refusalOf("rel", "file"), /Expected posix rel file path/u);
++});
++
++await test("the message of a schema does not repeat a wrong word", () => {
++  for (const said of [
++    refusalOf(fromOutside, "file"),
++    refusalOf("rel", fromOutside),
++  ]) {
++    assert.match(said, /Expected posix (?:file|rel) path/u);
++    assert.equal(said.includes(fromOutside), false);
++  }
++});
 diff --git a/test/facade/upload-segment-advisories.ts b/test/facade/upload-segment-advisories.ts
 new file mode 100644
 index 0000000..bb69236
@@ -3689,10 +3893,10 @@ index 0000000..c7342fd
 +});
 diff --git a/test/facade/wrong-kinds-of-name.test.ts b/test/facade/wrong-kinds-of-name.test.ts
 new file mode 100644
-index 0000000..66dcede
+index 0000000..53770da
 --- /dev/null
 +++ b/test/facade/wrong-kinds-of-name.test.ts
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,100 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import {
@@ -3778,6 +3982,11 @@ index 0000000..66dcede
 +    assert.deepEqual(callWith(segmentsOf, made)(), [own, own]);
 +    const make = callWith(module.directory, hide("x"));
 +    assert.throws(make, refused({ position: 1 }));
++  });
++
++  await test(target + " withExtension waits for the name", () => {
++    for (const value of strangers)
++      assert.equal(typeof callWith(module.withExtension, value)(), "function");
 +  });
 +
 +  await test(target + " withExtension refuses what is no extension", () => {
@@ -5119,10 +5328,10 @@ index 3465135..cf8d863 100644
      'const system: Exact<H.NativeTarget, "posix" | "win32"> = true',
 diff --git a/tools/gates/shown-paths.test.ts b/tools/gates/shown-paths.test.ts
 new file mode 100644
-index 0000000..3e1145f
+index 0000000..74b445f
 --- /dev/null
 +++ b/tools/gates/shown-paths.test.ts
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,88 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { format, inspect } from "node:util";
@@ -5202,6 +5411,14 @@ index 0000000..3e1145f
 +  assert.equal(Equal.equals(folder, other), false);
 +  assert.equal(Hash.hash(folder), Hash.hash(again));
 +  assert.match(fc.stringify(folder), /b c/u);
++});
++
++await test("String and JSON.stringify do not throw for paths and names", () => {
++  for (const value of [folder, posix.segment("a")]) {
++    const text: unknown = Reflect.apply(String, undefined, [value]);
++    assert.equal(text, "[object Object]");
++    assert.equal(JSON.stringify(value), "{}");
++  }
 +});
 diff --git a/tools/gates/sparse-list-time.test.ts b/tools/gates/sparse-list-time.test.ts
 index 3e762f9..eaab9d0 100644
