@@ -108,3 +108,10 @@ jobs:
           bun build tools/gates/packed-answers.fixtures.ts --no-bundle \
             > "$RUNNER_TEMP/project/packed-answers.mjs"
           node "$RUNNER_TEMP/project/answers.mjs"
+      - name: Compare the answers to the texts of the corpus
+        run: |
+          cp tools/packed-library/corpus.mjs "$RUNNER_TEMP/project"
+          bun build tools/gates/corpus-run.fixtures.ts --target node \
+            --outfile "$RUNNER_TEMP/project/corpus-run.mjs"
+          node "$RUNNER_TEMP/project/corpus.mjs" \
+            "$GITHUB_WORKSPACE/tools/gates/runtime-corpus"

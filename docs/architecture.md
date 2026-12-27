@@ -141,8 +141,9 @@ The same workflow has two other jobs. `real-windows` runs
 names](windows-names.md) describes that test. `oldest-node` uses Node 22.0.0, the
 lowest version that `package.json` allows. It packs the library, installs it in
 an empty project and compares the answers of its four entry points with the
-expected ones. A change lands only after all of these jobs pass on its pull
-request.
+expected ones. It also compares the [recorded answers](#recorded-answers) with
+those of Node 22.0.0. A change lands only after all of these jobs pass on its
+pull request.
 
 On macOS the developer's machine runs the check before a change lands, except
 the speed tests, `tools/gates/*cost*.test.ts`. They measure time, and other work
@@ -219,6 +220,41 @@ dependency besides the optional libraries of those adapters. The installed
 library must run on Node and Bun, type-check, and give the expected answers
 through all four entry points. The test uses only the TypeScript version that
 the project pins.
+
+### Recorded answers
+
+Hodos can give another answer on another runtime, because each version of Node and
+Bun has its own Unicode tables and its own engine for regular expressions. So the
+folder `tools/gates/runtime-corpus` has the recorded answers to about 5,000 texts, and
+`runtime-corpus.test.ts` compares them with what Node and Bun answer now.
+
+- `every-runtime.txt` has the answers that must be the same everywhere.
+- `unicode-17.0.txt` and the other files with a version have those that can depend
+  on the version of Unicode.
+
+If a runtime has a version without a file, the test fails and prints the command
+that records one. Compare the new file with the others before you commit it. If
+you change a rule for names on purpose, run the same command. The difference in
+the files then shows every recorded answer that your change affects.
+
+The test cannot tell whether an answer is right, only whether it has changed.
+
+### Comparison with other programs
+
+A test that is made from the same list as the code repeats the mistakes of that
+list. These tests take the right answers from other programs:
+
+| What Hodos decides | Compared with |
+| --- | --- |
+| Which names Windows reserves | Python's `ntpath.isreserved` |
+| Which characters are invisible, dashes or white space | Perl's `Unicode::UCD` |
+| How to read a URL path and its escapes | `URL` and `TextDecoder` |
+| Which characters an older Windows program can change | The character sets of Windows, asked on Windows |
+
+The answers of Python and Perl are in `reserved-names.json` and
+`unicode-sets.json`, so the check runs neither program. The scripts that wrote the
+two files are beside them. The test compares a digest of each file, so nobody can
+change an answer by hand without changing the test too.
 
 ### Speed gates
 
