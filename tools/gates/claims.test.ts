@@ -5,7 +5,12 @@ import { test } from "node:test";
 import { Result, Schema } from "effect";
 import { attempt } from "../../test/format/returns.ts";
 import type { Ledger as Claims } from "./claims.fixtures.ts";
-import { checkClaims, checkExamples, Ledger } from "./claims.fixtures.ts";
+import {
+  checkClaims,
+  checkExamples,
+  exampleDocuments,
+  Ledger,
+} from "./claims.fixtures.ts";
 import { sentencesOf, testNames } from "./claims-documents.fixtures.ts";
 import type { Example } from "./claims-examples.fixtures.ts";
 import {
@@ -44,9 +49,19 @@ await test("each sentence in the list has its place and its tests", () => {
   assert.ok(claims.filter(isTested).length >= 109);
 });
 
-const documents = ["README.md", "docs/examples.md"];
+await test("an example exception must name a checked document", () => {
+  const exception = {
+    document: "docs/example.md",
+    line: "const name = posixPaths.segment(text);",
+    why: "A reason.",
+  };
+  const oneSystem = [...ledger.oneSystem, exception];
+  assert.deepEqual(checkClaims({ ...ledger, oneSystem }, read), [
+    "docs/example.md, examples are not checked: " + exception.line,
+  ]);
+});
 
-for (const document of documents) {
+for (const document of exampleDocuments) {
   const title = "the examples run with both path services: " + document;
   await test(title, context => {
     const text = read(document) ?? "";

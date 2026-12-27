@@ -53,6 +53,12 @@ type Section = Ledger["sections"][number];
 /** Gives the content of a file of the repository, if it is there. */
 type Read = (file: string) => string | undefined;
 
+/** Documents whose examples the gate runs with both path services. */
+export const exampleDocuments: ReadonlyArray<string> = [
+  "README.md",
+  "docs/examples.md",
+];
+
 /** The check runs tests named by their path from the repository root. */
 const runsInCheck = (file: string): boolean =>
   /^(?:test|tools\/gates)\/[^\\]+\.test\.ts$/u.test(file)
@@ -108,14 +114,25 @@ const checkSection =
 /**
  * Compares the list with the documents and the tests. Every sentence of a
  * section in the list has to be there, so a new promise needs a test too.
+ * Each example exception must name a document whose examples the gate runs.
  */
 export const checkClaims = (
-  { sections }: Ledger,
+  { sections, oneSystem }: Ledger,
   read: Read,
-): ReadonlyArray<string> =>
-  sections.length === 0
-    ? ["the list has no sections"]
-    : sections.flatMap(checkSection(read));
+): ReadonlyArray<string> => {
+  const sectionProblems =
+    sections.length === 0
+      ? ["the list has no sections"]
+      : sections.flatMap(checkSection(read));
+  const isUnchecked = ({ document }: Exception) =>
+    !exampleDocuments.includes(document);
+  const reportUnchecked = ({ document, line }: Exception) =>
+    `${document}, examples are not checked: ${line}`;
+  return [
+    ...sectionProblems,
+    ...oneSystem.filter(isUnchecked).map(reportUnchecked),
+  ];
+};
 
 /** The first line of an example that is no import, to name it in a report. */
 const titleOf = ({ code }: Example): string => {

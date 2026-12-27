@@ -13,17 +13,16 @@ import { fail, succeed } from "./result.ts";
 export const gatherItems = <Item>(
   input: Iterable<Item>,
 ): Result<ReadonlyArray<Item>, NotAList> =>
-  isIterable(input) && !isSparse(input)
+  isItemSource(input) && !isSparse(input)
     ? succeed(Array.from(input))
     : fail(notAList());
 
 /**
- * Whether an input can give its items one at a time, as `for (const item of
- * input)` asks for them. An array, a `Set` and a running generator can. A text
- * can too, one character at a time, but a text is never a list of paths, so
- * this check refuses it, also as an object made with `new String("a")`.
+ * Whether an input has a callable iterator and can be used as an item source.
+ * Arrays, sets and generators qualify. Strings and string objects such as
+ * `new String("a")` are refused because their items are characters.
  */
-const isIterable = (input: unknown): input is Iterable<unknown> =>
+const isItemSource = (input: unknown): input is Iterable<unknown> =>
   isObject(input)
   && !isTextObject(input)
   && Symbol.iterator in input

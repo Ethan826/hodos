@@ -1144,6 +1144,10 @@
             {
               "file": "test/facade/readme-claims.test.ts",
               "name": "only uploadSegment limits the length of a name"
+            },
+            {
+              "file": "tools/gates/disk-names.test.ts",
+              "name": "the disk refuses 256 bytes, and nothing is left"
             }
           ]
         },

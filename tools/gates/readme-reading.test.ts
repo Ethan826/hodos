@@ -226,7 +226,7 @@ await test("directoryFrom and share read what the table says", () => {
 await test("a Windows character set can turn \u0160 into a backslash", () => {
   const isBackslash = ({ character, result }: (typeof conversions)[number]) =>
     character === "\u0160" && result === "\\";
-  assert.deepEqual(conversions.filter(isBackslash).length, 1);
+  assert.equal(conversions.filter(isBackslash).length, 1);
   // At the start it leads to the root of the drive. After other text it is
   // only one more folder inside the first one.
   const folder = "C:\\uploads";
