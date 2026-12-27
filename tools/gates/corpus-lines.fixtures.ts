@@ -22,8 +22,13 @@ type Safe<Data> =
 const emptyText = "";
 const radix = 16;
 const notAscii = /[^\x20-\x7e]/gu;
-// An escaped backslash occupies two places in the quoted text.
-const longRun = /(\\u\{[0-9a-f]+\}|\\\\|[^\\])\1{9,}/gu;
+/**
+ * One character and its repeats. A whole escape, such as `\n`, `\u0000` or
+ * `\\`, is one character. The pattern matches every character in turn, so a
+ * run cannot start inside an escape.
+ */
+const run = /(\\u\{[0-9a-f]+\}|\\u[0-9a-f]{4}|\\[^u]|[^\\])\1*/gu;
+const shortestCount = 10;
 
 /**
  * `InvalidName@1(ForbiddenCharacter@3)`, and `NameTooLong=300` for bytes. A
@@ -60,16 +65,19 @@ export const describe =
   };
 
 /**
- * A text in quotation marks, with an escape such as `\u{1f600}` for each
- * character outside printable ASCII. Ten or more of one character in a row
- * are counted, as in `a{x255}`.
+ * A text in quotation marks. A control character has the escape of JSON, such
+ * as `\n` or `\u0000`, and any other character outside printable ASCII has one
+ * such as `\u{1f600}`. Ten or more of one character in a row are counted, as in
+ * `a{x255}`.
  */
 export const quote = (text: string): string => {
-  const count = (run: string, unit: string) =>
-    `${unit}{x${String(run.length / unit.length)}}`;
+  const count = (repeated: string, unit: string) => {
+    const times = repeated.length / unit.length;
+    return times < shortestCount ? repeated : `${unit}{x${String(times)}}`;
+  };
   return JSON.stringify(text)
     .replace(notAscii, escapeCharacter)
-    .replace(longRun, count);
+    .replace(run, count);
 };
 
 const writeAnswer = ({ reader, answer }: Answer) => `${answer}: ${reader}`;

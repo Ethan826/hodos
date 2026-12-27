@@ -52,6 +52,13 @@ await test("a run of ten backslashes is counted as ten characters", () => {
   assert.equal(quote("\\".repeat(10)), String.raw`"\\{x10}"`);
 });
 
+await test("a run does not start inside the escape before it", () => {
+  assert.equal(quote("\n" + "n".repeat(10)), String.raw`"\nn{x10}"`);
+  assert.equal(quote("\0" + "0".repeat(9)), String.raw`"\u0000000000000"`);
+  assert.equal(quote("\0".repeat(10)), String.raw`"\u0000{x10}"`);
+  assert.equal(quote("\t".repeat(12)), String.raw`"\t{x12}"`);
+});
+
 await test("a run of five backslashes is written in full", () => {
   assert.equal(quote("\\".repeat(5)), String.raw`"\\\\\\\\\\"`);
 });
