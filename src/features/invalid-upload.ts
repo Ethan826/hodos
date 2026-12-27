@@ -18,7 +18,7 @@ export type UploadFault = TaggedUnion<{
 /**
  * Why an untrusted name was refused. Each index counts zero-based
  * UTF-16 units in the input. A fault found after Unicode normalization has
- * no index because normalization can change the position.
+ * an index only if it also identifies the position in the original input.
  */
 export type InvalidUploadSegment = InvalidSegment<"win32"> | UploadFault;
 
@@ -46,7 +46,10 @@ export const privateCharacter = (index: number): UploadFault => ({
   index,
 });
 
-/** A character at this index can be read as a separator. */
+/**
+ * A character at this index, or a sequence that starts there, can become a
+ * separator.
+ */
 export const lookAlike = (index: number): UploadFault => ({
   _tag: "LookAlike",
   index,
@@ -58,7 +61,10 @@ export const escapedCharacter = (index: number): UploadFault => ({
   index,
 });
 
-/** The name acquires unsafe text when normalized. */
+/**
+ * The name can acquire unsafe text after Unicode normalization or conversion
+ * to an older Windows character set (a code page).
+ */
 export const lookAlikeName = (): UploadFault => ({ _tag: "LookAlikeName" });
 
 /** The first character can give the name a special meaning. */

@@ -162,9 +162,20 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
  *     the run's zero-based UTF-16 start index. One or two white space
  *     characters inside a name pass.
+ * 15. Names that become another path when an older Windows program
+ *     converts them to its character set (a code page), also after Unicode
+ *     normalization. `´`, `ˊ` and `U+1FFD` can become `/` and fail anywhere.
+ *     `Š` can become `\`, and the accent `U+0301` can become `/`. They fail
+ *     at the start, also as `S` or `Ｓ` with `U+030C` and as `U+0341`.
+ *     `•`, `·` and `U+066C` can become dots. A name fails if it is one dot,
+ *     or if two or more dots stand between two of those characters or the
+ *     ends of the name, with or without spaces. A character such as `：` can
+ *     become a colon. It fails after one other character, as in `Q：a.txt`,
+ *     unless that is a digit or a Chinese, Japanese or Korean character.
+ *     Later in a name it passes, as in `議事録：最終.docx`.
  *
- * Some harmless names fail, including `.gitignore`, names with yen or
- * won signs, names with escaped percent signs, Japanese names with
+ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
+ * yen or won signs, names with escaped percent signs, Japanese names with
  * variant selectors and names with three spaces in a row. The byte limit
  * allows fewer letters in scripts that use several bytes per letter.
  *

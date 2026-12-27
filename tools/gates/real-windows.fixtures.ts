@@ -19,6 +19,10 @@ import {
   verifyNames,
 } from "./windows-cases.fixtures.ts";
 import type { Request } from "./windows-cases.fixtures.ts";
+import {
+  expectedLines,
+  observeCodePages,
+} from "./windows-code-pages.fixtures.ts";
 import { isDevicePath, observeBareNames } from "./windows-devices.fixtures.ts";
 import { observeNode } from "./windows-node.fixtures.ts";
 import {
@@ -225,4 +229,12 @@ await test("Hodos refuses every name Windows resolves to a device", () => {
   assert.ok(devices.includes("NUL"), "The probe no longer finds devices");
   const isAccepted = (name: string) => win32.safeSegment(name).success;
   assert.deepEqual(devices.filter(isAccepted), []);
+});
+
+await test("the table has every character that Windows replaces", () => {
+  assert.equal(process.platform, "win32", "check:windows requires Windows");
+  const { pages, replaced } = observeCodePages();
+  console.log(String(pages.length) + " code pages");
+  assert.ok(pages.includes("page 1253"), "The probe no longer finds pages");
+  assert.deepEqual([...replaced].sort(), [...expectedLines()].sort());
 });
