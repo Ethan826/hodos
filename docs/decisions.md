@@ -87,7 +87,7 @@ checks ordinary names.
 | A name can have at most 255 bytes in UTF-8, and you cannot change the limit. A longer name fails with `NameTooLong`, whatever else is wrong with it. | Common file systems store at most 255 bytes. | 2026-12-22 |
 | Every dot at the start is refused, so `.gitignore` fails. So is a character there that Unicode normalization turns into a dot, such as `．` (U+FF0E). | A name such as `.htaccess` can change how a server treats the folder. | 2026-12-22, look-alikes on 2026-12-23 |
 | `¥` and `₩` are refused, as in `請求¥5000.pdf`. | Other programs can turn `¥` into `\`. | 2026-12-22 |
-| Other fullwidth characters pass if they cannot become a separator or a dot name. `Q？.txt` passes. | | 2026-12-22 |
+| Other fullwidth characters pass if they cannot become a separator, a dot name or, from the version after 1.1.1, the name of a device. `Q？.txt` passes. | | 2026-12-22 |
 | An escape of `%`, of a digit or of a letter from A to F is refused, as in `50%25%20off.pdf`. | However often a program decodes a name that passes, it must not get a separator or `..`. | 2026-12-23 |
 | `½` passes, although it can become `1/2` if one program normalizes the name and another converts it to an old Windows character set. | | 2026-12-23 |
 | White space is refused at the start and the end, and from three characters in a row inside a name. `Invoice  2026.pdf`, with two spaces, passes. The code for a long run is `WhiteSpace`. | A long run can push an ending such as `.exe` out of view. | 2026-12-26 |
@@ -101,6 +101,7 @@ checks ordinary names.
 | A name that starts with a character that can become a dash is refused, as in `─ notes.txt`. | A command can take the name for an option. | 2026-12-27 |
 | `Niñ1.txt` is refused if the tilde of `ñ` is a character of its own (U+0303). With the usual `ñ` it passes. | The name can become `Nin~1.txt`, which has the form of a short name. | 2026-12-27 |
 | `%7e` and `%2d`, the escapes of `~` and `-`, are refused at the start of a name and in the form of a short name, as in `%7eroot` and `GIT%7e1`. `foo%7Ebar.txt` passes. | The decoded sign has a special meaning only in those places. | 2026-12-27 |
+| From the version after 1.1.1, `uploadSegment` refuses a name that the Unicode normalization NFKC turns into the name of a device, such as `ＮＵＬ.txt`. It accepts `còn.txt` and `NUL•txt`, although an older Windows program could turn them into `con.txt` and `NUL.txt`. | "Còn" is a common Vietnamese word. For `NUL•txt`, no reason was recorded. | 2026-12-27 |
 
 ## The adapters
 

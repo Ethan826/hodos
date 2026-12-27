@@ -465,11 +465,14 @@ does with a name that is now refused.
 
 The check does not look inside the file, so `page.php` and `setup.exe` pass. So
 does `1½ cups.txt`, although `½` can become `1/2` if one program normalizes the
-name and another converts it to an old Windows character set. A name that a
-conversion could turn into the name of a Windows device passes too, because some
-of these names are common words, such as the Vietnamese `còn.txt`. The safest way
-is to store each upload under a name that you generate, and use the checked name
-only for display.
+name and another converts it to an old Windows character set. `uploadSegment`
+refuses `ＮＵＬ.txt`, written in fullwidth letters, because Unicode normalization
+can turn it into `NUL.txt`, the name of a Windows device. But it accepts some
+names that an older Windows program could turn into the name of a device. One is
+`còn.txt`, which could become `con.txt`, because "còn" is a common Vietnamese
+word. Another is `NUL•txt`, which could become `NUL.txt`. The safest way is to
+store each upload under a name that you generate, and use the checked name only
+for display.
 
 ## `posix` is for Linux and macOS
 

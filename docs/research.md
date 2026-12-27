@@ -711,6 +711,7 @@ The twelve decisions from the design discussion form the agreed starting contrac
 | 2026-12-27 | Escapes and signs from a code page | Adds to "Untrusted names on a Windows code page". `uploadSegment` also checks the text that an older Windows program could make of a name. It refuses the name if that text has an unsafe escape, has the form of a short name of Windows, or starts with `~` or `-`. So `a%2ƒb`, `1～3.pdf`, `～memo.txt` and `─ notes.txt` fail. In doubt, Hodos refuses, although `～` is common in Japanese ranges. `1月～3月.xlsx` passes, because a short name has only digits between the `~` and the ending. Built on 2026-12-27. |
 | 2026-12-27 | Escapes of `~` and `-` | Adds to "Untrusted names". At the start of a name, or in a short name, `%7e` counts as `~` and `%2d` as `-`. Elsewhere both escapes pass, as in `foo%7Ebar.txt`. Built on 2026-12-27. |
 | 2026-12-27 | Names that become the name of a device | An exception to refusing in doubt. `còn.txt` passes, although it can become `con.txt`. Windows can take `con.txt` for the console, and then the upload is not stored as a file. "Còn" is a common Vietnamese word, and the owner accepts that risk. |
+| 2026-12-27 | Device names in fullwidth letters | Narrows "Names that become the name of a device". `uploadSegment` refuses a name that NFKC turns into the name of a device, such as `ＮＵＬ.txt`, with `LookAlikeName`. `còn.txt` and `NUL•txt` still pass. Built on 2026-12-27. |
 
 ### First acceptance workflow in the Skills repository
 

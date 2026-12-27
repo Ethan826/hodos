@@ -1230,7 +1230,34 @@
           ]
         },
         {
-          "sentence": "A name that a conversion could turn into the name of a Windows device passes too, because some of these names are common words, such as the Vietnamese `còn.txt`.",
+          "sentence": "`uploadSegment` refuses `ＮＵＬ.txt`, written in fullwidth letters, because Unicode normalization can turn it into `NUL.txt`, the name of a Windows device.",
+          "tests": [
+            {
+              "file": "test/facade/upload-wide-devices.test.ts",
+              "name": "device names revealed by NFKC give LookAlikeName"
+            }
+          ]
+        },
+        {
+          "sentence": "But it accepts some names that an older Windows program could turn into the name of a device.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a name that can become the name of a device passes"
+            }
+          ]
+        },
+        {
+          "sentence": "One is `còn.txt`, which could become `con.txt`, because \"còn\" is a common Vietnamese word.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a name that can become the name of a device passes"
+            }
+          ]
+        },
+        {
+          "sentence": "Another is `NUL•txt`, which could become `NUL.txt`.",
           "tests": [
             {
               "file": "tools/gates/readme-reading.test.ts",

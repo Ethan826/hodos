@@ -259,6 +259,10 @@ await test("a name that can become the name of a device passes", () => {
     const converted = withoutAccents(name);
     assert.equal(posix.safeUploadSegment(converted).success, false, converted);
   }
+  // An older Windows character set can have a dot in place of the bullet.
+  const withDot = "NUL\u2022txt".replace("\u2022", ".");
+  assert.ok(posix.safeUploadSegment("NUL\u2022txt").success);
+  assert.equal(posix.safeUploadSegment(withDot).success, false, withDot);
 });
 
 /** The names in the README's table, with what .NET and Node made of each. */

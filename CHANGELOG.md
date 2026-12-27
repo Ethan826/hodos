@@ -2,6 +2,21 @@
 
 Hodos follows [Semantic Versioning](https://semver.org).
 
+## 1.1.2 (2026-12-28)
+
+### Security
+
+- `uploadSegment` refuses the names of Windows devices in fullwidth letters, such as `ＮＵＬ.txt`, with the code `LookAlikeName`. 1.1.1 accepted them. A program that applies the Unicode normalization NFKC to the checked name gets `NUL.txt`. Older versions of Windows can take that name for a device, and then the upload is lost. The name does not lead out of your folder. `uploadSegment` also refuses other characters that NFKC turns into a letter or digit of a device name, as in `COM①.txt`. It still accepts `còn.txt` and `NUL•txt`, which an older Windows program could turn into `con.txt` and `NUL.txt`.
+
+### Fixed
+
+- `ReducerAppend.combineAll` of the Effect entry throws an error with the code `NotAList` for a value that is not a list, such as `{}`, `7` or a text. 1.1.1 gave the empty directory for `{}`, `7` and an empty text, so a program could write a file to the wrong folder. For `undefined`, 1.1.1 threw a `TypeError`. A `Set`, a generator and any other iterable still work. TypeScript refuses most of these calls, but it accepts a value of type `any`.
+
+### Changed
+
+- `combineAll` takes longer for long lists, because it looks for empty places. For 1,000 paths it takes about 85 microseconds on an M2 Pro, and 1.1.1 took 23.
+- The README starts with an upload that leads out of its folder, and shows how to stop it. The examples with Effect and neverthrow are on a page of their own, [Adapters](https://github.com/Ethan826/hodos/blob/main/docs/adapters.md).
+
 ## 1.1.1 (2026-12-27)
 
 ### Security
