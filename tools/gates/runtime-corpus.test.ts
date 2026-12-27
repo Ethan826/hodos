@@ -43,7 +43,11 @@ await test("the corpus has texts of every kind", () => {
   assert.ok([...sweeps, ...unicodeSweeps].every(isFull));
   const isUnicodeFile = (name: string) => name.startsWith("unicode-");
   const recorded = readdirSync(folder).filter(isUnicodeFile).sort();
-  assert.deepEqual(recorded, ["unicode-16.0.txt", "unicode-17.0.txt"]);
+  // Node 22.0.0, Node 24, Node 26, and Bun 1.5.0 on Linux and Windows. On
+  // macOS, Bun has the Unicode version of the system.
+  const versions = ["15.1", "16.0", "17.0", "18.0"];
+  const fileOf = (version: string) => `unicode-${version}.txt`;
+  assert.deepEqual(recorded, versions.map(fileOf));
 });
 
 await test("a changed answer is reported with both lines", () => {

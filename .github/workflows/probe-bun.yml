@@ -1,52 +1,19 @@
-name: Bun corpus
+name: Bun on macOS
 on:
   push:
     branches: [probe/g02-bun]
 permissions:
   contents: read
 jobs:
-  bun:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, windows-2025]
-    runs-on: ${{ matrix.runner }}
+  mac:
+    runs-on: macos-26
     timeout-minutes: 5
     steps:
-      - name: Preserve LF on checkout
-        run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.5.0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22.0.0
-      - run: bun install --frozen-lockfile
-      - name: Bun
-        shell: bash
-        run: |
-          bun tools/gates/runtime-corpus.ts record
-          git status --short
-          echo "BEGIN bun"; cat tools/gates/runtime-corpus/unicode-18.0.txt; echo "END bun"
-      - name: Node 22.0.0, with the packed library
-        shell: bash
-        run: |
-          mkdir "$RUNNER_TEMP/project"
-          npm pack --pack-destination "$RUNNER_TEMP/project"
-          bun build tools/gates/corpus-run.fixtures.ts --target node --outfile "$RUNNER_TEMP/project/corpus-run.mjs"
-          cp tools/packed-library/corpus.mjs "$RUNNER_TEMP/project"
-          folder="$PWD/tools/gates/runtime-corpus"
-          cd "$RUNNER_TEMP/project"
-          npm init --yes > /dev/null
-          npm install ./hodos-path-*.tgz
-          node --version
-          node corpus.mjs "$folder" record
-          cd "$GITHUB_WORKSPACE"
-          git status --short
-          ls "$folder"
-          node -p 'process.versions.unicode'
-          file="$folder/unicode-$(node -p 'process.versions.unicode').txt"
-          echo "BEGIN node"; cat "$file"; echo "END node"
+      - run: sw_vers
+      - run: bun tools/gates/runtime-corpus.ts
