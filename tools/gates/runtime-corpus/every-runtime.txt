@@ -1,0 +1,1130 @@
+# "{}"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  0
+ok: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  1-1f
+ok: posix.segment, url.segment; TrailingDotOrSpace@0: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  20
+ok: segment, upload, url rel file; InvalidServer: server; 14 follow
+  21 27-29 5f
+ok: posix.segment, url.segment; ForbiddenCharacter@0: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  22 3a 3c 3e-3f
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  23 25 60 7b 7d a1-a4 a6-ab ae-b3 b5-b6 b8-ff 2b0 300 30c-331 589-61b 61d-66a 6dd-e01 1161
+  1820-1b44 2016-2021 2023 2027 2030-2043 2045-205e 2236 2a74 3042-3105 4f8b-d7ff fdcf fe13 fe55
+  fe6a ff05 ff1a-ff33 ff5c-ff61 fffc-fffd 110bd-110cd 1d400-323b0
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%24": url.lenient rel file; 14 follow
+  24
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%26": url.lenient rel file; 14 follow
+  26
+ok: posix.segment, url.segment, url rel file; ForbiddenCharacter@0: win32.segment, upload; InvalidServer: server; 14 follow
+  2a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%2B": url.lenient rel file; 14 follow
+  2b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%2C": url.lenient rel file; 14 follow
+  2c
+ok: segment, url rel file; LeadingCharacter: upload; InvalidServer: server; 14 follow
+  2d 7e
+DotSegment{"text":"."}: segment, upload; InvalidServer: server; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok +\: win32.lenient rel dir; InvalidName@0(DotSegment{"text":"."}): url rel file; 11 follow
+  2e
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs dir, url abs dir, posixPaths abs dir; InvalidRoot: win32; 4 follow
+  2f
+ok: segment, upload, server, url rel file; 14 follow
+  30-39 41-5a 61-7a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%3B": url.lenient rel file; 14 follow
+  3b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%3D": url.lenient rel file; 14 follow
+  3d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%40": url.lenient rel file; 14 follow
+  40
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%5B": url.lenient rel file; 14 follow
+  5b
+ok: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  5c
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%5D": url.lenient rel file; 14 follow
+  5d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%5E": url.lenient rel file; 14 follow
+  5e
+ok: posix.segment, url.segment; ForbiddenCharacter@0: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%7C": url.lenient rel file; 14 follow
+  7c
+ok: posix.segment, win32.segment; ForbiddenCharacter@0: url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  7f
+ok: segment; ForbiddenCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  80-9f 2028-2029
+ok: segment; LeadingCharacter: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  a0 1680 2000-200a 2010-2015 202f 205f 3000 fe58-fe63 ff0d
+ok: segment; LookAlike@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  a5 b4 160 2ca 301 1ffd 2044 20a9-2216 ffe5-ffe6
+ok: segment; LookAlikeName: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ac b7 66c 2022 2024-2026 fe30-fe52 fe68 ff0e-ff0f ff3c
+ok: segment; InvisibleCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ad 34f 115f-1160 17b4-180f 200b-200d 2060-2065 206a-206f 2800 3164 fe00-fe0f feff ffa0 fff0-fffb
+  13430-1d173 e0001-e0fff
+ok: segment; DirectionMark@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  61c 200e-200f 202a-202e 2066-2069
+UnpairedSurrogate@0: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  d800-dfff
+ok: segment; PrivateCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  e000-f8ff fdd0-fdef fffe-ffff f0000-10ffff
+
+# "a{}b"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  0
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  1-1f
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  20 23 25 60 7b 7d a0-a4 a6-ac ae-b3 b5-2b0 300-331 5d0-61b 61d-e01 1161-1680 1820-1b44 2000-200a
+  2010-2025 2027 202f-2043 2045-205f 3000-3105 4f8b-d7ff fdcf fe30-fe52 fe58-fe63 fe6a ff05-ff0e
+  ff1f-ff33 ff5c-ff61 fffc-fffd 110bd-110cd 1d400-323b0
+ok: segment, upload, url rel file; InvalidServer: server; 14 follow
+  21 27-29 7e
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  22 3c 3e-3f
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%24b": url.lenient rel file; 14 follow
+  24
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%26b": url.lenient rel file; 14 follow
+  26
+ok: posix.segment, url.segment, url rel file; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; 14 follow
+  2a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%2Bb": url.lenient rel file; 14 follow
+  2b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%2Cb": url.lenient rel file; 14 follow
+  2c
+ok: segment, upload, server, url rel file; 14 follow
+  2d-2e 30-39 41-5a 5f 61-7a
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel file, url rel file, posixPaths rel file; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok as "a\\b\\": win32.lenient rel dir; ok as "a\\b": win32.lenient rel file; 6 follow
+  2f
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  3a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%3Bb": url.lenient rel file; 14 follow
+  3b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%3Db": url.lenient rel file; 14 follow
+  3d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%40b": url.lenient rel file; 14 follow
+  40
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%5Bb": url.lenient rel file; 14 follow
+  5b
+ok: posix.segment, win32 rel file; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; ok +\: win32.lenient rel dir; InvalidEncoding@0: url rel file; 11 follow
+  5c
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%5Db": url.lenient rel file; 14 follow
+  5d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%5Eb": url.lenient rel file; 14 follow
+  5e
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%7Cb": url.lenient rel file; 14 follow
+  7c
+ok: posix.segment, win32.segment; ForbiddenCharacter@1: url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  7f
+ok: segment; ForbiddenCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  80-9f 2028-2029
+ok: segment; LookAlike@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  a5 b4 2ca 1ffd 2044 20a9-2216 ffe5-ffe6
+ok: segment; InvisibleCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ad 34f 115f-1160 17b4-180f 200b-200d 2060-2065 206a-206f 2800 3164 fe00-fe0f feff ffa0 fff0-fffb
+  13430-1d173 e0001-e0fff
+ok: segment; LookAlikeName: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  589 2026 2236 2a74 fe13 fe55 fe68 ff0f-ff1a ff3c
+ok: segment; DirectionMark@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  61c 200e-200f 202a-202e 2066-2069
+UnpairedSurrogate@1: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  d800-dfff
+ok: segment; PrivateCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  e000-f8ff fdd0-fdef fffe-ffff f0000-10ffff
+
+# "{}a"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  0
+ok: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  1-1f
+ok: segment; LeadingCharacter: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  20 a0 1680 2000-200a 2010-2015 202f 205f 3000 fe58-fe63 ff0d
+ok: segment, upload, url rel file; InvalidServer: server; 14 follow
+  21 27-29 5f
+ok: posix.segment, url.segment; ForbiddenCharacter@0: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  22 3a 3c 3e-3f
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  23 25 60 7b 7d a1-a4 a6-ab ae-b3 b5-b6 b8-ff 2b0 300 30c-331 589-61b 61d-66a 6dd-e01 1161
+  1820-1b44 2016-2021 2023 2025 2027 2030-2043 2045-205e 2236 2a74 3042-3105 4f8b-d7ff fdcf
+  fe13-fe30 fe55 fe6a ff05 ff1a-ff33 ff5c-ff61 fffc-fffd 110bd-110cd 1d400-323b0
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%24a": url.lenient rel file; 14 follow
+  24
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%26a": url.lenient rel file; 14 follow
+  26
+ok: posix.segment, url.segment, url rel file; ForbiddenCharacter@0: win32.segment, upload; InvalidServer: server; 14 follow
+  2a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%2Ba": url.lenient rel file; 14 follow
+  2b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%2Ca": url.lenient rel file; 14 follow
+  2c
+ok: segment, url rel file; LeadingCharacter: upload; InvalidServer: server; 14 follow
+  2d-2e 7e
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, url abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; 4 follow
+  2f
+ok: segment, upload, server, url rel file; 14 follow
+  30-39 41-5a 61-7a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%3Ba": url.lenient rel file; 14 follow
+  3b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%3Da": url.lenient rel file; 14 follow
+  3d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%40a": url.lenient rel file; 14 follow
+  40
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%5Ba": url.lenient rel file; 14 follow
+  5b
+ok: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  5c
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%5Da": url.lenient rel file; 14 follow
+  5d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%5Ea": url.lenient rel file; 14 follow
+  5e
+ok: posix.segment, url.segment; ForbiddenCharacter@0: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%7Ca": url.lenient rel file; 14 follow
+  7c
+ok: posix.segment, win32.segment; ForbiddenCharacter@0: url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  7f
+ok: segment; ForbiddenCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  80-9f 2028-2029
+ok: segment; LookAlike@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  a5 b4 160 2ca 301 1ffd 2044 20a9-2216 ffe5-ffe6
+ok: segment; LookAlikeName: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ac b7 66c 2022 2024 2026 fe52 fe68 ff0e-ff0f ff3c
+ok: segment; InvisibleCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ad 34f 115f-1160 17b4-180f 200b-200d 2060-2065 206a-206f 2800 3164 fe00-fe0f feff ffa0 fff0-fffb
+  13430-1d173 e0001-e0fff
+ok: segment; DirectionMark@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  61c 200e-200f 202a-202e 2066-2069
+UnpairedSurrogate@0: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  d800-dfff
+ok: segment; PrivateCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  e000-f8ff fdd0-fdef fffe-ffff f0000-10ffff
+
+# "a{}"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  0
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  1-1f
+ok: posix.segment, url.segment; TrailingDotOrSpace@1: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  20
+ok: segment, upload, url rel file; InvalidServer: server; 14 follow
+  21 27-29 7e
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  22 3c 3e-3f
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  23 25 60 7b 7d a1-a4 a6-ac ae-b3 b5-2b0 300-331 5d0-61b 61d-e01 1161 1820-1b44 2010-2025 2027
+  2030-2043 2045-205e 3042-3105 4f8b-d7ff fdcf fe30-fe52 fe58-fe63 fe6a ff05-ff0e ff1f-ff33
+  ff5c-ff61 fffc-fffd 110bd-110cd 1d400-323b0
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%24": url.lenient rel file; 14 follow
+  24
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%26": url.lenient rel file; 14 follow
+  26
+ok: posix.segment, url.segment, url rel file; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; 14 follow
+  2a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%2B": url.lenient rel file; 14 follow
+  2b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%2C": url.lenient rel file; 14 follow
+  2c
+ok: segment, upload, server, url rel file; 14 follow
+  2d 30-39 41-5a 5f 61-7a
+ok: posix.segment, url.segment, server, url rel file; TrailingDotOrSpace@1: win32.segment, upload; 14 follow
+  2e
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir, posixPaths rel dir; ok as "a\\": win32.lenient rel dir; 5 follow
+  2f
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  3a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%3B": url.lenient rel file; 14 follow
+  3b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%3D": url.lenient rel file; 14 follow
+  3d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%40": url.lenient rel file; 14 follow
+  40
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%5B": url.lenient rel file; 14 follow
+  5b
+ok: posix.segment, win32 rel dir; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  5c
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%5D": url.lenient rel file; 14 follow
+  5d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%5E": url.lenient rel file; 14 follow
+  5e
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%7C": url.lenient rel file; 14 follow
+  7c
+ok: posix.segment, win32.segment; ForbiddenCharacter@1: url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  7f
+ok: segment; ForbiddenCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  80-9f 2028-2029
+ok: segment; WhiteSpace@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  a0 1680 2000-200a 202f 205f 3000
+ok: segment; LookAlike@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  a5 b4 2ca 1ffd 2044 20a9-2216 ffe5-ffe6
+ok: segment; InvisibleCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ad 34f 115f-1160 17b4-180f 200b-200d 2060-2065 206a-206f 2800 3164 fe00-fe0f feff ffa0 fff0-fffb
+  13430-1d173 e0001-e0fff
+ok: segment; LookAlikeName: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  589 2026 2236 2a74 fe13 fe55 fe68 ff0f-ff1a ff3c
+ok: segment; DirectionMark@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  61c 200e-200f 202a-202e 2066-2069
+UnpairedSurrogate@1: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  d800-dfff
+ok: segment; PrivateCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  e000-f8ff fdd0-fdef fffe-ffff f0000-10ffff
+
+# "COM{}"
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  0
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  1-1f
+ok: posix.segment, url.segment; TrailingDotOrSpace@3: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  20
+ok: segment, upload, url rel file; InvalidServer: server; 14 follow
+  21 27-29 7e
+ok: posix.segment, url.segment; ForbiddenCharacter@3: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  22 3a 3c 3e-3f
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  23 25 60 7b 7d a1-a4 a6-ac ae-b1 b5-b8 ba-bf
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%24": url.lenient rel file; 14 follow
+  24
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%26": url.lenient rel file; 14 follow
+  26
+ok: posix.segment, url.segment, url rel file; ForbiddenCharacter@3: win32.segment, upload; InvalidServer: server; 14 follow
+  2a
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%2B": url.lenient rel file; 14 follow
+  2b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%2C": url.lenient rel file; 14 follow
+  2c
+ok: segment, upload, server, url rel file; 14 follow
+  2d 30 41-5a 5f 61-7a
+ok: posix.segment, url.segment, server, url rel file; TrailingDotOrSpace@3: win32.segment, upload; 14 follow
+  2e
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir, posixPaths rel dir; ok as "COM\\": win32.lenient rel dir; 5 follow
+  2f
+ok: posix.segment, url.segment, server, url rel file; ReservedName: win32.segment, upload; 14 follow
+  31-39
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%3B": url.lenient rel file; 14 follow
+  3b
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%3D": url.lenient rel file; 14 follow
+  3d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%40": url.lenient rel file; 14 follow
+  40
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%5B": url.lenient rel file; 14 follow
+  5b
+ok: posix.segment, win32 rel dir; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  5c
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%5D": url.lenient rel file; 14 follow
+  5d
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%5E": url.lenient rel file; 14 follow
+  5e
+ok: posix.segment, url.segment; ForbiddenCharacter@3: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "COM%7C": url.lenient rel file; 14 follow
+  7c
+ok: posix.segment, win32.segment; ForbiddenCharacter@3: url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  7f
+ok: segment; ForbiddenCharacter@3: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  80-9f
+ok: segment; WhiteSpace@3: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  a0
+ok: segment; LookAlike@3: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  a5 b4
+ok: segment; InvisibleCharacter@3: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ad
+ok: posix.segment, url.segment; ReservedName: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  b2-b3 b9
+
+# "/a{}b"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@1): posix.strict abs file, posix.lenient abs dir, posix.lenient abs file, posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; InvalidRoot: win32; InvalidEncoding@0: url abs file; 4 follow
+  0
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  1-1f 22 3c 3e-3f 5c
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; 4 follow
+  20 23 25 60 7b 7d 7f-bf
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, url abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; 4 follow
+  21 27-29 2d-39 41-5a 5f 61-7a 7e
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%24b": url.lenient abs file; 4 follow
+  24
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%26b": url.lenient abs file; 4 follow
+  26
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, url abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  2a
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%2Bb": url.lenient abs file; 4 follow
+  2b
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%2Cb": url.lenient abs file; 4 follow
+  2c
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%3Ab": url.lenient abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  3a
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%3Bb": url.lenient abs file; 4 follow
+  3b
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%3Db": url.lenient abs file; 4 follow
+  3d
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%40b": url.lenient abs file; 4 follow
+  40
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%5Bb": url.lenient abs file; 4 follow
+  5b
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%5Db": url.lenient abs file; 4 follow
+  5d
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%5Eb": url.lenient abs file; 4 follow
+  5e
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/a%7Cb": url.lenient abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  7c
+
+# "C{}\\b"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  0
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  1-1f
+ok: posix.segment; ForbiddenCharacter@2: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(TrailingDotOrSpace@1): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  20 2e
+ok: posix.segment, win32 rel file; ForbiddenCharacter@2: win32.segment, url.segment, upload; InvalidServer: server; ok +\: win32.lenient rel dir; InvalidEncoding@0: url rel file; 11 follow
+  21 23-29 2b-2d 30-39 3b 3d 40-5b 5d-7b 7d-7e 80-bf
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  22 2a 3c 3e-3f 7c
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; ok as "C\\b\\": win32.lenient rel dir; ok as "C\\b": win32.lenient rel file; InvalidEncoding@1: url rel file; InvalidName@1(ForbiddenCharacter@0): posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  2f
+ok: posix.segment, win32 abs file; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; ok +\: win32.lenient abs dir; InvalidEncoding@0: url rel file; 11 follow
+  3a
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): win32.strict rel file; ok as "C\\b\\": win32.lenient rel dir; ok as "C\\b": win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  5c
+ok: posix.segment, win32 rel file; ForbiddenCharacter@2: win32.segment, upload; ForbiddenCharacter@1: url.segment; InvalidServer: server; ok +\: win32.lenient rel dir; InvalidEncoding@0: url rel file; 11 follow
+  7f
+
+# texts
+EmptySegment: segment, upload; InvalidServer: server; InvalidName@0(EmptySegment): url rel file; 10 follow
+  ""
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "Screenshot 2026-01-02 at 3.04.05\u{202f}PM.png"
+  "Screenshot 2026-01-02 at 3.04.05\u{202f}PM (2).png" "Screen Shot 2021-05-06 at 9.15.30 AM.png"
+  "Capture d\u{2019}\u{e9}cran 2026-01-02 \u{e0} 15.04.05.png"
+  "Bildschirmfoto 2026-01-02 um 15.04.05.png"
+  "\u{30b9}\u{30af}\u{30ea}\u{30fc}\u{30f3}\u{30b7}\u{30e7}\u{30c3}\u{30c8} 2026-01-02 15.04.05.png"
+  "Screen Recording 2026-01-02 at 3.04.05\u{202f}PM.mov" "Screenshot 2026-01-02 150405.png"
+  "WhatsApp Image 2026-01-02 at 15.04.05.jpeg" "report (1).pdf" "report - Copy (2).docx"
+  "Copy of Budget 2026.xlsx" "St. John vs. Smith.pdf" "Invoice 2026 .pdf" "Smith - CV - final.docx"
+  "Terms & Conditions.pdf" "50%fat.jpg" "Total 12\u{202f}500 EUR.xlsx" "Smith v. Jones.  Brief.pdf"
+  "Invoice  2026.pdf" "Track 01 -  Intro.mp3" "Report  (final).docx" "scan  .pdf"
+  "backup Jan  2 2026.tar.gz" "Sample 10\u{2009}mg.csv" "Joyeux No\u{eb}l\u{a0}!.jpg"
+  "Bonne ann\u{e9}e\u{202f}!.jpg" "Budget\u{a0}; annexe.pdf" "\u{ab}\u{a0}Le Horla\u{a0}\u{bb}.epub"
+  "Bravo \u{a0}!.jpg" "Facture n\u{ba}\u{a0}12.pdf" "\u{a1}Feliz cumplea\u{f1}os!.jpg"
+  "Declara\u{e7}\u{e3}o de renda.pdf" "P\u{159}\u{ed}loha \u{10d}.\u{a0}5.pdf"
+  "Za\u{15b}wiadczenie o zarobkach.pdf" "Fatura \u{130}stanbul \u{131}\u{15f}\u{131}k.pdf"
+  "\u{392}\u{3b9}\u{3bf}\u{3b3}\u{3c1}\u{3b1}\u{3c6}\u{3b9}\u{3ba}\u{3cc} \u{3c3}\u{3b7}\u{3bc}\u{3b5}\u{3af}\u{3c9}\u{3bc}\u{3b1}.pdf"
+  "\u{414}\u{43e}\u{433}\u{43e}\u{432}\u{43e}\u{440} \u{2116}\u{a0}5 \u{43e}\u{442} 02.01.2026.docx"
+  "\u{4f1a}\u{8b70}\u{3000}\u{8cc7}\u{6599}\u{3000}2026.pdf"
+  "\u{8b70}\u{4e8b}\u{9332}\u{3000}\u{3000}\u{6700}\u{7d42}.docx"
+  "\u{5c71}\u{7530}\u{3000}\u{592a}\u{90ce}_\u{5c65}\u{6b74}\u{66f8}.xlsx"
+  "\u{5408}\u{540c}\u{ff08}\u{6700}\u{7ec8}\u{7248}\u{ff09}.docx"
+  "\u{c774}\u{b825}\u{c11c} \u{cd5c}\u{c885}.hwp"
+  "H\u{1ee3}p \u{111}\u{1ed3}ng thu\u{ea} nh\u{e0}.pdf"
+  "\u{e43}\u{e1a}\u{e40}\u{e2a}\u{e23}\u{e47}\u{e08}\u{e23}\u{e31}\u{e1a}\u{e40}\u{e07}\u{e34}\u{e19}.pdf"
+  "\u{179a}\u{1794}\u{17b6}\u{1799}\u{1780}\u{17b6}\u{179a}\u{178e}\u{17cd}.pdf"
+  "\u{627}\u{644}\u{633}\u{64a}\u{631}\u{629} \u{627}\u{644}\u{630}\u{627}\u{62a}\u{64a}\u{629}.pdf"
+  "\u{627}\u{644}\u{642}\u{64f}\u{631}\u{652}\u{622}\u{646} \u{627}\u{644}\u{643}\u{64e}\u{631}\u{650}\u{64a}\u{645}.pdf"
+  "\u{627}\u{644}\u{628}\u{642}\u{631}\u{629} \u{6dd}\u{662}\u{665}\u{665}.pdf"
+  "\u{600}\u{661}\u{662}.pdf" "\u{601}\u{661}\u{664}\u{664}\u{666}.pdf"
+  "\u{6af}\u{632}\u{627}\u{631}\u{634} \u{645}\u{6cc}\u{200c}\u{62e}\u{648}\u{627}\u{647}\u{645}.pdf"
+  "\u{6a9}\u{62a}\u{627}\u{628}\u{200c}\u{647}\u{627}.docx"
+  "\u{62f}\u{631}\u{62e}\u{648}\u{627}\u{633}\u{62a} \u{628}\u{631}\u{627}\u{626}\u{6d2} \u{686}\u{6be}\u{679}\u{6cc}.pdf"
+  "\u{5d7}\u{5d5}\u{5d6}\u{5d4} \u{5e9}\u{5db}\u{5d9}\u{5e8}\u{5d5}\u{5ea}.pdf"
+  "\u{930}\u{93f}\u{92a}\u{94b}\u{930}\u{94d}\u{91f} 2026.pdf"
+  "\u{915}\u{94d}\u{200d}\u{937}\u{92e}\u{93e}.pdf"
+  "\u{926}\u{941}\u{938}\u{931}\u{94d}\u{92f}\u{93e}.pdf"
+  "\u{9aa}\u{9cd}\u{9b0}\u{9a4}\u{9bf}\u{9ac}\u{9c7}\u{9a6}\u{9a8}.pdf"
+  "\u{dc1}\u{dca}\u{200d}\u{dbb}\u{dd3} \u{dbd}\u{d82}\u{d9a}\u{dcf}.pdf"
+  "\u{b85}\u{bb1}\u{bbf}\u{b95}\u{bcd}\u{b95}\u{bc8}.pdf" "love \u{2764}\u{fe0f}.png"
+  "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467} trip.jpg" "\u{1f469}\u{1f3fd}\u{200d}\u{1f4bb}.png"
+  "step 1\u{fe0f}\u{20e3}.png" "\u{1f1eb}\u{1f1f7} visa.pdf" "\u{1f389}party\u{1f389}"
+  "\u{645}\u{6cc}\u{200c}\u{62e}\u{648}\u{627}\u{647}\u{645}.pdf"
+  "\u{62a}\u{642}\u{631}\u{64a}\u{631} 2026.pdf"
+  "\u{5d3}\u{5d5}\u{5d7} \u{5e9}\u{5e0}\u{5ea}\u{5d9}.pdf"
+  "\u{5e9}\u{5b8}\u{5c1}\u{5dc}\u{5d5}\u{5b9}\u{5dd}.txt"
+  "\u{930}\u{93f}\u{92a}\u{94b}\u{930}\u{94d}\u{91f}.pdf" "\u{915}\u{94d}\u{200d}\u{937}.txt"
+  "\u{915}\u{94d}\u{200c}\u{937}.txt" "\u{710}\u{200c}\u{712}" "\u{7ca}\u{200c}\u{7cb}"
+  "\u{1820}\u{200d}\u{1821}" "\u{a15}\u{a4d}\u{200d}\u{a39}" "\u{a95}\u{acd}\u{200d}\u{ab7}"
+  "\u{b15}\u{b4d}\u{200d}\u{b37}" "\u{b95}\u{bcd}\u{200c}\u{bb7}" "\u{c15}\u{c4d}\u{200c}\u{c37}"
+  "\u{c95}\u{ccd}\u{200c}\u{cb7}" "\u{9b0}\u{200d}\u{9cd}\u{9af}\u{9be}\u{9ac}.pdf"
+  "\u{d05}\u{d35}\u{d28}\u{d4d}\u{200d}\u{d31}\u{d46}.txt"
+  "\u{dc1}\u{dca}\u{200d}\u{dbb}\u{dd3}.pdf"
+  "\u{e23}\u{e32}\u{e22}\u{e07}\u{e32}\u{e19}\u{e1b}\u{e23}\u{e30}\u{e08}\u{e33}\u{e1b}\u{e35}.pdf"
+  "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}.png" "\u{1f469}\u{1f3fd}\u{200d}\u{1f9b0}.png"
+  "\u{1f3f3}\u{fe0f}\u{200d}\u{1f308}.png" "\u{2764}\u{fe0f}.png" "1\u{fe0f}\u{20e3}.png"
+  "\u{3053}\u{308c}\u{306f}\u{4f55}\u{ff1f}.txt"
+  "\u{8b70}\u{4e8b}\u{9332}\u{ff1a}\u{6700}\u{7d42}.docx"
+  "\u{4f1a}\u{8b70}\u{3000}\u{8cc7}\u{6599}.pdf"
+  "\u{8cc7}\u{6599}\u{ff08}\u{6700}\u{7d42}\u{ff09}.pdf" "1\u{6708}\u{ff5e}3\u{6708}.xlsx"
+  "wait\u{2026}.txt" "wait\u{2026}" "1\u{bd} cups.txt" "re\u{301}sume\u{301}.pdf"
+  "Q&A (John's) $5.pdf" "50% off.pdf" "final report~2.docx"
+  "\u{532}\u{561}\u{580}\u{565}\u{582}\u{589} \u{531}\u{577}\u{56d}\u{561}\u{580}\u{570}.txt"
+  "Qui est l\u{e0}\u{a0}!.txt" "5\u{2032} 10\u{2033}.txt" "\u{915}{x83}.txt" "\u{628}{x125}.txt"
+  "#\u{fe0f}\u{20e3} one.png" "\u{1f937}\u{1f3fd}\u{200d}\u{2642}\u{fe0f}.png"
+  "\u{2764}\u{fe0f}\u{200d}\u{1f525}.png" "\u{1f3f4}\u{200d}\u{2620}\u{fe0f}.png"
+  "\u{1f1e8}\u{1f1ed}.png" "\u{a9} 2026.txt" "\u{dc}bergr\u{f6}\u{df}e (1).pdf"
+  "\u{391}\u{3bd}\u{3b1}\u{3c6}\u{3bf}\u{3c1}\u{3ac}.pdf"
+  "\u{41e}\u{442}\u{447}\u{451}\u{442} \u{2116}5.docx" "\u{bcf4}\u{ace0}\u{c11c}.hwp"
+  "\u{1107}\u{1169}\u{1100}\u{1169}\u{1109}\u{1165}.hwp" "B\u{e1}o c\u{e1}o t\u{e0}i ch\u{ed}nh.pdf"
+  "Brand\u{2122}.pdf" "100%unique.txt" "20%50 split.txt" "report (copy).pdf" "20\u{2103}.pdf"
+  "\u{2116} 5.pdf" "\u{bd}.pdf" "\u{66a}50.pdf" "10\u{2009}km.txt" "\u{661}\u{6dd}.txt"
+  "\u{2022} list.txt" "a\u{2024}b" "\u{6f22}{x85}" "\u{1f600}{x63}" "\u{628}{x127}"
+  "collision_\u{df}" "\u{e9}" "e\u{301}" "stra\u{df}e" "\u{212a}ey" "pa\u{17f}swd" "a.txt\u{ff1a}b"
+  "a.txt\u{2236}b" "\u{ff2e}\u{ff35}\u{ff2c}" "a\u{ff02}b" "p\u{430}ypal" "%TEMP%" "`id`"
+ok: segment, upload, server, url rel file; 14 follow
+  "Screenshot_20260102-150405_Maps.jpg" "IMG_4032.HEIC" "PXL_20260102_150405123.MP.jpg"
+  "signal-2026-01-02-15-04-05-123.jpg" "GMT20260102-150405_Recording_1920x1080.mp4" "a{x255}"
+  "collision_ss" "x.library-ms" "x.lnk" "x.url" "x.scf" "x.local" "desktop.ini" "Thumbs.db"
+  "web.config" "WEB-INF" "constructor" "aa" "aaa" "a.a" "a..a"
+ok: segment, upload, url rel file; InvalidServer: server; 14 follow
+  "My%20Report%202026.pdf" "My%20File.pdf" "notes.txt~" "r%C3%A9sum%C3%A9.pdf" "%E0%A4%95.pdf"
+  "100%2025.pdf" "ABCDEFG~1.TXT" "FILE~1.tar.gz" "FILE~1.html" "FI~1LE.TXT" "a%C2%9Bb" "a%E2%80%A8b"
+  "a%EF%BC%8Fb" "__proto__"
+ok: segment; WhiteSpace@7: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "Invoice   2026.pdf"
+ok: segment; WhiteSpace@6: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "Plan A    v2.docx"
+ok: segment; WhiteSpace@3: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{8b70}\u{4e8b}\u{9332}\u{3000}\u{3000}\u{3000}\u{6700}\u{7d42}.docx"
+ok: segment; LeadingCharacter: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{3000}\u{306f}\u{3058}\u{3081}\u{306b}.txt" "\u{a0}Invoice.pdf" "\u{2013} notes.txt"
+  "\u{2212}a" "\u{ff0d}a" " a.txt" "\u{a0}a.txt" "--checkpoint-action=exec=sh x.sh"
+ok: segment; WhiteSpace@12: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "Invoice 2026\u{a0}"
+ok: segment; InvisibleCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{2803}\u{2800}\u{2807}.brf" "\u{915}\u{200d}a\u{915}" "\u{845b}\u{e0100}\u{57ce}.pdf"
+  "a\u{2800}b" "a\u{200d}b" "a\u{fe0f}b" "1\u{fe0f}b" "a\u{200d}\u{915}" "\u{915}\u{200d}a"
+  "a\u{200b}b" "a\u{3164}b" "a\u{e0061}b"
+ok: segment; InvisibleCharacter@5: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "Donau\u{ad}dampf.pdf"
+ok: segment; InvisibleCharacter@4: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{646}\u{627}\u{645}\u{647}\u{200c}.pdf" "\u{d05}\u{d35}\u{d28}\u{d4d}\u{200d}.txt"
+ok: segment; InvisibleCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{feff}export.csv" "\u{feff}a" "\u{ad}rf"
+ok: segment; NameTooLong=256: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{915}{x84}.txt" "\u{1f600}{x64}" "\u{628}{x128}"
+ok: segment; DirectionMark@5: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{62a}\u{642}\u{631}\u{64a}\u{631}\u{200f} (1).pdf"
+ok: segment; DirectionMark@3: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{5d3}\u{5d5}\u{5d7}\u{200f}.pdf"
+ok: segment; InvisibleCharacter@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{915}a\u{200d}\u{915}" "\u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}.png"
+  "\u{1f600}\u{200d}a" "a\u{f03a}\u{200b}" "\u{1f600}\u{200b}" ".g\u{200c}it"
+ok: segment; LookAlike@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{8acb}\u{6c42}\u{a5}5000.pdf" "\u{1f600}\u{2044}" "..\u{2215}x" "..\u{2044}x" "..\u{2216}x"
+  "..\u{a5}x" "..\u{20a9}x"
+ok: segment; LookAlike@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{20a9}5000.pdf"
+ok: segment; EscapedCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a.b.txt": url.lenient rel file; 14 follow
+  "a%2Eb.txt"
+ok: segment, url rel file; LeadingCharacter: upload; InvalidServer: server; 14 follow
+  ".gitignore" ".env" "-notes.txt" "-A~1" "..namedfork" ".GIT" "-rf" "~" "~root" ".git" ".htaccess"
+  ".evil.example" ".a" "..a" ".aa" "...a" "..aa" "....a"
+ok: segment, url rel file; ShortName: upload; InvalidServer: server; 14 follow
+  "file~1.txt" "GIT~1.TXT" "ABCDEF~1.TXT" "PROGRA~1" "git~1" "WEB~1.CON"
+ok: segment; LeadingCharacter: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "~%24report.docx": url.lenient rel file; 14 follow
+  "~$report.docx"
+ok: segment; PrivateCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{f8ff} notes.txt"
+ok: posix.segment, url.segment, server, url rel file; ReservedName: win32.segment, upload; 14 follow
+  "con.txt" "aux.pdf" "CON.txt.html" "NUL" "nul.txt" "CON" "PRN" "aux.h" "COM1" "lpt9.log" "CON.txt"
+ok: posix.segment, url.segment; ForbiddenCharacter@2: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "10:30 notes.txt" "aC:" ".C:" "aC:a" "aC:." "aC:.." "aC:%2F" "aC:C:" ".C:a" ".C:." ".C:.."
+  ".C:%2F" ".C:C:"
+ok: posix.segment, url.segment; ForbiddenCharacter@11: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "Qui est l\u{e0}\u{a0}?.txt"
+ok: segment, url rel file; EscapedCharacter@2: upload; InvalidServer: server; 14 follow
+  "50%25%20off.pdf" "10%3A30.txt"
+ok: segment; EscapedCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "1.pdf": url.lenient rel file; 14 follow
+  "%31.pdf"
+ok: segment; EscapedCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "5%10 net.txt" "a\u{66a}2fb" "a%c0%afb" "a%e0%80%afb" "a%u002fb"
+ok: segment; InvisibleCharacter@6: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "1446 \u{647}\u{200d}.pdf"
+ok: segment; LookAlikeName: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{2105} Smith.pdf" "\u{2025}\u{a0}" "\u{2026}\u{a0}" "a\u{ff05}2fb" "a%\u{ff12}\u{ff46}b"
+  "\u{2024}git" "\u{fe52}git" "\u{2026}and more.txt" "-a\u{ff0f}" "..\u{ff0f}x" "..\u{ff3c}x"
+  "\u{2025}" "\u{2024}\u{2024}" "\u{ff0e}\u{ff0e}" "\u{2100}"
+ok: segment; WhiteSpace@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a   b" "a\u{3000}"
+ok: segment; EscapedCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%252f": url.lenient rel file; 14 follow
+  "%25%32%66"
+ok: segment; EscapedCharacter@3: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a%0%30"
+ok: segment; NameTooLong=258: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{6f22}{x86}"
+ok: segment, server, url rel file; NameTooLong=256: upload; 14 follow
+  "a{x256}"
+ok: segment; PrivateCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{fdd0}"
+ok: segment; ForbiddenCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{2028}b" "a\u{9b}b" "a\u{2029}b" "a\u{85}b" "a\u{9b}2Jb"
+ok: segment; EscapedCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; InvalidName@0(ForbiddenCharacter@1): url.lenient rel file; 14 follow
+  "a%7f" "a%5cb" "a%1fb"
+ok: segment; EscapedCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%3Ab": url.lenient rel file; 14 follow
+  "a%3ab"
+ok: segment; EscapedCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a5b": url.lenient rel file; 14 follow
+  "a%35b"
+ok: segment; EscapedCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "aFb": url.lenient rel file; 14 follow
+  "a%46b"
+ok: segment; LookAlike@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{ffe6}b" "a\u{ffe5}b"
+ok: segment, url rel file; EscapedCharacter@1: upload; InvalidServer: server; 14 follow
+  "a%252fb"
+UnpairedSurrogate@253: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a{x253}\ud800"
+UnpairedSurrogate@254: segment; NameTooLong=256: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a{x254}\ud800"
+ok: posix.segment, url.segment; TrailingDotOrSpace@2: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{9b}."
+ok: segment; ForbiddenCharacter@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{200f}\u{9b}" "\u{1f600}\u{9b}"
+ok: segment; DirectionMark@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{200b}\u{200f}" "\u{1f600}\u{200f}"
+ok: segment; PrivateCharacter@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{2044}\u{f03a}" "\u{1f600}\u{f03a}"
+ok: segment; LookAlike@4: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a%2f\u{2044}"
+ok: segment; EscapedCharacter@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{ff0f}%2f" "\u{1f600}%2f"
+ok: segment; ShortName: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}\u{1f600}~1"
+ForbiddenCharacter@0: segment; NameTooLong=301: upload; InvalidServer: server; ok: posix abs file, url abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; 4 follow
+  "/a{x300}"
+ok: posix.segment, url.segment; TrailingDotOrSpace@8: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "bucket%2B%2B.": url.lenient rel file; 14 follow
+  "bucket++."
+ForbiddenCharacter@6: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, url.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; InvalidEncoding@0: url.strict rel file; 6 follow
+  "@scope/.."
+ForbiddenCharacter@4: segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel dir, url rel dir; ok as "..../": posix.lenient rel dir; InvalidName@0(TrailingDotOrSpace@0): win32.lenient rel dir, posixPaths rel dir; 5 follow
+  "....//"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{e9}\n21 path=package.json\n" "a\nb" "a\u001b[2Jb" "a\bb" "a\r\nSet-Cookie: b"
+ok: posix.segment, url.segment; ForbiddenCharacter@4: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ".env::$DATA" ".git::$INDEX_ALLOCATION" "%2FC:" "a..C:" "...C:" "..aC:" "%2FC:a" "%2FC:."
+  "%2FC:.." "%2FC:%2F" "%2FC:C:"
+ok: posix.segment, url.segment; TrailingDotOrSpace@4: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "COM1 "
+DotSegment{"text":".."}: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): url rel file; 14 follow
+  ".."
+DotSegment{"text":"."}: segment, upload; InvalidServer: server; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok +\: win32.lenient rel dir; InvalidName@0(DotSegment{"text":"."}): url rel file; 11 follow
+  "."
+ForbiddenCharacter@2: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, url rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "../x" "../../x" "../a" "../." "../.." "../%2F" "../C:"
+ok: posix.segment; ForbiddenCharacter@2: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "..\\x" "..\\..\\x" "..\\a" "..\\." "..\\.." "..\\%2F" "..\\C:"
+ok: posix.segment, url.segment, url rel file; TrailingDotOrSpace@0: win32.segment, upload; InvalidServer: server; 14 follow
+  "..." "...." "....." "......"
+ok: segment; EscapedCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; InvalidName@0(DotSegment{"text":".."}): url.lenient rel file; 14 follow
+  "%2e%2e"
+ok: segment; EscapedCharacter@2: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; InvalidName@0(ForbiddenCharacter@2): url.lenient rel file; 14 follow
+  "..%2f"
+ok: segment, url rel file; EscapedCharacter@0: upload; InvalidServer: server; 14 follow
+  "%252e%252e"
+ok: posix.segment, url.segment, server, url rel file; TrailingDotOrSpace@5: win32.segment, upload; 14 follow
+  "a.php."
+ok: posix.segment, url.segment; TrailingDotOrSpace@5: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a.php " "a.php. . "
+ok: posix.segment, url.segment; TrailingDotOrSpace@0: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ".. " ". ."
+ok: posix.segment, url.segment, server, url rel file; TrailingDotOrSpace@6: win32.segment, upload; 14 follow
+  "static.."
+ok: segment; LeadingCharacter: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "..%3B": url.lenient rel file; 14 follow
+  "..;"
+ok: segment; LeadingCharacter: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "..%3Ba%3Db": url.lenient rel file; 14 follow
+  "..;a=b"
+ForbiddenCharacter@5: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a.php\u0000.png"
+ForbiddenCharacter@2: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "..\u0000"
+UnpairedSurrogate@1: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\ud800"
+UnpairedSurrogate@0: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\udc00a"
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  "C:" "C:x" "C:foo" "D:" "C:a" "C:." "C:.." "C:%2F" "C:C:" "C:aa" "C:a." "C:a.." "C:a%2F" "C:aC:"
+  "C:.a" "C:..." "C:.%2F" "C:.C:" "C:..a" "C:...." "C:..%2F" "C:..C:" "C:%2Fa" "C:%2F." "C:%2F.."
+  "C:%2F%2F" "C:%2FC:" "C:C:a" "C:C:." "C:C:.." "C:C:%2F" "C:C:C:"
+ok: posix.segment, url.segment; ReservedName: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "NUL .txt" "COM\u{b9}" "LPT\u{b3}"
+ok: posix.segment, url.segment; ForbiddenCharacter@3: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "NUL:" "..C:" "aaC:" "a.C:" ".aC:" "..C:a" "..C:." "..C:.." "..C:%2F" "..C:C:"
+ok: posix.segment, url.segment; ReservedName: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "CONIN%24": url.lenient rel file; 14 follow
+  "CONIN$"
+ok: posix.segment, url.segment; ReservedName: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "conout%24": url.lenient rel file; 14 follow
+  "conout$"
+ok: posix.segment, url.segment; ForbiddenCharacter@5: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a.txt:b" "a.php::$DATA" "admin:$I30:$INDEX_ALLOCATION" "https:evil.example" "a%2FC:" ".%2FC:"
+  "....C:" "%2FaC:" "%2F.C:"
+ok: posix.segment, url.segment; ForbiddenCharacter@0: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  ":$i30:$bitmap" "<img src=x onerror=alert(1)>"
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%24MFT": url.lenient rel file; 14 follow
+  "$MFT"
+ok: segment, upload; InvalidServer: server; InvalidShareName(ReservedName): share; InvalidEncoding@0: url.strict rel file; ok as "IPC%24": url.lenient rel file; 13 follow
+  "IPC$"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "a\\..\\..\\b" "x\\..\\..\\..\\package.json" "a\\..\\b" "a\\.."
+ok: segment; PrivateCharacter@5: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a.txt\u{f03a}b"
+ok: segment; DirectionMark@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{202e}gpj.exe" "a\u{2067}b\u{2069}.exe" "a\u{200f}b"
+ok: segment; WhiteSpace@5: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a.php\u{a0}"
+ok: posix.segment, win32.segment; ForbiddenCharacter@1: url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a\u{7f}b"
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "sub\r"
+ok: posix.segment; ForbiddenCharacter@5: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a.php\n"
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%24HOME": url.lenient rel file; 14 follow
+  "$HOME"
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%24(id)": url.lenient rel file; 14 follow
+  "$(id)"
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%3Bid": url.lenient rel file; 14 follow
+  "a;id"
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "a%7Cid": url.lenient rel file; 14 follow
+  "a|id"
+ok: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "a>b" "a\"b" "a?b" "a<<"
+ok: posix.segment, url.segment, url rel file; ForbiddenCharacter@0: win32.segment, upload; InvalidServer: server; 14 follow
+  "*"
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%5Ba-z%5D": url.lenient rel file; 14 follow
+  "[a-z]"
+ok: posix.segment, url.segment; ForbiddenCharacter@10: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "javascript:alert(1)"
+ok: segment, server, url rel file; NameTooLong=300: upload; 14 follow
+  "a{x300}"
+ok: segment; NameTooLong=300: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{939}{x100}"
+ForbiddenCharacter@2: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, url rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "s1/../secret.txt"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":"."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, url rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "x/." "a/./././b" "a/."
+ForbiddenCharacter@4: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel file; 7 follow
+  "C:../target.txt" "C:../x"
+ForbiddenCharacter@4: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file; InvalidRoot: win32; InvalidEncoding@0: url rel file; 7 follow
+  "C:../../../target.txt"
+ForbiddenCharacter@3: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file; InvalidName@1(ForbiddenCharacter@1): win32.strict rel file; InvalidName@2(DotSegment{"text":".."}): win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 8 follow
+  "A\\B/../../SENTINEL.txt"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, url rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "a/../b" "a/.."
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix.strict rel file, url.strict rel file, posixPaths.strict rel file; InvalidName@0(DotSegment{"text":".."}): posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, url.lenient rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "./../x" "./.."
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel file, url rel file, posixPaths.strict rel file; InvalidName@1(DotSegment{"text":".."}): posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "a//../b"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@2(DotSegment{"text":".."}): posix.strict abs file, posix.lenient abs dir, posix.lenient abs file, url abs file, posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; InvalidRoot: win32; 4 follow
+  "/srv/app/../../etc/passwd"
+ForbiddenCharacter@4: segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel file, url rel file; ok as "..../..../etc/passwd/": posix.lenient rel dir; ok as "..../..../etc/passwd": posix.lenient rel file; InvalidName@0(TrailingDotOrSpace@0): win32.lenient rel dir, win32.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "....//....//etc/passwd"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, url abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; 4 follow
+  "/etc/passwd" "/srv/app-evil/x" "/proc/self/root/etc/passwd" "/dev/fd/0" "/x" "/%252e%252e/x"
+  "/.%252e/x" "/..%252fx" "/..%3B/x" "/a%3Fb" "/a%23b" "/%EF%BC%8E%EF%BC%8E/x" "/a%E2%80%AEgpj.exe"
+  "/a" "/aa" "/.a" "/..a"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidRoot: posix, win32.strict, win32.lenient abs file, win32.lenient rel file, url, posixPaths; ok as "\\\\etc\\passwd\\": win32.lenient abs dir; 6 follow
+  "//etc/passwd"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidRoot: posix, win32, url, posixPaths; 4 follow
+  "////home/user/.bashrc" "//?/C:/x" "//./pipe/x" "//file" "//evil.example" "///evil.example" "//"
+  "//a" "//." "//.." "///" "//\\" "//%2F" "//C:"
+ok: posix.segment, win32 abs file; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; ok +\: win32.lenient abs dir; InvalidEncoding@0: url rel file; 11 follow
+  "C:\\x" "C:\\Windows\\x" "C:\\$MFT\\x" "C:\\PROGRA~1\\x" "C:\\a" "C:\\%2F"
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidRoot: win32.strict; ok as "C:\\x\\": win32.lenient abs dir; ok as "C:\\x": win32.lenient abs file; InvalidEncoding@0: url rel file; 8 follow
+  "C:/x"
+ForbiddenCharacter@5: posix.segment, url.segment; ForbiddenCharacter@4: win32.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel file; ok as "file:/etc/passwd/": posix.lenient rel dir; ok as "file:/etc/passwd": posix.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "file:///etc/passwd"
+ForbiddenCharacter@6: segment, upload; InvalidServer: server; ok: posix rel file, posixPaths rel file; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok as "%2e%2e\\x\\": win32.lenient rel dir; ok as "%2e%2e\\x": win32.lenient rel file; InvalidEncoding@0: url.strict rel file; InvalidName@0(DotSegment{"text":".."}): url.lenient rel file; 6 follow
+  "%2e%2e/x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict abs file, url abs file, posixPaths.strict abs file; ok as "/a/b/": posix.lenient abs dir, posixPaths.lenient abs dir; ok as "/a/b": posix.lenient abs file, posixPaths.lenient abs file; InvalidRoot: win32; 4 follow
+  "/a//b"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix.strict abs file, posix.lenient abs dir, posix.lenient abs file, url abs file, posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; InvalidRoot: win32; 4 follow
+  "/./x" "/./file" "/."
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":"."}): posix.strict abs file, posix.lenient abs dir, posix.lenient abs file, url abs file, posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; InvalidRoot: win32; 4 follow
+  "/x/." "/.env/."
+ForbiddenCharacter@5: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir, posixPaths rel dir; ok as "a.php\\": win32.lenient rel dir; 5 follow
+  "a.php/"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@1(ForbiddenCharacter@5): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; InvalidEncoding@1: url rel file; 6 follow
+  "x/a.php\u0000.png"
+ForbiddenCharacter@5: segment, upload; InvalidServer: server; ok: posix rel file, url rel file, posixPaths rel file; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok as "a.php\\..namedfork\\data\\": win32.lenient rel dir; ok as "a.php\\..namedfork\\data": win32.lenient rel file; 6 follow
+  "a.php/..namedfork/data"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix.strict rel file, url.strict rel file, posixPaths.strict rel file; ok as "-rf/": posix.lenient rel dir, posixPaths.lenient rel dir; ok as "-rf": posix.lenient rel file, win32.lenient rel file, url.lenient rel file, posixPaths.lenient rel file; ok as "-rf\\": win32.lenient rel dir; 6 follow
+  "./-rf"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel file, url rel file, posixPaths rel file; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok as "~\\x\\": win32.lenient rel dir; ok as "~\\x": win32.lenient rel file; 6 follow
+  "~/x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): posix.strict abs file, posix.lenient abs dir, posix.lenient abs file, url abs file, posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; InvalidRoot: win32; 4 follow
+  "/../C:/Windows" "/../x" "/.."
+ForbiddenCharacter@4: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, url rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "test/../??/D:/Test"
+ok: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  "\\??\\c:\\x" "\\x" "\\\\?\\C:\\x" "\\\\.\\C:\\x" "\\??\\C:\\x" "\\\\?\\UNC\\evil\\docs\\x"
+  "\\\\.\\PhysicalDrive0" "\\\\?\\GLOBALROOT\\Device\\Mup\\evil\\docs\\x" "\\\\evil@80\\docs\\x"
+  "\\\\evil.example" "\\a" "\\." "\\.." "\\\\" "\\%2F" "\\C:" "\\aa" "\\a." "\\a.." "\\a\\" "\\a%2F"
+  "\\aC:" "\\.a" "\\..." "\\.\\" "\\.%2F" "\\.C:" "\\..a" "\\...." "\\..\\" "\\..%2F" "\\..C:"
+  "\\\\a" "\\\\." "\\\\.." "\\\\\\" "\\\\%2F" "\\\\C:" "\\%2Fa" "\\%2F." "\\%2F.." "\\%2F\\"
+  "\\%2F%2F" "\\%2FC:" "\\C:a" "\\C:." "\\C:.." "\\C:\\" "\\C:%2F" "\\C:C:"
+ok: posix.segment, win32 abs file; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; ok +\: win32.lenient abs dir; InvalidEncoding@0: url rel file; 11 follow
+  "\\\\10.10.111.111\\test\\test.rtf!something" "\\\\evil.example\\docs\\x"
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, upload; ForbiddenCharacter@6: url.segment; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "CON:..\\..\\..\\private\\db.conf" "CON:..\\..\\x"
+ok: posix.segment, url.segment; TrailingDotOrSpace@3: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "CON "
+ForbiddenCharacter@7: segment, upload; InvalidServer: server; ok: posix rel file, url rel file; ok +/: posix.lenient rel dir; InvalidName@1(ReservedName): win32.lenient rel dir, win32.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 6 follow
+  "example/NUL"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): win32.strict rel file; InvalidName@0(DotSegment{"text":".."}): win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  ".\\..\\x" ".\\.."
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidName@2(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file; InvalidRoot: win32.strict; InvalidName@1(DotSegment{"text":".."}): win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 8 follow
+  "C:/a/../b"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidName@1(EmptySegment): win32.strict abs file; InvalidName@1(DotSegment{"text":".."}): win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 11 follow
+  "C:\\a\\\\..\\b"
+ok: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): win32.strict abs file, win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 11 follow
+  "\\\\server\\docs\\..\\x"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(TrailingDotOrSpace@0): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "a\\.. \\b"
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidRoot: win32.strict; ok as "C:\\Windows\\x\\": win32.lenient abs dir; ok as "C:\\Windows\\x": win32.lenient abs file; InvalidEncoding@0: url rel file; 8 follow
+  "c:/Windows/x"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  ".\\C:\\x" ".\\C:"
+ForbiddenCharacter@5: posix.segment, url.segment; ForbiddenCharacter@4: win32.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel file; ok as "file:/C:/x/": posix.lenient rel dir; ok as "file:/C:/x": posix.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "file:///C:/x"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "\u{e4}:\\x" "1:\\x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidRoot: posix, win32.strict, url, posixPaths; ok as "\\\\evil.example\\docs\\x\\": win32.lenient abs dir; ok as "\\\\evil.example\\docs\\x": win32.lenient abs file; 5 follow
+  "//evil.example/docs/x"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(ReservedName): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "a\\NUL"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidName@1(ReservedName): win32.strict abs file, win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 11 follow
+  "C:\\a\\CON\\..\\x"
+ok: posix.segment; ForbiddenCharacter@6: win32.segment, upload; ForbiddenCharacter@9: url.segment; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "ok.txt:..\\..\\x.lnk"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidName@0(ForbiddenCharacter@0): win32.strict abs file, win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 11 follow
+  "C:\\:$i30:$bitmap"
+ok: posix.segment, win32 rel file; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; ok +\: win32.lenient rel dir; InvalidEncoding@0: url rel file; 11 follow
+  "a\\\u{ff0e}\u{ff0e}\\b" "a\\a" "a\\%2F"
+ok: posix.segment; ForbiddenCharacter@7: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(ForbiddenCharacter@1): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "uploads\\a<<"
+ForbiddenCharacter@7: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(ForbiddenCharacter@5): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "x\\a.php\u0000.png"
+ok: posix.segment, win32 rel file; ForbiddenCharacter@6: win32.segment, url.segment, upload; InvalidServer: server; ok +\: win32.lenient rel dir; InvalidEncoding@0: url rel file; 11 follow
+  "%2e%2e\\x"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): win32.strict rel file; ok as "a\\b\\": win32.lenient rel dir; ok as "a\\b": win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "a\\\\b"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidName@0(ForbiddenCharacter@5): url abs file; 4 follow
+  "/admin%5Csecret.txt" "/a.php%00.png"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; InvalidName@0(ForbiddenCharacter@5): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/admin\\secret"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; InvalidName@0(ForbiddenCharacter@6): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/public\\..\\admin/secret"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidName@1(ForbiddenCharacter@6): url abs file; 4 follow
+  "/app/public%5C..%5Cadmin/secret"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@1: url.strict abs file; InvalidName@1(ForbiddenCharacter@2): url.lenient abs file; InvalidName@1(TrailingDotOrSpace@20): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/public/..%2f..%2f..%2f..%2f../etc/passwd"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidName@0(ForbiddenCharacter@3): url.lenient abs file; InvalidName@0(TrailingDotOrSpace@6): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/poc%2f../.env"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@2: url.strict abs file; InvalidName@2(ForbiddenCharacter@2): url.lenient abs file; 4 follow
+  "/api/orders/..%2fadmin%2fconfig.json"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict abs file, url abs file, posixPaths.strict abs file; ok as "/static/windows/win.ini/": posix.lenient abs dir, posixPaths.lenient abs dir; ok as "/static/windows/win.ini": posix.lenient abs file, posixPaths.lenient abs file; InvalidRoot: win32; 4 follow
+  "/static//windows/win.ini"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; InvalidName@0(ForbiddenCharacter@4): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/.env\\"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidName@0(ForbiddenCharacter@0): url abs file; 4 follow
+  "/%5C%5Cattacker-server/path/to" "/%09/evil.example" "/%2Fevil.example" "/%2F" "/%2Fa" "/%2F%2F"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidEncoding@2: url.lenient abs file; InvalidName@2(ForbiddenCharacter@10): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/@fs/tmp/secret.txt?import&raw??"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@3(DotSegment{"text":".."}): posix.strict abs file, posix.lenient abs dir, posix.lenient abs file; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidEncoding@2: url.lenient abs file; InvalidName@2(ForbiddenCharacter@0): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/@fs/x/?/../../etc/passwd"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@3(DotSegment{"text":".."}): posix.strict abs file, posix.lenient abs dir, posix.lenient abs file, posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidEncoding@2: url.lenient abs file; 4 follow
+  "/@fs/x/#/../../etc/passwd"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/.env%3A%3A%24DATA": url.lenient abs file; InvalidName@0(ForbiddenCharacter@4): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/.env::$DATA"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict abs file, posix.lenient abs dir, posix.lenient abs file, url abs file, posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; InvalidRoot: win32; 4 follow
+  "/a/../b" "/a/.."
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidName@0(DotSegment{"text":".."}): url.lenient abs file; 4 follow
+  "/%2e%2e/x" "/%2E%2E/x" "/.%2e/x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidName@0(DotSegment{"text":".."}): url.lenient abs file; InvalidName@0(TrailingDotOrSpace@3): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/%2e./x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidName@0(ForbiddenCharacter@2): url abs file; 4 follow
+  "/..%2Fx" "/..%5Cx" "/..%2F"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidName@0(ForbiddenCharacter@2): url.lenient abs file; 4 follow
+  "/..%2fx"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; InvalidName@0(ForbiddenCharacter@2): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/..\\x" "/..\\"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; 4 follow
+  "/%u002e%u002e/x" "/%c0%ae%c0%ae/x" "/..%c0%afx" "/..%c1%9cx" "/..%e0%80%afx" "/..%f0%80%80%afx"
+  "/%%32%65%%32%65/x" "/%ED%A0%80" "/a#b" "/\u{ff0e}\u{ff0e}/x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/%252e%252e/x": url.lenient abs file; 4 follow
+  "/%25%32%65%25%32%65/x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs dir, url abs dir, posixPaths abs dir; InvalidRoot: win32; 4 follow
+  "/a.php/" "/a/"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, url abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidName@0(TrailingDotOrSpace@6): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/static../x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/..%3B/x": url.lenient abs file; 4 follow
+  "/..;/x"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; InvalidName@0(ForbiddenCharacter@0): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/\\evil.example" "/\t/evil.example" "/\n/evil.example" "/\\" "/\\a" "/\\." "/\\.." "/\\\\"
+  "/\\%2F" "/\\C:"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel file; ok as " /evil.example/": posix.lenient rel dir; ok as " /evil.example": posix.lenient rel file; InvalidName@0(TrailingDotOrSpace@0): win32.lenient rel dir, win32.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; InvalidEncoding@0: url rel file; 6 follow
+  " //evil.example"
+ForbiddenCharacter@6: posix.segment, url.segment; ForbiddenCharacter@5: win32.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel file; ok as "https:/evil.example/x/": posix.lenient rel dir; ok as "https:/evil.example/x": posix.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "https://evil.example/x"
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%40evil.example": url.lenient rel file; 14 follow
+  "@evil.example"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/a?b" "/a\\" "/.\\" "/C:\\"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, posixPaths abs file; ok +/: posix.lenient abs dir, posixPaths.lenient abs dir; InvalidRoot: win32; InvalidName@0(ForbiddenCharacter@1): url abs file; 4 follow
+  "/a%0D%0ASet-Cookie%3Ab" "/a%2F" "/.%2F"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidName@0(ForbiddenCharacter@1): url.lenient abs file; InvalidName@0(ForbiddenCharacter@17): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/a%0d%0aSet-Cookie:b"
+ok: posix.segment, url.segment, server, url rel file; TrailingDotOrSpace@1: win32.segment, upload; 14 follow
+  "a." "a.." "a..." "a...."
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir, posixPaths rel dir; ok as "a\\": win32.lenient rel dir; 5 follow
+  "a/"
+ok: posix.segment, win32 rel dir; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  "a\\" ".\\"
+ok: segment; EscapedCharacter@1: upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@1): url rel file; 14 follow
+  "a%2F" ".%2F" "a%2Fa" "a%2F%2F" ".%2Fa" ".%2F%2F"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir, posixPaths rel dir; ok as ".\\": win32.lenient rel dir; 5 follow
+  "./"
+ForbiddenCharacter@2: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): posix rel dir, win32.lenient rel dir, url rel dir, posixPaths rel dir; 5 follow
+  "../" "..//"
+ok: posix.segment; ForbiddenCharacter@2: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): win32 rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "..\\" "..\\\\"
+ok: segment; EscapedCharacter@2: upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@2): url rel file; 14 follow
+  "..%2F" "aa%2F" "a.%2F" ".a%2F" "..%2Fa" "..%2F%2F"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/C%3A": url.lenient abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/C:"
+ForbiddenCharacter@1: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@0): posixPaths.strict rel dir; 5 follow
+  "\\/"
+ok: segment; EscapedCharacter@0: upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@0): url rel file; 14 follow
+  "%2Fa" "%2F%2F" "%2Faa" "%2Fa%2F" "%2F.a" "%2F.%2F" "%2F..a" "%2F..%2F" "%2F%2Fa" "%2F%2F%2F"
+ok: posix.segment, url.segment; TrailingDotOrSpace@3: win32.segment, upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@0): url rel file; 14 follow
+  "%2F." "%2F.." "%2F..." "%2F...."
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel dir, posixPaths rel dir; ok as "%2F\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@0): url rel dir; 5 follow
+  "%2F/"
+ok: posix.segment, win32 rel dir; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  "%2F\\" "..a\\"
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidRoot: win32.strict; ok as "C:\\": win32.lenient abs dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict rel dir; 5 follow
+  "C:/"
+ok: posix.segment, win32 abs dir; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  "C:\\"
+ok: posix.segment, url.segment, server, url rel file; TrailingDotOrSpace@2: win32.segment, upload; 14 follow
+  "aa." "aa.."
+ForbiddenCharacter@2: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir, posixPaths rel dir; ok as "aa\\": win32.lenient rel dir; 5 follow
+  "aa/"
+ok: posix.segment, win32 rel dir; ForbiddenCharacter@2: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  "aa\\" ".a\\"
+ForbiddenCharacter@2: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir; InvalidName@0(TrailingDotOrSpace@1): win32.lenient rel dir, posixPaths rel dir; 5 follow
+  "a./"
+ok: posix.segment; ForbiddenCharacter@2: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(TrailingDotOrSpace@1): win32 rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "a.\\"
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir; InvalidName@0(TrailingDotOrSpace@1): win32.lenient rel dir, posixPaths rel dir; 5 follow
+  "a../"
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(TrailingDotOrSpace@1): win32 rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "a..\\"
+ok: segment; EscapedCharacter@3: upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@3): url rel file; 14 follow
+  "a..%2F" "...%2F" "..a%2F"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel file, url rel file, posixPaths rel file; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok as "a\\a\\": win32.lenient rel dir; ok as "a\\a": win32.lenient rel file; 6 follow
+  "a/a"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel dir, url rel dir, posixPaths.strict rel dir; ok as "a/": posix.lenient rel dir, posixPaths.lenient rel dir; ok as "a\\": win32.lenient rel dir; 5 follow
+  "a//"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidName@0(ForbiddenCharacter@1): win32.strict rel dir; ok as "a\\": win32.lenient rel dir; InvalidEncoding@1: url rel file; InvalidName@1(ForbiddenCharacter@0): posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 4 follow
+  "a/\\"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel file, posixPaths rel file; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok as "a\\%2F\\": win32.lenient rel dir; ok as "a\\%2F": win32.lenient rel file; InvalidName@1(ForbiddenCharacter@0): url rel file; 6 follow
+  "a/%2F"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidName@1(ForbiddenCharacter@1): win32.lenient rel dir, win32.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; InvalidEncoding@1: url.strict rel file; ok as "a/C%3A": url.lenient rel file; 6 follow
+  "a/C:"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":"."}): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "a\\."
+ForbiddenCharacter@2: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidName@1(ForbiddenCharacter@0): win32.strict rel file; ok as "a\\": win32.lenient rel dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict rel dir; 5 follow
+  "a\\/"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): win32.strict rel dir; ok as "a\\": win32.lenient rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "a\\\\"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(ForbiddenCharacter@1): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "a\\C:"
+ok: posix.segment, url.segment; TrailingDotOrSpace@4: win32.segment, upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@1): url rel file; 14 follow
+  "a%2F." "a%2F.." ".%2F." ".%2F.."
+ForbiddenCharacter@4: segment, upload; InvalidServer: server; ok: posix rel dir, posixPaths rel dir; ok as "a%2F\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@1): url rel dir; 5 follow
+  "a%2F/"
+ok: posix.segment, win32 rel dir; ForbiddenCharacter@4: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  "a%2F\\" ".%2F\\" "%2Fa\\"
+ForbiddenCharacter@3: posix.segment, url.segment; ForbiddenCharacter@2: win32.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@2): posixPaths.strict rel dir; 7 follow
+  "aC:/" ".C:/"
+ok: posix.segment; ForbiddenCharacter@2: win32.segment, upload; ForbiddenCharacter@3: url.segment; InvalidServer: server; InvalidName@0(ForbiddenCharacter@2): win32.strict rel dir; InvalidEncoding@0: url rel file; 11 follow
+  "aC:\\" ".C:\\"
+ok: posix.segment, url.segment, url rel file; TrailingDotOrSpace@2: win32.segment, upload; InvalidServer: server; 14 follow
+  ".a." ".a.."
+ForbiddenCharacter@2: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir, posixPaths rel dir; ok as ".a\\": win32.lenient rel dir; 5 follow
+  ".a/"
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir; InvalidName@0(TrailingDotOrSpace@0): win32.lenient rel dir, posixPaths rel dir; 5 follow
+  ".../"
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(TrailingDotOrSpace@0): win32 rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "...\\"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix.strict rel file, url.strict rel file, posixPaths.strict rel file; ok as "a/": posix.lenient rel dir, posixPaths.lenient rel dir; ok as "a": posix.lenient rel file, win32.lenient rel file, url.lenient rel file, posixPaths.lenient rel file; ok as "a\\": win32.lenient rel dir; 6 follow
+  "./a"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix rel file, win32.lenient rel file, url rel file, posixPaths rel file; ok as "./": posix.lenient rel dir, posixPaths.lenient rel dir; ok as ".\\": win32.lenient rel dir; 6 follow
+  "./."
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix.strict rel dir, url rel dir, posixPaths.strict rel dir; ok as "./": posix.lenient rel dir, posixPaths.lenient rel dir; ok as ".\\": win32.lenient rel dir; 5 follow
+  ".//"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix.strict rel file, url.strict rel file, posixPaths.strict rel file; ok as "\\/": posix.lenient rel dir; ok as "\\": posix.lenient rel file; InvalidName@0(ForbiddenCharacter@1): win32.strict rel dir; ok as ".\\": win32.lenient rel dir; InvalidEncoding@0: url.lenient rel file; InvalidName@0(ForbiddenCharacter@0): posixPaths.lenient rel dir, posixPaths.lenient rel file; 4 follow
+  "./\\"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix.strict rel file, url.strict rel file, posixPaths.strict rel file; ok as "%2F/": posix.lenient rel dir, posixPaths.lenient rel dir; ok as "%2F": posix.lenient rel file, win32.lenient rel file, posixPaths.lenient rel file; ok as "%2F\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@0): url.lenient rel file; 6 follow
+  "./%2F"
+ForbiddenCharacter@1: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix.strict rel file, win32.lenient rel dir, win32.lenient rel file, url.strict rel file, posixPaths.strict rel file; ok as "C:/": posix.lenient rel dir; ok as "C:": posix.lenient rel file; ok as "C%3A": url.lenient rel file; 8 follow
+  "./C:"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): win32.strict rel file; ok as "a\\": win32.lenient rel dir; ok as "a": win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  ".\\a"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): win32 rel file; ok as ".\\": win32.lenient rel dir; InvalidEncoding@0: url rel file; 11 follow
+  ".\\."
+ForbiddenCharacter@2: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidName@0(DotSegment{"text":"."}): win32.strict rel file; ok as ".\\": win32.lenient rel dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict rel dir; 5 follow
+  ".\\/"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): win32.strict rel dir; ok as ".\\": win32.lenient rel dir; InvalidEncoding@0: url rel file; 10 follow
+  ".\\\\"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): win32.strict rel file; ok as "%2F\\": win32.lenient rel dir; ok as "%2F": win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  ".\\%2F"
+ForbiddenCharacter@4: segment, upload; InvalidServer: server; ok: posix rel dir, posixPaths rel dir; ok as ".%2F\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@1): url rel dir; 5 follow
+  ".%2F/"
+ok: posix.segment, url.segment, url rel file; TrailingDotOrSpace@3: win32.segment, upload; InvalidServer: server; 14 follow
+  "..a." "..a.."
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir, posixPaths rel dir; ok as "..a\\": win32.lenient rel dir; 5 follow
+  "..a/"
+ForbiddenCharacter@4: segment, upload; InvalidServer: server; ok: posix rel dir, url rel dir; InvalidName@0(TrailingDotOrSpace@0): win32.lenient rel dir, posixPaths rel dir; 5 follow
+  "..../"
+ok: posix.segment; ForbiddenCharacter@4: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(TrailingDotOrSpace@0): win32 rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "....\\"
+ok: segment; EscapedCharacter@4: upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@4): url rel file; 14 follow
+  "....%2F"
+ForbiddenCharacter@2: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, url rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; InvalidName@0(ForbiddenCharacter@2): win32.strict rel dir; 4 follow
+  "../\\"
+ForbiddenCharacter@3: posix.segment; ForbiddenCharacter@2: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidName@0(DotSegment{"text":".."}): win32.strict rel file, win32.lenient rel dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@2): posixPaths.strict rel dir; 5 follow
+  "..\\/"
+ok: posix.segment, url.segment; TrailingDotOrSpace@5: win32.segment, upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@2): url rel file; 14 follow
+  "..%2F." "..%2F.."
+ForbiddenCharacter@5: segment, upload; InvalidServer: server; ok: posix rel dir, posixPaths rel dir; ok as "..%2F\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@2): url rel dir; 5 follow
+  "..%2F/"
+ok: posix.segment, win32 rel dir; ForbiddenCharacter@5: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  "..%2F\\"
+ok: posix.segment, url.segment; ForbiddenCharacter@6: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "..%2FC:" "%2F..C:"
+ForbiddenCharacter@4: posix.segment, url.segment; ForbiddenCharacter@3: win32.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@3): posixPaths.strict rel dir; 7 follow
+  "..C:/"
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, upload; ForbiddenCharacter@4: url.segment; InvalidServer: server; InvalidName@0(ForbiddenCharacter@3): win32.strict rel dir; InvalidEncoding@0: url rel file; 11 follow
+  "..C:\\"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, url abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidName@0(TrailingDotOrSpace@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/a." "/a.."
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/aC%3A": url.lenient abs file; InvalidName@0(ForbiddenCharacter@2): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/aC:"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file, url abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidName@0(TrailingDotOrSpace@0): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/..." "/...."
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): posix abs dir, url abs dir, posixPaths abs dir; InvalidRoot: win32; 4 follow
+  "/./"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/.C%3A": url.lenient abs file; InvalidName@0(ForbiddenCharacter@2): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/.C:"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): posix abs dir, url abs dir, posixPaths abs dir; InvalidRoot: win32; 4 follow
+  "/../"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/..C%3A": url.lenient abs file; InvalidName@0(ForbiddenCharacter@3): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/..C:"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs dir; InvalidName@0(ForbiddenCharacter@0): posixPaths abs dir; 4 follow
+  "/\\/"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidName@0(ForbiddenCharacter@0): url abs file; InvalidName@0(TrailingDotOrSpace@3): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/%2F." "/%2F.."
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs dir, posixPaths abs dir; InvalidRoot: win32; InvalidName@0(ForbiddenCharacter@0): url abs dir; 4 follow
+  "/%2F/"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url abs file; InvalidName@0(ForbiddenCharacter@3): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/%2F\\"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidName@0(ForbiddenCharacter@0): url.lenient abs file; InvalidName@0(ForbiddenCharacter@4): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/%2FC:"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/C%3Aa": url.lenient abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/C:a"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/C%3A.": url.lenient abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/C:."
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/C%3A..": url.lenient abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/C:.."
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs dir; ok as "/C%3A/": url.lenient abs dir; InvalidName@0(ForbiddenCharacter@1): posixPaths abs dir; 4 follow
+  "/C:/"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; InvalidName@0(ForbiddenCharacter@2): url.lenient abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/C:%2F"
+ForbiddenCharacter@0: segment, upload; InvalidServer: server; ok: posix abs file; ok +/: posix.lenient abs dir; InvalidRoot: win32; InvalidEncoding@0: url.strict abs file; ok as "/C%3AC%3A": url.lenient abs file; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict abs file, posixPaths.lenient abs dir, posixPaths.lenient abs file; 4 follow
+  "/C:C:"
+ForbiddenCharacter@2: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@0): posixPaths.strict rel dir; 5 follow
+  "\\a/" "\\./" "\\\\/"
+ForbiddenCharacter@3: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@0): posixPaths.strict rel dir; 5 follow
+  "\\../" "\\C:/"
+ForbiddenCharacter@1: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel file; 7 follow
+  "\\/a" "\\/\\" "\\/%2F" "\\/C:"
+ForbiddenCharacter@1: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":"."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file; InvalidRoot: win32; InvalidEncoding@0: url rel file; 7 follow
+  "\\/."
+ForbiddenCharacter@1: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file; InvalidRoot: win32; InvalidEncoding@0: url rel file; 7 follow
+  "\\/.."
+ForbiddenCharacter@1: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel dir; ok as "\\/": posix.lenient rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@0): posixPaths.strict rel dir; 5 follow
+  "\\//"
+ForbiddenCharacter@4: posix.segment; ForbiddenCharacter@0: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@0): posixPaths.strict rel dir; 5 follow
+  "\\%2F/"
+ok: posix.segment, url.segment; TrailingDotOrSpace@4: win32.segment, upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@0): url rel file; 14 follow
+  "%2Fa." "%2Fa.."
+ForbiddenCharacter@4: segment, upload; InvalidServer: server; ok: posix rel dir, posixPaths rel dir; ok as "%2Fa\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@0): url rel dir; 5 follow
+  "%2Fa/"
+ForbiddenCharacter@4: segment, upload; InvalidServer: server; ok: posix rel dir; InvalidName@0(TrailingDotOrSpace@3): win32.lenient rel dir, posixPaths rel dir; InvalidName@0(ForbiddenCharacter@0): url rel dir; 5 follow
+  "%2F./"
+ok: posix.segment; ForbiddenCharacter@4: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(TrailingDotOrSpace@3): win32 rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "%2F.\\"
+ForbiddenCharacter@5: segment, upload; InvalidServer: server; ok: posix rel dir; InvalidName@0(TrailingDotOrSpace@3): win32.lenient rel dir, posixPaths rel dir; InvalidName@0(ForbiddenCharacter@0): url rel dir; 5 follow
+  "%2F../"
+ok: posix.segment; ForbiddenCharacter@5: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@0(TrailingDotOrSpace@3): win32 rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "%2F..\\"
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel file, posixPaths rel file; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok as "%2F\\a\\": win32.lenient rel dir; ok as "%2F\\a": win32.lenient rel file; InvalidName@0(ForbiddenCharacter@0): url rel file; 6 follow
+  "%2F/a"
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":"."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; InvalidName@0(ForbiddenCharacter@0): url rel file; 6 follow
+  "%2F/."
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file, win32.lenient rel dir, win32.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; InvalidName@0(ForbiddenCharacter@0): url rel file; 6 follow
+  "%2F/.."
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel dir, posixPaths.strict rel dir; ok as "%2F/": posix.lenient rel dir, posixPaths.lenient rel dir; ok as "%2F\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@0): url rel dir; 5 follow
+  "%2F//"
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidName@0(ForbiddenCharacter@3): win32.strict rel dir; ok as "%2F\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@0): url rel file; InvalidName@1(ForbiddenCharacter@0): posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; 4 follow
+  "%2F/\\"
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel file, posixPaths rel file; ok +/: posix.lenient rel dir, posixPaths.lenient rel dir; ok as "%2F\\%2F\\": win32.lenient rel dir; ok as "%2F\\%2F": win32.lenient rel file; InvalidName@0(ForbiddenCharacter@0): url rel file; 6 follow
+  "%2F/%2F"
+ForbiddenCharacter@3: segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidName@1(ForbiddenCharacter@1): win32.lenient rel dir, win32.lenient rel file, posixPaths.strict rel file, posixPaths.lenient rel dir, posixPaths.lenient rel file; InvalidName@0(ForbiddenCharacter@0): url rel file; 6 follow
+  "%2F/C:"
+ok: posix.segment, win32 rel file; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; ok +\: win32.lenient rel dir; InvalidEncoding@0: url rel file; 11 follow
+  "%2F\\a" "%2F\\%2F"
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":"."}): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "%2F\\."
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "%2F\\.."
+ForbiddenCharacter@4: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidName@1(ForbiddenCharacter@0): win32.strict rel file; ok as "%2F\\": win32.lenient rel dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@3): posixPaths.strict rel dir; 5 follow
+  "%2F\\/"
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): win32.strict rel dir; ok as "%2F\\": win32.lenient rel dir; InvalidEncoding@0: url rel file; 10 follow
+  "%2F\\\\"
+ok: posix.segment; ForbiddenCharacter@3: win32.segment, url.segment, upload; InvalidServer: server; InvalidName@1(ForbiddenCharacter@1): win32.strict rel file, win32.lenient rel dir, win32.lenient rel file; InvalidEncoding@0: url rel file; 11 follow
+  "%2F\\C:"
+ok: posix.segment, url.segment; TrailingDotOrSpace@6: win32.segment, upload; InvalidServer: server; InvalidName@0(ForbiddenCharacter@0): url rel file; 14 follow
+  "%2F%2F." "%2F%2F.."
+ForbiddenCharacter@6: segment, upload; InvalidServer: server; ok: posix rel dir, posixPaths rel dir; ok as "%2F%2F\\": win32.lenient rel dir; InvalidName@0(ForbiddenCharacter@0): url rel dir; 5 follow
+  "%2F%2F/"
+ok: posix.segment, win32 rel dir; ForbiddenCharacter@6: win32.segment, url.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 10 follow
+  "%2F%2F\\"
+ok: posix.segment, url.segment; ForbiddenCharacter@7: win32.segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  "%2F%2FC:"
+ForbiddenCharacter@5: posix.segment, url.segment; ForbiddenCharacter@4: win32.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@4): posixPaths.strict rel dir; 7 follow
+  "%2FC:/"
+ok: posix.segment; ForbiddenCharacter@4: win32.segment, upload; ForbiddenCharacter@5: url.segment; InvalidServer: server; InvalidName@0(ForbiddenCharacter@4): win32.strict rel dir; InvalidEncoding@0: url rel file; 11 follow
+  "%2FC:\\"
+ForbiddenCharacter@3: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict rel dir; 5 follow
+  "C:a/" "C:./"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@3: url.segment; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  "C:a\\" "C:.\\"
+ForbiddenCharacter@4: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict rel dir; 5 follow
+  "C:../" "C:C:/"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@4: url.segment; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  "C:..\\" "C:C:\\"
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidRoot: win32.strict; ok as "C:\\a\\": win32.lenient abs dir; ok as "C:\\a": win32.lenient abs file; InvalidEncoding@0: url rel file; 8 follow
+  "C:/a"
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":"."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file; InvalidRoot: win32.strict; InvalidName@0(DotSegment{"text":"."}): win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 8 follow
+  "C:/."
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidName@1(DotSegment{"text":".."}): posix.strict rel file, posix.lenient rel dir, posix.lenient rel file; InvalidRoot: win32.strict; InvalidName@0(DotSegment{"text":".."}): win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 8 follow
+  "C:/.."
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; InvalidName@1(EmptySegment): posix.strict rel dir; ok as "C:/": posix.lenient rel dir; InvalidRoot: win32.strict; ok as "C:\\": win32.lenient abs dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict rel dir; 5 follow
+  "C://"
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidRoot: win32.strict; ok as "C:\\": win32.lenient abs dir; InvalidEncoding@0: url rel file; 7 follow
+  "C:/\\"
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidRoot: win32.strict; ok as "C:\\%2F\\": win32.lenient abs dir; ok as "C:\\%2F": win32.lenient abs file; InvalidEncoding@0: url rel file; 8 follow
+  "C:/%2F"
+ForbiddenCharacter@2: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel file; ok +/: posix.lenient rel dir; InvalidRoot: win32.strict; InvalidName@0(ForbiddenCharacter@1): win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 8 follow
+  "C:/C:"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidName@0(DotSegment{"text":"."}): win32.strict abs file, win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 11 follow
+  "C:\\."
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidName@0(DotSegment{"text":".."}): win32.strict abs file, win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 11 follow
+  "C:\\.."
+ForbiddenCharacter@3: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; ok: posix rel dir; InvalidName@0(ForbiddenCharacter@0): win32.strict abs file; ok as "C:\\": win32.lenient abs dir; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict rel dir; 5 follow
+  "C:\\/"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidName@0(EmptySegment): win32.strict abs dir; ok as "C:\\": win32.lenient abs dir; InvalidEncoding@0: url rel file; 10 follow
+  "C:\\\\"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@2: url.segment; InvalidServer: server; InvalidName@0(ForbiddenCharacter@1): win32.strict abs file, win32.lenient abs dir, win32.lenient abs file; InvalidEncoding@0: url rel file; 11 follow
+  "C:\\C:"
+ForbiddenCharacter@5: posix.segment, url.segment; ForbiddenCharacter@1: win32.segment, upload; InvalidServer: server; ok: posix rel dir; InvalidRoot: win32; InvalidEncoding@0: url rel dir; InvalidName@0(ForbiddenCharacter@1): posixPaths.strict rel dir; 5 follow
+  "C:%2F/"
+ok: posix.segment; ForbiddenCharacter@1: win32.segment, upload; ForbiddenCharacter@5: url.segment; InvalidServer: server; InvalidRoot: win32; InvalidEncoding@0: url rel file; 10 follow
+  "C:%2F\\"
