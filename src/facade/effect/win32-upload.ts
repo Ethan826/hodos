@@ -62,10 +62,20 @@ import { toResult } from "./result.ts";
  *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
  *     Japanese or Korean character. Later in a name it passes, as in
  *     `議事録：最終.docx`.
+ * 16. A leading tilde or hyphen, a short name from rule 11 or an escape
+ *     from rule 8 can appear after Unicode normalization and conversion
+ *     to a Windows code page. For example, `─rf` can become `-rf` and
+ *     `GIT～1•TXT` can become `GIT~1.TXT`. `‰` counts as `%`, and characters
+ *     such as `é`, `ƒ` and `∞` count as the letters or digits they can
+ *     become. `a%2ƒb` fails because `%2f` can decode to a slash.
+ *     `%7e` and `%2d` count as tilde and hyphen when checking the start
+ *     and the short-name shape. `%7eroot` fails and `foo%7Ebar.txt` passes.
+ *     `100‰.txt`, `1月～3月.xlsx` and `còn.txt` pass. A tilde written separately
+ *     (U+0303) counts as `~`. `Niñ1.txt` with the single character `ñ` passes.
  *
- * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
- * yen or won signs, names with escaped percent signs, Japanese names with
- * variant selectors and names with three spaces in a row. The byte limit
+ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, `1～3.pdf`,
+ * `─ notes.txt`, and names with yen or won signs, escaped percent signs,
+ * Japanese variant selectors or three spaces in a row. The byte limit
  * allows fewer letters in scripts that use several bytes per letter.
  *
  * The check looks only at the filename. The caller handles links, name

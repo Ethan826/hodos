@@ -22,7 +22,11 @@ const accentLikeSlash = /[\u00b4\u02ca\u1ffd]/u;
  * raw `…` into one dot. NFKD writes it as three dots. Counting all three
  * deliberately refuses more names, such as `aŠ…Šb`.
  */
-const dots = ".\\u00b7\\u066c\\u2022";
+const dotsThatSurviveDecomposition = "\\u00b7\\u066c\\u2022";
+const dots = "." + dotsThatSurviveDecomposition;
+
+/** Characters that can become one dot and lack a one-dot NFKD spelling. */
+export const codePageDots = dotsThatSurviveDecomposition + "\\u2026";
 
 /**
  * Page 860 can turn `Š` (U+0160) into `\` and U+0301 into `/`. U+0301 is the
@@ -62,8 +66,10 @@ const parentName = /* @__PURE__ */ new RegExp(
  * on a page and three dots in NFKD. `• list.txt` and `•••.txt` pass.
  * @see https://httpd.apache.org/docs/current/howto/htaccess.html
  */
-const hiddenName =
-  /^[\u00b7\u0387\u066c\u2022\u2026][\p{L}\p{N}\p{Connector_Punctuation}]/u;
+const hiddenName = /* @__PURE__ */ new RegExp(
+  `^[${codePageDots}\\u0387][\\p{L}\\p{N}\\p{Connector_Punctuation}]`,
+  "u",
+);
 
 /**
  * One character with optional combining marks, then a colon look-alike.

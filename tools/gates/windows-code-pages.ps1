@@ -5,6 +5,9 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 public static class CodePages {
+  // The characters that a rule for upload names depends on.
+  const string Asked = "/\\.:~-%0123456789abcdefuABCDEFU";
+
   // Without CharSet.Unicode, .NET would convert each character first.
   [DllImport("kernel32", CharSet=CharSet.Unicode, ExactSpelling=true)]
   static extern int WideCharToMultiByte(uint page, uint flags, char[] text,
@@ -43,8 +46,9 @@ public static class CodePages {
       for (int unit = 0x80; unit < 0x10000; unit++) {
         if (unit >= 0xD800 && unit < 0xE000) continue;
         string text = Convert(page, (char) unit);
-        int index = text.IndexOfAny(new[] { '/', '\\', '.', ':' });
-        if (index >= 0) lines.Add(page + " " + unit + " " + (int) text[index]);
+        foreach (char result in text)
+          if (Asked.IndexOf(result) >= 0)
+            lines.Add(page + " " + unit + " " + (int) result);
       }
     }
     return lines;

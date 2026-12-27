@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { Conversion } from "../../test/facade/code-pages.fixtures.ts";
 import { conversions } from "../../test/facade/code-pages.fixtures.ts";
+import { signConversions } from "./code-page-signs.fixtures.ts";
 
 const script = fileURLToPath(
   new URL("./windows-code-pages.ps1", import.meta.url),
@@ -10,7 +11,7 @@ const script = fileURLToPath(
 
 /** One line for each page and character, as the script prints it. */
 export const expectedLines = (): ReadonlyArray<string> =>
-  conversions.flatMap(linesForConversion);
+  [...conversions, ...signConversions].flatMap(linesForConversion);
 
 /** What Windows answers: its code pages, and the characters it replaces. */
 export const observeCodePages = () => {
