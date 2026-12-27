@@ -1,5 +1,6 @@
 import type { Extension } from "../domain/extension.ts";
 import { flow, pipe } from "../domain/flow.ts";
+import { gatherItems } from "../domain/iterable.ts";
 import { checkAnyName, checkName } from "../domain/name-kind.ts";
 import type { RelativeDirectory } from "../domain/path-instances.ts";
 import type { PathKind } from "../domain/path-kind.ts";
@@ -14,6 +15,7 @@ import {
 } from "../features/checked-paths.ts";
 import {
   extensionKindFailure,
+  listFailure,
   nameFailure,
   namesFailure,
   pathFailure,
@@ -27,6 +29,7 @@ import { valueOrThrow } from "./throwing.ts";
 export const pathOrThrow = /* @__PURE__ */ valueOrThrow(pathFailure);
 const nameOrThrow = /* @__PURE__ */ valueOrThrow(nameFailure);
 const namesOrThrow = /* @__PURE__ */ valueOrThrow(namesFailure);
+const listOrThrow = /* @__PURE__ */ valueOrThrow(listFailure);
 const extensionOrThrow = /* @__PURE__ */ valueOrThrow(extensionKindFailure);
 
 /** Requires a path of one kind, such as the relative paths of a target. */
@@ -46,6 +49,14 @@ export const requireAnyName = /* @__PURE__ */ flow(checkAnyName, nameOrThrow);
 /** Requires a list without holes, of names of the target. */
 export const requireNames = <T extends Target>(target: T) =>
   flow(checkNames(target), namesOrThrow);
+
+/**
+ * Requires an array without holes or another iterable, such as a `Set`, and
+ * gives its items. It does not look at the items.
+ */
+export const requireItems = <Item>(
+  input: Iterable<Item>,
+): ReadonlyArray<Item> => pipe(input, gatherItems, listOrThrow);
 
 /** Makes the `withExtension` of a target, which waits for the name. */
 export const checkedExtension = <T extends Target>(target: T) => {

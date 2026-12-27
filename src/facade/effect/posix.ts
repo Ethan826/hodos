@@ -109,7 +109,9 @@ export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
  * Appends relative directories of this target in input order.
  * An empty iterable produces `empty`, the identity on either side.
  * A value that is not a relative directory of this target throws a plain
- * Error whose `cause` has the code `NotAPath`.
+ * Error whose `cause` has the code `NotAPath`. `combineAll` takes an array, a
+ * `Set` or any other iterable but a text. Another value, or an array with a
+ * hole, such as `new Array(3)`, gives the code `NotAList`.
  */
 export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
   directory,

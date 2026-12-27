@@ -42,3 +42,66 @@ await test("the equality of a target refuses other values", () => {
   const other = { code: "NotAPath", ...{ expected: { target: "posix" } } };
   assert.throws(callWith(equals, right, win32.empty), errorWith(other));
 });
+
+/** A collection that is no array, as a program of its own can have one. */
+const ownCollection = {
+  *[Symbol.iterator]() {
+    yield right;
+    yield right;
+  },
+};
+
+const reducers = Object.entries({
+  posix: forEffect.posix,
+  win32: forEffect.win32,
+  url: forEffect.url,
+  posixPaths: forEffect.posixPaths,
+  win32Paths: forEffect.win32Paths,
+});
+const holed = new Array<unknown>(3);
+const notLists: ReadonlyArray<unknown> = [
+  undefined,
+  null,
+  "",
+  "a/b",
+  0,
+  true,
+  {},
+  posix.root,
+  { [Symbol.iterator]: "a" },
+  () => [],
+  holed,
+];
+
+for (const [name, { ReducerAppend }] of reducers) {
+  await test(name + " combines nothing but a list or another iterable", () => {
+    const { combineAll } = ReducerAppend;
+    for (const value of notLists) {
+      const refusal = errorWith({ code: "NotAList" });
+      assert.throws(callWith(combineAll, value), refusal);
+    }
+    const { initialValue } = ReducerAppend;
+    for (const none of [[], new Set(), new Map(), [].values()]) {
+      assert.deepEqual(callWith(combineAll, none)(), initialValue);
+    }
+  });
+}
+
+await test("combineAll reads any iterable once and in order", () => {
+  const { combine, combineAll } = forEffect.posix.ReducerAppend;
+  const both = combine(right, right);
+  const collections = [
+    [right, right],
+    [right, right].values(),
+    new Map([
+      ["a", right],
+      ["b", right],
+    ]).values(),
+    ownCollection,
+    ownCollection[Symbol.iterator](),
+  ];
+  for (const collection of collections) {
+    assert.deepEqual(combineAll(collection), both);
+  }
+  assert.deepEqual(combineAll(new Set([right])), right);
+});

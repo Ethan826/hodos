@@ -1,0 +1,27 @@
+name: Bun corpus
+on:
+  push:
+    branches: [probe/g02-bun]
+permissions:
+  contents: read
+jobs:
+  bun:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - name: Preserve LF on checkout
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: bun -p 'JSON.stringify(process.versions)'
+      - name: What the tables of the engine have
+        run: bun tools/gates/probe-unicode.ts
+      - run: bun tools/gates/runtime-corpus.ts

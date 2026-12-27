@@ -110,7 +110,9 @@ interface NativeReducer {
    * Appends relative native directories in order. An empty iterable
    * gives `empty`, the identity on either side.
    * A value that is not a relative directory of this target throws a plain
-   * Error whose `cause` has the code `NotAPath`.
+   * Error whose `cause` has the code `NotAPath`. `combineAll` takes an array,
+   * a `Set` or any other iterable but a text. Another value, or an array with
+   * a hole, such as `new Array(3)`, gives the code `NotAList`.
    */
   readonly ReducerAppend: Reducer.Reducer<RelativeDirectory<"native">>;
 }
