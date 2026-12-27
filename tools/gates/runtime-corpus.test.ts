@@ -11,7 +11,7 @@ import {
   corpusFolder,
   corpusSize,
 } from "./corpus-files.fixtures.ts";
-import { describeFailure } from "./corpus-lines.fixtures.ts";
+import { describeFailure, quote } from "./corpus-lines.fixtures.ts";
 import { readFrom, unicodeVersion } from "./corpus-run.fixtures.ts";
 import { sweeps, texts, unicodeSweeps } from "./corpus-texts.fixtures.ts";
 import { repository } from "./lint-fixtures.ts";
@@ -43,7 +43,17 @@ const program = "tools/gates/runtime-corpus.ts";
 
 await test("the corpus command refuses an unknown mode", () => {
   const check = () => run(process.execPath, [program, "chek"], repository);
-  assert.throws(check, /Unknown corpus mode "chek"/u);
+  assert.throws(check, {
+    message: /^child exception or exit 1\nUnknown corpus mode "chek"/u,
+  });
+});
+
+await test("a run of ten backslashes is counted as ten characters", () => {
+  assert.equal(quote("\\".repeat(10)), String.raw`"\\{x10}"`);
+});
+
+await test("a run of five backslashes is written in full", () => {
+  assert.equal(quote("\\".repeat(5)), String.raw`"\\\\\\\\\\"`);
 });
 
 for (const name of ["node", "bun"]) {
@@ -98,9 +108,9 @@ await test("a changed answer is reported with both lines", () => {
 });
 
 await test("a library with one other answer is reported", () => {
-  const refuseStar: typeof library.posix.safeUploadSegment = text =>
+  const refuseHeart: typeof library.posix.safeUploadSegment = text =>
     library.posix.safeUploadSegment(text === "\u2764\ufe0f.png" ? "/" : text);
-  const posix = { ...library.posix, safeUploadSegment: refuseStar };
+  const posix = { ...library.posix, safeUploadSegment: refuseHeart };
   const problems = checkCorpus(
     answersNow({ ...library, posix }, unicodeVersion),
     read,

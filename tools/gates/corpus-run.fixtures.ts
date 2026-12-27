@@ -8,6 +8,8 @@ import {
   corpusSize,
 } from "./corpus-files.fixtures.ts";
 
+type CorpusMode = "check" | "record";
+
 /** The version of Unicode that this runtime has, such as `17.0`. */
 export const unicodeVersion = process.versions["unicode"] ?? "unknown";
 
@@ -25,21 +27,36 @@ export const readFrom =
 /**
  * Compares the answers of a library on this runtime with a recorded folder.
  * Prints the number of texts. If something differs, it also writes what differs
- * to `stderr` and sets exit code 1. `record` writes the answers first. Any
- * mode other than `check` or `record` exits with an error. `recording` is the
- * command after the runtime name, for example `runtime-corpus.ts record`.
+ * to `stderr` and sets exit code 1. An omitted mode checks the answers.
+ * `record` writes the answers first. An unrecognized mode is reported with
+ * exit code 1. `recording` is the command after the runtime name, for
+ * example `runtime-corpus.ts record`.
  */
-export const runCorpus = (
+export const runCorpusCommand = (
   library: Library,
   folder: string,
-  mode: string,
+  modeArgument: string | undefined,
   recording: string,
 ): void => {
-  if (mode !== "check" && mode !== "record") {
-    console.error(`Unknown corpus mode ${JSON.stringify(mode)}`);
-    process.exitCode = 1;
-    return;
+  const mode = modeArgument ?? "check";
+  if (mode === "check" || mode === "record") {
+    runCorpus(library, folder, mode, recording);
+  } else {
+    reportUnknownMode(mode);
   }
+};
+
+const reportUnknownMode = (mode: string): void => {
+  console.error(`Unknown corpus mode ${JSON.stringify(mode)}`);
+  process.exitCode = 1;
+};
+
+const runCorpus = (
+  library: Library,
+  folder: string,
+  mode: CorpusMode,
+  recording: string,
+): void => {
   const files = answersNow(library, unicodeVersion);
   const write = ({ name, content }: CorpusFile) => {
     writeFileSync(join(folder, name), content);

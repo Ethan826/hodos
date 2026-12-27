@@ -1,6 +1,6 @@
 import * as library from "../../src/facade/index.ts";
 import { corpusFolder } from "./corpus-files.fixtures.ts";
-import { runCorpus } from "./corpus-run.fixtures.ts";
+import { runCorpusCommand } from "./corpus-run.fixtures.ts";
 
 /**
  * Compares what the library says on this runtime with the recorded answers, or
@@ -8,5 +8,5 @@ import { runCorpus } from "./corpus-run.fixtures.ts";
  *
  *     node tools/gates/runtime-corpus.ts [check | record] [folder]
  */
-const [mode = "check", folder = corpusFolder] = process.argv.slice(2);
-runCorpus(library, folder, mode, "tools/gates/runtime-corpus.ts record");
+const [mode, folder = corpusFolder] = process.argv.slice(2);
+runCorpusCommand(library, folder, mode, "tools/gates/runtime-corpus.ts record");

@@ -24,7 +24,7 @@ export const leavesFolder = (name: string): boolean => {
   return !resolved.startsWith(folder + "\\");
 };
 
-/** What one code page of Windows makes of a name. */
+/** One name converter for each recorded Windows code page. */
 const convertersByPage = (): ReadonlyArray<(name: string) => string> => {
   const pagesOf = ({ pages }: Conversion) => pages;
   const converterFor = (page: number) => {

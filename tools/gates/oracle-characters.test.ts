@@ -68,7 +68,7 @@ await test("every noncharacter of Unicode is refused", () => {
   assert.deepEqual(answersTo(characters, between), ["PrivateCharacter"]);
 });
 
-await test("no white space or dash of Unicode can start a name", () => {
+await test("leading Unicode dashes and edge or repeated spaces fail", () => {
   const spaces = charactersIn(sets.White_Space);
   assert.equal(spaces.length, 25);
   const isAccepted = (name: string) => answerTo(name) === "accepted";

@@ -78,7 +78,7 @@ const radix = 16;
 const firstSurrogate = 0xd800;
 const lastSurrogate = 0xdfff;
 const lastCodePoint = 0x10_ffff;
-const codePointRange = /^([0-9a-f]{1,6})(?:-([0-9a-f]{1,6}))?(?![\s\S])/u;
+const codePointRange = /^([0-9a-f]{1,6})(?:-([0-9a-f]{1,6}))?$/u;
 
 const isSurrogate = (point: number): boolean =>
   point >= firstSurrogate && point <= lastSurrogate;

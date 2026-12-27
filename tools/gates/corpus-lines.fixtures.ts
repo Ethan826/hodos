@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 /** What a function said about a text, such as `ReservedName`. */
 export interface Answer {
   readonly reader: string;
@@ -20,7 +22,8 @@ type Safe<Data> =
 const emptyText = "";
 const radix = 16;
 const notAscii = /[^\x20-\x7e]/gu;
-const longRun = /(\\u\{[0-9a-f]+\}|.)\1{9,}/gu;
+// An escaped backslash occupies two places in the quoted text.
+const longRun = /(\\u\{[0-9a-f]+\}|\\\\|[^\\])\1{9,}/gu;
 
 /**
  * `InvalidName@1(ForbiddenCharacter@3)`, and `NameTooLong=300` for bytes. A
@@ -132,4 +135,3 @@ const escapeCharacter = (character: string): string => {
   assert.ok(point !== undefined, "Cannot escape an empty character");
   return `\\u{${point.toString(radix)}}`;
 };
-import assert from "node:assert/strict";
