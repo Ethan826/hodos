@@ -54,6 +54,13 @@ const windowsRules: ReadonlyArray<Rule<"win32">> = [
   /* @__PURE__ */ refuseMatch(device, reservedName),
 ];
 
+/**
+ * Matches the same device names as Windows segment admission. The match
+ * ignores letter case and allows an extension and ASCII spaces before its
+ * dot, as in `nul .txt`. The dotless i in `CONıN$` stays distinct from `I`.
+ */
+export const isDeviceName = (name: string): boolean => device.test(name);
+
 /** Reports the first Windows name fault, in Windows admission order. */
 export const windowsNameFault = /* @__PURE__ */ firstFault<"win32">(
   refusedCharacter,

@@ -16,7 +16,7 @@ import { firstSomeOf, none, orElse, some } from "../domain/option.ts";
 import { admitChecked } from "../domain/segment.ts";
 import { refuseMatch } from "../domain/segment-rules.ts";
 import type { Target } from "../domain/target.ts";
-import { windowsNameFault } from "../domain/win32-names.ts";
+import { isDeviceName, windowsNameFault } from "../domain/win32-names.ts";
 import {
   refuseBlank,
   refuseWhiteSpace,
@@ -143,6 +143,17 @@ const refuseNormalized: UploadRule = text => {
 };
 
 /**
+ * Another program can turn `ＮＵＬ.txt` into `NUL.txt` by applying NFKC.
+ * Refuse a device name in that spelling, with or without an extension.
+ * `còn.txt` passes because NFKC keeps its accent.
+ * @see https://www.unicode.org/reports/tr15/
+ */
+const refuseDeviceLookAlike: UploadRule = text => {
+  const normalized = text.normalize("NFKC");
+  return isDeviceName(normalized) ? some(lookAlikeName()) : none();
+};
+
+/**
  * The first rule that a name breaks gives the fault. A new rule goes at the
  * end, so that a name which an earlier version refused keeps its fault.
  */
@@ -165,4 +176,5 @@ const uploadRules: ReadonlyArray<UploadRule> = [
   refuseDriveName,
   refuseHiddenName,
   refuseSign,
+  refuseDeviceLookAlike,
 ];

@@ -1,3 +1,4 @@
+export { uploadSegment } from "./native-upload.ts";
 export {
   EqPath,
   MonoidDirectory,
@@ -11,6 +12,5 @@ export {
   render,
   rootOf,
   segment,
-  uploadSegment,
   withExtension,
 } from "./paths-service.ts";
