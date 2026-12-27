@@ -138,7 +138,7 @@ await test("gate lint refuses a link to a clean file", context => {
 const testCommand = () => {
   const text = readFileSync(join(repository, "package.json"), "utf8");
   const script = /"check": "(?<script>.*)"/u.exec(text)?.groups?.["script"];
-  const globs = script?.split("node --test ")[1];
+  const globs = script?.split(" --test ")[1];
   assert.ok(globs !== undefined);
   return "node --test " + globs.replaceAll('\\"', '"');
 };

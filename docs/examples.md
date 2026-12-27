@@ -421,9 +421,9 @@ Ok { value: '/downloads/What%20now%3F%2050%25%20off.pdf' }
 ## Copy a file to the same place in another folder
 
 A backup has the same folders as the application. We read the file's path relative
-to the application, and add that path to both folders. On Windows, `paths.parse`
-needs backslashes between the names. If the text can have slashes instead, use
-`paths.parseLenient`.
+to the application, and add that path to both folders. We use `parseLenient`,
+because `paths.parse` accepts only backslashes between names on Windows. So the
+text `users/ada.json` works on both systems.
 
 With Effect:
 
@@ -434,7 +434,7 @@ import type { NativePaths } from "hodos-path/effect";
 
 const copyPlan = (paths: NativePaths, text: string) =>
   Result.gen(function* () {
-    const file = yield* paths.parse("rel", "file", text);
+    const file = yield* paths.parseLenient("rel", "file", text);
     const app = yield* paths.directoryFrom(["app"]);
     const backup = yield* paths.directoryFrom(["backup"]);
     const from = yield* paths.render(append(app, file));
@@ -453,7 +453,7 @@ const showPlan = (text: string) =>
 const onLinux = Effect.provide(Paths.layerPosix);
 const onWindows = Effect.provide(Paths.layerWin32);
 await Effect.runPromise(pipe(showPlan("users/ada.json"), onLinux));
-await Effect.runPromise(pipe(showPlan("users\\ada.json"), onWindows));
+await Effect.runPromise(pipe(showPlan("users/ada.json"), onWindows));
 ```
 
 ```text
@@ -471,7 +471,7 @@ import type { NativePaths } from "hodos-path/neverthrow";
 const pathIn = (paths: NativePaths, folder: string, text: string) =>
   Result.combine([
     paths.directoryFrom([folder]),
-    paths.parse("rel", "file", text),
+    paths.parseLenient("rel", "file", text),
   ])
     .map(([directory, file]) => append(directory, file))
     .andThen(paths.render);
@@ -483,7 +483,7 @@ const copyPlan = (paths: NativePaths, text: string) =>
   ]).map(([from, to]) => ({ from, to }));
 
 console.log(copyPlan(posixPaths, "users/ada.json"));
-console.log(copyPlan(win32Paths, "users\\ada.json"));
+console.log(copyPlan(win32Paths, "users/ada.json"));
 ```
 
 ```text

@@ -94,9 +94,10 @@ console.log(profilePath(win32Paths, "ada"));
 ```
 
 `posixPaths` and `win32Paths` have the same functions, described by the interface
-`NativePaths`. You choose one of them where your program starts. `profilePath`
-now says only that a profile is a JSON file in `users`, so you edit it only when
-that changes.
+`NativePaths`. You choose one of them where your program starts, for example with
+`process.platform === "win32" ? win32Paths : posixPaths`. `profilePath` now says
+only that a profile is a JSON file in `users`, so you edit it only when that
+changes.
 
 `segment` checks one name. It refuses `..`, a name with a `/` in it, and a name
 that Windows reserves, such as `NUL`. `safeRender` returns a result, because
@@ -297,6 +298,10 @@ returns `{ success: true, data }` or `{ success: false, error }`, as [Zod's
 | `directoryFrom` | `safeDirectoryFrom` | a list of names, as a relative directory |
 | `win32.share` | `win32.safeShare` | a Windows server and share |
 
+Use `parseLenient` for a directory from `process.cwd()`, `os.tmpdir()` or a
+settings file. Such a directory usually has no separator at the end. `parse`
+refuses `/srv/data`, for example, because it expects `/srv/data/`.
+
 `posix`, `win32` and `url` each have these functions, and so do `posixPaths` and
 `win32Paths`. Only `win32` has `share`. For writing, `posixPaths` and
 `win32Paths` have only `safeRender`, because writing can fail when a path starts
@@ -369,6 +374,12 @@ To save a path or send it to another program, write it with `render`, and read
 the text with `parse` when you need the path again. `JSON.stringify` writes a
 path as `{}`. `structuredClone`, which copies a value, also gives an empty
 object. Hodos refuses both with `NotAPath`.
+
+To compare two paths of the same kind, such as two `posix` paths, call `equals`.
+`===` can give `false` for equal paths, because each call of `parse` makes a new
+object. In a test with Node's `assert`, import `deepEqual` from
+`node:assert/strict`. In Node, the one from plain `node:assert` accepts any two
+paths, so the test passes even when they differ.
 
 To look at a path while you debug, pass it to `console.log`. Node and Bun show
 where the path starts, how it ends, and its names:
