@@ -109,6 +109,8 @@ interface NativeReducer {
   /**
    * Appends relative native directories in order. An empty iterable
    * gives `empty`, the identity on either side.
+   * A value that is not a relative directory of this target throws a plain
+   * Error whose `cause` has the code `NotAPath`.
    */
   readonly ReducerAppend: Reducer.Reducer<RelativeDirectory<"native">>;
 }

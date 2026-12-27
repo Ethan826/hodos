@@ -49,6 +49,7 @@ export const ratioFaults = (
 ): ReadonlyArray<string> => {
   const ratio = ratioOf(samples);
   const observed = `${name}: ${ratio.toFixed(2)}, usually ${String(usual)}`;
+  if (Number.isNaN(ratio)) return [observed + ". It has no usable times."];
   if (ratio > usual * slowdownLimit) return [observed + ". It became slower."];
   return ratio >= usual * lowestShare
     ? []

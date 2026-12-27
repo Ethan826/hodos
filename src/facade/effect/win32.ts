@@ -153,6 +153,8 @@ export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
 /**
  * Appends relative directories of this target in input order.
  * An empty iterable produces `empty`, the identity on either side.
+ * A value that is not a relative directory of this target throws a plain
+ * Error whose `cause` has the code `NotAPath`.
  */
 export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
   directory,

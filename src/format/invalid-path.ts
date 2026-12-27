@@ -67,7 +67,11 @@ export const wrongAnchor = (anchor: Anchor): InvalidPath<never> => ({
   ...expectedAnchor(anchor),
 });
 
-/** The failure of a path that does not end as it was expected to. */
+/**
+ * The failure of a path that does not end as it was expected to. It has no
+ * `expected` when the caller asked for something other than an endpoint of
+ * the target.
+ */
 export const wrongEndpoint = <T extends Target>(
   expectedEnd: Expected<Endpoint<T>>,
 ): InvalidPath<T> => ({ _tag: "WrongEndpoint", ...expectedEnd });

@@ -58,8 +58,9 @@ export interface Vocabulary<T extends Target> {
 export const emptySegments: ReadonlyArray<never> = [];
 
 /**
- * Makes the `directory` of a target. The list must have no holes. The public
- * function checks that first.
+ * Makes the `directory` of a target. The list must have no holes and only
+ * names of the target. `checkNames` makes sure of that for `directory`, and
+ * `admitAll` for `directoryFrom`.
  */
 export const directoryIn =
   <T extends Target>({ target, directory }: Vocabulary<T>) =>

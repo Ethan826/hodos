@@ -49,6 +49,8 @@ await test("a ratio too low to show a slowdown is refused", () => {
 
 await test("missing and empty times are refused", () => {
   for (const samples of [[], [times(0, 0)], [times(Number.NaN, 1)]]) {
-    assert.equal(ratioFaults(call, samples).length, 1);
+    assert.deepEqual(ratioFaults(call, samples), [
+      "a call: NaN, usually 4. It has no usable times.",
+    ]);
   }
 });

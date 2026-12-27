@@ -17,22 +17,34 @@ export const equals: typeof core.equals = <T extends Target>(
 ): boolean => pathOrThrow(equalsChecked<T>(left, right));
 
 /**
- * The target whose rules a path follows. The functions below read one part of
- * a path. For a value that is not a path, each throws a plain Error whose
- * `cause` has the code `NotAPath`.
+ * The target whose rules a path follows.
+ * A value that is not a path throws a plain Error whose `cause` has the code
+ * `NotAPath`.
  */
 export const targetOf: typeof core.targetOf = path =>
   core.targetOf(requireAnyPath(path));
 
-/** Where a path starts. */
+/**
+ * Where a path starts.
+ * A value that is not a path throws a plain Error whose `cause` has the code
+ * `NotAPath`.
+ */
 export const anchorOf: typeof core.anchorOf = path =>
   core.anchorOf(requireAnyPath(path));
 
-/** Whether a path ends at a directory or a file, in its target's terms. */
+/**
+ * Whether a path ends at a directory or a file, in its target's terms.
+ * A value that is not a path throws a plain Error whose `cause` has the code
+ * `NotAPath`.
+ */
 export const endpointOf: typeof core.endpointOf = path =>
   core.endpointOf(requireAnyPath(path));
 
-/** The names along a path, in order. */
+/**
+ * The names along a path, in order.
+ * A value that is not a path throws a plain Error whose `cause` has the code
+ * `NotAPath`.
+ */
 export const segmentsOf: typeof core.segmentsOf = path =>
   core.segmentsOf(requireAnyPath(path));
 

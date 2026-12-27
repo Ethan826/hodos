@@ -211,10 +211,16 @@ export {
 /**
  * Appends relative native directories in order, with `empty` as the
  * identity on either side.
+ * A value that is not a relative directory of this target throws a plain
+ * Error whose `cause` has the code `NotAPath`.
  */
 export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn({
   empty: native.empty,
 });
 
-/** The equality of native paths. */
+/**
+ * The equality of native paths.
+ * A value that is not a path, and two paths of different targets, throw a
+ * plain Error whose `cause` has the code `NotAPath`.
+ */
 export const EqPath = /* @__PURE__ */ eqPathOf<"native">();

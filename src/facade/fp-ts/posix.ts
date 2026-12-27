@@ -165,11 +165,15 @@ export const parseLenient = /* @__PURE__ */ readWith<"posix">(
 /**
  * Joins relative directories of this target in left-to-right order.
  * `empty` is the identity on either side.
+ * A value that is not a relative directory of this target throws a plain
+ * Error whose `cause` has the code `NotAPath`.
  */
 export const MonoidDirectory = /* @__PURE__ */ monoidDirectoryIn({ empty });
 
 /**
  * Compares paths of this target by anchor, root, endpoint and exact names
  * in order. Differences in letter case or Unicode form are significant.
+ * A value that is not a path, and two paths of different targets, throw a
+ * plain Error whose `cause` has the code `NotAPath`.
  */
 export const EqPath = /* @__PURE__ */ eqPathOf<"posix">();
