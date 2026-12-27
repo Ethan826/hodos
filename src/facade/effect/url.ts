@@ -166,15 +166,17 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
  *     the run's zero-based UTF-16 start index. One or two white space
  *     characters inside a name pass.
- * 15. Names that become another path when an older Windows program
- *     converts them to its character set (a code page), also after Unicode
- *     normalization. `´`, `ˊ` and `U+1FFD` can become `/` and fail anywhere.
- *     `Š` can become `\`, and the accent `U+0301` can become `/`. They fail
- *     at the start, also as `S` or `Ｓ` with `U+030C` and as `U+0341`.
- *     `•`, `·` and `U+066C` can become dots. A name fails if it is one dot,
- *     or if a run of two or more dots has `Š`, `U+0301` or an end of the
- *     name on each side, as in `aŠ..Šb`. Spaces may follow the dots.
- *     A character such as `：` can become a colon. It fails after one other
+ * 15. Names that become another path or a hidden name when an older Windows
+ *     program converts them to its character set (a code page), also after
+ *     Unicode normalization. `´`, `ˊ` and `U+1FFD` can become `/` and fail
+ *     anywhere. `Š` can become `\`, and the accent `U+0301` can become `/`.
+ *     They fail at the start, also as `S` or `Ｓ` with `U+030C` and as
+ *     `U+0341`. `•`, `·` and `U+066C` can become dots. A name fails if it
+ *     is one dot, or if a run of two or more dots has `Š`, `U+0301` or an
+ *     end of the name on each side, as in `aŠ..Šb`. Spaces may follow the
+ *     dots. It also fails if a letter, a digit or `_` follows one of them,
+ *     or `…`, at the start, because `•htaccess` can become `.htaccess`. A
+ *     character such as `：` can become a colon. It fails after one other
  *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
  *     Japanese or Korean character. Later in a name it passes, as in
  *     `議事録：最終.docx`.

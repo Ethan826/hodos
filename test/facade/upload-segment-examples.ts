@@ -201,7 +201,7 @@ export const uploadExamples: ReadonlyArray<UploadExample> = [
   ["one dot leader git", "\u2024git", { code: "LookAlikeName" }],
   ["one dot leader inside", "a\u2024b", undefined],
   ["small dot git", "\ufe52git", { code: "LookAlikeName" }],
-  ["ellipsis first", "\u2026and more.txt", undefined],
+  ["ellipsis first", "\u2026and more.txt", { code: "LookAlikeName" }],
   ["85 kanji", "\u6f22".repeat(85), undefined],
   ["86 kanji", "\u6f22".repeat(86), { code: "NameTooLong", bytes: 258 }],
   ["63 emoji", "\u{1f600}".repeat(63), undefined],

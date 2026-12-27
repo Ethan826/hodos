@@ -36,6 +36,13 @@ const refused: ReadonlyArray<readonly [string, InvalidUploadSegment]> = [
   ["\u2022", lookAlikeName],
   ["\u2022\u2022", lookAlikeName],
   ["\u00b7 \u00b7", lookAlikeName],
+  ["\u2022htaccess", lookAlikeName],
+  ["\u00b7env", lookAlikeName],
+  ["\u0387env", lookAlikeName],
+  ["\u066c7z", lookAlikeName],
+  ["\u2026htaccess", lookAlikeName],
+  ["\u2022_x", lookAlikeName],
+  ["\u2022\uff48taccess", lookAlikeName],
   ["a\u0160..\u0160..\u0160b.pdf", lookAlikeName],
   ["a\u0301..\u0301b.pdf", lookAlikeName],
   ["a\u0160.\u2026", lookAlikeName],
@@ -75,6 +82,8 @@ const accepted: ReadonlyArray<string> = [
   "rock'n'roll.mp3",
   "\u2022 list.txt",
   "\u2022\u2022\u2022.txt",
+  "\u2026 and more.txt",
+  "a\u2022b.txt",
   "a\u00b7b.txt",
   "wait\u2026",
   "wait\u2026.txt",
@@ -109,6 +118,7 @@ await test("a name that 1.0.1 refused keeps its fault", () => {
     ["PROGR\u00b4~1", { code: "ShortName" }],
     ["a\u00b4%2f", { code: "EscapedCharacter", index: 2 }],
     ["C\uff1aa   b", { code: "WhiteSpace", index: 3 }],
+    ["\u2022a   b", { code: "WhiteSpace", index: 2 }],
     ["S\u030ckoda   b", { code: "WhiteSpace", index: 6 }],
     ["a\u0160..\u0160b   c", { code: "WhiteSpace", index: 6 }],
   ];
@@ -191,4 +201,21 @@ await test("a leading character that composes with a caron to Š fails", () => {
     const isRoot = name.normalize("NFKC").startsWith("\u0160");
     if (isRoot) assert.notEqual(faultOf(name), undefined, name);
   }
+});
+
+await test("no first character makes the name .htaccess", () => {
+  const htaccess = ".htaccess";
+  const becomesHtaccess = (name: string) =>
+    pages.some(page => {
+      const convert = converter(pageOf(page));
+      const isHtaccess = (spelling: string) => convert(spelling) === htaccess;
+      return spellings(name).some(isHtaccess);
+    });
+  const dotLike = conversions
+    .filter(({ result }) => result === ".")
+    .map(({ character }) => character);
+  const names = [...dotLike, "\u0387"].map(first => first + "htaccess");
+  assert.equal(names.length, 8);
+  assert.ok(names.every(becomesHtaccess));
+  assert.deepEqual(names.filter(isAccepted), []);
 });

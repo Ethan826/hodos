@@ -55,6 +55,17 @@ const parentName = /* @__PURE__ */ new RegExp(
 );
 
 /**
+ * A first character that can become a dot, and then a letter, a digit or an
+ * underscore. For example, `•htaccess` becomes `.htaccess`, a file with
+ * settings for the Apache web server. U+0387 becomes U+00B7 under Unicode
+ * normalization. The rule reads the name as it is, because `…` becomes one dot
+ * on a page and three dots in NFKD. `• list.txt` and `•••.txt` pass.
+ * @see https://httpd.apache.org/docs/current/howto/htaccess.html
+ */
+const hiddenName =
+  /^[\u00b7\u0387\u066c\u2022\u2026][\p{L}\p{N}\p{Connector_Punctuation}]/u;
+
+/**
  * One character with optional combining marks, then a colon look-alike.
  * U+0589, U+2026, U+2236, U+FE55 and U+FF1A can become a colon on a code
  * page. U+2A74 (`⩴`) and U+FE13 begin with a colon after compatibility
@@ -101,5 +112,11 @@ export const refuseParentName = /* @__PURE__ */ flow(
 /** Refuses a name that becomes a path on a drive, such as `C:a.txt`. */
 export const refuseDriveName = /* @__PURE__ */ refuseMatch(
   driveName,
+  lookAlikeName,
+);
+
+/** Refuses a name that becomes a hidden one, such as `.htaccess`. */
+export const refuseHiddenName = /* @__PURE__ */ refuseMatch(
+  hiddenName,
   lookAlikeName,
 );
