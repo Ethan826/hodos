@@ -76,9 +76,9 @@ type ThisTarget = Constructors<"win32">;
  *     and the short-name shape. `%7eroot` fails and `foo%7Ebar.txt` passes.
  *     `100‰.txt`, `1月～3月.xlsx` and `còn.txt` pass. A tilde written separately
  *     (U+0303) counts as `~`. `Niñ1.txt` with the single character `ñ` passes.
- * 17. `LookAlikeName` if NFKC produces a Windows device name, with or
- *     without an extension. For example, `ＮＵＬ.txt` becomes `NUL.txt`.
- *     `còn.txt` passes because NFKC keeps its accent.
+ * 17. `LookAlikeName` if NFKC produces a Windows device name, as it does
+ *     from `ＮＵＬ` and `ＮＵＬ.txt`. `còn.txt` and `NUL•txt` pass, although
+ *     an older Windows program can turn them into `con.txt` and `NUL.txt`.
  *
  * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, `1～3.pdf`,
  * `─ notes.txt`, and names with yen or won signs, escaped percent signs,
