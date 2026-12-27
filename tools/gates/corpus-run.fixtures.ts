@@ -21,8 +21,9 @@ export const readFrom =
 
 /**
  * Compares the answers of a library on this runtime with a recorded folder.
- * Prints what differs, and then the number of texts. The exit code is 1 when
- * something differs. With `record`, it first writes the answers.
+ * Prints the number of texts. If something differs, it also writes what differs
+ * to `stderr`, and the exit code is 1. With `record`, it first writes the
+ * answers.
  */
 export const runCorpus = (
   library: Library,
@@ -36,6 +37,8 @@ export const runCorpus = (
   if (mode === "record") files.forEach(write);
   const problems = checkCorpus(files, readFrom(folder));
   const count = `${String(corpusSize)} texts, Unicode ${unicodeVersion}`;
-  console.log([...problems, count].join("\n"));
+  // A test that runs this shows what a failed process wrote to `stderr`.
+  for (const problem of problems) console.error(problem);
+  console.log(count);
   if (problems.length > 0) process.exitCode = 1;
 };
