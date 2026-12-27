@@ -1277,10 +1277,10 @@ index 0fdf9f0..7da1d8e 100644
      "@eslint/js": "10.0.1",
 diff --git a/src/domain/iterable.ts b/src/domain/iterable.ts
 new file mode 100644
-index 0000000..eb1ebe0
+index 0000000..1d3b5d6
 --- /dev/null
 +++ b/src/domain/iterable.ts
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,45 @@
 +import { hasHole } from "./holes.ts";
 +import type { NotAList } from "./list.ts";
 +import { isList, notAList } from "./list.ts";
@@ -1291,12 +1291,21 @@ index 0000000..eb1ebe0
 + * Whether an input can give its items one at a time, as `for (const item of
 + * input)` asks for them. An array, a `Set` and a running generator can. A text
 + * can too, one character at a time, but a text is never a list of paths, so
-+ * this check refuses it.
++ * this check refuses it, also as an object made with `new String("a")`.
 + */
 +const isIterable = (input: unknown): input is Iterable<unknown> =>
 +  isObject(input)
++  && !isTextObject(input)
 +  && Symbol.iterator in input
 +  && typeof input[Symbol.iterator] === "function";
++
++/**
++ * Whether an input is a text wrapped in an object, as `new String("a")` makes
++ * it. The built-in `toString` gives its kind, also for an object from another
++ * frame of a page.
++ */
++const isTextObject = (input: object): boolean =>
++  Object.prototype.toString.call(input) === "[object String]";
 +
 +/** Whether an input can have members of its own. A function can. */
 +const isObject = (input: unknown): input is object =>
@@ -1690,10 +1699,18 @@ index 0000000..ad19c10
 +  }
 +});
 diff --git a/test/facade/wrong-kinds-in-instances.test.ts b/test/facade/wrong-kinds-in-instances.test.ts
-index c7342fd..166ce50 100644
+index c7342fd..2272fd9 100644
 --- a/test/facade/wrong-kinds-in-instances.test.ts
 +++ b/test/facade/wrong-kinds-in-instances.test.ts
-@@ -42,3 +42,66 @@ await test("the equality of a target refuses other values", () => {
+@@ -10,6 +10,7 @@ import { callWith, errorWith, samples, strangers } from "./wrong-kinds.ts";
+ 
+ const expected = { target: "posix", anchor: "rel", endpoint: "dir" };
+ const right = posix.directoryFrom(["a"]);
++const second = posix.directoryFrom(["b"]);
+ const isRight = ({ kind }: (typeof samples)[number]) =>
+   JSON.stringify(kind) === JSON.stringify(expected);
+ const rows = [
+@@ -42,3 +43,69 @@ await test("the equality of a target refuses other values", () => {
    const other = { code: "NotAPath", ...{ expected: { target: "posix" } } };
    assert.throws(callWith(equals, right, win32.empty), errorWith(other));
  });
@@ -1702,7 +1719,7 @@ index c7342fd..166ce50 100644
 +const ownCollection = {
 +  *[Symbol.iterator]() {
 +    yield right;
-+    yield right;
++    yield second;
 +  },
 +};
 +
@@ -1719,6 +1736,8 @@ index c7342fd..166ce50 100644
 +  null,
 +  "",
 +  "a/b",
++  new String(""),
++  new String("a"),
 +  0,
 +  true,
 +  {},
@@ -1744,13 +1763,14 @@ index c7342fd..166ce50 100644
 +
 +await test("combineAll reads any iterable once and in order", () => {
 +  const { combine, combineAll } = forEffect.posix.ReducerAppend;
-+  const both = combine(right, right);
++  const both = combine(right, second);
++  assert.equal(posix.render(both), "a/b/");
 +  const collections = [
-+    [right, right],
-+    [right, right].values(),
++    [right, second],
++    [right, second].values(),
 +    new Map([
 +      ["a", right],
-+      ["b", right],
++      ["b", second],
 +    ]).values(),
 +    ownCollection,
 +    ownCollection[Symbol.iterator](),
@@ -1990,10 +2010,10 @@ index 0000000..e9027ec
 +  output.replace(/\\{1,2}/gu, "/");
 diff --git a/tools/gates/claims.fixtures.ts b/tools/gates/claims.fixtures.ts
 new file mode 100644
-index 0000000..df11e7c
+index 0000000..075f70b
 --- /dev/null
 +++ b/tools/gates/claims.fixtures.ts
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,142 @@
 +import { Schema } from "effect";
 +import { sentencesOf, testNames } from "./claims-documents.fixtures.ts";
 +import type { Example } from "./claims-examples.fixtures.ts";
@@ -2046,13 +2066,15 @@ index 0000000..df11e7c
 +/** Gives the content of a file of the repository, if it is there. */
 +type Read = (file: string) => string | undefined;
 +
-+/** The check runs only files that end in `.test.ts`, so only those count. */
++/** The files that the check runs. A test in another file shows nothing. */
++const runsInCheck = /^(?:test|tools\/gates)\/.*\.test\.ts$/u;
++
 +const checkClaim =
 +  (read: Read) =>
 +  (claim: Claim): ReadonlyArray<string> => {
 +    if (!("tests" in claim)) return [];
 +    const isGone = ({ file, name }: typeof NamedTest.Type) =>
-+      !file.endsWith(".test.ts") || !testNames(read(file) ?? "").has(name);
++      !runsInCheck.test(file) || !testNames(read(file) ?? "").has(name);
 +    const report = ({ file, name }: typeof NamedTest.Type) =>
 +      `${file} has no test "${name}"`;
 +    return claim.tests.filter(isGone).map(report);
@@ -2136,10 +2158,10 @@ index 0000000..df11e7c
 +};
 diff --git a/tools/gates/claims.test.ts b/tools/gates/claims.test.ts
 new file mode 100644
-index 0000000..6fde9d6
+index 0000000..9560bda
 --- /dev/null
 +++ b/tools/gates/claims.test.ts
-@@ -0,0 +1,213 @@
+@@ -0,0 +1,220 @@
 +import assert from "node:assert/strict";
 +import { existsSync, readFileSync } from "node:fs";
 +import { join } from "node:path";
@@ -2163,7 +2185,8 @@ index 0000000..6fde9d6
 +// test without looking at the list.
 +//
 +// The gate cannot tell whether a test shows what its sentence says. A person
-+// has to compare the two. It also does not read sections outside the list.
++// has to compare the two. It also does not read sections outside the list, and
++// it does not notice a test that is skipped through a variable or from inside.
 +
 +const read = (file: string): string | undefined => {
 +  const path = join(repository, file);
@@ -2260,14 +2283,15 @@ index 0000000..6fde9d6
 +
 +const files: Readonly<Record<string, string>> = {
 +  "page.md": "## Names\nA slash fails. Ask us.",
-+  "a.test.ts": testFile,
++  "test/a.test.ts": testFile,
 +  // The check runs only files that end in `.test.ts`.
-+  "a.fixtures.ts": testFile,
++  "test/a.fixtures.ts": testFile,
++  "docs/a.test.ts": testFile,
 +};
 +const readFixture = (file: string) => files[file];
 +const claimOf = (name: string) => ({
 +  sentence: "A slash fails.",
-+  tests: [{ file: "a.test.ts", name }] as const,
++  tests: [{ file: "test/a.test.ts", name }] as const,
 +});
 +const advice = { sentence: "Ask us.", untested: "Advice." };
 +const problemsWith = (
@@ -2282,15 +2306,20 @@ index 0000000..6fde9d6
 +  const right = claimOf("a slash fails");
 +  assert.deepEqual(problemsWith([right, advice]), []);
 +  assert.deepEqual(problemsWith([claimOf("a slash"), advice]), [
-+    'a.test.ts has no test "a slash"',
++    'test/a.test.ts has no test "a slash"',
 +  ]);
 +  assert.deepEqual(problemsWith([claimOf("skipped"), advice]), [
-+    'a.test.ts has no test "skipped"',
++    'test/a.test.ts has no test "skipped"',
 +  ]);
-+  const elsewhere = { file: "a.fixtures.ts", name: "a slash fails" };
++  const elsewhere = { file: "test/a.fixtures.ts", name: "a slash fails" };
 +  const unrun = { sentence: "A slash fails.", tests: [elsewhere] as const };
 +  assert.deepEqual(problemsWith([unrun, advice]), [
-+    'a.fixtures.ts has no test "a slash fails"',
++    'test/a.fixtures.ts has no test "a slash fails"',
++  ]);
++  const beside = { file: "docs/a.test.ts", name: "a slash fails" };
++  const outside = { sentence: "A slash fails.", tests: [beside] as const };
++  assert.deepEqual(problemsWith([outside, advice]), [
++    'docs/a.test.ts has no test "a slash fails"',
 +  ]);
 +  assert.deepEqual(problemsWith([right]), [
 +    "page.md, Names: not in the list: Ask us.",
@@ -2939,11 +2968,12 @@ index 0000000..ee4ff5b
 +};
 diff --git a/tools/gates/random-run.test.ts b/tools/gates/random-run.test.ts
 new file mode 100644
-index 0000000..5d368fd
+index 0000000..2cb3940
 --- /dev/null
 +++ b/tools/gates/random-run.test.ts
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,128 @@
 +import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
 +import { readFileSync, writeFileSync } from "node:fs";
 +import { join } from "node:path";
 +import type { TestContext } from "node:test";
@@ -3043,6 +3073,26 @@ index 0000000..5d368fd
 +  ]) {
 +    assert.ok(files.includes(name), name);
 +  }
++});
++
++await test("without a seed, every run has the same cases", context => {
++  const folder = temporaryFolder(context);
++  const output = join(folder, "cases.txt");
++  const file = join(folder, "probe.test.mjs");
++  writeFileSync(file, probe(output));
++  const preload = import.meta.resolve("./property-seed.ts");
++  const env = {
++    ...process.env,
++    NODE_TEST_CONTEXT: undefined,
++    HODOS_SEED: undefined,
++    HODOS_RUNS: undefined,
++  };
++  const command = ["--import", preload, "--test", file];
++  const runOnce = () => spawnSync(process.execPath, command, { env }).status;
++  assert.deepEqual([runOnce(), runOnce()], [0, 0]);
++  const [first, again] = readFileSync(output, "utf8").trim().split("\n");
++  assert.equal(first?.split(",").length, 100);
++  assert.equal(again, first);
 +});
 +
 +await test("the check gives every test file the fixed seed", () => {
@@ -3320,10 +3370,10 @@ index 0000000..fc011dd
 +});
 diff --git a/tools/gates/untyped-calls.fixtures.ts b/tools/gates/untyped-calls.fixtures.ts
 new file mode 100644
-index 0000000..31b43b1
+index 0000000..ff527ff
 --- /dev/null
 +++ b/tools/gates/untyped-calls.fixtures.ts
-@@ -0,0 +1,310 @@
+@@ -0,0 +1,327 @@
 +import { inspect } from "node:util";
 +import { Schema } from "effect";
 +import { attempt } from "../../test/format/returns.ts";
@@ -3334,10 +3384,16 @@ index 0000000..31b43b1
 +  readonly name: string;
 +  /** A value that the function takes. */
 +  readonly right: unknown;
-+  /** The codes that a refusal of this argument can have. */
-+  readonly codes: ReadonlyArray<string>;
++  /** The codes that the refusal of a wrong value can have. */
++  readonly codesFor: (value: unknown) => ReadonlyArray<string>;
 +  /** Whether a value is right here, so that the gate leaves it out. */
 +  readonly isRight: (value: unknown) => boolean;
++}
++
++/** What counts as a list, and the code for a wrong item in it. */
++interface ListRule {
++  readonly isList: (value: unknown) => boolean;
++  readonly itemCode: string;
 +}
 +
 +/** The arguments of the first call, then those of the function it gives. */
@@ -3390,7 +3446,18 @@ index 0000000..31b43b1
 +  right: unknown,
 +  codes: ReadonlyArray<string>,
 +  isRight: (value: unknown) => boolean,
-+): Parameter => ({ name, right, codes, isRight });
++): Parameter => ({ name, right, codesFor: () => codes, isRight });
++
++/** An argument that is a list, with one code for the list and one for items. */
++export const listParameter = (
++  name: string,
++  right: unknown,
++  { isList, itemCode }: ListRule,
++  isRight: (value: unknown) => boolean,
++): Parameter => {
++  const codesFor = (value: unknown) => [isList(value) ? itemCode : "NotAList"];
++  return { name, right, codesFor, isRight };
++};
 +
 +const unchanged = (exported: unknown): unknown => exported;
 +
@@ -3518,7 +3585,7 @@ index 0000000..31b43b1
 +      return {
 +        argument: wrong.name,
 +        label,
-+        codes: wrong.codes,
++        codes: wrong.codesFor(value),
 +        calls: steps.map(callOf),
 +      };
 +    };
@@ -3876,17 +3943,17 @@ index 0000000..aa4345b
 +});
 diff --git a/tools/gates/untyped-parameters.fixtures.ts b/tools/gates/untyped-parameters.fixtures.ts
 new file mode 100644
-index 0000000..d7730be
+index 0000000..9ee749a
 --- /dev/null
 +++ b/tools/gates/untyped-parameters.fixtures.ts
-@@ -0,0 +1,95 @@
+@@ -0,0 +1,108 @@
 +import { types } from "node:util";
 +import type { Target } from "../../src/facade/index.ts";
 +import { posix } from "../../src/facade/index.ts";
 +import type { Kind } from "../../test/facade/wrong-kinds.ts";
 +import { samples } from "../../test/facade/wrong-kinds.ts";
 +import type { Parameter } from "./untyped-calls.fixtures.ts";
-+import { parameter } from "./untyped-calls.fixtures.ts";
++import { listParameter, parameter } from "./untyped-calls.fixtures.ts";
 +
 +export const never = (): boolean => false;
 +const isText = (value: unknown): boolean => typeof value === "string";
@@ -3913,6 +3980,19 @@ index 0000000..d7730be
 +    key => key.description === "hodos/Extension",
 +  );
 +
++/** An array with an item at every index. */
++export const isWholeList = (value: unknown): boolean =>
++  Array.isArray(value) && Object.keys(value).length === value.length;
++
++/** What `combineAll` goes through: a whole list or another iterable object. */
++export const isCollection = (value: unknown): boolean =>
++  Array.isArray(value)
++    ? isWholeList(value)
++    : typeof value === "object"
++      && value !== null
++      && !types.isStringObject(value)
++      && Symbol.iterator in value;
++
 +/**
 + * A list of texts. `["a"]` and `[]` are right, and both are made anew, so a
 + * comparison by identity cannot find them.
@@ -3922,10 +4002,10 @@ index 0000000..d7730be
 +  && !(1 in value)
 +  && value.length < 2
 +  && value.every(isText);
-+export const texts = parameter(
++export const texts = listParameter(
 +  "texts",
 +  ["a"],
-+  ["NotAList", "InvalidName"],
++  { isList: isWholeList, itemCode: "InvalidName" },
 +  isTextList,
 +);
 +
@@ -3977,10 +4057,10 @@ index 0000000..d7730be
 +  isEmptyList(value) || (types.isMap(value) && value.size === 0);
 diff --git a/tools/gates/untyped-tables.fixtures.ts b/tools/gates/untyped-tables.fixtures.ts
 new file mode 100644
-index 0000000..53f866c
+index 0000000..bba7a94
 --- /dev/null
 +++ b/tools/gates/untyped-tables.fixtures.ts
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,294 @@
 +import { Context, Effect, ManagedRuntime, Schema, pipe } from "effect";
 +import * as forEffect from "../../src/facade/effect/index.ts";
 +import * as forFpTs from "../../src/facade/fp-ts/index.ts";
@@ -3990,6 +4070,7 @@ index 0000000..53f866c
 +import {
 +  constant,
 +  foreign,
++  listParameter,
 +  parameter,
 +  takes,
 +  takesAny,
@@ -3999,9 +4080,11 @@ index 0000000..53f866c
 +  anchor,
 +  directoryPath,
 +  endpointOf,
++  isCollection,
 +  isEmptyIterable,
 +  isEmptyList,
 +  isOneOf,
++  isWholeList,
 +  letter,
 +  never,
 +  path,
@@ -4020,10 +4103,10 @@ index 0000000..53f866c
 +    ["NotAName"],
 +    isOneOf([names[target]]),
 +  );
-+  const list = parameter(
++  const list = listParameter(
 +    "names",
 +    [names[target]],
-+    ["NotAList", "NotAName"],
++    { isList: isWholeList, itemCode: "NotAName" },
 +    isEmptyList,
 +  );
 +  return {
@@ -4124,10 +4207,10 @@ index 0000000..53f866c
 +/** Effect's name for a monoid, with a function for a whole list. */
 +const reducerOf = (target: Target): Table => {
 +  const item = directoryPath("left", target);
-+  const collection = parameter(
++  const collection = listParameter(
 +    "collection",
 +    [item.right],
-+    ["NotAList", "NotAPath"],
++    { isList: isCollection, itemCode: "NotAPath" },
 +    isEmptyIterable,
 +  );
 +  return {

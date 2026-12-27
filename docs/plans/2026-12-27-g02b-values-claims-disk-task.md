@@ -32,14 +32,16 @@ Read every line as a strict reviewer would, against `docs/code-style.md`, the fo
 All are settled. The numbers after "Owner" are those of the owner's list of decisions, which is not in this worktree. The coordinator vouches for them.
 
 1. (Owner, 135) The matrix has one permanent exception, the provider of the fp-ts entry. The gate fails when it no longer occurs.
-2. (Coordinator) Every sentence of a listed section is in `docs/claims.json`, with its tests or with the reason that no test can show it. A test counts only if its name is written out in the file, and if it is not skipped.
-3. (Owner, 55 and 56) The right codes are those of 1.1.0. The matrix compares the code, and not only that there is one.
-4. (Owner, 135) `combineAll` of a value that is no list throws `NotAList`, as `directory` does, also for an array with a hole. A `Set`, a generator and every other iterable still work. A text counts as no list, the empty one too.
+2. (Coordinator) Every sentence of a listed section is in `docs/claims.json`, with its tests or with the reason that no test can show it. A test counts only if its name is written out in the file, and if it is not skipped. The gate sees a skip only if it is written in the call of the test. The comment in `claims.test.ts` names this limit.
+3. (Owner, 55 and 56) The right codes are those of 1.1.0. The matrix compares the code, and not only that there is one. For a list, it expects `NotAList` for a value that is no list, and the code of the item for a wrong item.
+4. (Owner, 135) `combineAll` of a value that is no list throws `NotAList`, as `directory` does, also for an array with a hole. A `Set`, a generator and every other iterable still work. A text counts as no list, the empty one too, and so does an object made with `new String`.
 5. (Owner, 135) The copy example reads its path with `parseLenient`.
 6. (Owner, 119) Generated names are created on real disks. The right name is the asked one, unit for unit. Only on macOS is its form NFD right too, and only there may the disk refuse the one name with an unassigned character.
 7. (Owner, 119) The normal check has the same cases every time. The scheduled run takes a new seed and prints it first. The `check` script gives the seed with `--import ./tools/gates/property-seed.ts` (Owner, 139).
 8. (Owner, 139) `segment` and `uploadSegment` keep accepting characters that Unicode has not assigned. macOS refuses to store them.
 9. (Coordinator) The function that gathers the items of an iterable is `gatherItems` in `src/domain/iterable.ts`. The typed routes will add another function, `itemsOf`, to `src/domain/list.ts`.
+10. (Coordinator) The disk test uses the Unicode version of Node to tell which characters macOS refuses. If Node knows newer characters than the disk, a generated name can fail there. Such a failure is a finding for a person. The scheduled run uses Linux and Windows only, whose disks take every character.
+11. (Coordinator) The random run finds the generated tests by their imports. A new way to generate cases needs a change there, and `random-run.test.ts` names four files that it has to find.
 
 ## Tests to turn green
 
@@ -48,9 +50,9 @@ The patch has them. If an assertion is too weak, you may make it stricter: name 
 | File | Tests | Must fail for |
 | --- | --- | --- |
 | `tools/gates/untyped-matrix.test.ts` | 17 | A `TypeError`, one with a failure as its cause, an `Error` without a failure, a text, a success, another code, a failure without a code, an export with no row, a row with no export, an entry with no exports, a function in the row of a constant |
-| `test/facade/wrong-kinds-in-instances.test.ts` | 8, of them 6 new | A `combineAll` that takes a number, a text or a hole, or refuses a generator |
+| `test/facade/wrong-kinds-in-instances.test.ts` | 8, of them 6 new | A `combineAll` that takes a number, a text, a text object or a hole, that refuses a generator, or that changes the order |
 | `tools/gates/disk-names.test.ts` | 6 | No file, a replaced file, a wrong name, a listing that nobody compares |
-| `tools/gates/random-run.test.ts` | 7 | A seed that is printed and not used, a failure that exits with 0 |
+| `tools/gates/random-run.test.ts` | 8 | A seed that is printed and not used, a failure that exits with 0, a normal check with new cases in each run |
 | `tools/gates/readme-reading.test.ts` | 15 | A sentence of the README on reading, saving or comparing paths that is false |
 | `tools/gates/claims.test.ts` | 8 | A new, changed or missing sentence, a missing section, an empty list, a test that is gone or skipped, an example that fails with one service, an exception that is out of date |
 | `test/facade/readme-claims.test.ts` | 17 | A sentence of the README whose own example gives another answer |
@@ -64,7 +66,7 @@ Existing files that the patch changes: `wrong-kinds-in-instances.test.ts` gets t
 - Do not commit, do not use the network, and do not install anything in the project.
 - Do not run the speed tests (`tools/gates/*cost*.test.ts`), `bun run check`, which includes them, or `bun run check:windows`. GitHub runs them.
 - You may run, as often as you like: `git apply` of the spike, `node --test <files>`, `node tools/gates/runtime-corpus.ts`, `node tools/gates/random-run.ts` (about 40 seconds on a Mac), `node_modules/.bin/tsc --noEmit -p <project>` for `.`, `test` and `tools/gates`, `node_modules/.bin/prettier --check .`, `node_modules/.bin/prettier --write <files>`, `node tools/gates/check-<name>.ts` for `vendor`, `layers`, `lint`, `gate-lint` and `recursion`, `bun run prose` and `bun run baseline`.
-- All tests but the speed tests: `node --test $(find tools/gates -name '*.test.ts' ! -name '*cost*') "test/**/*.test.ts"`. Run nothing else at the same time.
+- All tests but the speed tests: `node --import ./tools/gates/property-seed.ts --test $(find tools/gates -name '*.test.ts' ! -name '*cost*') "test/**/*.test.ts"`. Run nothing else at the same time.
 - Do not record a list or the corpus again to make a test pass. If an answer differs, report the call.
 - If you correct behavior of a gate, add a test and watch it fail before the correction. Apart from that, make no deliberate defects. The coordinator plants them after your work.
 - If you rename a test that `docs/claims.json` names, change the name there too. Imports stand at the top of a file.
@@ -82,3 +84,18 @@ The handoff is your final message. It lists what you changed in the patch and wh
 - Give the new paragraph of the copy example a prose review.
 - Add the row for `combineAll` to `docs/decisions.md`, and the gates to `docs/architecture.md`, after a prose review.
 - Issues to close after landing: 40, 41, 55 and 58. Issue 44 stays open for the contract page.
+
+## Task review
+
+Claude reviewed the first version of this task and its spike on 2026-12-27 (my6dyfa1-e1nvjz), with eight findings and no blocker. The coordinator checked each.
+
+| Finding | Answer |
+| --- | --- |
+| F1, two codes for one argument | Corrected. The matrix expects one code for each kind of wrong list |
+| F2, the order | Corrected. The test joins two different directories |
+| F3, the fixed seed | Corrected. A test runs a probe twice without a seed |
+| F4, a text object | Corrected, and in the ruling on `combineAll`. `directory` refuses it with the same code |
+| F5, newer characters on macOS | Ruling 10 |
+| F6, the command for all tests | Corrected |
+| F7, skipped tests | The gate accepts only files that the check runs. The limit for skips stays and is named |
+| F8, how the random run finds tests | Ruling 11 |
