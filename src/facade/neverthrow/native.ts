@@ -121,7 +121,8 @@ export interface NativePaths
     NativeReaders {
   /**
    * Writes canonical text in the supplied system's spelling. Returns
-   * `InvalidRoot` when an absolute path has a root of the other system.
+   * `InvalidRoot` when an absolute path has a root of the other system, and
+   * `NotAPath` for a value that is not a native path.
    *
    * Reports failures in neverthrow's `Result` with a `code`.
    */

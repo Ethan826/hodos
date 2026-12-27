@@ -1,3 +1,4 @@
+import { win32Advisories } from "./attack-advisories-win32.ts";
 import {
   asked,
   at,
@@ -26,6 +27,7 @@ const whole = asked<"win32">("abs", "file");
 
 /** Windows texts that try to leave the place the caller meant. */
 export const win32Paths: ReadonlyArray<Group<PathAttack<"win32">>> = [
+  ...win32Advisories,
   {
     family: "climbing out",
     attacks: [

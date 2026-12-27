@@ -15,6 +15,7 @@ import type { Result } from "../../domain/result.ts";
 import type { Segment } from "../../domain/segment.ts";
 import { isSegment, textOf } from "../../domain/segment.ts";
 import type { Anchor, Endpoint, Target } from "../../domain/target.ts";
+import { schemaPathDescription } from "../../format/expected-word.ts";
 import type { Reader } from "../../format/parse.ts";
 import type { Paths } from "./paths.ts";
 import { toResult } from "./result.ts";
@@ -75,7 +76,7 @@ export const pathFromStringWith =
     endpoint: E,
   ): PathFromString<T, A, E> => {
     const value = Schema.declare(isPath(target, anchor, endpoint), {
-      expected: [target, anchor, endpoint, "path"].join(" "),
+      expected: schemaPathDescription(target, anchor, endpoint),
     });
     return pipe(
       Schema.String,

@@ -1,5 +1,6 @@
 import {
   accepted,
+  cited,
   dot,
   empty,
   everywhere,
@@ -50,8 +51,14 @@ export const placeNames: ReadonlyArray<Group<NameAttack>> = [
   {
     family: "climbing out",
     attacks: [
-      named("the directory above", "..", everywhere(dot("..")), dot("..")),
-      named("the directory itself", ".", everywhere(dot(".")), dot(".")),
+      cited(
+        ["CVE-2026-63478", "CVE-2026-55699"],
+        named("the directory above", "..", everywhere(dot("..")), dot("..")),
+      ),
+      cited(
+        ["CVE-2026-63478", "CVE-2026-55699"],
+        named("the directory itself", ".", everywhere(dot(".")), dot(".")),
+      ),
       named("a slash inside", "../x", everywhere(forbidden(2)), forbidden(2)),
       named("a backslash inside", "..\\x", backslashAt(2), forbidden(2)),
     ],
@@ -93,7 +100,12 @@ export const placeNames: ReadonlyArray<Group<NameAttack>> = [
   },
   {
     family: "another way to write a path",
-    attacks: [named("no characters", "", everywhere(empty), empty)],
+    attacks: [
+      cited(
+        ["CVE-2026-63478", "CVE-2026-55699"],
+        named("no characters", "", everywhere(empty), empty),
+      ),
+    ],
   },
   {
     family: "an ending that Windows removes",

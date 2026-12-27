@@ -1,6 +1,6 @@
 import type { Eq } from "fp-ts/lib/Eq.js";
 import type { AnyPath } from "../../domain/path.ts";
-import { equals } from "../../domain/path.ts";
+import { equals } from "../shared-checked.ts";
 import type { Target } from "../../domain/target.ts";
 
 /** The equality of the paths of one target, as `equals` decides it. */

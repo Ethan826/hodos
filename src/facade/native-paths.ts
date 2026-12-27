@@ -1,26 +1,19 @@
 import { flow } from "../domain/flow.ts";
-import {
-  directory,
-  directoryFrom,
-  empty,
-  file,
-  rootOf,
-  segment,
-} from "../domain/native.ts";
+import { directoryFrom, empty, segment } from "../domain/native.ts";
 import type { AnyPath, Path } from "../domain/path.ts";
-import { withExtension } from "../domain/segment.ts";
 import type { NativeRoot } from "../domain/start.ts";
 import type { Anchor, Endpoint } from "../domain/target.ts";
 import type { NativeFormat } from "../format/native.ts";
 import { posixNative, win32Native } from "../format/native-systems.ts";
 import type { UnwritablePath } from "../format/coded-failure.ts";
 import {
-  rootFailure,
-  windowsSegment,
   nativePath,
-  nativeList,
+  windowsSegment,
+  writeFailure,
 } from "../format/public-failure.ts";
+import { nativeList } from "../format/list-failure.ts";
 import type { Constructors } from "./constructors.ts";
+import { directory, file, rootOf, withExtension } from "./native-checked.ts";
 import { extension, safeExtension } from "./extensions.ts";
 import type { SafeReader, SafeResult } from "./safe-result.ts";
 import { safeReader, toSafe } from "./safe-result.ts";
@@ -48,7 +41,8 @@ export interface NativePaths extends Constructors<"native"> {
   /**
    * Writes canonical text. Writing can fail if a path starts at a root of
    * the other system. That's why `NativePaths` only offers `safeRender`,
-   * which returns `InvalidRoot` in that case.
+   * which returns `InvalidRoot` in that case. A value that is not a native
+   * path gives `NotAPath`.
    */
   readonly safeRender: (
     path: AnyPath<"native">,
@@ -98,7 +92,7 @@ const service = (format: NativeFormat): NativePaths => {
     safeParseLenient,
     parse: throwingReader(safeParse),
     parseLenient: throwingReader(safeParseLenient),
-    safeRender: flow(format.render, toSafe(rootFailure)),
+    safeRender: flow(format.render, toSafe(writeFailure)),
     rootOf,
   };
 };

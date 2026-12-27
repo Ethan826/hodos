@@ -5,6 +5,7 @@ import type { Result } from "../domain/result.ts";
 import { fail, flatMap, succeed } from "../domain/result.ts";
 import { relativeStart, singleRoot } from "../domain/start.ts";
 import { segment } from "../domain/url.ts";
+import { expectedUrlEnd } from "./expected-word.ts";
 import type { Located, NameReader, Reader } from "./parse.ts";
 import { admitNameWith, parseWith } from "./parse.ts";
 import { decodeStrict } from "./url-encoding.ts";
@@ -66,6 +67,7 @@ const admitName = /* @__PURE__ */ admitNameWith(segment);
  */
 export const parse: Reader<"url"> = /* @__PURE__ */ parseWith<"url">({
   spelling,
+  expectedEnd: expectedUrlEnd,
   readName: /* @__PURE__ */ readNameWith(decodeStrict),
   locate,
 });

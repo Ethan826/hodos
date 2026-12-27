@@ -54,7 +54,12 @@ const cases = [
     drops: [...withoutTextOrPipe, ...endpoints],
   },
   { name: "equals", keeps: paths, drops: [...withoutTextOrPipe, ...endpoints] },
-  { name: "append", keeps: paths, drops: [...withoutTextOrPipe, ...endpoints] },
+  {
+    // It refuses a file as its base, so it knows the word for a directory.
+    name: "append",
+    keeps: [...paths, '"dir"', '"trailingSlash"'],
+    drops: [...withoutTextOrPipe, '"file"', '"noTrailingSlash"'],
+  },
   {
     name: "posix",
     keeps: [
@@ -137,6 +142,8 @@ const instances = [
 
 /** Each member excludes URL format vocabulary unless it needs it. */
 const excludeUrlText = (entry: (typeof cases)[number]) => {
+  if (entry.name === "append")
+    return { ...entry, drops: [...entry.drops, ...urlText] };
   if (!entry.name.startsWith("url"))
     return {
       ...entry,
