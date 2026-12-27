@@ -11,7 +11,7 @@ A program can check a name with `uploadSegment` and then convert it to an older 
 | Name | After the conversion | Answer today | Answer wanted |
 | --- | --- | --- | --- |
 | `a´..´b` (U+00B4) | `a/../b` on 860, 861, 865 and 1253 | accepted | `LookAlike` at 1. The same for U+02CA and U+1FFD |
-| `Škoda.pdf` (U+0160) | `\koda.pdf` on 860 | accepted | `LookAlike` at 0. The same for a name that starts with U+0301 or U+0341 |
+| `Škoda.pdf` (U+0160) | `\koda.pdf` on 860 | accepted | `LookAlike` at 0. The same for a name that starts with U+0301 or U+0341, and for `S` or `Ｓ` (U+FF33) with U+030C after it |
 | `aŠ..Šb` | `a\..\b` on 860 | accepted | `LookAlikeName` |
 | `••` (U+2022) | `..` on 28591 and other pages | accepted | `LookAlikeName` |
 | `C：a.txt` (U+FF1A) | `C:a.txt` | accepted | `LookAlikeName`. The same for U+0589, U+2026, U+2236, U+2A74, U+FE13 and U+FE55 |
@@ -37,11 +37,12 @@ Outside the domain:
 ## Rulings
 
 1. (Owner, decision 98) The fix goes into 1.1.0.
-2. (Owner, decision 99) The characters, the pattern with dots, and the rule for one character before a colon. Chinese, Japanese and Korean characters and digits may stand before it.
+2. (Owner, decision 99) The characters, the pattern with dots, and the rule for one character before a colon. Chinese, Japanese and Korean characters and digits may stand before it. The coordinator reads "Chinese" as the scripts Han and Bopomofo. A colon look-alike later in a name passes, as in `議事録：最終.docx`.
 3. (Owner, decision 100) Hodos fails closed. A name that starts with `Š` is refused, also when it is written as `S` and U+030C. `file-Škoda.pdf`, `Dušan Šimek.pdf` and `šunka.pdf` pass.
 4. (Coordinator) The new rules come last, so a name that 1.0.1 refused keeps its failure. No new code is added.
 5. (Coordinator) The rules are in `src/features/upload-converted.ts`. An option for callers who stay in Unicode is issue 51 and no part of this task.
-6. (Coordinator) The documents are not part of this task.
+6. (Coordinator) `README.md`, `CHANGELOG.md` and `docs` are not part of this task. The comments in `src` are. The list of rules in the 15 comments on `uploadSegment` has the new rules as rule 15.
+7. (Coordinator) `uploadSegment` of the Effect entry for Windows moves to `src/facade/effect/win32-upload.ts`, because of the limit on lines, as the main entry did in 1.1.0.
 
 ## Tests to turn green
 
@@ -49,7 +50,7 @@ The patch holds them. Do not change an assertion in them.
 
 | File | Without the rules | Asserts |
 | --- | --- | --- |
-| `test/facade/upload-converted.test.ts` | 2 of 4 fail | The table above with more spellings, ordinary names that pass, the order of the faults, and every name of up to four characters on every page of the table |
+| `test/facade/upload-converted.test.ts` | 4 of 5 fail on the first spike, which lacked the NFKD form | The table above with more spellings, ordinary names that pass, the order of the faults, every text of up to three pieces on every page of the table, as it is and in the four normal forms, and every character that becomes `S` before U+030C |
 | `tools/gates/real-windows.fixtures.ts` | runs on GitHub only | Windows still replaces exactly the characters of the table |
 
 No existing test changes.
@@ -66,12 +67,32 @@ No existing test changes.
 
 ## Done when
 
-Your work is complete when the tests above pass, no existing test changed, the commands above exit 0 with at least 2,200 tests and none skipped, and the handoff is written. If a command is denied, quote the denial in the handoff and do not get the same result another way. Then finish the work that does not need that command.
+Your work is complete when the tests above pass, no existing test changed, the commands above exit 0 with at least 2,201 tests and none skipped, and the handoff is written. If a command is denied, quote the denial in the handoff and do not get the same result another way. Then finish the work that does not need that command.
 
 The handoff is your final message. It lists what you changed in the patch and why, the files that you read and left as they were, and each command with its exit code. Work left to the coordinator goes under the heading "For the coordinator". So does a question that this task leaves open, with what the code does now. Neither is a reason to write "Work incomplete". Write those words only if you stopped early.
 
 ## For the coordinator
 
-- The spike passed the local check: 2,200 tests. 28 planted defects (`mu.py`) were each caught. Sweeps: `brute.ts`, `forms.ts` and `two.ts` in .superpowers/next/u01, no name led out of its folder.
-- On GitHub the spike passed all eight jobs (run 52052278710, commit 7a00af23), the speed tests, real Windows and Node 22.0.0 among them.
+- The spike passed the local check: 2,201 tests. Each planted defect of `mu.py` was caught. The sweeps `forms.ts` and `two.ts` found no name that leads out of its folder.
+- The spike before the task review passed all eight jobs on GitHub (run 52052278710), the speed tests, real Windows and Node 22.0.0 among them. The changes after the review have not run there.
+- After this task: rows for decisions 98 to 100 in `docs/research.md`.
 - The public repository describes this gap once the task is pushed. Push the task only together with the fix.
+
+## Task review
+
+Claude reviewed this task on 2026-12-26 (`my5b9gv4-nohd96`). The coordinator checked its thirteen findings against the code.
+
+| Finding | Result |
+| --- | --- |
+| F1, `Ｓ` with U+030C passes and becomes `Š` under NFKC | Real. The rules read the NFKD form, with a test |
+| F2, the public comments do not list the new rules | Fixed in 15 files. Ruling 6 |
+| F3, the comment on `LookAlikeName` | Fixed |
+| F4, the cited page does not describe the replacement | True. The comments now cite the published tables |
+| F5, one dot and spaces between separators | The rule needs two dots now. `aŠ. Šb` passes |
+| F6, the order of two rules has no test | Two rows added |
+| F7, the sweep leaves out normalization | Added |
+| F8, F9, the helper `textsOf` and a pattern in two parts | Fixed |
+| F10, Bopomofo, and a colon later in a name | Ruling 2 |
+| F11, the decisions are not in `docs/research.md` | The coordinator adds them after this task |
+| F12, claims about macOS and about letters | The first has a source now. The tables that the comments cite show the second |
+| F13, the reviewer ran no tests | The coordinator ran them |

@@ -1,31 +1,524 @@
+diff --git a/src/facade/effect/native-upload.ts b/src/facade/effect/native-upload.ts
+index b71f240..3144d51 100644
+--- a/src/facade/effect/native-upload.ts
++++ b/src/facade/effect/native-upload.ts
+@@ -48,9 +48,14 @@ import { toResult } from "./result.ts";
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/effect/posix.ts b/src/facade/effect/posix.ts
+index ad5b63a..5bd0cbf 100644
+--- a/src/facade/effect/posix.ts
++++ b/src/facade/effect/posix.ts
+@@ -162,9 +162,14 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
+index b65841c..d3e9be9 100644
+--- a/src/facade/effect/url.ts
++++ b/src/facade/effect/url.ts
+@@ -166,9 +166,14 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/effect/win32-upload.ts b/src/facade/effect/win32-upload.ts
+new file mode 100644
+index 0000000..7110b8d
+--- /dev/null
++++ b/src/facade/effect/win32-upload.ts
+@@ -0,0 +1,84 @@
++import { flow } from "effect";
++import { uploadSegment as checkUpload } from "../../features/upload-segment.ts";
++import { toResult } from "./result.ts";
++
++/**
++ * Checks an untrusted filename using the same rules on every target.
++ * An input that is not text gives `NotText`.
++ * Keeps the exact text or reports the first fault in this order.
++ *
++ * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
++ *    work of Unicode normalization.
++ * 2. Anything `win32.segment` refuses, such as devices, streams or
++ *    endings that Windows strips.
++ * 3. Controls from `U+007F` to `U+009F` and line and paragraph separators
++ *    `U+2028` and `U+2029`, which can affect terminals or break log lines.
++ * 4. Unicode direction marks such as `U+202E`, which can make `.exe`
++ *    appear to be `.jpg`.
++ * 5. Invisible characters can hide a difference in `.git`. Joiners
++ *    `U+200C` and `U+200D` can pass between characters in supported
++ *    scripts. In emoji, `U+200D` can join two pictographs, including
++ *    when the first has a skin tone or `U+FE0F`. The style selector
++ *    `U+FE0F` can follow a pictograph or appear between a digit or `#`
++ *    and the keycap mark `U+20E3`.
++ * 6. Private-use characters and noncharacters. Cygwin uses `U+F03A`
++ *    for a colon that Windows refuses in a filename.
++ * 7. `⁄`, `∕`, `∖`, and the yen and won signs `¥`, `￥`, `₩` and `￦`.
++ *    Windows can turn these into separators for older programs.
++ * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
++ *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
++ *    the start of a character written in too many UTF-8 bytes, such as
++ *    `%c0` or `%f0%80`, and `%u` followed by four hex digits.
++ *    Decoding a percent sign or hex digit can create another escape.
++ * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
++ *    or an escape from rule 8, or consists of dots and spaces starting
++ *    with a dot. A first character other than `.` that becomes `.` under
++ *    NFKC also fails. This catches path syntax another program could uncover.
++ * 10. An initial `.`, dash (including `−`), `~` or ASCII space. These can
++ *     introduce hidden names, command options or home folders.
++ * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
++ *     most eight characters ending in `~` and ASCII digits, optionally
++ *     followed by one dot and one to three characters, can alias a file.
++ * 12. `U+2800` (blank braille) and Unicode format characters (Cf) such as
++ *     `U+FFF9`. The joiners that rule 5 permits pass, and so do the 13 signs
++ *     that a font draws, such as the Arabic end of verse `U+06DD`. The
++ *     JavaScript runtime's Unicode version decides which characters are in Cf.
++ * 13. Other Unicode white space at the start, such as `U+00A0`.
++ * 14. Unicode white space at the end, or three or more in a row. A long
++ *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
++ *     the run's zero-based UTF-16 start index. One or two white space
++ *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
++ *
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
++ * variant selectors and names with three spaces in a row. The byte limit
++ * allows fewer letters in scripts that use several bytes per letter.
++ *
++ * The check looks only at the filename. The caller handles links, name
++ * collisions, file contents and endings such as `.php` and `.exe`.
++ * Escapes outside ASCII can pass. Check again after decoding or
++ * otherwise converting a name.
++ *
++ * Reports failures in Effect's `Result` with `_tag`.
++ *
++ * @see https://docs.kernel.org/filesystems/ext4/directory.html
++ * @see https://www.unicode.org/reports/tr9/
++ * @see https://www.unicode.org/reports/tr39/
++ * @see https://www.unicode.org/reports/tr51/
++ * @see https://cygwin.com/cygwin-ug-net/using-specialnames.html
++ * @see
++ * https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/
++ * @see https://www.unicode.org/reports/tr15/
++ * @see
++ * https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
++ * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
++ */
++export const uploadSegment = /* @__PURE__ */ flow(
++  /* @__PURE__ */ checkUpload("win32"),
++  toResult,
++);
+diff --git a/src/facade/effect/win32.ts b/src/facade/effect/win32.ts
+index b18a1f5..aff2d60 100644
+--- a/src/facade/effect/win32.ts
++++ b/src/facade/effect/win32.ts
+@@ -1,7 +1,6 @@
+ import { tagDirectoryFailure } from "../tagged-failures.ts";
+ import { flow } from "effect";
+ import { readExtension } from "../../domain/extension.ts";
+-import * as upload from "../../features/upload-segment.ts";
+ import {
+   directory,
+   directoryFrom as directoryFromCore,
+@@ -26,6 +25,8 @@ export {
+   withExtension,
+ } from "../win32-checked.ts";
+ 
++export { uploadSegment } from "./win32-upload.ts";
++
+ /**
+  * Checks a Windows name, returning its original text as a name or its
+  * failure. Names that differ only in letter case are different here.
+@@ -161,82 +162,6 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+   empty,
+ });
+ 
+-/**
+- * Checks an untrusted filename using the same rules on every target.
+- * An input that is not text gives `NotText`.
+- * Keeps the exact text or reports the first fault in this order.
+- *
+- * 1. More than 255 UTF-8 bytes. This fits ext4's limit and bounds the
+- *    work of Unicode normalization.
+- * 2. Anything `win32.segment` refuses, such as devices, streams or
+- *    endings that Windows strips.
+- * 3. Controls from `U+007F` to `U+009F` and line and paragraph separators
+- *    `U+2028` and `U+2029`, which can affect terminals or break log lines.
+- * 4. Unicode direction marks such as `U+202E`, which can make `.exe`
+- *    appear to be `.jpg`.
+- * 5. Invisible characters can hide a difference in `.git`. Joiners
+- *    `U+200C` and `U+200D` can pass between characters in supported
+- *    scripts. In emoji, `U+200D` can join two pictographs, including
+- *    when the first has a skin tone or `U+FE0F`. The style selector
+- *    `U+FE0F` can follow a pictograph or appear between a digit or `#`
+- *    and the keycap mark `U+20E3`.
+- * 6. Private-use characters and noncharacters. Cygwin uses `U+F03A`
+- *    for a colon that Windows refuses in a filename.
+- * 7. `⁄`, `∕`, `∖`, and the yen and won signs `¥`, `￥`, `₩` and `￦`.
+- *    Windows can turn these into separators for older programs.
+- * 8. Escapes of ASCII dots, separators, colons, controls, `%`, digits
+- *    and letters `A` to `F`, using either `%` or `U+066A`. Also refuses
+- *    the start of a character written in too many UTF-8 bytes, such as
+- *    `%c0` or `%f0%80`, and `%u` followed by four hex digits.
+- *    Decoding a percent sign or hex digit can create another escape.
+- * 9. Names whose Unicode compatibility form (NFKC) contains `/`, `\`
+- *    or an escape from rule 8, or consists of dots and spaces starting
+- *    with a dot. A first character other than `.` that becomes `.` under
+- *    NFKC also fails. This catches path syntax another program could uncover.
+- * 10. An initial `.`, dash (including `−`), `~` or ASCII space. These can
+- *     introduce hidden names, command options or home folders.
+- * 11. Windows short names such as `PROGRA~1` or `GIT~1.TXT`. A stem of at
+- *     most eight characters ending in `~` and ASCII digits, optionally
+- *     followed by one dot and one to three characters, can alias a file.
+- * 12. `U+2800` (blank braille) and Unicode format characters (Cf) such as
+- *     `U+FFF9`. The joiners that rule 5 permits pass, and so do the 13 signs
+- *     that a font draws, such as the Arabic end of verse `U+06DD`. The
+- *     JavaScript runtime's Unicode version decides which characters are in Cf.
+- * 13. Other Unicode white space at the start, such as `U+00A0`.
+- * 14. Unicode white space at the end, or three or more in a row. A long
+- *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+- *     the run's zero-based UTF-16 start index. One or two white space
+- *     characters inside a name pass.
+- *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
+- * variant selectors and names with three spaces in a row. The byte limit
+- * allows fewer letters in scripts that use several bytes per letter.
+- *
+- * The check looks only at the filename. The caller handles links, name
+- * collisions, file contents and endings such as `.php` and `.exe`.
+- * Escapes outside ASCII can pass. Check again after decoding or
+- * otherwise converting a name.
+- *
+- * Reports failures in Effect's `Result` with `_tag`.
+- *
+- * @see https://docs.kernel.org/filesystems/ext4/directory.html
+- * @see https://www.unicode.org/reports/tr9/
+- * @see https://www.unicode.org/reports/tr39/
+- * @see https://www.unicode.org/reports/tr51/
+- * @see https://cygwin.com/cygwin-ug-net/using-specialnames.html
+- * @see
+- * https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/
+- * @see https://www.unicode.org/reports/tr15/
+- * @see
+- * https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+- * @see https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
+- */
+-export const uploadSegment = /* @__PURE__ */ flow(
+-  /* @__PURE__ */ upload.uploadSegment("win32"),
+-  toResult,
+-);
+-
+ /**
+  * Checks an extension for one or more ASCII letters and digits, keeping
+  * its case. Reports an empty extension or the first forbidden character,
+diff --git a/src/facade/fp-ts/paths-service.ts b/src/facade/fp-ts/paths-service.ts
+index 1853284..f82d1a7 100644
+--- a/src/facade/fp-ts/paths-service.ts
++++ b/src/facade/fp-ts/paths-service.ts
+@@ -150,9 +150,14 @@ export const segment = /* @__PURE__ */ flow(native.segment, toEither);
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/fp-ts/posix.ts b/src/facade/fp-ts/posix.ts
+index 1fecf68..388c01d 100644
+--- a/src/facade/fp-ts/posix.ts
++++ b/src/facade/fp-ts/posix.ts
+@@ -80,9 +80,14 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/fp-ts/url.ts b/src/facade/fp-ts/url.ts
+index 2699876..b390bfb 100644
+--- a/src/facade/fp-ts/url.ts
++++ b/src/facade/fp-ts/url.ts
+@@ -80,9 +80,14 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
+index fd1cb9e..1deafc4 100644
+--- a/src/facade/fp-ts/win32.ts
++++ b/src/facade/fp-ts/win32.ts
+@@ -96,9 +96,14 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
+- *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
++ *
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/neverthrow/native-upload.ts b/src/facade/neverthrow/native-upload.ts
+index 8633eb7..31b6501 100644
+--- a/src/facade/neverthrow/native-upload.ts
++++ b/src/facade/neverthrow/native-upload.ts
+@@ -48,9 +48,14 @@ import { toResult } from "./result.ts";
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/neverthrow/posix.ts b/src/facade/neverthrow/posix.ts
+index 3477344..afca927 100644
+--- a/src/facade/neverthrow/posix.ts
++++ b/src/facade/neverthrow/posix.ts
+@@ -72,9 +72,14 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/neverthrow/url.ts b/src/facade/neverthrow/url.ts
+index 8e10e37..5da91e3 100644
+--- a/src/facade/neverthrow/url.ts
++++ b/src/facade/neverthrow/url.ts
+@@ -65,9 +65,14 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/neverthrow/win32.ts b/src/facade/neverthrow/win32.ts
+index 2fefd05..c49820b 100644
+--- a/src/facade/neverthrow/win32.ts
++++ b/src/facade/neverthrow/win32.ts
+@@ -87,9 +87,14 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
+- *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
++ *
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/posix.ts b/src/facade/posix.ts
+index 3fa0585..772c1cb 100644
+--- a/src/facade/posix.ts
++++ b/src/facade/posix.ts
+@@ -95,9 +95,14 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/url.ts b/src/facade/url.ts
+index 8eb8092..68477cd 100644
+--- a/src/facade/url.ts
++++ b/src/facade/url.ts
+@@ -95,9 +95,14 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
+diff --git a/src/facade/win32-upload.ts b/src/facade/win32-upload.ts
+index 66db504..3b7afab 100644
+--- a/src/facade/win32-upload.ts
++++ b/src/facade/win32-upload.ts
+@@ -52,9 +52,14 @@ type ThisTarget = Constructors<"win32">;
+  *     run can push an ending such as `.exe` out of view. `WhiteSpace` gives
+  *     the run's zero-based UTF-16 start index. One or two white space
+  *     characters inside a name pass.
++ * 15. Names that become another path when a program converts them to a
++ *     Windows code page: `´` and `ˊ` anywhere, `Š` or `U+0301` at the start,
++ *     only dots or bullets, `..` between two of those characters or the
++ *     ends, and one character before a look-alike of a colon (`Q：a.txt`).
++ *     Digits and Chinese, Japanese and Korean characters may stand there.
+  *
+- * Some harmless names fail, including `.gitignore`, names with yen or
+- * won signs, names with escaped percent signs, Japanese names with
++ * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
++ * yen or won signs, names with escaped percent signs, Japanese names with
+  * variant selectors and names with three spaces in a row. The byte limit
+  * allows fewer letters in scripts that use several bytes per letter.
+  *
 diff --git a/src/features/invalid-upload.ts b/src/features/invalid-upload.ts
-index cf3d629..da31bbd 100644
+index cf3d629..b7881b5 100644
 --- a/src/features/invalid-upload.ts
 +++ b/src/features/invalid-upload.ts
-@@ -58,7 +58,7 @@ export const escapedCharacter = (index: number): UploadFault => ({
+@@ -58,7 +58,10 @@ export const escapedCharacter = (index: number): UploadFault => ({
    index,
  });
  
 -/** The name acquires unsafe text when normalized. */
-+/** The name acquires unsafe text when another program converts it. */
++/**
++ * The name acquires unsafe text when it is normalized or converted to a
++ * Windows code page.
++ */
  export const lookAlikeName = (): UploadFault => ({ _tag: "LookAlikeName" });
  
  /** The first character can give the name a special meaning. */
 diff --git a/src/features/upload-converted.ts b/src/features/upload-converted.ts
 new file mode 100644
-index 0000000..a53f6ac
+index 0000000..db0dec3
 --- /dev/null
 +++ b/src/features/upload-converted.ts
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,100 @@
 +import { flow } from "../domain/flow.ts";
 +import { refuseMatch } from "../domain/segment-rules.ts";
 +import { lookAlike, lookAlikeName } from "./invalid-upload.ts";
 +
 +// Older Windows programs use character sets called code pages, such as 1253
 +// for Greek. When a page lacks a character of a name, Windows can write a
-+// similar one. A name that was safe can then have a separator or a colon.
-+// The rules here refuse such names. Microsoft describes the replacement at
-+// https://learn.microsoft.com/en-us/windows/win32/intl/code-pages
++// similar one, which Microsoft calls the best fit. A name that was safe can
++// then have a separator or a colon. The rules here refuse such names. See
++// https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WindowsBestFit/
 +
 +/**
 + * The acute accent U+00B4 and the similar letter U+02CA, which become `/`
@@ -42,10 +535,11 @@ index 0000000..a53f6ac
 +
 +/**
 + * Characters of ordinary names that become a separator on page 860 or on
-+ * similar pages. `Š` (U+0160) becomes `\`. U+0301, the accent that macOS
-+ * puts after an `e` to write `é`, becomes `/`. The rules below look for them in
-+ * the decomposed form of a name (NFD), which writes `Š` as `S` and U+030C.
-+ * Another mark can stand between those two.
++ * similar pages. `Š` (U+0160) becomes `\`. U+0301 becomes `/`. It is the
++ * accent of an `é` that is written as two characters, as in the names on
++ * some macOS disks. The rules look for both in the NFKD form of a name, which
++ * writes `Š` as `S` and U+030C. Another mark can stand between those two.
++ * @see https://developer.apple.com/library/archive/qa/qa1173/_index.html
 + */
 +const separators = "(?:S\\p{M}*\\u030c|\\u0301)";
 +
@@ -56,14 +550,17 @@ index 0000000..a53f6ac
 + */
 +const rootName = /* @__PURE__ */ new RegExp("^" + separators, "u");
 +
++/** Two or more of the dots. Spaces may stand after each of them. */
++const dotRun = `[${dots}] *[${dots}][${dots} ]*`;
++
 +/**
-+ * One of the dots alone, or two or more with a separator or an end of the
-+ * name on each side. For example, `aŠ..Šb` becomes `a\..\b`. Spaces may
-+ * stand after the first dot, because Windows drops them at the end of a name.
-+ * `•••.txt` and `hm...Štefan.txt` pass.
++ * One of the dots alone, or a run of them with a separator or an end of the
++ * name on each side. For example, `aŠ..Šb` becomes `a\..\b`. Windows drops
++ * spaces at the end of a name, so `.. ` is `..` too. `•••.txt`, `aŠ.Šb` and
++ * `hm...Štefan.txt` pass.
 + */
 +const parentName = /* @__PURE__ */ new RegExp(
-+  `^[${dots}]$|(?:^|${separators})[${dots}]` + `[${dots} ]+(?:${separators}|$)`,
++  `^[${dots}]$|(?:^|${separators})${dotRun}(?:${separators}|$)`,
 +  "u",
 +);
 +
@@ -77,8 +574,8 @@ index 0000000..a53f6ac
 + * refused.
 + */
 +const driveName = /* @__PURE__ */ new RegExp(
-+  "^(?![\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}"
-+    + "\\p{Script=Hangul}\\p{Nd}])."
++  "^(?![\\p{Script=Han}\\p{Script=Bopomofo}\\p{Script=Hiragana}"
++    + "\\p{Script=Katakana}\\p{Script=Hangul}\\p{Nd}])."
 +    + "\\p{M}*[\\u0589\\u2026\\u2236\\u2a74\\ufe13\\ufe55\\uff1a]",
 +  "u",
 +);
@@ -89,14 +586,12 @@ index 0000000..a53f6ac
 +  lookAlike,
 +);
 +
-+/** The decomposed form, in which `é` is an `e` and an accent. */
-+const decompose = (text: string): string => text.normalize("NFD");
-+
 +/**
-+ * NFKD also replaces a character by plainer ones, such as `‥` (U+2025) by
-+ * two dots. A program can do that before it converts the name to a page.
++ * The NFKD form, in which `é` is an `e` and an accent, and a character such as
++ * `‥` (U+2025) is replaced by plainer ones, here two dots. A program can
++ * normalize a name before it converts the name to a page.
 + */
-+const decomposePlainly = (text: string): string => text.normalize("NFKD");
++const decompose = (text: string): string => text.normalize("NFKD");
 +
 +/** Refuses a name that becomes a path from a root, such as `\koda.pdf`. */
 +export const refuseRootName = /* @__PURE__ */ flow(
@@ -106,7 +601,7 @@ index 0000000..a53f6ac
 +
 +/** Refuses a name that becomes `.`, `..` or a path through `..`. */
 +export const refuseParentName = /* @__PURE__ */ flow(
-+  decomposePlainly,
++  decompose,
 +  /* @__PURE__ */ refuseMatch(parentName, lookAlikeName),
 +);
 +
@@ -294,10 +789,10 @@ index 0000000..7bc8280
 +];
 diff --git a/test/facade/upload-converted.test.ts b/test/facade/upload-converted.test.ts
 new file mode 100644
-index 0000000..4c66d84
+index 0000000..09973e7
 --- /dev/null
 +++ b/test/facade/upload-converted.test.ts
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,181 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import type { InvalidUploadSegment } from "../../src/facade/index.ts";
@@ -328,6 +823,7 @@ index 0000000..4c66d84
 +  ["a\u1ffdb.txt", lookAlikeAt(1)],
 +  ["\u0160koda.pdf", lookAlikeAt(0)],
 +  ["S\u030ckoda.pdf", lookAlikeAt(0)],
++  ["\uff33\u030ckoda.pdf", lookAlikeAt(0)],
 +  ["\u0160\u0323a.pdf", lookAlikeAt(0)],
 +  ["a\u0341..\u0341b.pdf", lookAlikeName],
 +  ["aS\u030c..S\u030cb.pdf", lookAlikeName],
@@ -364,6 +860,8 @@ index 0000000..4c66d84
 +  "\u0161unka.pdf",
 +  "hm...\u0160tefan.txt",
 +  "a\u0160.\u0160b",
++  "a\u0160. \u0160b",
++  "\u3105\uff1a.txt",
 +  "caf\u00e9.txt",
 +  "cafe\u0301.txt",
 +  "Vie\u0302\u0301t.pdf",
@@ -405,6 +903,8 @@ index 0000000..4c66d84
 +    ["PROGR\u00b4~1", { code: "ShortName" }],
 +    ["a\u00b4%2f", { code: "EscapedCharacter", index: 2 }],
 +    ["C\uff1aa   b", { code: "WhiteSpace", index: 3 }],
++    ["S\u030ckoda   b", { code: "WhiteSpace", index: 6 }],
++    ["a\u0160..\u0160b   c", { code: "WhiteSpace", index: 6 }],
 +  ];
 +  for (const [name, fault] of rows) assert.deepEqual(faultOf(name), fault);
 +});
@@ -419,37 +919,59 @@ index 0000000..4c66d84
 +
 +const pages = [...new Set(conversions.flatMap(row => row.pages))];
 +
-+/** Every text of one to `length` characters from the list. */
++/** Every text of `length` or fewer characters from the list. */
 +const textsOf = (
 +  characters: ReadonlyArray<string>,
 +  length: number,
 +): ReadonlyArray<string> => {
-+  const longer = (texts: ReadonlyArray<string>) =>
-+    texts.flatMap(text => characters.map(character => text + character));
-+  const lengths = Array.from({ length }, (_, index) => index);
-+  return lengths.reduce<ReadonlyArray<string>>(
-+    texts => ["", ...longer(texts)],
-+    [""],
-+  );
++  if (length === 0) return [""];
++  const shorter = textsOf(characters, length - 1);
++  const extend = (text: string) => characters.map(next => text + next);
++  return [...new Set([...shorter, ...shorter.flatMap(extend)])];
 +};
 +
 +/** Whether a converted name leaves its folder or is only dots. */
 +const leadsAway = (path: string): boolean =>
 +  /(?:^|[/\\])\.[ .]*\.[ .]*(?:[/\\]|$)|^[ .]+$|^[a-z]:|^[/\\]/iu.test(path);
 +
++/** A program can also normalize a name before it converts it. */
++const spellings = (name: string): ReadonlyArray<string> => [
++  name,
++  ...["NFC", "NFD", "NFKC", "NFKD"].map(form => name.normalize(form)),
++];
++
++/** Pieces that become `\u0160`, dots or a colon under normalization. */
++const pieces = ["a", ".", " ", "\uff33", "\u030c", "\u2025", "\ufe13"];
++
++const convertOn = (page: number) => {
++  const changes = pageOf(page);
++  const change = (character: string) => changes.get(character) ?? character;
++  return (name: string) => Array.from(name, change).join("");
++};
++
 +await test("no short name leads out of its folder", () => {
 +  assert.equal(conversions.length, 25);
 +  for (const page of pages) {
-+    const changes = pageOf(page);
-+    const convert = (name: string) =>
-+      Array.from(name, character => changes.get(character) ?? character).join(
-+        "",
-+      );
-+    const names = textsOf(["a", ".", " ", ...changes.keys()], 4);
-+    const unsafe = names.filter(name => leadsAway(convert(name)));
++    const convert = convertOn(page);
++    const isUnsafe = (name: string) =>
++      spellings(name).some(spelling => leadsAway(convert(spelling)));
++    const names = textsOf([...pieces, ...pageOf(page).keys()], 3);
++    const unsafe = names.filter(isUnsafe);
 +    assert.ok(unsafe.length > 0);
 +    const passed = unsafe.filter(name => faultOf(name) === undefined);
 +    assert.deepEqual(passed, [], "code page " + String(page));
++  }
++});
++
++await test("no character before a caron or an accent makes a root", () => {
++  const leads = Array.from({ length: 0x11_0000 }, (_, point) =>
++    String.fromCodePoint(point),
++  ).filter(character => character.normalize("NFKD").startsWith("S"));
++  assert.ok(leads.includes("\uff33"));
++  for (const lead of leads) {
++    const name = lead + "\u030ckoda.pdf";
++    const isRoot = name.normalize("NFKC").startsWith("\u0160");
++    if (isRoot) assert.notEqual(faultOf(name), undefined, name);
 +  }
 +});
 diff --git a/tools/gates/real-windows.fixtures.ts b/tools/gates/real-windows.fixtures.ts
