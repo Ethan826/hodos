@@ -48,6 +48,19 @@ read on the same day, still says to avoid the names of devices, and that
 `CON` and `COM1` as ordinary files by full path, but `NUL` alone was still the
 device through .NET.
 
+Hodos refuses a device name with an extension, such as `nul.txt`, because the
+same name can be a file on one version of Windows and a device on another.
+Before Windows 11, .NET's `Path.GetFullPath` read any path that begins with the
+name of a device as that device, so `CON.TXT` became `\\.\CON`. Microsoft's
+page on [file path
+formats](https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats)
+says so, and adds that Windows 11 no longer does this. A comment in [Go's source
+code](https://github.com/golang/go/blob/go1.27.5/src/internal/filepathlite/path_windows.go)
+also gives Windows 11 as the version that stopped reserving such names. We read
+both on 2026-12-27, and neither mentions Windows Server. Windows Server 2025
+created `nul.txt` by its full path in our trial, as Windows 11 did. We have not
+tried an older version.
+
 ## How Windows read the paths
 
 Windows read the paths that Hodos writes as we meant them. Through .NET and
