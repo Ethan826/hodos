@@ -28,6 +28,10 @@ const uploadAnswer = (name: string): string => {
   return answers.join();
 };
 
+const characterAt = (_: unknown, point: number) => String.fromCodePoint(point);
+/** One text for each code point, the halves of surrogate pairs included. */
+const everyCharacter = Array.from({ length: 0x11_0000 }, characterAt);
+
 await test("uploadSegment refuses .htaccess, which segment takes", () => {
   assert.equal(textOf(posix.segment(".htaccess")), ".htaccess");
   assert.equal(uploadAnswer(".htaccess"), "LeadingCharacter");
@@ -81,11 +85,8 @@ await test("uploadSegment refuses the examples in the README's list", () => {
 });
 
 await test("uploadSegment refuses each character for private use", () => {
-  const characterAt = (_: unknown, point: number) =>
-    String.fromCodePoint(point);
   const isPrivate = (character: string) => /^\p{Co}$/u.test(character);
-  const characters = Array.from({ length: 0x11_0000 }, characterAt);
-  const privateUse = characters.filter(isPrivate);
+  const privateUse = everyCharacter.filter(isPrivate);
   assert.ok(privateUse.length > 130_000);
   const passes = (character: string) =>
     posix.safeUploadSegment(`a${character}b`).success;
@@ -111,14 +112,10 @@ await test("uploadSegment refuses a dot, dash, tilde or space first", () => {
 });
 
 await test("uploadSegment takes the letters of every script", () => {
-  const characterAt = (_: unknown, point: number) =>
-    String.fromCodePoint(point);
   const isLetter = (character: string) => /^\p{L}$/u.test(character);
   const isRefused = (character: string) =>
     !posix.safeUploadSegment(`ab${character}c`).success;
-  const letters = Array.from({ length: 0x11_0000 }, characterAt).filter(
-    isLetter,
-  );
+  const letters = everyCharacter.filter(isLetter);
   assert.ok(letters.length > 130_000);
   // U+02CA looks like an acute accent. The other four draw nothing.
   assert.deepEqual(letters.filter(isRefused), [
@@ -204,13 +201,11 @@ await test("only uploadSegment limits the length of a name", () => {
 });
 
 await test("uploadSegment takes most emoji", () => {
-  const characterAt = (_: unknown, point: number) =>
-    String.fromCodePoint(point);
   const isEmoji = (character: string) =>
     /^\p{Emoji_Presentation}$/u.test(character);
   const passes = (character: string) =>
     posix.safeUploadSegment(`a${character}.png`).success;
-  const emoji = Array.from({ length: 0x11_0000 }, characterAt).filter(isEmoji);
+  const emoji = everyCharacter.filter(isEmoji);
   assert.ok(emoji.length > 1_000);
   assert.ok(emoji.filter(passes).length > emoji.length / 2);
 });

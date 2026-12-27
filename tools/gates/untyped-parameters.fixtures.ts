@@ -20,21 +20,22 @@ const extension = posix.extension("json");
 export const text = parameter("text", "a", ["NotText"], isText);
 /** A text argument for an extension reader. */
 export const suffix = parameter("text", "json", ["NotText"], isText);
+const isExtensionKey = (key: symbol): boolean =>
+  key.description === "hodos/Extension";
+
+/** Whether `withExtension` takes the value, which has the private key. */
+const isExtension = (value: unknown): boolean =>
+  typeof value === "object"
+  && value !== null
+  && Object.getOwnPropertySymbols(value).some(isExtensionKey);
+
 /** A checked extension passed to `withExtension`. */
 export const added = parameter(
   "extension",
   extension,
   ["NotAnExtension"],
-  value => {
-    return typeof value === "object" && value !== null && isExtension(value);
-  },
+  isExtension,
 );
-
-/** Whether `withExtension` takes the value, which has the private key. */
-const isExtension = (value: object): boolean =>
-  Object.getOwnPropertySymbols(value).some(
-    key => key.description === "hodos/Extension",
-  );
 
 /** An array with an item at every index. */
 export const isWholeList = (value: unknown): boolean =>

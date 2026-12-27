@@ -102,7 +102,23 @@ const isTestCall = ({ expression }: ts.CallExpression): boolean =>
   || (ts.isPropertyAccessExpression(expression)
     && expression.name.text === "test");
 
-const ignoring = new Set(["skip", "todo", "only"]);
+/**
+ * Whether an argument can be the function of a test. The `test` of a regular
+ * expression takes a text and no function, and a test without one checks
+ * nothing.
+ */
+const isTestBody = (argument: ts.Expression | undefined): boolean =>
+  argument !== undefined
+  && (ts.isArrowFunction(argument)
+    || ts.isFunctionExpression(argument)
+    || ts.isIdentifier(argument));
+
+/**
+ * The options of a test that proves nothing in the check. `skip` and `todo`
+ * ignore its failure. `only` is for work on one test, and does not belong in
+ * the repository.
+ */
+const refusedOptions = new Set(["skip", "todo", "only"]);
 
 /** Reads an option key written as a name or a constant string expression. */
 const optionKey = (name: ts.PropertyName): string | undefined => {
@@ -112,12 +128,12 @@ const optionKey = (name: ts.PropertyName): string | undefined => {
     : undefined;
 };
 
-/** Whether an argument is an object with an option that ignores the test. */
-const ignoresTest = (argument: ts.Expression): boolean => {
-  const isIgnoring = (property: ts.ObjectLiteralElementLike): boolean => {
+/** Whether an argument is an object with one of the refused options. */
+const hasRefusedOption = (argument: ts.Expression): boolean => {
+  const isRefused = (property: ts.ObjectLiteralElementLike): boolean => {
     if (property.name === undefined) return false;
     const key = optionKey(property.name);
-    if (key === undefined || !ignoring.has(key)) return false;
+    if (key === undefined || !refusedOptions.has(key)) return false;
     return (
       !ts.isPropertyAssignment(property)
       || property.initializer.kind !== ts.SyntaxKind.FalseKeyword
@@ -125,7 +141,7 @@ const ignoresTest = (argument: ts.Expression): boolean => {
   };
   return (
     ts.isObjectLiteralExpression(argument)
-    && argument.properties.some(isIgnoring)
+    && argument.properties.some(isRefused)
   );
 };
 
@@ -144,7 +160,9 @@ export const testNames = (code: string): ReadonlySet<string> => {
     if (ts.isCallExpression(node) && isTestCall(node)) {
       const [title, ...others] = node.arguments;
       const name = title === undefined ? undefined : staticText(title);
-      if (name !== undefined && !others.some(ignoresTest)) names.add(name);
+      const proves =
+        isTestBody(others.at(-1)) && !others.some(hasRefusedOption);
+      if (name !== undefined && proves) names.add(name);
     }
     ts.forEachChild(node, collect);
   }

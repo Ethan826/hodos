@@ -24,7 +24,10 @@ export const accepts = process.platform === "win32" ? onWindows : onPosix;
  */
 export const unassigned = "n\u0378z";
 
-/** Node may know characters that the macOS disk cannot store yet. */
+/**
+ * On macOS, whether each character of a text is assigned by the Unicode tables
+ * of Node. The disk has tables of its own, which can be older.
+ */
 const canTryOnDisk: Accepts = text =>
   process.platform !== "darwin" || !/\p{Cn}/u.test(text);
 
@@ -63,7 +66,7 @@ const anyCharacter = fc.integer({ min: 1, max: lastPoint }).map(characterAt);
 const lowCharacter = fc.integer({ min: 1, max: 0x2fff }).map(characterAt);
 const ordinary = fc.constantFrom(...parts);
 
-/** Names drawn from Unicode and filtered by the system's segment rule. */
+/** Names with characters of all Unicode. An `x` stands for each refused one. */
 export const segmentNames = nameFrom(
   fc.oneof(ordinary, lowCharacter, anyCharacter),
   accepts,

@@ -125,10 +125,18 @@ const testFile = [
   '// test("in a comment", () => {});',
   "const text = 'test(\"in a text\", () => {})';",
   'other("not a test", () => {});',
+  'pattern.test("a text for a regular expression");',
+  'test("no body", { timeout: 1 });',
+  'test("a named body", checkSlash);',
 ].join("\n");
 
 await test("only tests that run, with a written name, are found", () => {
-  const names = new Set(["a slash fails", "two parts", "inside"]);
+  const names = new Set([
+    "a slash fails",
+    "two parts",
+    "inside",
+    "a named body",
+  ]);
   assert.deepEqual(testNames(testFile), names);
 });
 
