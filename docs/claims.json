@@ -1,0 +1,1205 @@
+{
+  "sections": [
+    {
+      "document": "README.md",
+      "heading": "`parse` reads a path, and `render` writes it",
+      "claims": [
+        {
+          "sentence": "`parse` turns text into a path, and `render` turns a path into text.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "parse reads the start and end that it is told"
+            }
+          ]
+        },
+        {
+          "sentence": "You tell `parse` where the path should start (`\"abs\"` for absolute, `\"rel\"` for relative) and what it should end at (`\"dir\"` or `\"file\"`).",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "parse reads the start and end that it is told"
+            }
+          ]
+        },
+        {
+          "sentence": "Both become part of the path's type.",
+          "tests": [
+            {
+              "file": "tools/gates/path-types.test.ts",
+              "name": "all composition results have exactly the specified type"
+            }
+          ]
+        },
+        {
+          "sentence": "Every function in this table has two forms.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "every target has both forms of each function"
+            }
+          ]
+        },
+        {
+          "sentence": "The plain one throws.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a plain form throws what its safe form returns"
+            }
+          ]
+        },
+        {
+          "sentence": "The `safe` one returns `{ success: true, data }` or `{ success: false, error }`, as Zod's `safeParse` does.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a plain form throws what its safe form returns"
+            }
+          ]
+        },
+        {
+          "sentence": "| `parse` | `safeParse` | a path, spelled exactly as `render` writes it |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "parse reads the start and end that it is told"
+            },
+            {
+              "file": "tools/gates/posix-oracle.test.ts",
+              "name": "distinct anchors, endpoints and names render distinctly"
+            }
+          ]
+        },
+        {
+          "sentence": "| `parseLenient` | `safeParseLenient` | a path, with a few other spellings |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "only parseLenient reads a directory without a separator"
+            }
+          ]
+        },
+        {
+          "sentence": "| `segment` | `safeSegment` | one name |",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses .htaccess, which segment takes"
+            }
+          ]
+        },
+        {
+          "sentence": "| `uploadSegment` | `safeUploadSegment` | one untrusted filename, with stricter rules |",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses .htaccess, which segment takes"
+            }
+          ]
+        },
+        {
+          "sentence": "| `extension` | `safeExtension` | a file extension of ASCII letters and digits, such as `json` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "an extension has only ASCII letters and digits"
+            }
+          ]
+        },
+        {
+          "sentence": "| `directoryFrom` | `safeDirectoryFrom` | a list of names, as a relative directory |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "directoryFrom and share read what the table says"
+            }
+          ]
+        },
+        {
+          "sentence": "| `win32.share` | `win32.safeShare` | a Windows server and share |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "directoryFrom and share read what the table says"
+            }
+          ]
+        },
+        {
+          "sentence": "Use `parseLenient` for a directory from `process.cwd()`, `os.tmpdir()` or a settings file.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "only parseLenient reads a directory without a separator"
+            }
+          ]
+        },
+        {
+          "sentence": "Such a directory usually has no separator at the end.",
+          "untested": "It says what other programs usually write."
+        },
+        {
+          "sentence": "`parse` refuses `/srv/data`, for example, because it expects `/srv/data/`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "only parseLenient reads a directory without a separator"
+            }
+          ]
+        },
+        {
+          "sentence": "`posix`, `win32` and `url` each have these functions, and so do `posixPaths` and `win32Paths`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "every target has both forms of each function"
+            }
+          ]
+        },
+        {
+          "sentence": "Only `win32` has `share`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "every target has both forms of each function"
+            }
+          ]
+        },
+        {
+          "sentence": "For writing, `posixPaths` and `win32Paths` have only `safeRender`, because writing can fail when a path starts at a root of the other system.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the path services write only with safeRender"
+            }
+          ]
+        },
+        {
+          "sentence": "The adapters use the plain names, and return the result type of their library.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the adapters use the plain names and their results"
+            }
+          ]
+        },
+        {
+          "sentence": "`append`, `file`, `posix.render` and most other functions that take a path or a checked name have no safe form.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "append, file, render and drive have no safe form"
+            }
+          ]
+        },
+        {
+          "sentence": "Neither has `win32.drive`, which takes one capital letter.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "append, file, render and drive have no safe form"
+            }
+          ]
+        },
+        {
+          "sentence": "TypeScript finds most wrong arguments to them before your program runs.",
+          "untested": "It counts the mistakes of a program that nobody has written yet."
+        },
+        {
+          "sentence": "If one arrives anyway, these functions throw, in the adapters too.",
+          "tests": [
+            {
+              "file": "tools/gates/untyped-matrix.test.ts",
+              "name": "every function refuses wrong values with a failure"
+            }
+          ]
+        },
+        {
+          "sentence": "`safeRender` takes a path as well, and returns the failure, as `render` of a path service does in the adapters.",
+          "tests": [
+            {
+              "file": "test/facade/wrong-kinds-of-path.test.ts",
+              "name": "the service writers return the failure, tagged by adapter"
+            }
+          ]
+        },
+        {
+          "sentence": "From the error you can tell what was wrong, and where.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a failure has the index of the bad name and not its text"
+            }
+          ]
+        },
+        {
+          "sentence": "When a web server gets a request for `/photos/../../secret.txt`, the path should lead to a photo, but a server that follows the `..` after `photos` leaves the folder of photos.",
+          "untested": "It describes a server without Hodos."
+        },
+        {
+          "sentence": "Both `safeParse` and `parse` refuse the path:",
+          "tests": [
+            {
+              "file": "tools/gates/readme-example.test.ts",
+              "name": "examples run in a built copy"
+            }
+          ]
+        },
+        {
+          "sentence": "`position` is the index of the bad name, and the first name has index 0.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a failure has the index of the bad name and not its text"
+            }
+          ]
+        },
+        {
+          "sentence": "The thrown `Error` has the same error object as its `cause`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a plain form throws what its safe form returns"
+            }
+          ]
+        },
+        {
+          "sentence": "Hodos keeps your text out of its errors, apart from a `.` or `..`, because filenames can be private and errors often end up in logs.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a failure has the index of the bad name and not its text"
+            },
+            {
+              "file": "tools/gates/runtime-corpus.test.ts",
+              "name": "no failure repeats a refused text, but for the dot names"
+            }
+          ]
+        },
+        {
+          "sentence": "Give a `switch` on `code` a `default` case, because a later 1.x version can add a code.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "For example, a newly found attack on filenames may need a new rule in `uploadSegment`, with a code of its own.",
+          "untested": "It gives a reason for the advice before it."
+        },
+        {
+          "sentence": "`JSON.parse` returns `any`, so TypeScript lets you pass a number or a list from it where Hodos expects text or a path.",
+          "tests": [
+            {
+              "file": "tools/gates/untyped-matrix.test.ts",
+              "name": "every function refuses wrong values with a failure"
+            }
+          ]
+        },
+        {
+          "sentence": "Hodos refuses such a value when your program runs.",
+          "tests": [
+            {
+              "file": "tools/gates/untyped-matrix.test.ts",
+              "name": "every function refuses wrong values with a failure"
+            }
+          ]
+        },
+        {
+          "sentence": "The code depends on what belongs there:",
+          "untested": "It begins the list or table below it."
+        },
+        {
+          "sentence": "| text | `NotText` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "| a path | `NotAPath` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "| a checked name | `NotAName` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "| a checked extension | `NotAnExtension` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "| a list | `NotAList`, also for a list with an empty place, such as `new Array(3)` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "| a drive letter | `InvalidRoot` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "| the server or the name of a share | `InvalidServer` or `InvalidShareName` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "A valid path in the wrong place also gives `NotAPath`, for example a Windows path that you pass to `posix.render`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "To save a path or send it to another program, write it with `render`, and read the text with `parse` when you need the path again.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a path survives as text and not as a copied object"
+            }
+          ]
+        },
+        {
+          "sentence": "`JSON.stringify` writes a path as `{}`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a path survives as text and not as a copied object"
+            }
+          ]
+        },
+        {
+          "sentence": "`structuredClone`, which copies a value, also gives an empty object.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a path survives as text and not as a copied object"
+            }
+          ]
+        },
+        {
+          "sentence": "Hodos refuses both with `NotAPath`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a path survives as text and not as a copied object"
+            }
+          ]
+        },
+        {
+          "sentence": "To compare two paths of the same kind, such as two `posix` paths, call `equals`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "equals and strict deepEqual compare paths, === does not"
+            }
+          ]
+        },
+        {
+          "sentence": "`===` can give `false` for equal paths, because each call of `parse` makes a new object.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "equals and strict deepEqual compare paths, === does not"
+            }
+          ]
+        },
+        {
+          "sentence": "In a test with Node's `assert`, import `deepEqual` from `node:assert/strict`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "equals and strict deepEqual compare paths, === does not"
+            }
+          ]
+        },
+        {
+          "sentence": "In Node, the one from plain `node:assert` accepts any two paths, so the test passes even when they differ.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "equals and strict deepEqual compare paths, === does not"
+            }
+          ]
+        },
+        {
+          "sentence": "To look at a path while you debug, pass it to `console.log`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-example.test.ts",
+              "name": "examples run in a built copy"
+            }
+          ]
+        },
+        {
+          "sentence": "Node and Bun show where the path starts, how it ends, and its names:",
+          "tests": [
+            {
+              "file": "tools/gates/readme-example.test.ts",
+              "name": "examples run in a built copy"
+            },
+            {
+              "file": "tools/gates/shown-paths.test.ts",
+              "name": "console.log shows what a path is"
+            }
+          ]
+        },
+        {
+          "sentence": "This output contains the names, unlike the errors of Hodos.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "console.log shows the names, and a template does not"
+            }
+          ]
+        },
+        {
+          "sentence": "Remove the line if the names are private and the output goes to a log.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "In a template such as `${plan}`, a path becomes `[object Object]`, so call `render` when you want its text.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "console.log shows the names, and a template does not"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "document": "README.md",
+      "heading": "`url` is for web addresses",
+      "claims": [
+        {
+          "sentence": "`url` reads and writes the path of an HTTP or HTTPS address, which is `/docs/a` in `https://example.test/docs/a?q=1`.",
+          "tests": [
+            {
+              "file": "test/format/url-text.test.ts",
+              "name": "URL strict and lenient reading invert canonical rendering"
+            }
+          ]
+        },
+        {
+          "sentence": "To link to a file called `what now?.pdf`, you have to escape the `?`, because a `?` in a URL starts the query.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "URL reads a plain ? as the start of the query"
+            }
+          ]
+        },
+        {
+          "sentence": "If you put the plain name in the link, the browser asks the server for `what now`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "URL reads a plain ? as the start of the query"
+            }
+          ]
+        },
+        {
+          "sentence": "Give `url` the plain name, and it writes the `?` as the escape `%3F`:",
+          "tests": [
+            {
+              "file": "test/format/url-text.test.ts",
+              "name": "URL rendering uses the hand-written canonical spellings"
+            }
+          ]
+        },
+        {
+          "sentence": "A URL path ends in `\"trailingSlash\"` or `\"noTrailingSlash\"`, because `/docs/` and `/docs` can be different pages.",
+          "tests": [
+            {
+              "file": "test/format/url-text.test.ts",
+              "name": "distinct URL path examples render distinctly"
+            }
+          ]
+        },
+        {
+          "sentence": "Assign absolute paths to `pathname`, as above.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "The standard `URL` adds a `/` in front of a relative one.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "URL resolves escaped dots and adds a slash"
+            }
+          ]
+        },
+        {
+          "sentence": "`URL` resolves `..` and reports no error, so read a path from a request with Hodos before you give it to `URL`.",
+          "tests": [
+            {
+              "file": "test/facade/attack-context.test.ts",
+              "name": "an accepted URL path stays on the same site and folder"
+            }
+          ]
+        },
+        {
+          "sentence": "For example, `URL` turns `/files/%2e%2e/admin` into `/admin`, since `%2e` is an escaped dot.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "URL resolves escaped dots and adds a slash"
+            }
+          ]
+        },
+        {
+          "sentence": "Hodos refuses an escaped `.` or `..` as a name.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "url refuses what URL would resolve or misread"
+            }
+          ]
+        },
+        {
+          "sentence": "It also refuses an escaped slash, an empty name as in `/a//b`, and `//` at the start, where a browser reads a server.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "url refuses what URL would resolve or misread"
+            }
+          ]
+        },
+        {
+          "sentence": "`url.parse` accepts only the spelling that `url.render` writes, such as `/caf%C3%A9` for `/café`.",
+          "tests": [
+            {
+              "file": "test/format/url-text.test.ts",
+              "name": "strict spelling is checked before decoded name admission"
+            },
+            {
+              "file": "test/format/url-grammar.test.ts",
+              "name": "URL readers agree with a separate grammar and fault order"
+            }
+          ]
+        },
+        {
+          "sentence": "`url.parseLenient` also accepts:",
+          "untested": "It begins the list below it."
+        },
+        {
+          "sentence": "escapes in small letters (`%c3%a9`), and escapes that are not needed (`%41` for `A`)",
+          "tests": [
+            {
+              "file": "test/format/url-text.test.ts",
+              "name": "lenient URL spellings canonicalize once"
+            },
+            {
+              "file": "tools/gates/oracles.test.ts",
+              "name": "url.parseLenient decodes as the runtime decodes UTF-8"
+            }
+          ]
+        },
+        {
+          "sentence": "the characters `$&+,;=:@[]^|` as they are, apart from a colon in the first name of a relative path",
+          "tests": [
+            {
+              "file": "test/format/url-standard.test.ts",
+              "name": "each reader takes exactly its own literal characters"
+            },
+            {
+              "file": "test/format/url-scheme.test.ts",
+              "name": "a colon in the first name of a relative text is refused"
+            }
+          ]
+        },
+        {
+          "sentence": "one `./` at the start, if a character other than `/` follows it.",
+          "tests": [
+            {
+              "file": "test/format/url-text.test.ts",
+              "name": "lenient URL reading drops only one eligible dot prefix"
+            }
+          ]
+        },
+        {
+          "sentence": "In a relative path, write a colon in the first name as `%3A`, or put `./` in front.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "url refuses a plain colon first in a relative path"
+            }
+          ]
+        },
+        {
+          "sentence": "For a page called `12:30`, that is `12%3A30` or `./12:30`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "url refuses a plain colon first in a relative path"
+            }
+          ]
+        },
+        {
+          "sentence": "A browser can take the text before a plain colon for a scheme, the part of an address such as `https` or `mailto`, and the standard for URLs does not allow a colon there.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "url refuses a plain colon first in a relative path"
+            }
+          ]
+        },
+        {
+          "sentence": "`url.parseLenient` refuses `12:30` with the code `InvalidEncoding`, and reads `/12:30`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "url refuses a plain colon first in a relative path"
+            }
+          ]
+        },
+        {
+          "sentence": "`url.render` writes the `%3A` for you.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "url refuses a plain colon first in a relative path"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "document": "README.md",
+      "heading": "Valid filenames can still be unsafe",
+      "claims": [
+        {
+          "sentence": "`segment` checks only that a name is valid, and `.htaccess` is a valid name.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses .htaccess, which segment takes"
+            }
+          ]
+        },
+        {
+          "sentence": "The Apache web server reads settings from files with that name, so someone who uploads one could change how the server treats the folder.",
+          "untested": "A fact about Apache, from the page that the sentence links to."
+        },
+        {
+          "sentence": "`uploadSegment` refuses the name, because it starts with a dot.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses .htaccess, which segment takes"
+            }
+          ]
+        },
+        {
+          "sentence": "`posix`, `win32`, `url` and `NativePaths` each have `uploadSegment`, with the same rules, because a file uploaded to one system is often opened on another.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the README's harmless names"
+            }
+          ]
+        },
+        {
+          "sentence": "`uploadSegment` refuses:",
+          "untested": "It begins the list below it."
+        },
+        {
+          "sentence": "every name that `win32.segment` refuses",
+          "tests": [
+            {
+              "file": "tools/gates/runtime-corpus.test.ts",
+              "name": "every name that win32.segment refuses is no upload"
+            }
+          ]
+        },
+        {
+          "sentence": "names over 255 bytes, the most that common file systems store",
+          "tests": [
+            {
+              "file": "tools/gates/oracle-characters.test.ts",
+              "name": "the length of a name is the length that TextEncoder gives"
+            }
+          ]
+        },
+        {
+          "sentence": "a dot, a dash or `~` at the start, and `%2d` and `%7e`, the escapes of a dash and `~`, in the same place",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses a dot, dash, tilde or space first"
+            },
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the examples in the README's list"
+            },
+            {
+              "file": "tools/gates/oracle-characters.test.ts",
+              "name": "leading Unicode dashes and edge or repeated spaces fail"
+            }
+          ]
+        },
+        {
+          "sentence": "white space at the start or the end, and three or more white space characters in a row, which can push an ending such as `.exe` out of view",
+          "tests": [
+            {
+              "file": "test/facade/upload-white-space.test.ts",
+              "name": "white space at either end is refused"
+            },
+            {
+              "file": "test/facade/upload-white-space.test.ts",
+              "name": "three white spaces in a row inside a name are refused"
+            }
+          ]
+        },
+        {
+          "sentence": "characters that reverse the direction of text, which can make a name that ends in `.exe` seem to end in `.jpg`",
+          "tests": [
+            {
+              "file": "tools/gates/oracle-characters.test.ts",
+              "name": "each direction mark of Unicode is refused"
+            }
+          ]
+        },
+        {
+          "sentence": "most characters that you cannot see, such as the zero-width space (U+200B) and the blank braille pattern (U+2800), unless a script such as Persian or an emoji needs them",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the examples in the README's list"
+            },
+            {
+              "file": "tools/gates/oracle-characters.test.ts",
+              "name": "every other invisible character of Unicode is refused"
+            },
+            {
+              "file": "test/facade/upload-astral-joiner.test.ts",
+              "name": "a joiner passes between Arabic letters of one unit"
+            }
+          ]
+        },
+        {
+          "sentence": "characters such as the fullwidth slash `／`, which other programs can turn into `/`, `\\` or `..`",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the examples in the README's list"
+            },
+            {
+              "file": "tools/gates/oracles.test.ts",
+              "name": "no code page of Windows leads an upload out of its folder"
+            },
+            {
+              "file": "tools/gates/oracle-characters.test.ts",
+              "name": "no normal form of an upload leads out of its folder"
+            }
+          ]
+        },
+        {
+          "sentence": "escapes such as `%2f`, which a server may decode to `/`",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the examples in the README's list"
+            },
+            {
+              "file": "tools/gates/oracles.test.ts",
+              "name": "no upload name decodes to path syntax"
+            }
+          ]
+        },
+        {
+          "sentence": "names in the form of a short name, such as `GIT~1.TXT`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the examples in the README's list"
+            }
+          ]
+        },
+        {
+          "sentence": "Windows can give a file a second, short name of this form, so a program that opens `GIT~1` can get the folder `.git`",
+          "untested": "A fact about Windows. No job asks a real disk for short names yet."
+        },
+        {
+          "sentence": "characters that Unicode leaves for private use, because each program can give them a meaning of its own",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses each character for private use"
+            }
+          ]
+        },
+        {
+          "sentence": "names that an older Windows program could turn into a path out of your folder, into a hidden name such as `.htaccess`, into a short name, or into a name that starts with a dash or `~`, such as `─ notes.txt` and `～root`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the examples in the README's list"
+            },
+            {
+              "file": "test/facade/upload-converted.test.ts",
+              "name": "names that a code page makes unsafe are refused"
+            },
+            {
+              "file": "test/facade/upload-signs.test.ts",
+              "name": "names that a code page turns into a sign are refused"
+            },
+            {
+              "file": "tools/gates/upload-chains.test.ts",
+              "name": "no chain of steps makes an accepted name unsafe"
+            }
+          ]
+        },
+        {
+          "sentence": "`uploadSegment` accepts most emoji, and letters of every script with a few exceptions, such as `Š` at the start.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment takes the letters of every script"
+            },
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the README's harmless names"
+            },
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment takes most emoji"
+            }
+          ]
+        },
+        {
+          "sentence": "It accepts one or two spaces between words, as in `Invoice 2026.pdf`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the examples in the README's list"
+            },
+            {
+              "file": "test/facade/upload-white-space.test.ts",
+              "name": "one or two spaces inside a name still pass"
+            }
+          ]
+        },
+        {
+          "sentence": "But it refuses some harmless names, such as `.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `1～3.pdf`, `請求¥5000.pdf` and `50%25%20off.pdf`, because another program could give them a special meaning.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the README's harmless names"
+            }
+          ]
+        },
+        {
+          "sentence": "For example, an older Windows program converts a name to its own character set.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a Windows character set can turn Š into a backslash"
+            }
+          ]
+        },
+        {
+          "sentence": "If that set lacks a character, Windows can write another one in its place, usually a similar one.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a Windows character set can turn Š into a backslash"
+            },
+            {
+              "file": "tools/gates/oracles.test.ts",
+              "name": "a code page of Windows writes ~ for ～"
+            }
+          ]
+        },
+        {
+          "sentence": "So `1～3.pdf` could become `1~3.pdf`, which has the form of a short name.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses the examples in the README's list"
+            },
+            {
+              "file": "tools/gates/oracles.test.ts",
+              "name": "a code page of Windows writes ~ for ～"
+            }
+          ]
+        },
+        {
+          "sentence": "For one character set, Windows even writes a `\\` in place of `Š`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a Windows character set can turn Š into a backslash"
+            }
+          ]
+        },
+        {
+          "sentence": "A `\\` at the start means the root of the drive, so `Škoda.pdf` could become a path out of your folder.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a Windows character set can turn Š into a backslash"
+            }
+          ]
+        },
+        {
+          "sentence": "If you want to accept a name such as `Škoda.pdf`, put text of your own in front before you check:",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "text in front helps some of the harmless names"
+            }
+          ]
+        },
+        {
+          "sentence": "`uploadSegment` accepts `file-Škoda.pdf`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "text in front helps some of the harmless names"
+            }
+          ]
+        },
+        {
+          "sentence": "An older program could still turn that name into a path to a subfolder, but the path stays in your folder.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a Windows character set can turn Š into a backslash"
+            }
+          ]
+        },
+        {
+          "sentence": "For `1～3.pdf`, the text has to be longer.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "text in front helps some of the harmless names"
+            }
+          ]
+        },
+        {
+          "sentence": "A short name has at most eight characters before the ending, so `upload-1～3.pdf` passes, but `file-1～3.pdf` does not.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "text in front helps some of the harmless names"
+            }
+          ]
+        },
+        {
+          "sentence": "Text in front does not help `請求¥5000.pdf` or `50%25%20off.pdf`, because `uploadSegment` refuses `¥` and `%25` anywhere in a name.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "text in front helps some of the harmless names"
+            }
+          ]
+        },
+        {
+          "sentence": "Other programs can turn `¥` into `\\` and `%25` into `%`, which can start a new escape.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "other programs read ¥ and %25 as path syntax"
+            }
+          ]
+        },
+        {
+          "sentence": "Store such a file under a name that you generate, and keep the original name only for display.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "If a program converts names to another character set, check each name again after the conversion.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "`uploadSegment` can accept a name on one version of Node and refuse it on another, because each version has its own copy of Unicode, the standard that lists characters and says which of them are letters or emoji.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "a star in the emoji style passes until Unicode 17"
+            }
+          ]
+        },
+        {
+          "sentence": "For example, a name can have a star, `★`, followed by U+FE0F, an invisible character that asks for the emoji style.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "a star in the emoji style passes until Unicode 17"
+            }
+          ]
+        },
+        {
+          "sentence": "`uploadSegment` accepts that name on Node 24.13.0, which has Unicode 16, and refuses it on Node 26.6.0, which has Unicode 17.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "a star in the emoji style passes until Unicode 17"
+            }
+          ]
+        },
+        {
+          "sentence": "If you check stored names again after you update Node, decide first what your program does with a name that is now refused.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "The check does not look inside the file, so `page.php` and `setup.exe` pass.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment takes names of programs and fractions"
+            }
+          ]
+        },
+        {
+          "sentence": "So does `1½ cups.txt`, although `½` can become `1/2` if one program normalizes the name and another converts it to an old Windows character set.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment takes names of programs and fractions"
+            }
+          ]
+        },
+        {
+          "sentence": "The safest way is to store each upload under a name that you generate, and use the checked name only for display.",
+          "untested": "Advice to the reader."
+        }
+      ]
+    },
+    {
+      "document": "README.md",
+      "heading": "What Hodos does not protect against",
+      "claims": [
+        {
+          "sentence": "Hodos checks only text and never reads the disk or the network, so your program has to deal with these dangers itself:",
+          "tests": [
+            {
+              "file": "tools/gates/platform-independence.test.ts",
+              "name": "source names neither platform globals nor Node modules"
+            }
+          ]
+        },
+        {
+          "sentence": "| A symbolic link that leads out of the folder | Open with an option that refuses links, or open first and check where the open file is. If you resolve and check a path before you open it, someone can replace the link in between. | CWE-59 |",
+          "untested": "Hodos does nothing here, and the row says what to do instead."
+        },
+        {
+          "sentence": "| Someone replaces a file after your program checks it and before your program uses it | Open once and check the open file. | CWE-367 |",
+          "untested": "Hodos does nothing here, and the row says what to do instead."
+        },
+        {
+          "sentence": "| Dangerous contents in a file with a valid name | Check the contents and store uploads where nothing executes them. | CWE-434 |",
+          "untested": "Hodos does nothing here, and the row says what to do instead."
+        },
+        {
+          "sentence": "| A program found through a search path | Start programs by their full path. | CWE-427 |",
+          "untested": "Hodos does nothing here, and the row says what to do instead."
+        },
+        {
+          "sentence": "| A command built from text | Pass arguments as a list. | CWE-78 |",
+          "untested": "Hodos does nothing here, and the row says what to do instead."
+        },
+        {
+          "sentence": "| A server or proxy that decodes a URL twice | Test the whole chain with the double-encoding rows in the attack table. | CWE-174 |",
+          "untested": "Hodos does nothing here, and the row says what to do instead."
+        },
+        {
+          "sentence": "| Two names that a filesystem treats as one, for example by ignoring case or Unicode normalization (`é` can be stored as one character or as two) | Create files so that an existing file is an error. | CWE-178 |",
+          "untested": "Hodos does nothing here, and the row says what to do instead."
+        },
+        {
+          "sentence": "A system can still refuse a long name, because only `uploadSegment` limits the length.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "only uploadSegment limits the length of a name"
+            }
+          ]
+        },
+        {
+          "sentence": "A cast, `any` or untyped JavaScript can get plain text past TypeScript where a path or a name belongs.",
+          "tests": [
+            {
+              "file": "tools/gates/untyped-matrix.test.ts",
+              "name": "every function refuses wrong values with a failure"
+            }
+          ]
+        },
+        {
+          "sentence": "Hodos refuses that text when your program runs.",
+          "tests": [
+            {
+              "file": "tools/gates/untyped-matrix.test.ts",
+              "name": "every function refuses wrong values with a failure"
+            }
+          ]
+        },
+        {
+          "sentence": "The checks do not protect you from code that runs in your own program.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "code in the same program can forge a name"
+            }
+          ]
+        },
+        {
+          "sentence": "Such code can call `Object.getOwnPropertySymbols` on a name to find the hidden property where Hodos keeps the text, and then make a name such as `../../secret.txt`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "code in the same program can forge a name"
+            }
+          ]
+        },
+        {
+          "sentence": "A person who only sends your program a filename cannot do this.",
+          "untested": "It follows from what a text can hold, and it promises nothing that a call could show."
+        }
+      ]
+    }
+  ],
+  "oneSystem": [
+    {
+      "document": "README.md",
+      "line": "const uploads = posixPaths.parse(\"abs\", \"dir\", \"/srv/uploads/\");",
+      "why": "The folder starts at the root of Linux."
+    },
+    {
+      "document": "docs/examples.md",
+      "line": "const good = { dataFolder: \"/srv/data/\", logFile: \"/var/log/app.log\" };",
+      "why": "The settings start at the root of Linux."
+    }
+  ]
+}
