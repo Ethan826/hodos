@@ -25,6 +25,11 @@ type Rewrite = (character: string) => string;
  * at the start because `%2e` fails anywhere. For U+2081, `plainForm` gives
  * `1` and the table gives `0`. U+00B5 records the direct conversion to `u`,
  * which the check can also find through its compatibility spelling U+03BC.
+ *
+ * The list leaves out two digits. A page can turn `¹` (U+00B9) into `3` and
+ * `⁸` (U+2078) into `9`. `plainForm` reads them as `1` and `8`, and each
+ * pattern that refuses a name with `3` or `9` there also refuses it with `1`
+ * or `8`.
  */
 const replacements: ReadonlyArray<readonly [string, string]> = [
   ["%", "\u2030"],
