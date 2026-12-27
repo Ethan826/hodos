@@ -76,6 +76,31 @@ The test also reads two files, made without Hodos, through the paths that Hodos
 writes for a drive and for a local administrative share, and it compares the
 results of `Path.GetFullPath` under different current directories and drives.
 
+The trial made each name by its full path, and Windows made `CON` and `COM1` that
+way as ordinary files. So the test now also asks Windows about names without a
+folder in front of them. It gives 11 such names, among them `NUL`, `COM0` and
+`report`, to `Path.GetFullPath`, which opens nothing. For a device, Windows gives
+a path that starts with `\\.\`, such as `\\.\NUL`. For another name it gives a
+path in the current directory. The test fails if Hodos accepts a name that leads
+to a device, or if `NUL` does not lead to one.
+
+On 2026-12-26, both versions of Windows treated `COM0`, `LPT0`, `CLOCK$` and
+`conın$`, which has a dotless i, as ordinary names ([run
+51998200929](https://github.com/Ethan826/hodos/actions/runs/51998200929)). Hodos
+accepts all four.
+
+`bun run check:windows` also asks Windows how it converts names for older
+programs. Each of these programs uses a code page, a character set that Windows
+identifies by a number, such as 1253 for Greek. When a code page lacks a
+character of the name, Windows can write a similar one. The test converts every
+character from U+0080 to U+FFFF, except surrogates, on the 137 code pages of the
+runner that cannot write every character. It fails if the characters that become
+`/`, `\`, `.` or `:` differ from the list in
+`test/facade/code-pages.fixtures.ts`.
+
+`test/facade/upload-converted.test.ts` converts short names with that list, and
+fails if `uploadSegment` accepts one that leads out of its folder.
+
 For the name with 300 characters, .NET returned `IOException` for a file and for
 a directory. Node returned `ENOENT` for a file and `EINVAL` for a directory.
 Nothing was listed after any of the four calls. The only name that the test
@@ -87,6 +112,5 @@ tests, with none skipped, in [run
 51390552215](https://github.com/Ethan826/hodos/actions/runs/51390552215).
 
 The results apply only to the .NET and Node calls that we made, and to what
-those calls listed. We did not test other file systems, Explorer, cmd, older
-versions of Windows, other servers, or the name of a device without a folder in
-front of it.
+those calls returned or listed. We did not test other file systems, Explorer,
+cmd, older versions of Windows or other servers.

@@ -4,6 +4,8 @@ This is the design for [A04](2026-12-23-a04-upload-segment-task.md). A caller ch
 
 The coordinator tested the rules against brute force on 2026-12-23, found four holes in the first version, and tried the corrected rules in the library's own source. The section "What was tried" has the results.
 
+> Changed on 2026-12-26, for 1.1.0. Several names that this page lists as accepted are now refused, because an older Windows program can turn them into a path or a hidden name. Examples are `a∶b` with U+2236, `C：a.txt` with a fullwidth colon and `…and more.txt`. The rows of that day in [Research](../research.md), under "Later decisions", have the rules.
+
 ## What it is
 
 Each target has `uploadSegment`, which returns the ordinary `Segment` of that target or throws, and `safeUploadSegment`, which returns a `SafeResult`. The first rule that a name breaks gives the reason. It never changes the text. A check that repaired a name would hide what was sent and could turn two names into one.

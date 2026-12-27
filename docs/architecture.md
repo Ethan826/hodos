@@ -11,12 +11,12 @@ import which, and the layer gate described below enforces it.
 
 | Layer | What goes in it | May import |
 | --- | --- | --- |
-| Domain | The types for paths and names, the words for roots and endpoints, the rules for names and roots, and the errors of a refused name or share. Domain also defines when two paths are equal, and the algebra of sequences | Domain |
-| Features | Operations a user would recognize, built from Domain and returning its tagged results. Today these are the two call styles of `append`, the conversion of relative Windows paths to POSIX, which cannot fail, and `uploadSegment`, the stricter check for untrusted names, with its errors | Domain, Features |
+| Domain | The types for paths and names, the words for roots and endpoints, the rules for names and roots, and the errors of a refused name or share. Domain also checks what kind of path, name or extension a value is, and defines when two paths are equal and the algebra of sequences | Domain |
+| Features | Operations a user would recognize, built from Domain and returning its tagged results. Today these are the two call styles of `append`, the checks of the values that `append`, `equals`, `withExtension` and the instances of the adapters take, the conversion of relative Windows paths to POSIX, which cannot fail, and `uploadSegment`, the stricter check for untrusted names, with its errors | Domain, Features |
 | Format | The strict and lenient readers for native and URL text. Format also decides the canonical spelling, writes roots such as `C:\`, encodes names and decodes them. It has the errors of a text that is not the requested path. It calls Domain's rules and translates every failure to public codes and messages | Domain, Features result types, Format |
 | Runtime | Implementations, for Node and compatible systems, of the POSIX, Win32 and WHATWG URL capabilities that Domain declares | Domain, Runtime, platform APIs |
 | Program | The choice of an implementation for each target, where a platform capability is needed | Domain, Features, Format, Runtime, Program |
-| Facade | The public functions, including the safe and throwing forms of each one that can fail. It calls the other layers directly or through Program, and does not make decisions about paths | Domain, Features, Format, Program, Facade |
+| Facade | The public functions. In the main entry, a function that reads any text has a safe and a throwing form. Most functions that take a checked value, such as `file`, have only the throwing form. The facade calls the other layers directly or through Program, and does not make decisions about paths | Domain, Features, Format, Program, Facade |
 
 `posixPaths` and `win32Paths` are plain records of functions in the facade,
 because neither calls the platform.
@@ -37,15 +37,31 @@ Format translates text into Domain's types and reports text that it cannot read.
 It must pass every `..` to Domain's rules, which refuse the name, and must never
 resolve one first. The public constructors decode untrusted text once. After
 that a name or a path has a type that only valid values can have, so no later
-operation checks it again, and joining accepts only values that passed. The
-facade can return plain read-only data or opaque values.
+operation checks its text again. The facade can return plain read-only data or
+opaque values.
+
+A wrong value can still get past TypeScript. A part of `JSON.parse(body)` has the
+type `any`, and `structuredClone(path)` has the type of a path but is an empty
+object. So the public functions that take a path, a name or an extension first
+check what kind of value they got. Checking a path takes the same work however
+many names it has, because the check reads only its target, its anchor and its
+endpoint.
+
+Domain has these checks, in `path-kind.ts` for paths, `name-kind.ts` for names
+and `extension.ts` for extensions. A function that needs only one of them, such
+as `posix.render`, uses it directly. `src/features/checked-paths.ts` says what
+`append`, `equals`, `withExtension` and the instances of the adapters need, and
+in which order to check it. For example, `append(base, child)` first checks that
+the base is a directory, and then that the child is a relative path of the same
+target. Both layers return results, and the facade throws.
 
 Inside the core, a function given bad input returns a tagged error. Format
 writes the tag as a public code, and adds the code `InvalidName` when building a
 directory from a list fails. The safe public functions return
 `{ success: true, data }` or `{ success: false, error }`. The throwing ones
 unwrap the same result and throw a plain `Error` with the public failure as its
-cause.
+cause. A function without a safe form, such as `append`, throws its failure in
+the same way.
 
 The caller always gives the target, and Hodos never reads the current directory
 or guesses the system it runs on. A program that has to run on Linux and Windows
@@ -116,9 +132,17 @@ Bun drops that whole module when nothing uses it.
 
 GitHub Actions runs the full `bun run check` on `ubuntu-24.04`,
 `ubuntu-24.04-arm`, `windows-2025` and `windows-11-arm` for every pull request,
-push to `main` and manual dispatch. One more job on `ubuntu-24.04` uses Node
-24.0.0, the lowest version that `package.json` allows. A change lands
-only after these jobs pass on its pull request.
+push to `main` and manual dispatch. These jobs use Node 26.6.0. One more job on
+`ubuntu-24.04` runs the check on Node 24.0.0. That is the lowest version for the
+tests, which are TypeScript files that Node 22.0.0 cannot run.
+
+The same workflow has two other jobs. `real-windows` runs
+`bun run check:windows` on both Windows runners, and [Windows
+names](windows-names.md) describes that test. `oldest-node` uses Node 22.0.0, the
+lowest version that `package.json` allows. It packs the library, installs it in
+an empty project and compares the answers of its four entry points with the
+expected ones. A change lands only after all of these jobs pass on its pull
+request.
 
 On macOS the developer's machine runs the check before a change lands, except
 the speed tests, `tools/gates/*cost*.test.ts`. They measure time, and other work
@@ -188,11 +212,30 @@ are in `tools/gates`.
 ### Package gate
 
 A gate test packs the library as npm would, installs the tarball in an empty
-project and uses it there. It fails when the tarball has a file that the entry
-point does not need or lacks one that it does, when the package has a second
-entry point or a dependency, and when the installed library does not run on
-Node and Bun or does not type-check. It uses only the TypeScript version that
+project and uses it there. It fails when the tarball has a file that no entry
+point needs, or lacks one that an entry point does. It also fails when the
+package has an entry point besides the main one and the three adapters, or a
+dependency besides the optional libraries of those adapters. The installed
+library must run on Node and Bun, type-check, and give the expected answers
+through all four entry points. The test uses only the TypeScript version that
 the project pins.
+
+### Speed gates
+
+Two gates fail when a change makes common calls do much more work.
+
+`tools/gates/call-cost.test.ts` times 11 calls, each beside plain code that does
+similar work. It looks at the ratio of the two times, because machines differ in
+speed. For example, `append` to a short path usually takes 2.1 times as long as
+the plain code. The gate fails when a ratio is more than 2.5 times the usual one.
+It also fails when a ratio is less than half the usual one, because it could then
+miss a later slowdown. In that case, set a lower usual ratio.
+
+`tools/gates/list-passes.test.ts` counts how often each of ten calls goes over a
+list of 1,000 names. Each call has a limit, such as six times for `directory`. The
+gate also fails when checking a name compiles a regular expression. The counts do
+not depend on time, so this gate runs on macOS too before a change lands. It does
+not count a loop over the indices of a list, so it can miss one.
 
 ### Vendored skills
 

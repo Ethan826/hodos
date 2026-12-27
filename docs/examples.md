@@ -103,18 +103,24 @@ An archive can contain a name such as `../.ssh/config`, and a program that follo
 that name writes outside the folder. We read every entry as a relative path, and
 report all the bad ones before we write a file.
 
+The [zip format](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)
+uses slashes on every system, as in `img/logo.png`. So we read each entry with
+`posixPaths`, on Windows too, and write the result with `paths`. We read an entry
+that ends in a slash, such as `img/`, as a folder.
+
 With Effect:
 
 ```ts
 import { Console, Effect, pipe, Result } from "effect";
-import { append, Paths } from "hodos-path/effect";
+import { append, Paths, posixPaths } from "hodos-path/effect";
 import type { NativePaths } from "hodos-path/effect";
 
 const targetOf = (paths: NativePaths, entry: string) =>
   Result.gen(function* () {
     const site = yield* paths.directoryFrom(["site"]);
-    const file = yield* paths.parse("rel", "file", entry);
-    return yield* paths.render(append(site, file));
+    const endpoint = entry.endsWith("/") ? "dir" : "file";
+    const inside = yield* posixPaths.parse("rel", endpoint, entry);
+    return yield* paths.render(append(site, inside));
   });
 
 const planExtraction = Effect.fn("planExtraction")(function* (
@@ -133,13 +139,18 @@ const show = (entries: ReadonlyArray<string>) =>
     Effect.catch(Console.log),
   );
 
-const onServer = Effect.provide(Paths.layerPosix);
-await Effect.runPromise(pipe(show(["index.html", "img/logo.png"]), onServer));
-await Effect.runPromise(pipe(show(["../.ssh/config", "/etc/hosts"]), onServer));
+const good = ["index.html", "img/", "img/logo.png"];
+const bad = ["../.ssh/config", "/etc/hosts"];
+const onLinux = Effect.provide(Paths.layerPosix);
+const onWindows = Effect.provide(Paths.layerWin32);
+await Effect.runPromise(pipe(show(good), onLinux));
+await Effect.runPromise(pipe(show(good), onWindows));
+await Effect.runPromise(pipe(show(bad), onWindows));
 ```
 
 ```text
-[ 'site/index.html', 'site/img/logo.png' ]
+[ 'site/index.html', 'site/img/', 'site/img/logo.png' ]
+[ 'site\\index.html', 'site\\img\\', 'site\\img\\logo.png' ]
 [
   {
     _tag: 'InvalidName',
@@ -156,33 +167,44 @@ With neverthrow:
 
 ```ts
 import { Result } from "neverthrow";
-import { append, posixPaths } from "hodos-path/neverthrow";
+import { append, posixPaths, win32Paths } from "hodos-path/neverthrow";
 import type { NativePaths } from "hodos-path/neverthrow";
+
+const endpointOf = (entry: string) => (entry.endsWith("/") ? "dir" : "file");
 
 const targetOf = (paths: NativePaths, entry: string) =>
   Result.combine([
     paths.directoryFrom(["site"]),
-    paths.parse("rel", "file", entry),
+    posixPaths.parse("rel", endpointOf(entry), entry),
   ])
-    .map(([site, file]) => append(site, file))
+    .map(([site, inside]) => append(site, inside))
     .andThen(paths.render)
     .mapErr(({ code }) => `${entry}: ${code}`);
 
 const planExtraction = (paths: NativePaths, entries: ReadonlyArray<string>) =>
   Result.combineWithAllErrors(entries.map(entry => targetOf(paths, entry)));
 
-console.log(planExtraction(posixPaths, ["index.html", "img/logo.png"]));
-console.log(planExtraction(posixPaths, ["../.ssh/config", "/etc/hosts"]));
+const good = ["index.html", "img/", "img/logo.png"];
+console.log(planExtraction(posixPaths, good));
+console.log(planExtraction(win32Paths, good));
+console.log(planExtraction(win32Paths, ["../.ssh/config", "/etc/hosts"]));
 ```
 
 ```text
-Ok { value: [ 'site/index.html', 'site/img/logo.png' ] }
+Ok { value: [ 'site/index.html', 'site/img/', 'site/img/logo.png' ] }
+Ok {
+  value: [ 'site\\index.html', 'site\\img\\', 'site\\img\\logo.png' ]
+}
 Err {
   error: [ '../.ssh/config: InvalidName', '/etc/hosts: WrongAnchor' ]
 }
 ```
 
 `Result.combineWithAllErrors` collects the failures in neverthrow.
+
+Both programs refuse `./index.html`, a spelling that `tar` writes when you archive
+the folder `.`. To accept it, use `posixPaths.parseLenient`, which still refuses
+`..`.
 
 ## Read paths from the configuration
 
@@ -399,7 +421,9 @@ Ok { value: '/downloads/What%20now%3F%2050%25%20off.pdf' }
 ## Copy a file to the same place in another folder
 
 A backup has the same folders as the application. We read the file's path relative
-to the application, and add that path to both folders.
+to the application, and add that path to both folders. On Windows, `paths.parse`
+needs backslashes between the names. If the text can have slashes instead, use
+`paths.parseLenient`.
 
 With Effect:
 
@@ -426,19 +450,22 @@ const showPlan = (text: string) =>
     Effect.flatMap(Console.log),
   );
 
-const onServer = Effect.provide(Paths.layerPosix);
-await Effect.runPromise(pipe(showPlan("users/ada.json"), onServer));
+const onLinux = Effect.provide(Paths.layerPosix);
+const onWindows = Effect.provide(Paths.layerWin32);
+await Effect.runPromise(pipe(showPlan("users/ada.json"), onLinux));
+await Effect.runPromise(pipe(showPlan("users\\ada.json"), onWindows));
 ```
 
 ```text
 { from: 'app/users/ada.json', to: 'backup/users/ada.json' }
+{ from: 'app\\users\\ada.json', to: 'backup\\users\\ada.json' }
 ```
 
 With neverthrow:
 
 ```ts
 import { Result } from "neverthrow";
-import { append, posixPaths } from "hodos-path/neverthrow";
+import { append, posixPaths, win32Paths } from "hodos-path/neverthrow";
 import type { NativePaths } from "hodos-path/neverthrow";
 
 const pathIn = (paths: NativePaths, folder: string, text: string) =>
@@ -456,11 +483,15 @@ const copyPlan = (paths: NativePaths, text: string) =>
   ]).map(([from, to]) => ({ from, to }));
 
 console.log(copyPlan(posixPaths, "users/ada.json"));
+console.log(copyPlan(win32Paths, "users\\ada.json"));
 ```
 
 ```text
 Ok {
   value: { from: 'app/users/ada.json', to: 'backup/users/ada.json' }
+}
+Ok {
+  value: { from: 'app\\users\\ada.json', to: 'backup\\users\\ada.json' }
 }
 ```
 

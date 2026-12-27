@@ -250,19 +250,31 @@ parts as you like and why `paths.empty` adds nothing.
 npm install hodos-path
 ```
 
-You need Node 24 or later, or [Bun](https://bun.sh). To compile your program, use
-TypeScript 5.4 or later. To run an example from this page, save it as `try.mts`
-in the folder where you installed Hodos:
+You need Node 22 or later, or [Bun](https://bun.sh). To compile your program,
+use TypeScript 5.4 or later.
+
+To run an example from this page, use Bun, or Node 22.18 or later. Earlier
+versions of Node 22 [cannot run a TypeScript
+file](https://nodejs.org/docs/latest-v22.x/api/typescript.html) without an extra
+option. Save the example as `try.mts` in the folder where you installed Hodos:
 
 ```sh
 node try.mts
 ```
 
 The name ends in `.mts` because Node can refuse the `import` lines of a `.ts` file
-if your `package.json` does not say `"type": "module"`.
+if your `package.json` does not say `"type": "module"`. With Bun, run
+`bun try.mts`.
 
 The library has no dependencies. If you use its adapter for Effect, neverthrow or
 fp-ts, install that library too, for example with `npm install effect`.
+
+If you publish a library whose functions take or return Hodos paths, list
+`hodos-path` in its
+[`peerDependencies`](https://docs.npmjs.com/cli/v11/configuring-npm/package-json#peerdependencies),
+so that your library and the program that uses it share one copy of Hodos. With
+two copies installed, each copy refuses the paths of the other with the code
+`NotAPath`, and its checked names with `NotAName`.
 
 ## `parse` reads a path, and `render` writes it
 
@@ -271,9 +283,9 @@ fp-ts, install that library too, for example with `npm install effect`.
 relative) and what it should end at (`"dir"` or `"file"`). Both become part of
 the path's type.
 
-Every function that can refuse a text has two forms. The plain one throws. The
-`safe` one returns `{ success: true, data }` or `{ success: false, error }`, as
-[Zod's `safeParse`](https://zod.dev/basics) does.
+Every function in this table has two forms. The plain one throws. The `safe` one
+returns `{ success: true, data }` or `{ success: false, error }`, as [Zod's
+`safeParse`](https://zod.dev/basics) does.
 
 | Throws | Returns a result | Reads |
 | --- | --- | --- |
@@ -286,9 +298,17 @@ Every function that can refuse a text has two forms. The plain one throws. The
 | `win32.share` | `win32.safeShare` | a Windows server and share |
 
 `posix`, `win32` and `url` each have these functions, and so do `posixPaths` and
-`win32Paths`, apart from `share`. For writing, those two have only `safeRender`,
-because writing can fail when a path starts at a root of the other system. The
-adapters use the plain names, and return the result type of their library.
+`win32Paths`. Only `win32` has `share`. For writing, `posixPaths` and
+`win32Paths` have only `safeRender`, because writing can fail when a path starts
+at a root of the other system. The adapters use the plain names, and return the
+result type of their library.
+
+`append`, `file`, `posix.render` and most other functions that take a path or a
+checked name have no safe form. Neither has `win32.drive`, which takes one
+capital letter. TypeScript finds most wrong arguments to them before your
+program runs. If one arrives anyway, these functions throw, in the adapters too.
+`safeRender` takes a path as well, and returns the failure, as `render` of a
+path service does in the adapters.
 
 From the error you can tell what was wrong, and where. When a web server gets a
 request for `/photos/../../secret.txt`, the path should lead to a photo, but a
@@ -329,8 +349,51 @@ code. For example, a newly found attack on filenames may need a new rule in
 `uploadSegment`, with a code of its own.
 
 `JSON.parse` returns `any`, so TypeScript lets you pass a number or a list from it
-where Hodos expects text. Hodos refuses such a value, usually with the code
-`NotText`. `directoryFrom` gives `NotAList` if you pass it anything but a list.
+where Hodos expects text or a path. Hodos refuses such a value when your program
+runs. The code depends on what belongs there:
+
+| What Hodos expects | Code for a value of another kind |
+| --- | --- |
+| text | `NotText` |
+| a path | `NotAPath` |
+| a checked name | `NotAName` |
+| a checked extension | `NotAnExtension` |
+| a list | `NotAList`, also for a list with an empty place, such as `new Array(3)` |
+| a drive letter | `InvalidRoot` |
+| the server or the name of a share | `InvalidServer` or `InvalidShareName` |
+
+A valid path in the wrong place also gives `NotAPath`, for example a Windows
+path that you pass to `posix.render`.
+
+To save a path or send it to another program, write it with `render`, and read
+the text with `parse` when you need the path again. `JSON.stringify` writes a
+path as `{}`. `structuredClone`, which copies a value, also gives an empty
+object. Hodos refuses both with `NotAPath`.
+
+To look at a path while you debug, pass it to `console.log`. Node and Bun show
+where the path starts, how it ends, and its names:
+
+```ts
+import { win32 } from "hodos-path";
+
+const plan = win32.parse("abs", "file", String.raw`C:\docs\plan.txt`);
+console.log(plan);
+```
+
+```text
+{
+  target: 'win32',
+  anchor: 'abs',
+  root: { kind: 'drive', letter: 'C' },
+  endpoint: 'file',
+  names: [ 'docs', 'plan.txt' ]
+}
+```
+
+This output contains the names, unlike the errors of Hodos. Remove the line if
+the names are private and the output goes to a log. In a template such as
+`${plan}`, a path becomes `[object Object]`, so call `render` when you want its
+text.
 
 ## `posix` is for Linux and macOS
 
@@ -384,8 +447,14 @@ You cannot tell from a drive letter that a file is on the user's own computer,
 because Windows can [give a share a drive
 letter](https://learn.microsoft.com/en-us/windows/win32/api/winnetwk/nf-winnetwk-wnetaddconnection2w).
 Nor can you tell from a share that a file is on another computer:
-`\\localhost\C$` is on the user's own. Ignore letter case when you compare the
-DNS names of two servers, [as DNS does](https://www.rfc-editor.org/rfc/rfc4343).
+`\\localhost\C$` is on the user's own. So are the files below `\\wsl$\Ubuntu\`,
+where Windows shows [the files of a Linux
+distribution](https://learn.microsoft.com/en-us/windows/wsl/filesystems) that is
+installed on the same computer. `rootOf` calls these shares too, so a program
+that refuses every share also refuses the user's own Linux files.
+
+Ignore letter case when you compare the DNS names of two servers, [as DNS
+does](https://www.rfc-editor.org/rfc/rfc4343).
 Hodos will not ignore letter case for you: `rootOf` keeps the spelling of the
 server and the share, and `equals` treats names that differ in letter case as
 different.
@@ -481,16 +550,25 @@ above. The standard `URL` adds a `/` in front of a relative one.
 `URL` resolves `..` and reports no error, so read a path from a request with
 Hodos before you give it to `URL`. For example, `URL` turns
 `/files/%2e%2e/admin` into `/admin`, since `%2e` is an escaped dot. Hodos
-refuses the escaped dots. It also refuses an escaped slash, an empty name as in
-`/a//b`, and `//` at the start, where a browser reads a server.
+refuses an escaped `.` or `..` as a name. It also refuses an escaped slash, an
+empty name as in `/a//b`, and `//` at the start, where a browser reads a server.
 
 `url.parse` accepts only the spelling that `url.render` writes, such as
 `/caf%C3%A9` for `/café`. `url.parseLenient` also accepts:
 
 - escapes in small letters (`%c3%a9`), and escapes that are not needed (`%41`
   for `A`)
-- the characters `$&+,;=:@` as they are
+- the characters `$&+,;=:@[]^|` as they are, apart from a colon in the first name
+  of a relative path
 - one `./` at the start, if a character other than `/` follows it.
+
+In a relative path, write a colon in the first name as `%3A`, or put `./` in
+front. For a page called `12:30`, that is `12%3A30` or `./12:30`. A browser can
+take the text before a plain colon for a scheme, the part of an address such as
+`https` or `mailto`, and [the standard for
+URLs](https://www.rfc-editor.org/rfc/rfc3986#section-4.2) does not allow a colon
+there. `url.parseLenient` refuses `12:30` with the code `InvalidEncoding`, and
+reads `/12:30`. `url.render` writes the `%3A` for you.
 
 ## Checking names also stops a common attack
 
@@ -565,16 +643,46 @@ same rules, because a file uploaded to one system is often opened on another.
 
 - every name that `win32.segment` refuses
 - names over 255 bytes, the most that common file systems store
-- a dot, a dash, `~` or a space at the start
+- a dot, a dash or `~` at the start
+- white space at the start or the end, and three or more white space characters
+  in a row, which can push an ending such as `.exe` out of view
 - characters that reverse the direction of text, which can make a name that
   ends in `.exe` seem to end in `.jpg`
-- invisible characters, except where a script such as Persian or an emoji
-  needs them
-- characters that other programs can turn into `/`, `\` or `..`
-- escapes such as `%2f`, which a server may decode to `/`.
+- most characters that you cannot see, such as the zero-width space (U+200B) and
+  the blank braille pattern (U+2800), unless a script such as Persian or an
+  emoji needs them
+- characters such as the fullwidth slash `／`, which other programs can turn
+  into `/`, `\` or `..`
+- escapes such as `%2f`, which a server may decode to `/`
+- names that an older Windows program could turn into a path out of your folder,
+  or into a hidden name such as `.htaccess`
+- names like the short ones that Windows makes, such as `GIT~1.TXT`, and
+  characters that Unicode leaves for private use.
 
-`uploadSegment` accepts letters of every script and most emoji. It also refuses
-some harmless names, such as `.gitignore`, `請求¥5000.pdf` and `50%25%20off.pdf`.
+`uploadSegment` accepts letters of every script, with a few exceptions such as
+`Š` at the start, and most emoji. It accepts one or two spaces between words, as
+in `Invoice  2026.pdf`. It also refuses some harmless names, such as
+`.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `請求¥5000.pdf` and `50%25%20off.pdf`,
+because another program could give them a special meaning. For example, an older
+Windows program could read `Škoda.pdf` as a path out of your folder.
+
+If you want to accept a name such as `Škoda.pdf`, put text of your own in front
+before you check: `uploadSegment` accepts `file-Škoda.pdf`. That does not help
+`請求¥5000.pdf` or `50%25%20off.pdf`, because `¥` and `%25` are refused anywhere
+in a name. Store such a file under a name that you generate, and keep the
+original only for display.
+
+If a program converts names to another character set, check each name again
+after the conversion.
+
+`uploadSegment` can accept a name on one version of Node and refuse it on
+another, because each version has its own copy of Unicode, the standard that
+lists characters and says which of them are letters or emoji. For example, a
+name can have a star, `★`, followed by U+FE0F, an invisible character that asks
+for the emoji style. `uploadSegment` accepts that name on Node 24.13.0, which
+has Unicode 16, and refuses it on Node 26.6.0, which has Unicode 17. If you
+check stored names again after you update Node, decide first what your program
+does with a name that is now refused.
 
 The check does not look inside the file, so `page.php` and `setup.exe` pass. So
 does `1½ cups.txt`, although `½` can become `1/2` if one program normalizes the
@@ -598,30 +706,41 @@ has to deal with these dangers itself:
 | Two names that a filesystem treats as one, for example by ignoring case or Unicode normalization (`é` can be stored as one character or as two) | Create files so that an existing file is an error. | [CWE-178](https://cwe.mitre.org/data/definitions/178.html) |
 
 A system can still refuse a long name, because only `uploadSegment` limits the
-length. The checks also work only on paths that the library made. Code can get
-around the checks with a cast, `any`, untyped JavaScript, reflection, or by
-altering an array in a way that its type does not allow.
+length.
+
+A cast, `any` or untyped JavaScript can get plain text past TypeScript where a
+path or a name belongs. Hodos refuses that text when your program runs. The
+checks do not protect you from code that runs in your own program. Such code can
+call `Object.getOwnPropertySymbols` on a name to find the hidden property where
+Hodos keeps the text, and then make a name such as `../../secret.txt`. A person
+who only sends your program a filename cannot do this.
 
 ## Tests run on Linux, Windows and macOS
 
-The tests include 41 families of known path attacks, each with its source. For
+The tests include 42 families of known path attacks, each with its source. For
 each attack, the tests record whether Hodos refuses the text, and if not, why.
 
 | System | How the tests run |
 | --- | --- |
 | Ubuntu 24.04, on x64 and ARM | on GitHub, for every pull request and every push to `main` |
 | Windows Server 2025, and Windows 11 on ARM | on GitHub, for every pull request and every push to `main` |
-| macOS | on a developer's machine before each change is merged, except the speed tests. All tests run weekly on GitHub when a runner is free |
+| macOS | all but the speed tests run on a developer's machine before each change is merged. All of them run weekly on GitHub, when a runner is free |
 
-The runs on GitHub use Node 26.6.0. One more run on Ubuntu uses Node 24.0.0, the
-lowest version that Hodos supports.
+The runs on GitHub use Node 26.6.0. One more run on Ubuntu uses Node 24.0.0. The
+full tests need a newer Node than 22.0.0, the lowest version that Hodos
+supports. So another run installs the built package on Node 22.0.0, calls its
+functions and compares the results with the expected ones.
 
-Those tests check text. In a separate trial on 2026-12-23, we created 498 names
-as files and directories on Windows Server 2025 (10.0.26100) and Windows 11 on
-ARM (10.0.26200), through .NET and Node. Of the 406 names that Hodos accepts,
-Windows created 405 exactly as written. It refused the other one, which has 300
-characters. The trial did not cover older versions of Windows, Explorer, `cmd`,
-or device names without a folder in front of them.
+The tests above check text. In a separate trial on 2026-12-23, we created 498
+names as files and directories on Windows Server 2025 (10.0.26100) and Windows
+11 on ARM (10.0.26200), through .NET and Node. Of the 406 names that Hodos
+accepts, Windows created 405 exactly as written. It refused the other one, which
+has 300 characters. The trial did not cover older versions of Windows, Explorer,
+`cmd`, or device names without a folder in front of them.
+
+GitHub repeats the trial on both systems for every pull request. It also asks
+Windows where a few names without a folder lead, such as `NUL` and `COM0`, and
+fails if Hodos accepts a name that leads to a device.
 
 ## The laws behind `append`
 
