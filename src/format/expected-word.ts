@@ -1,4 +1,9 @@
-import type { Anchor, Endpoint, NativeTarget } from "../domain/target.ts";
+import type {
+  Anchor,
+  Endpoint,
+  NativeTarget,
+  Target,
+} from "../domain/target.ts";
 
 /**
  * The field of a failure that says which word the caller asked for. A program
@@ -42,3 +47,17 @@ export const expectedUrlEnd = (
       return { expected: word };
   }
 };
+
+/** Every anchor and endpoint, which the compiler keeps complete. */
+const pathWords: Readonly<Record<Anchor | Endpoint<Target>, true>> = {
+  abs: true,
+  rel: true,
+  dir: true,
+  file: true,
+  trailingSlash: true,
+  noTrailingSlash: true,
+};
+
+/** Whether a word is one that a message can repeat. */
+export const isPathWord = (word: string): boolean =>
+  Object.keys(pathWords).includes(word);

@@ -176,7 +176,11 @@ export const windowsText = /* @__PURE__ */ textWith<"win32">(windowsSegment);
 /** Writes a refused native name using the Windows name codes. */
 export const nativeText = /* @__PURE__ */ textWith<"native">(windowsSegment);
 
-/** Writes the path faults shared by all targets, with their own words. */
+/**
+ * Writes the path faults shared by all targets, with their own words. A wrong
+ * word is already gone from the fault, which then has no `expected`. The types
+ * leave that out, so the words are looked up again here.
+ */
 const pathWith =
   <T extends Target>(
     convert: (fault: TextFault<T>) => NameFailure<T>,

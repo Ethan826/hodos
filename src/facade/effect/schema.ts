@@ -15,6 +15,7 @@ import type { Result } from "../../domain/result.ts";
 import type { Segment } from "../../domain/segment.ts";
 import { isSegment, textOf } from "../../domain/segment.ts";
 import type { Anchor, Endpoint, Target } from "../../domain/target.ts";
+import { isPathWord } from "../../format/expected-word.ts";
 import type { Reader } from "../../format/parse.ts";
 import type { Paths } from "./paths.ts";
 import { toResult } from "./result.ts";
@@ -74,8 +75,10 @@ export const pathFromStringWith =
     anchor: A,
     endpoint: E,
   ): PathFromString<T, A, E> => {
+    // A wrong word comes from outside, and a message must not repeat it.
+    const words = [anchor, endpoint].filter(isPathWord);
     const value = Schema.declare(isPath(target, anchor, endpoint), {
-      expected: [target, anchor, endpoint, "path"].join(" "),
+      expected: [target, ...words, "path"].join(" "),
     });
     return pipe(
       Schema.String,

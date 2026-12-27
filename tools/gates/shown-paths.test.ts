@@ -78,3 +78,11 @@ await test("two equal paths stay equal for the tools that compare them", () => {
   assert.equal(Hash.hash(folder), Hash.hash(again));
   assert.match(fc.stringify(folder), /b c/u);
 });
+
+await test("String and JSON.stringify do not throw for paths and names", () => {
+  for (const value of [folder, posix.segment("a")]) {
+    const text: unknown = Reflect.apply(String, undefined, [value]);
+    assert.equal(text, "[object Object]");
+    assert.equal(JSON.stringify(value), "{}");
+  }
+});

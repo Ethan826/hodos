@@ -1,19 +1,17 @@
-import { checkExtension } from "../domain/extension.ts";
 import type { Extension } from "../domain/extension.ts";
-import { flow } from "../domain/flow.ts";
+import { flow, pipe } from "../domain/flow.ts";
 import { checkAnyName, checkName } from "../domain/name-kind.ts";
-import { compose, targetOf } from "../domain/path.ts";
 import type { RelativeDirectory } from "../domain/path-instances.ts";
 import type { PathKind } from "../domain/path-kind.ts";
-import {
-  checkAnyPath,
-  checkPath,
-  relativeDirectoryOf,
-} from "../domain/path-kind.ts";
-import { withExtension } from "../domain/segment.ts";
+import { checkAnyPath, checkPath } from "../domain/path-kind.ts";
 import type { Segment } from "../domain/segment.ts";
 import { checkNames } from "../domain/segments.ts";
 import type { Target } from "../domain/target.ts";
+import {
+  checkDirectoryLike,
+  extendChecked,
+  joinDirectoriesLike,
+} from "../features/checked-paths.ts";
 import {
   extensionKindFailure,
   nameFailure,
@@ -22,12 +20,11 @@ import {
 } from "../format/kind-failure.ts";
 import { valueOrThrow } from "./throwing.ts";
 
-// The compiler already refuses the wrong values that these functions refuse.
-// They are for values that reach Hodos without a type, such as a part of
-// `JSON.parse(body)`. Each returns its argument, or throws a plain Error whose
-// cause is the failure.
+// Domain and Features check the values. The functions below throw a plain
+// Error whose cause is the failure, or give the value.
 
-const pathOrThrow = /* @__PURE__ */ valueOrThrow(pathFailure);
+/** Gives the value, or throws because a path was of the wrong kind. */
+export const pathOrThrow = /* @__PURE__ */ valueOrThrow(pathFailure);
 const nameOrThrow = /* @__PURE__ */ valueOrThrow(nameFailure);
 const namesOrThrow = /* @__PURE__ */ valueOrThrow(namesFailure);
 const extensionOrThrow = /* @__PURE__ */ valueOrThrow(extensionKindFailure);
@@ -50,26 +47,20 @@ export const requireAnyName = /* @__PURE__ */ flow(checkAnyName, nameOrThrow);
 export const requireNames = <T extends Target>(target: T) =>
   flow(checkNames(target), namesOrThrow);
 
-/** Requires an extension. */
-const requireExtension = /* @__PURE__ */ flow(checkExtension, extensionOrThrow);
-
-/**
- * Makes the `withExtension` of a target. Both checks run when the name
- * arrives, the extension first.
- */
+/** Makes the `withExtension` of a target, which waits for the name. */
 export const checkedExtension = <T extends Target>(target: T) => {
-  const requireOwnName = requireName(target);
+  const extend = extendChecked(target);
   return (extension: Extension) =>
     (name: Segment<T>): Segment<T> => {
-      const extend = withExtension<T>(requireExtension(extension));
-      return extend(requireOwnName(name));
+      const extendName = extensionOrThrow(extend(extension));
+      return pipe(name, extendName, nameOrThrow);
     };
 };
 
 /** Requires a relative directory of the same target as another one. */
 export const requireDirectoryLike = <T extends Target>(
   empty: RelativeDirectory<T>,
-) => requirePath(relativeDirectoryOf(targetOf(empty)));
+) => flow(checkDirectoryLike(empty), pathOrThrow);
 
 /**
  * Joins the relative directories of the target of `empty`. The monoid of the
@@ -78,10 +69,9 @@ export const requireDirectoryLike = <T extends Target>(
 export const joinDirectoriesOf = <T extends Target>(
   empty: RelativeDirectory<T>,
 ) => {
-  const requireDirectory = requireDirectoryLike(empty);
+  const join = joinDirectoriesLike(empty);
   return (
     left: RelativeDirectory<T>,
     right: RelativeDirectory<T>,
-  ): RelativeDirectory<T> =>
-    compose(requireDirectory(left), requireDirectory(right));
+  ): RelativeDirectory<T> => pathOrThrow(join(left, right));
 };

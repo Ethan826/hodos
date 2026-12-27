@@ -7,13 +7,15 @@ import type { Target } from "./target.ts";
 /**
  * The input is not a name of the target. TypeScript refuses such a call, but
  * a value of type `any` can still be a text, or a name of another target whose
- * rules are different. In a list, `position` is the index of the first item
- * that is not a name.
+ * rules are different.
  */
-export type NotAName = TaggedUnion<{ NotAName: { position?: number } }>;
+export type NotAName = TaggedUnion<{ NotAName: object }>;
+
+/** An item of a list is not a name. `position` is the index of the first. */
+export type NotANameAt = TaggedUnion<{ NotAName: { position: number } }>;
 
 /** The failure of an item of a list that is not a name. */
-export const notANameAt = (position: number): NotAName => ({
+export const notANameAt = (position: number): NotANameAt => ({
   _tag: "NotAName",
   position,
 });

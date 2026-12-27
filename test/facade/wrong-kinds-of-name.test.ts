@@ -85,6 +85,11 @@ for (const [target, module] of Object.entries(targets)) {
     assert.throws(make, refused({ position: 1 }));
   });
 
+  await test(target + " withExtension waits for the name", () => {
+    for (const value of strangers)
+      assert.equal(typeof callWith(module.withExtension, value)(), "function");
+  });
+
   await test(target + " withExtension refuses what is no extension", () => {
     for (const value of [...strangers, ...paths, own]) {
       const refusal = errorWith({ code: "NotAnExtension" });

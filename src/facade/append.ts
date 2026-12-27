@@ -1,9 +1,8 @@
 import type { Path } from "../domain/path.ts";
-import { targetOf } from "../domain/path.ts";
-import { directoryPathOf, relativePathOf } from "../domain/path-kind.ts";
 import type { Direct, Piped } from "../features/append.ts";
-import { append as join, isPiped } from "../features/append.ts";
-import { requireAnyPath, requirePath } from "./checked.ts";
+import { isPiped } from "../features/append.ts";
+import { checkChild, joinChecked } from "../features/checked-paths.ts";
+import { pathOrThrow } from "./checked.ts";
 import type {
   Anchor,
   DirectoryEndpoint,
@@ -13,10 +12,10 @@ import type {
 
 /**
  * Waits for a directory and appends the relative path `child` to it. Use it
- * in a pipe: `pipe(base, append(child))`. It cannot fail for arguments that
- * the compiler accepts. In every call style, a base that is not a directory
- * path, or a child that is not a relative path of the same target, throws a
- * plain Error whose `cause` has the code `NotAPath`.
+ * in a pipe: `pipe(base, append(child))`. In every call style, a base that
+ * is not a directory path, or a child that is not a relative path of the same
+ * target, throws a plain Error whose `cause` has the code `NotAPath`. The
+ * compiler refuses such a call, except for a copy that `structuredClone` made.
  */
 export function append<T extends Target, E extends Endpoint<T>>(
   child: Path<T, "rel", E>,
@@ -67,21 +66,13 @@ export function append<
 const appending = <T extends Target, E extends Endpoint<T>>(
   child: Path<T, "rel", E>,
 ) => {
-  const requireChild = requirePath(
-    relativePathOf(targetOf(requireAnyPath(child))),
-  );
-  const checked = requireChild(child);
+  const checked = pathOrThrow(checkChild(child));
   return <A extends Anchor>(base: Path<T, A, DirectoryEndpoint<T>>) =>
     joining(base, checked);
 };
 
-/** Checks the base and then the child, which must have the same target. */
+/** Joins both paths, or throws the first fault. */
 const joining = <T extends Target, A extends Anchor, E extends Endpoint<T>>(
   base: Path<T, A, DirectoryEndpoint<T>>,
   child: Path<T, "rel", E>,
-): Path<T, A, E> => {
-  const target = targetOf(requireAnyPath(base));
-  const requireBase = requirePath(directoryPathOf(target));
-  const requireChild = requirePath(relativePathOf(target));
-  return join<T, A, E>(requireBase(base), requireChild(child));
-};
+): Path<T, A, E> => pathOrThrow(joinChecked<T, A, E>(base, child));

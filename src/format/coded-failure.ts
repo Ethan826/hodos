@@ -8,7 +8,7 @@ import type {
 import type { RootFault } from "./invalid-path.ts";
 import type * as extension from "../domain/extension.ts";
 import type { NotAList } from "../domain/list.ts";
-import type { NotAName } from "../domain/name-kind.ts";
+import type { NotAName, NotANameAt } from "../domain/name-kind.ts";
 import type { NotAPath } from "../domain/path-kind.ts";
 import type * as segment from "../domain/invalid-segment.ts";
 import type { InvalidText as TextFault } from "../domain/invalid-text.ts";
@@ -94,6 +94,9 @@ export type PathRefusal = Coded<NotAPath>;
 
 /** Why a value is not a name of the target. */
 export type NameRefusal = Coded<NotAName>;
+
+/** Why an item of a list is not a name of the target. */
+export type ItemRefusal = Coded<NotANameAt>;
 
 /** Why a value is not an extension. */
 export type ExtensionRefusal = Coded<extension.NotAnExtension>;

@@ -5,7 +5,7 @@ import type { InvalidText } from "./invalid-text.ts";
 import { invalidTextAt } from "./invalid-text.ts";
 import type { NotAList } from "./list.ts";
 import { isList, notAList } from "./list.ts";
-import type { NotAName } from "./name-kind.ts";
+import type { NotANameAt } from "./name-kind.ts";
 import { notANameAt } from "./name-kind.ts";
 import { fromNullishOr, match } from "./option.ts";
 import type { Result } from "./result.ts";
@@ -50,14 +50,14 @@ export const checkNames =
   <T extends Target>(target: T) =>
   (
     names: ReadonlyArray<Segment<T>>,
-  ): Result<ReadonlyArray<Segment<T>>, NotAList | NotAName> =>
+  ): Result<ReadonlyArray<Segment<T>>, NotAList | NotANameAt> =>
     isList(names) ? checkItems(target, names) : fail(notAList());
 
 /** Refuses a hole, wherever it is, before any item is checked. */
 const checkItems = <T extends Target>(
   target: T,
   names: ReadonlyArray<Segment<T>>,
-): Result<ReadonlyArray<Segment<T>>, NotAList | NotAName> => {
+): Result<ReadonlyArray<Segment<T>>, NotAList | NotANameAt> => {
   const items = withoutHoles(names);
   return items.length === names.length
     ? checkEach(target, items)
@@ -68,7 +68,7 @@ const checkItems = <T extends Target>(
 const checkEach = <T extends Target>(
   target: T,
   items: ReadonlyArray<Segment<T>>,
-): Result<ReadonlyArray<Segment<T>>, NotAName> => {
+): Result<ReadonlyArray<Segment<T>>, NotANameAt> => {
   const isName = isSegment(target);
   const isOther = (item: unknown) => !isName(item);
   const position = items.findIndex(isOther);

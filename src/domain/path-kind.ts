@@ -47,7 +47,7 @@ export const relativePathOf = (target: Target): PathKind => ({
 
 /** The directories of a target, which are the paths that can be appended to. */
 export const directoryPathOf = (target: Target): PathKind => {
-  const endpoint = directoryWord(target);
+  const endpoint = directoryWords[target];
   return {
     expected: { target, endpoint },
     accepts: path => targetOf(path) === target && endpointOf(path) === endpoint,
@@ -88,6 +88,10 @@ const anotherKind = ({ expected }: PathKind): NotAPath => ({
   expected,
 });
 
-/** The word of a target for a path that ends at a directory. */
-const directoryWord = (target: Target): DirectoryEndpoint<Target> =>
-  target === "url" ? "trailingSlash" : "dir";
+/** The words for a path that ends at a directory, as their type has them. */
+const directoryWords: { readonly [T in Target]: DirectoryEndpoint<T> } = {
+  posix: "dir",
+  win32: "dir",
+  url: "trailingSlash",
+  native: "dir",
+};

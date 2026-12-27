@@ -2,8 +2,8 @@ import * as core from "../domain/path.ts";
 import type { AnyPath } from "../domain/path.ts";
 import type { Target } from "../domain/target.ts";
 import { textOf as readText } from "../domain/segment.ts";
-import { pathOf } from "../domain/path-kind.ts";
-import { requireAnyName, requireAnyPath, requirePath } from "./checked.ts";
+import { equalsChecked } from "../features/checked-paths.ts";
+import { pathOrThrow, requireAnyName, requireAnyPath } from "./checked.ts";
 
 /**
  * Whether two paths of one target have the same root, the same endpoint and
@@ -14,12 +14,7 @@ import { requireAnyName, requireAnyPath, requirePath } from "./checked.ts";
 export const equals: typeof core.equals = <T extends Target>(
   left: AnyPath<T>,
   right: AnyPath<NoInfer<T>>,
-): boolean => {
-  const requireSameTarget = requirePath(
-    pathOf(core.targetOf(requireAnyPath(left))),
-  );
-  return core.equals(left, requireSameTarget(right));
-};
+): boolean => pathOrThrow(equalsChecked<T>(left, right));
 
 /**
  * The target whose rules a path follows. The functions below read one part of
