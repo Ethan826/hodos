@@ -105,7 +105,12 @@ interface Example {
   readonly output: string;
 }
 
-const pages = ["README.md", "docs/examples.md"];
+const pages = [
+  "README.md",
+  "docs/examples.md",
+  "docs/adapters.md",
+  "docs/laws.md",
+];
 const examplePattern = /^```ts\n([\s\S]*?)^```$/gm;
 const withOutputPattern =
   /^```ts\n([\s\S]*?)^```\n\n```text\n([\s\S]*?)^```$/gm;

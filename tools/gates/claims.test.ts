@@ -61,7 +61,7 @@ await test("an example exception must name a checked document", () => {
   ]);
 });
 
-for (const document of exampleDocuments) {
+for (const [document, minimum] of exampleDocuments) {
   const title = "the examples run with both path services: " + document;
   await test(title, context => {
     const text = read(document) ?? "";
@@ -69,7 +69,7 @@ for (const document of exampleDocuments) {
       const outcome = attempt(() => outputOf(context, example));
       return "success" in outcome ? outcome.success : undefined;
     };
-    assert.ok(examplesIn(text).filter(hasOneService).length >= 3);
+    assert.ok(examplesIn(text).filter(hasOneService).length >= minimum);
     assert.deepEqual(checkExamples(document, text, ledger.oneSystem, run), []);
   });
 }

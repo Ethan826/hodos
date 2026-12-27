@@ -53,11 +53,15 @@ type Section = Ledger["sections"][number];
 /** Gives the content of a file of the repository, if it is there. */
 type Read = (file: string) => string | undefined;
 
-/** Documents whose examples the gate runs with both path services. */
-export const exampleDocuments: ReadonlyArray<string> = [
-  "README.md",
-  "docs/examples.md",
-];
+/**
+ * Documents whose examples the gate runs with both path services, and the
+ * least number of examples in each that have one service.
+ */
+export const exampleDocuments: ReadonlyMap<string, number> = new Map([
+  ["README.md", 2],
+  ["docs/adapters.md", 1],
+  ["docs/examples.md", 3],
+]);
 
 /** The check runs tests named by their path from the repository root. */
 const runsInCheck = (file: string): boolean =>
@@ -125,7 +129,7 @@ export const checkClaims = (
       ? ["the list has no sections"]
       : sections.flatMap(checkSection(read));
   const isUnchecked = ({ document }: Exception) =>
-    !exampleDocuments.includes(document);
+    !exampleDocuments.has(document);
   const reportUnchecked = ({ document, line }: Exception) =>
     `${document}, examples are not checked: ${line}`;
   return [

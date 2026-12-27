@@ -78,11 +78,11 @@ name and keeps its spelling.
 ## Running the test again
 
 `bun run check:windows` repeats the trial on the two Windows machines of GitHub
-Actions. It tries the names from the known attacks, a fixed list of edge cases
-and 300 names generated from a seed, in directories of their own. For each name
-it compares the UTF-16 units that Windows returned, whether the entry is a file
-or a directory, whether the call succeeded, and the contents of the file. For
-the entries that .NET created, the test compares Node's listing with the one
+Actions, for every pull request. It tries the names from the known attacks, a
+fixed list of edge cases and 300 names generated from a seed, in directories of
+their own. For each name it compares the UTF-16 units that Windows returned,
+whether the entry is a file or a directory, whether the call succeeded, and the
+contents of the file. For the entries that .NET created, the test compares Node's listing with the one
 from the trial, and checks .NET's own listing too.
 
 The test also reads two files, made without Hodos, through the paths that Hodos

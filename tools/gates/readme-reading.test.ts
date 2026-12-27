@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as loose from "node:assert";
 import { tmpdir } from "node:os";
-import { win32 as win32Rules } from "node:path";
+import { posix as posixRules, win32 as win32Rules } from "node:path";
 import { test } from "node:test";
 import { inspect } from "node:util";
 import { Result } from "effect";
@@ -22,6 +22,7 @@ import {
 import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
 import { conversions } from "../../test/facade/code-pages.fixtures.ts";
 import { callWith, errorWith } from "../../test/facade/wrong-kinds.ts";
+import { refusalRows } from "./windows-refusals.fixtures.ts";
 
 // Sentences of the README, most of them from the section on `parse` and
 // `render`. The list in `docs/claims.json` ties each sentence to a test. These
@@ -233,4 +234,53 @@ await test("a Windows character set can turn \u0160 into a backslash", () => {
   assert.equal(win32Rules.resolve(folder, "\\koda.pdf"), "C:\\koda.pdf");
   const inside = win32Rules.resolve(folder, "file-\\koda.pdf");
   assert.equal(inside, "C:\\uploads\\file-\\koda.pdf");
+});
+
+await test("path.join leaves the folder, and uploadSegment refuses", () => {
+  const filename = "../../root/.ssh/authorized_keys";
+  const joined = posixRules.join("/srv/uploads", filename);
+  assert.equal(joined, "/root/.ssh/authorized_keys");
+  assert.deepEqual(posixPaths.safeUploadSegment(filename), {
+    success: false,
+    error: { code: "ForbiddenCharacter", index: 2 },
+  });
+  for (const name of [".", ".."]) {
+    assert.equal(posixPaths.safeUploadSegment(name).success, false, name);
+  }
+  assert.ok(posixPaths.safeUploadSegment("report.pdf").success);
+});
+
+await test("a name that can become the name of a device passes", () => {
+  // A conversion that drops the accents gives the name of a device.
+  const withoutAccents = (name: string) =>
+    name.normalize("NFD").replace(/\p{M}/gu, "");
+  for (const name of ["c\u00f2n.txt", "n\u00f9l.txt"]) {
+    assert.ok(posix.safeUploadSegment(name).success, name);
+    const converted = withoutAccents(name);
+    assert.equal(posix.safeUploadSegment(converted).success, false, converted);
+  }
+});
+
+/** The names in the README's table, with what .NET and Node made of each. */
+const trialTable = [
+  ["a:b", ["created", "a"], ["created", "a"]],
+  ["a.", ["created", "a"], ["created", "a."]],
+  ["NUL", ["created"], ["created", "NUL"]],
+  ["a?b", ["IOException"], ["ENOENT"]],
+  ["NUL.txt", ["created", "NUL.txt"], ["created", "NUL.txt"]],
+] as const;
+
+await test("the table of names has what the trial recorded", () => {
+  for (const [name, dotnet, node] of trialTable) {
+    const row = refusalRows.find(recorded => recorded.name === name);
+    assert.ok(row !== undefined, name);
+    const files = row.observations.slice(0, 2);
+    const answers = files.map(({ outcome, listing }) => [
+      outcome,
+      ...listing.map(entry => entry.name),
+    ]);
+    assert.deepEqual(answers, [dotnet, node], name);
+    assert.ok(posix.safeSegment(name).success, name);
+    assert.equal(win32.safeSegment(name).success, false, name);
+  }
 });

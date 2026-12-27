@@ -276,8 +276,8 @@ these sections gets a new sentence. When you change such a sentence, change the
 list too, and look at whether the test still shows what the sentence says. The
 test cannot judge that.
 
-It also runs the examples of the README and of [Examples](examples.md) with the
-path services of both systems.
+It also runs the examples of the README, of [Adapters](adapters.md) and of
+[Examples](examples.md) with the path services of both systems.
 
 ### Files on a real disk
 

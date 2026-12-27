@@ -2,6 +2,144 @@
   "sections": [
     {
       "document": "README.md",
+      "heading": "A filename from a user can lead out of your folder",
+      "claims": [
+        {
+          "sentence": "Consider a server that saves uploaded files in `/srv/uploads`.",
+          "untested": "It describes a server without Hodos."
+        },
+        {
+          "sentence": "The person who sends a file can write anything as its name.",
+          "untested": "It describes a server without Hodos."
+        },
+        {
+          "sentence": "Suppose someone sends `../../root/.ssh/authorized_keys`, and the server adds it to the folder with Node's `path.join`:",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "path.join leaves the folder, and uploadSegment refuses"
+            }
+          ]
+        },
+        {
+          "sentence": "`path.join` goes up one folder for each `..`, so the server leaves the upload folder and writes to `/root/.ssh/authorized_keys`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "path.join leaves the folder, and uploadSegment refuses"
+            }
+          ]
+        },
+        {
+          "sentence": "That file lists the keys that can log in to the server, so the attacker can now log in with their own.",
+          "untested": "A fact about the SSH server, and what the attacker does with it."
+        },
+        {
+          "sentence": "Hodos requires you to check a filename before you add it to a path.",
+          "tests": [
+            {
+              "file": "tools/gates/untyped-matrix.test.ts",
+              "name": "every function refuses wrong values with a failure"
+            }
+          ]
+        },
+        {
+          "sentence": "Here is the same server with two uploads, `report.pdf` and the filename from the attack.",
+          "untested": "It introduces the example below it."
+        },
+        {
+          "sentence": "We trust neither, so `uploadPath` checks both with `safeUploadSegment`:",
+          "untested": "It introduces the example below it."
+        },
+        {
+          "sentence": "Hodos refused the second filename because it contains a `/`, and the error gives the index of that `/`, which is 2.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "path.join leaves the folder, and uploadSegment refuses"
+            }
+          ]
+        },
+        {
+          "sentence": "Hodos also refuses `.` and `..`, so the path always stays below `/srv/uploads`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "path.join leaves the folder, and uploadSegment refuses"
+            },
+            {
+              "file": "tools/gates/attack-containment.test.ts",
+              "name": "Node keeps each accepted relative POSIX path below"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "document": "README.md",
+      "heading": "Check each name before it goes into a path",
+      "claims": [
+        {
+          "sentence": "We can't trust unsanitized input from users.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "In the example above, an attacker has fashioned a string that traverses directories in the filename position.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "path.join leaves the folder, and uploadSegment refuses"
+            }
+          ]
+        },
+        {
+          "sentence": "This attack is called path traversal.",
+          "untested": "It gives the usual name of the attack, from the page that the sentence links to."
+        },
+        {
+          "sentence": "A program that unpacks archives can be attacked in the same way, through the filenames in the archive.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "path.join leaves the folder, and uploadSegment refuses"
+            }
+          ]
+        },
+        {
+          "sentence": "With Hodos, you check each name once, join the checked names into a path, and turn the path into text at the point where your program needs text.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-example.test.ts",
+              "name": "examples run in a built copy"
+            }
+          ]
+        },
+        {
+          "sentence": "In `uploadPath`, `safeUploadSegment` checks the name, `append` joins it to the folder, and `safeRender` writes the text.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-example.test.ts",
+              "name": "examples run in a built copy"
+            }
+          ]
+        },
+        {
+          "sentence": "`safeUploadSegment` also refuses some names that have no `/`, such as `.htaccess`.",
+          "tests": [
+            {
+              "file": "test/facade/readme-claims.test.ts",
+              "name": "uploadSegment refuses .htaccess, which segment takes"
+            }
+          ]
+        },
+        {
+          "sentence": "Valid filenames can still be unsafe lists what it refuses.",
+          "untested": "It points to a section, and each sentence there has its own entry."
+        }
+      ]
+    },
+    {
+      "document": "README.md",
       "heading": "`parse` reads a path, and `render` writes it",
       "claims": [
         {
@@ -215,7 +353,7 @@
           ]
         },
         {
-          "sentence": "`safeRender` takes a path as well, and returns the failure, as `render` of a path service does in the adapters.",
+          "sentence": "`safeRender` takes a path as well, and returns the failure, as `render` of `posixPaths` and `win32Paths` does in the adapters.",
           "tests": [
             {
               "file": "test/facade/wrong-kinds-of-path.test.ts",
@@ -1092,6 +1230,15 @@
           ]
         },
         {
+          "sentence": "A name that a conversion could turn into the name of a Windows device passes too, because some of these names are common words, such as the Vietnamese `còn.txt`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a name that can become the name of a device passes"
+            }
+          ]
+        },
+        {
           "sentence": "The safest way is to store each upload under a name that you generate, and use the checked name only for display.",
           "untested": "Advice to the reader."
         }
@@ -1190,6 +1337,127 @@
         {
           "sentence": "A person who only sends your program a filename cannot do this.",
           "untested": "It follows from what a text can hold, and it promises nothing that a call could show."
+        }
+      ]
+    },
+    {
+      "document": "README.md",
+      "heading": "Names that Windows or Hodos refuses",
+      "claims": [
+        {
+          "sentence": "Some names that are ordinary on Linux are special or forbidden on Windows.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            }
+          ]
+        },
+        {
+          "sentence": "This is what happened when we created files with such names on Windows Server 2025 and on Windows 11 on ARM:",
+          "untested": "It introduces the table below it."
+        },
+        {
+          "sentence": "| `a:b` | made a file called `a` | made a file called `a` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            }
+          ]
+        },
+        {
+          "sentence": "| `a.` | made a file called `a` | made `a.` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            }
+          ]
+        },
+        {
+          "sentence": "| `NUL` | reported success and made nothing | made `NUL` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            }
+          ]
+        },
+        {
+          "sentence": "| `a?b` | refused | refused |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            }
+          ]
+        },
+        {
+          "sentence": "| `NUL.txt` | made `NUL.txt` | made `NUL.txt` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            }
+          ]
+        },
+        {
+          "sentence": "The colon starts the name of a stream, a second set of contents inside the file `a`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            }
+          ]
+        },
+        {
+          "sentence": "`NUL` is the name of a device and not of a file.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            }
+          ]
+        },
+        {
+          "sentence": "`NUL.txt` worked on both versions of Windows, but Hodos refuses it with `CON`, `COM1` and the other device names, because Microsoft says not to use device names and that `NUL.txt` is equivalent to `NUL`.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            },
+            {
+              "file": "test/facade/reserved-names-oracle.test.ts",
+              "name": "win32.segment and CPython agree on the name table"
+            }
+          ]
+        },
+        {
+          "sentence": "Another reason to refuse `NUL.txt` is that versions of Windows before 11 can read it as the device.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "the table of names has what the trial recorded"
+            },
+            {
+              "file": "test/facade/reserved-names-oracle.test.ts",
+              "name": "win32.segment and CPython agree on the name table"
+            }
+          ]
+        },
+        {
+          "sentence": "What Windows did with 498 names has the sources.",
+          "untested": "It points to a page."
+        },
+        {
+          "sentence": "Hodos also refuses `pipe`, `mailslot` and `IPC$` as the name of a share, because a share with one of these names leads to a channel for messages between programs.",
+          "tests": [
+            {
+              "file": "test/domain/win32-admission.test.ts",
+              "name": "all ASCII case mixtures of channel names are reserved"
+            }
+          ]
         }
       ]
     }
