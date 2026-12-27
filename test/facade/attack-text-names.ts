@@ -81,11 +81,7 @@ export const textNames: ReadonlyArray<Group<NameAttack>> = [
       converted("a fullwidth colon", "a.txt\uff1ab", accepted(convertedName)),
       converted("a ratio sign", "a.txt\u2236b", accepted(convertedName)),
       lookAlike("a sign that holds a slash", "\u2100", lookAlikeName),
-      converted(
-        "a fullwidth device",
-        "\uff2e\uff35\uff2c",
-        accepted(convertedName),
-      ),
+      lookAlike("a fullwidth device", "\uff2e\uff35\uff2c", lookAlikeName),
       converted(
         "a fullwidth quotation mark",
         "a\uff02b",

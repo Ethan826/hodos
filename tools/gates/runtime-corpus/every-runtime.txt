@@ -457,7 +457,7 @@ ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 
   "\u{2116} 5.pdf" "\u{bd}.pdf" "\u{66a}50.pdf" "10\u{2009}km.txt" "\u{661}\u{6dd}.txt"
   "\u{2022} list.txt" "a\u{2024}b" "\u{6f22}{x85}" "\u{1f600}{x63}" "\u{628}{x127}"
   "collision_\u{df}" "\u{e9}" "e\u{301}" "stra\u{df}e" "\u{212a}ey" "pa\u{17f}swd" "a.txt\u{ff1a}b"
-  "a.txt\u{2236}b" "\u{ff2e}\u{ff35}\u{ff2c}" "a\u{ff02}b" "p\u{430}ypal" "%TEMP%" "`id`"
+  "a.txt\u{2236}b" "a\u{ff02}b" "p\u{430}ypal" "%TEMP%" "`id`"
 ok: segment, upload, server, url rel file; 14 follow
   "Screenshot_20260102-150405_Maps.jpg" "IMG_4032.HEIC" "PXL_20260102_150405123.MP.jpg"
   "signal-2026-01-02-15-04-05-123.jpg" "GMT20260102-150405_Recording_1920x1080.mp4" "a{x255}"
@@ -531,7 +531,7 @@ ok: segment; InvisibleCharacter@6: upload; InvalidServer: server; InvalidEncodin
 ok: segment; LookAlikeName: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
   "\u{2105} Smith.pdf" "\u{2025}\u{a0}" "\u{2026}\u{a0}" "a\u{ff05}2fb" "a%\u{ff12}\u{ff46}b"
   "\u{2024}git" "\u{fe52}git" "\u{2026}and more.txt" "-a\u{ff0f}" "..\u{ff0f}x" "..\u{ff3c}x"
-  "\u{2025}" "\u{2024}\u{2024}" "\u{ff0e}\u{ff0e}" "\u{2100}"
+  "\u{2025}" "\u{2024}\u{2024}" "\u{ff0e}\u{ff0e}" "\u{2100}" "\u{ff2e}\u{ff35}\u{ff2c}"
 ok: segment; WhiteSpace@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
   "a   b" "a\u{3000}"
 ok: segment; EscapedCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url.strict rel file; ok as "%252f": url.lenient rel file; 14 follow
