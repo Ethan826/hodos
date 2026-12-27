@@ -22,6 +22,12 @@ import {
   refuseWhiteSpace,
   refuseWhiteStart,
 } from "./upload-blank.ts";
+import {
+  refuseAccent,
+  refuseDriveName,
+  refuseParentName,
+  refuseRootName,
+} from "./upload-converted.ts";
 import { refuseInvisible } from "./upload-invisible.ts";
 
 type UploadRule = (text: string) => Option<InvalidUploadSegment>;
@@ -201,4 +207,8 @@ const uploadRules: ReadonlyArray<UploadRule> = [
   refuseBlank,
   refuseWhiteStart,
   refuseWhiteSpace,
+  refuseAccent,
+  refuseRootName,
+  refuseParentName,
+  refuseDriveName,
 ];
