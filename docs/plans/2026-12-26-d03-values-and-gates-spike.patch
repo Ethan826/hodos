@@ -679,7 +679,7 @@ index 35ade6c..2a7ae6c 100644
     * Returns the frozen root description, preserving the anchor in its type.
     * A relative path has no root.
 diff --git a/src/facade/effect/posix.ts b/src/facade/effect/posix.ts
-index 979bcea..602e0b0 100644
+index 9abd9fd..a1479d5 100644
 --- a/src/facade/effect/posix.ts
 +++ b/src/facade/effect/posix.ts
 @@ -1,8 +1,6 @@
@@ -710,7 +710,7 @@ index 979bcea..602e0b0 100644
  
  /**
   * Checks a text and returns a POSIX name or its failure. Refuses empty
-@@ -192,12 +196,3 @@ export const uploadSegment = /* @__PURE__ */ flow(
+@@ -194,12 +198,3 @@ export const uploadSegment = /* @__PURE__ */ flow(
   * Reports failures in Effect's `Result` with `_tag`.
   */
  export const extension = /* @__PURE__ */ flow(readExtension, toResult);
@@ -755,7 +755,7 @@ index e4e7026..34b49da 100644
    );
 +};
 diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
-index fe26f0c..0fead9d 100644
+index 330f642..a1e4c6a 100644
 --- a/src/facade/effect/url.ts
 +++ b/src/facade/effect/url.ts
 @@ -1,8 +1,6 @@
@@ -784,7 +784,7 @@ index fe26f0c..0fead9d 100644
  
  /**
   * Checks decoded text and returns a URL name (`é`, for example) or its
-@@ -196,12 +200,3 @@ export const uploadSegment = /* @__PURE__ */ flow(
+@@ -198,12 +202,3 @@ export const uploadSegment = /* @__PURE__ */ flow(
   * Reports failures in Effect's `Result` with `_tag`.
   */
  export const extension = /* @__PURE__ */ flow(readExtension, toResult);
@@ -798,7 +798,7 @@ index fe26f0c..0fead9d 100644
 -export const withExtension: Constructors<"url">["withExtension"] =
 -  extendName<"url">;
 diff --git a/src/facade/effect/win32.ts b/src/facade/effect/win32.ts
-index 9ca2cb3..257e674 100644
+index e2d6414..e6c8674 100644
 --- a/src/facade/effect/win32.ts
 +++ b/src/facade/effect/win32.ts
 @@ -1,8 +1,6 @@
@@ -828,7 +828,7 @@ index 9ca2cb3..257e674 100644
  
  /**
   * Checks a Windows name, returning its original text as a name or its
-@@ -236,13 +241,3 @@ export const uploadSegment = /* @__PURE__ */ flow(
+@@ -238,13 +243,3 @@ export const uploadSegment = /* @__PURE__ */ flow(
   * Reports failures in Effect's `Result` with `_tag`.
   */
  export const extension = /* @__PURE__ */ flow(readExtension, toResult);
@@ -875,7 +875,7 @@ index 45dbea5..462e0e9 100644
    empty,
  });
 diff --git a/src/facade/fp-ts/paths-service.ts b/src/facade/fp-ts/paths-service.ts
-index 13624f6..3072417 100644
+index c948885..18d73dd 100644
 --- a/src/facade/fp-ts/paths-service.ts
 +++ b/src/facade/fp-ts/paths-service.ts
 @@ -1,14 +1,12 @@
@@ -911,7 +911,7 @@ index 13624f6..3072417 100644
    ({ [service]: format }) =>
      toEither(format.render(path));
  
-@@ -186,15 +185,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
+@@ -188,15 +187,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
   * Reports failures in `Either` with a `_tag` on the left.
   */
  export const extension = /* @__PURE__ */ flow(readExtension, toEither);
@@ -927,7 +927,7 @@ index 13624f6..3072417 100644
  /**
   * Checks each text as `segment` does and makes the relative directory
   * reached through them, in order. Returns only the first failure, with
-@@ -209,7 +199,13 @@ export const directoryFrom = /* @__PURE__ */ flow(
+@@ -211,7 +201,13 @@ export const directoryFrom = /* @__PURE__ */ flow(
    /* @__PURE__ */ tagDirectoryFailure<"native">(),
    toEither,
  );
@@ -943,7 +943,7 @@ index 13624f6..3072417 100644
   * Appends relative native directories in order, with `empty` as the
   * identity on either side.
 diff --git a/src/facade/fp-ts/posix.ts b/src/facade/fp-ts/posix.ts
-index a6c16ac..9bc6308 100644
+index f6f9f5c..01a7a81 100644
 --- a/src/facade/fp-ts/posix.ts
 +++ b/src/facade/fp-ts/posix.ts
 @@ -1,8 +1,6 @@
@@ -974,7 +974,7 @@ index a6c16ac..9bc6308 100644
  
  /**
   * Checks a text and returns a POSIX name or its failure. Refuses empty
-@@ -111,14 +115,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
+@@ -113,14 +117,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
   * Reports failures in `Either` with `_tag` in its left value.
   */
  export const extension = /* @__PURE__ */ flow(readExtension, toEither);
@@ -990,7 +990,7 @@ index a6c16ac..9bc6308 100644
   * Checks each text as `segment` does and makes the relative directory
   * reached through them, in order. Returns only the first failure, with
 diff --git a/src/facade/fp-ts/url.ts b/src/facade/fp-ts/url.ts
-index 681b441..fb9118e 100644
+index 413fea4..f98d502 100644
 --- a/src/facade/fp-ts/url.ts
 +++ b/src/facade/fp-ts/url.ts
 @@ -1,8 +1,6 @@
@@ -1019,7 +1019,7 @@ index 681b441..fb9118e 100644
  
  /**
   * Checks decoded text and returns a URL name (`é`, for example) or its
-@@ -111,14 +115,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
+@@ -113,14 +117,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
   * Reports failures in `Either` with `_tag` in its left value.
   */
  export const extension = /* @__PURE__ */ flow(readExtension, toEither);
@@ -1035,7 +1035,7 @@ index 681b441..fb9118e 100644
   * Checks each decoded text as `segment` does and makes the relative
   * directory reached through them, in order. Returns only the first failure,
 diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
-index 2d1e6af..5f37936 100644
+index b9a4492..6507fc9 100644
 --- a/src/facade/fp-ts/win32.ts
 +++ b/src/facade/fp-ts/win32.ts
 @@ -1,8 +1,6 @@
@@ -1065,7 +1065,7 @@ index 2d1e6af..5f37936 100644
  
  /**
   * Checks a Windows name, returning its original text as a name or its
-@@ -126,15 +131,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
+@@ -128,15 +133,6 @@ export const uploadSegment = /* @__PURE__ */ flow(
   * Reports failures in `Either` with `_tag` in its left value.
   */
  export const extension = /* @__PURE__ */ flow(readExtension, toEither);
@@ -1330,7 +1330,7 @@ index 0000000..29e2af5
 +  path: Path<"win32", "rel", E>,
 +): Path<"posix", "rel", E> => convert(requireRelativeWindows(path));
 diff --git a/src/facade/posix.ts b/src/facade/posix.ts
-index 6d74fd6..22400eb 100644
+index 3af7443..3fa0585 100644
 --- a/src/facade/posix.ts
 +++ b/src/facade/posix.ts
 @@ -1,38 +1,32 @@
@@ -1557,7 +1557,7 @@ index 0000000..c34ca0a
 +  write,
 +);
 diff --git a/src/facade/url.ts b/src/facade/url.ts
-index 5ad0a7d..779bb46 100644
+index bcb0953..8eb8092 100644
 --- a/src/facade/url.ts
 +++ b/src/facade/url.ts
 @@ -1,33 +1,31 @@
@@ -1721,7 +1721,7 @@ index 0000000..e313c45
 +  /* @__PURE__ */ valueOrThrow(rootFailure),
 +);
 diff --git a/src/facade/win32.ts b/src/facade/win32.ts
-index c610fff..5f6fb6a 100644
+index 18190d0..1674ea0 100644
 --- a/src/facade/win32.ts
 +++ b/src/facade/win32.ts
 @@ -1,5 +1,4 @@
@@ -1805,7 +1805,7 @@ index 12a0ba8..bbaae4c 100644
  ): paths is Piped<T, E> => paths.length === 1;
  
 diff --git a/src/format/coded-failure.ts b/src/format/coded-failure.ts
-index 41bb3c6..ed2e1bd 100644
+index bb1046c..8540624 100644
 --- a/src/format/coded-failure.ts
 +++ b/src/format/coded-failure.ts
 @@ -3,9 +3,13 @@ import type {
@@ -2104,7 +2104,7 @@ index 0d5cb7f..939b61b 100644
  /** Both systems spell relative paths. Each absolute root belongs to one. */
  const hasSpelling =
 diff --git a/src/format/parse.ts b/src/format/parse.ts
-index 34ae5f7..2ad4e22 100644
+index cd4da0e..04cb615 100644
 --- a/src/format/parse.ts
 +++ b/src/format/parse.ts
 @@ -1,3 +1,4 @@
@@ -2120,7 +2120,7 @@ index 34ae5f7..2ad4e22 100644
    readonly readName: NameReader<T>;
    readonly locate: (text: string) => Result<Located<T>, InvalidPath<T>>;
  }
-@@ -110,7 +112,7 @@ const readGrammar =
+@@ -114,7 +116,7 @@ export const readGrammar =
    (anchor, endpoint, text) => {
      const checkAnchor = requireAnchor<T, typeof anchor>(anchor);
      const checkEndpoint = requireEndpoint<T, typeof anchor>(
@@ -2129,7 +2129,7 @@ index 34ae5f7..2ad4e22 100644
        endpoint,
        text,
      );
-@@ -140,12 +142,12 @@ const requireAnchor =
+@@ -144,12 +146,12 @@ const requireAnchor =
  
  /** Checks the endpoint after the root and before any names. */
  const requireEndpoint = <T extends Target, A extends Anchor>(
@@ -2310,7 +2310,7 @@ index 5e7b6a1..4ccfb92 100644
  /** Writes a URL path fault, including invalid percent encoding or spelling. */
  export const urlPath = (fault: PathFault<"url">): InvalidPath<"url"> => {
 diff --git a/src/format/url-lenient.ts b/src/format/url-lenient.ts
-index 54a1645..99b909a 100644
+index 48feffb..810547a 100644
 --- a/src/format/url-lenient.ts
 +++ b/src/format/url-lenient.ts
 @@ -1,4 +1,5 @@
@@ -2318,23 +2318,16 @@ index 54a1645..99b909a 100644
 +import { expectedUrlEnd } from "./expected-word.ts";
  import { invalidEncoding } from "./invalid-path.ts";
  import type { NameReader, Reader } from "./parse.ts";
- import { lenientWith, parseWith, readText } from "./parse.ts";
-@@ -31,6 +32,7 @@ const colonInFirstName = /^[^/]*:/u;
-  */
- const readNames = /* @__PURE__ */ parseWith<"url">({
-   spelling,
-+  expectedEnd: expectedUrlEnd,
-   readName: /* @__PURE__ */ readNameWith(decodeLenient),
-   locate,
- });
-@@ -51,6 +53,7 @@ const refuseName: NameReader<"url"> = (_text, position) =>
-  */
- const refuseColon = /* @__PURE__ */ parseWith<"url">({
-   spelling,
-+  expectedEnd: expectedUrlEnd,
-   readName: refuseName,
-   locate,
- });
+ import { readGrammar, readText } from "./parse.ts";
+@@ -26,7 +27,7 @@ const colonInFirstName = /^[^/:]*:/u;
+ 
+ /** Uses the URL root and endpoint grammar with the chosen name reader. */
+ const readWithName = (readName: NameReader<"url">): Reader<"url"> =>
+-  readGrammar({ spelling, readName, locate });
++  readGrammar({ spelling, expectedEnd: expectedUrlEnd, readName, locate });
+ 
+ /** Reads the remaining spelling after removal of the optional prefix. */
+ const readNames = /* @__PURE__ */ readWithName(
 diff --git a/src/format/url-parse.ts b/src/format/url-parse.ts
 index 0d7fa9a..d01c34f 100644
 --- a/src/format/url-parse.ts

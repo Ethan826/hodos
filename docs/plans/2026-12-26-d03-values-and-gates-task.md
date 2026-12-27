@@ -24,7 +24,7 @@ TypeScript refuses all of these calls but the ones with a hole and with `structu
 
 ## Start from the spike
 
-Run `git apply docs/plans/2026-12-26-d03-values-and-gates-spike.patch`. It holds all the code and all the tests of this task, and applies to the tree of the D02 spike. If D02 landed with corrections, the coordinator makes the patch again before the session opens. On GitHub, its tree passed all eight jobs on 2026-12-26 (run 52005503718), before the coordinator added tests to D02.
+Run `git apply docs/plans/2026-12-26-d03-values-and-gates-spike.patch`. It holds all the code and all the tests of this task. The coordinator made it again on the landed D02, with one change by hand: `url-lenient.ts` gives `expectedEnd` in one place. On GitHub, its tree passed all eight jobs on 2026-12-26 (run 52026181146).
 
 Your work is to read every line of the patch as a strict reviewer would, against `docs/code-style.md`, the four skills and the rulings below, and to correct what falls short, the comments included. If you find nothing to correct in a file, leave it as it is. Do not rewrite code only to have changed something.
 
@@ -51,7 +51,7 @@ Outside the domain, as in 1.0: an array or object that runs code of its own when
 
 ## Real inputs
 
-- The values in `test/facade/wrong-kinds.ts`: 22 that are no path, no name and no extension, such as numbers, texts, `null` and copies by `structuredClone`, and 16 paths, one for each target, anchor and endpoint.
+- The values in `test/facade/wrong-kinds.ts`: 22 values that no function takes, such as `null`, a number or a copy by `structuredClone`. The file also has 16 paths, one of each kind.
 - The attack texts of 36 CVE records and one GitHub advisory. On 2026-12-26 the coordinator opened each record, and the full advisory where the record is short.
 - Zip entries such as `img/logo.png` and `img/`, read with `posixPaths` and written with both services.
 
@@ -73,11 +73,11 @@ All are settled. "Decision" is a number in the owner's list.
 
 ## Tests to turn green
 
-The patch holds them. Do not change an assertion in them. The counts are from the tests of the patch on the tree of the D02 spike.
+The patch holds them. Do not change an assertion in them. The counts are from the tests of the patch on the spike of D02.
 
 | File | Fails before | Asserts |
 | --- | --- | --- |
-| `test/facade/wrong-kinds-of-path.test.ts`, `wrong-path-values.test.ts` | 21 of 26, 8 of 8 | Ruling 1 for paths, in the main entry and the adapters |
+| `test/facade/wrong-kinds-of-path.test.ts`, `wrong-path-values.test.ts` | 21 of 26, 8 of 8 | Ruling 1 for paths. The functions without a safe form are called in the main entry, and `test/facade/adapter-exports.test.ts` shows that the adapters export the same ones. The `render` of a path service is called in every entry |
 | `test/facade/wrong-kinds-of-name.test.ts`, `wrong-name-values.test.ts` | 21 of 25, 8 of 8 | Ruling 1 for names and extensions, and ruling 4 and 7 |
 | `test/facade/wrong-kinds-in-instances.test.ts` | 2 of 2 | The monoid and the reducer |
 | `test/facade/drive-letters.test.ts` | 27 of 27 | `win32.drive` for right and wrong letters |
@@ -111,13 +111,13 @@ Existing tests that the patch changes because of the rulings. No other existing 
 
 ## Done when
 
-Your work is complete when every test above passes, no other existing test changed, the commands above exit 0 with at least 2,184 tests and none skipped, and the handoff is written. If a command is denied, quote the denial in the handoff and do not get the same result another way. Then finish the work that does not need that command.
+Your work is complete when every test above passes, no other existing test changed, the commands above exit 0 with at least 2,185 tests and none skipped, and the handoff is written. If a command is denied, quote the denial in the handoff and do not get the same result another way. Then finish the work that does not need that command.
 
 The handoff is your final message. It lists what you changed in the patch and why, the files that you read and left as they were, and each command with its exit code. Work left to the coordinator goes under the heading "For the coordinator". So does a question that this task leaves open, with what the code does now. Neither is a reason to write "Work incomplete". Write those words only if you stopped early.
 
 ## For the coordinator
 
-- Before the launch, check that the dependencies are in the worktree, and that the patch applies to the landed D02.
+- Before the launch, check that the dependencies are in the worktree, that `bun` is on the PATH, and that the patch applies.
 - Test each round on GitHub with `push-round.sh`, and record the run as the waiver of the check.
 - Before the review: compare the answers with 1.0.1 on odd inputs, run `.superpowers/d01/speed.ts` on both, and make the deliberate changes of the spike notes again.
 - Changelog: `equals` for paths of two targets, which gave `false` and now throws, `directory` with a hole, the new codes, the type `UnwritablePath`, and `win32.drive`.
