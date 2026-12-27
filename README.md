@@ -643,7 +643,8 @@ same rules, because a file uploaded to one system is often opened on another.
 
 - every name that `win32.segment` refuses
 - names over 255 bytes, the most that common file systems store
-- a dot, a dash or `~` at the start
+- a dot, a dash or `~` at the start, and `%2d` and `%7e`, the escapes of a dash
+  and `~`, in the same place
 - white space at the start or the end, and three or more white space characters
   in a row, which can push an ending such as `.exe` out of view
 - characters that reverse the direction of text, which can make a name that
@@ -654,23 +655,37 @@ same rules, because a file uploaded to one system is often opened on another.
 - characters such as the fullwidth slash `／`, which other programs can turn
   into `/`, `\` or `..`
 - escapes such as `%2f`, which a server may decode to `/`
+- names in the form of a short name, such as `GIT~1.TXT`. Windows can give a file
+  a second, short name of this form, so a program that opens `GIT~1` can get the
+  folder `.git`
+- characters that Unicode leaves for private use, because each program can give
+  them a meaning of its own
 - names that an older Windows program could turn into a path out of your folder,
-  or into a hidden name such as `.htaccess`
-- names like the short ones that Windows makes, such as `GIT~1.TXT`, and
-  characters that Unicode leaves for private use.
+  into a hidden name such as `.htaccess`, into a short name, or into a name that
+  starts with a dash or `~`, such as `─ notes.txt` and `～root`.
 
-`uploadSegment` accepts letters of every script, with a few exceptions such as
-`Š` at the start, and most emoji. It accepts one or two spaces between words, as
-in `Invoice  2026.pdf`. It also refuses some harmless names, such as
-`.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `請求¥5000.pdf` and `50%25%20off.pdf`,
-because another program could give them a special meaning. For example, an older
-Windows program could read `Škoda.pdf` as a path out of your folder.
+`uploadSegment` accepts most emoji, and letters of every script with a few
+exceptions, such as `Š` at the start. It accepts one or two spaces between
+words, as in `Invoice  2026.pdf`. But it refuses some harmless names, such as
+`.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `1～3.pdf`, `請求¥5000.pdf` and
+`50%25%20off.pdf`, because another program could give them a special meaning.
+For example, an older Windows program converts a name to its own character set.
+If that set lacks a character, Windows can write another one in its place,
+usually a similar one. So `1～3.pdf` could become `1~3.pdf`, which has the form
+of a short name. For one character set, Windows even writes a `\` in place of
+`Š`. A `\` at the start means the root of the drive, so `Škoda.pdf` could become
+a path out of your folder.
 
 If you want to accept a name such as `Škoda.pdf`, put text of your own in front
-before you check: `uploadSegment` accepts `file-Škoda.pdf`. That does not help
-`請求¥5000.pdf` or `50%25%20off.pdf`, because `¥` and `%25` are refused anywhere
-in a name. Store such a file under a name that you generate, and keep the
-original only for display.
+before you check: `uploadSegment` accepts `file-Škoda.pdf`. An older program
+could still turn that name into a path to a subfolder, but the path stays in
+your folder. For `1～3.pdf`, the text has to be longer. A short name has at most
+eight characters before the ending, so `upload-1～3.pdf` passes, but
+`file-1～3.pdf` does not. Text in front does not help `請求¥5000.pdf` or
+`50%25%20off.pdf`, because `uploadSegment` refuses `¥` and `%25` anywhere in a
+name. Other programs can turn `¥` into `\` and `%25` into `%`, which can start a
+new escape. Store such a file under a name that you generate, and keep the
+original name only for display.
 
 If a program converts names to another character set, check each name again
 after the conversion.

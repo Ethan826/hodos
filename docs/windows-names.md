@@ -93,13 +93,30 @@ accepts all four.
 programs. Each of these programs uses a code page, a character set that Windows
 identifies by a number, such as 1253 for Greek. When a code page lacks a
 character of the name, Windows can write a similar one. The test converts every
-character from U+0080 to U+FFFF, except surrogates, on the 137 code pages of the
-runner that cannot write every character. It fails if the characters that become
-`/`, `\`, `.` or `:` differ from the list in
-`test/facade/code-pages.fixtures.ts`.
+character from U+0080 to U+FFFF, except the halves of surrogate pairs, which are
+not characters by themselves. On GitHub's Windows machines, 137 code pages lack
+some characters, and the test uses all of these pages. It fails in two cases:
 
-`test/facade/upload-converted.test.ts` converts short names with that list, and
-fails if `uploadSegment` accepts one that leads out of its folder.
+- The characters that become `/`, `\`, `.` or `:` differ from the list in
+  `test/facade/code-pages.fixtures.ts`.
+- The characters that become `~`, `-`, `%`, a hexadecimal digit or `u` differ from
+  the list in `tools/gates/code-page-signs.txt`. The `u` matters because some
+  programs also decode escapes such as `%u002f`.
+
+Two more tests use these lists and run on any system.
+`test/facade/upload-converted.test.ts` converts names of a few characters, and
+fails if `uploadSegment` accepts one that would lead out of the upload folder.
+`tools/gates/upload-chains.test.ts` builds tens of thousands of names from the
+second list, and takes each one that `uploadSegment` accepts through three steps
+that different programs could do one after the other. The first is Unicode
+normalization, which can turn `～` into `~`. The second is the conversion to a code
+page, and in the third step the escapes are decoded. The test fails if a name becomes unsafe
+on the way.
+
+We recorded the second list on 2026-12-27. Windows Server 2025 and Windows 11 on
+ARM gave the same answers ([run
+52062204432](https://github.com/Ethan826/hodos/actions/runs/52062204432)). For
+example, `ƒ` becomes `f` on 22 of the code pages, and `～` becomes `~` on 65.
 
 For the name with 300 characters, .NET returned `IOException` for a file and for
 a directory. Node returned `ENOENT` for a file and `EINVAL` for a directory.

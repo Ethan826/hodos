@@ -2,6 +2,23 @@
 
 Hodos follows [Semantic Versioning](https://semver.org).
 
+## 1.1.1 (2026-12-27)
+
+### Security
+
+- `uploadSegment` refuses more names that become dangerous after an older Windows program converts them to its own character set. 1.1.0 accepted them. For example, `ƒ` can become `f`, so `a%2ƒb` can become `a%2fb`, which a server can decode to `a/b`. A name with several such escapes, and `..` between them, can lead out of your folder. If you check uploaded filenames with `uploadSegment`, update. If any program converts a name after the check, check the converted name too.
+
+  `uploadSegment` now gives the code `LookAlikeName` for each of these:
+  - a name that can get an escape such as `%2f` or `%25`, because a character in it can become `%`, a letter or a digit. For example, `‰` can become `%`, so `5‰25.txt` fails, and so does `a%2ƒb`. `100‰.txt` still passes.
+  - a name that can become a short name of Windows, a second name that Windows can give a file. A program that opens `GIT~1` can get the folder `.git`. The characters `～`, `˜`, `∼` and `≈` can become `~`, so `GIT～1.TXT`, `1～3.pdf` and `ch1～3.pdf` fail. A short name has at most eight characters before the ending, and the last of them are `~` and a number. So `2025～2026.pdf` and `1月～3月.xlsx` still pass.
+  - `Niñ1.txt`, if the tilde of the `ñ` is stored as a character of its own (U+0303), because the name can become `Nin~1.txt`. With the usual `ñ` it still passes.
+  - a name that starts with `～`, `˜`, `∼` or `≈`, such as `～memo.txt`, or with a character that can become a dash, such as `─ notes.txt`, `█ plan.txt` or `↔ map.txt`. A command line can read `~` at the start as your home folder, and a dash as an option.
+  - `%7e` and `%2d`, the escapes of `~` and `-`, at the start of a name or in a short name, such as `%7eroot` and `GIT%7e1`. No conversion is needed for these, only a program that decodes them. `foo%7Ebar.txt` still passes.
+
+### Changed
+
+- `uploadSegment` takes longer to check a name with characters outside ASCII. For a Japanese name of 12 characters it takes about 12 microseconds on an M2 Pro, and 1.1.0 took 2. For a name in plain ASCII the time is the same as before.
+
 ## 1.1.0 (2026-12-27)
 
 ### Security
