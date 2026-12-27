@@ -256,6 +256,47 @@ The answers of Python and Perl are in `reserved-names.json` and
 two files are beside them. The test compares a digest of each file, so nobody can
 change an answer by hand without changing the test too.
 
+### Values of the wrong kind
+
+TypeScript refuses a wrong value, but a program can still pass one, for example a
+part of `JSON.parse(body)`. `untyped-matrix.test.ts` calls every function of the
+package with 47 values, such as `undefined`, `7` and a path of another system, in
+each argument. Hodos has to answer each wrong one with a failure that has the right
+code. The provider of the fp-ts entry is the only exception, because a wrong one is
+a mistake in the setup of a program. If you export a new function, the test fails
+until you add it to the tables in `untyped-tables.fixtures.ts` or
+`untyped-effect.fixtures.ts`.
+
+### Sentences with tests
+
+`docs/claims.json` has every sentence of some sections of the README. Beside each
+one it names the tests that show the sentence to be true, or says why no test can.
+`claims.test.ts` fails if a sentence or a test in the list is gone, or if one of
+these sections gets a new sentence. When you change such a sentence, change the
+list too, and look at whether the test still shows what the sentence says. The
+test cannot judge that.
+
+It also runs the examples of the README and of [Examples](examples.md) with the
+path services of both systems.
+
+### Files on a real disk
+
+`disk-names.test.ts` creates a file for each of about 220 names that Hodos accepts,
+in a new temporary folder. The disk must then have exactly one file, in the right
+folder and with the right name. The test uses the system that it runs on, so
+GitHub runs it on Linux and Windows.
+
+### Random cases
+
+The property tests make up their own cases. In the check, they get a fixed seed and
+so have the same cases in every run. A failure in a pull request then comes from
+its own change.
+
+`.github/workflows/random.yml` looks for faults that the fixed cases miss. Once a
+week it runs these tests and the disk test with new seeds on Linux and Windows. If
+a run fails, its log has the command that repeats the failure, such as
+`node tools/gates/random-run.ts 451564434`.
+
 ### Speed gates
 
 Two gates fail when a change makes common calls do much more work.
