@@ -1,12 +1,15 @@
 diff --git a/src/domain/win32-names.ts b/src/domain/win32-names.ts
-index 8d0ac38..82c9ff3 100644
+index 8d0ac38..88b374e 100644
 --- a/src/domain/win32-names.ts
 +++ b/src/domain/win32-names.ts
-@@ -45,6 +45,9 @@ const trailing = /(?<![ .])[ .]+$/;
+@@ -45,6 +45,12 @@ const trailing = /(?<![ .])[ .]+$/;
  const device =
    /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/iu;
  
-+/** Whether a name is that of a device, with or without an extension. */
++/**
++ * Whether Windows can take a name for a device. That includes any letter case,
++ * an ending, and spaces before its dot, as in `nul .txt`.
++ */
 +export const isDeviceName = (name: string): boolean => device.test(name);
 +
  /**
@@ -455,7 +458,7 @@ index 6a53f41..5a11940 100644
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, `1～3.pdf`,
   * `─ notes.txt`, and names with yen or won signs, escaped percent signs,
 diff --git a/src/features/upload-segment.ts b/src/features/upload-segment.ts
-index ec85c39..f465ba8 100644
+index ec85c39..a384ed8 100644
 --- a/src/features/upload-segment.ts
 +++ b/src/features/upload-segment.ts
 @@ -16,7 +16,7 @@ import { firstSomeOf, none, orElse, some } from "../domain/option.ts";
@@ -474,7 +477,7 @@ index ec85c39..f465ba8 100644
 +/**
 + * Refuses a name that NFKC turns into the name of a device. NFKC writes the
 + * fullwidth letters U+FF2E, U+FF35 and U+FF2C as `NUL`. A name that becomes a
-+ * device only without its accent, such as `c\u00f2n.txt`, passes, because names
++ * device only without its accent, such as `còn.txt`, passes, because names
 + * of this kind are common words.
 + * @see https://www.unicode.org/reports/tr15/
 + */
@@ -527,10 +530,10 @@ index 5060d3e..1a3a9e9 100644
  /** Compares each answer, naming the function and the text of the attack. */
 diff --git a/test/facade/upload-wide-devices.test.ts b/test/facade/upload-wide-devices.test.ts
 new file mode 100644
-index 0000000..f62b338
+index 0000000..3574475
 --- /dev/null
 +++ b/test/facade/upload-wide-devices.test.ts
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,95 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { posix, url, win32 } from "../../src/facade/index.ts";
@@ -547,7 +550,8 @@ index 0000000..f62b338
 +  if (isSurrogate(point)) continue;
 +  const character = String.fromCodePoint(point);
 +  const normalized = character.normalize("NFKC");
-+  // The dotless i stays what it is. Windows takes it for an ordinary letter.
++  // NFKC keeps the dotless i. `docs/windows-names.md` has the trial in which
++  // Windows took it for an ordinary letter.
 +  if (/^[A-Za-z0-9$]$/u.test(normalized)) {
 +    const written = normalized.toUpperCase();
 +    spellings.set(written, [...(spellings.get(written) ?? []), character]);
@@ -597,6 +601,7 @@ index 0000000..f62b338
 +    [wide + ".\u2044", { code: "LookAlike", index: 4 }],
 +    [wide + ".%2f", { code: "EscapedCharacter", index: 4 }],
 +    [wide + ".a   b", { code: "WhiteSpace", index: 5 }],
++    [wide + ".\u00b4", { code: "LookAlike", index: 4 }],
 +  ] as const;
 +  for (const [name, error] of older) {
 +    const answer = posix.safeUploadSegment(name);
@@ -607,6 +612,8 @@ index 0000000..f62b338
 +await test("names that only resemble a device name pass", () => {
 +  const names = [
 +    "c\u00f2n.txt",
++    "CON\u0131N$",
++    "CON\u0131N$.txt",
 +    "n\u00f9l.txt",
 +    "\uff23\uff2f\uff2d\uff10.txt",
 +    "\uff23\uff2f\uff2e\uff34\uff25\uff38\uff34.txt",

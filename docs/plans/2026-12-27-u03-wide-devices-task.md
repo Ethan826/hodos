@@ -16,8 +16,9 @@ Run `git apply docs/plans/2026-12-27-u03-wide-devices-spike.patch`. It has all t
 | --- | --- |
 | `src/domain/win32-names.ts` | `isDeviceName`, which asks the existing pattern |
 | `src/features/upload-segment.ts` | The rule `refuseDeviceLookAlike`, last in the list |
-| 15 files in `src/facade` | Point 17 in the public comment on `uploadSegment` |
-| `src/facade/fp-ts/native-upload.ts`, new | `uploadSegment` of the fp-ts path service, moved out of `paths-service.ts`, which would have more than 250 lines. The adapters for Effect and neverthrow have the same file |
+| The 15 files in `src/facade` with the public comment on `uploadSegment` | Point 17 of the comment |
+| `src/facade/fp-ts/native-upload.ts`, new | `uploadSegment` of the fp-ts path service, moved out of `paths-service.ts`, which would have more than 250 lines. The adapters for Effect and neverthrow have the same file. It is one of the 15 |
+| `src/facade/fp-ts/paths-service.ts`, `src/facade/fp-ts/native.ts` | The function is gone from the first, and the second exports it from the new file |
 | `test/facade/upload-wide-devices.test.ts`, new | Five tests |
 | `test/facade/attack-text-names.ts`, `attacks.test.ts` | "A fullwidth device" is refused, so 98 of the 119 attacks are |
 | `tools/gates/runtime-corpus/every-runtime.txt` | One text has another answer |
@@ -45,7 +46,7 @@ The patch has them. If an assertion is too weak, you may make it stricter: name 
 
 | File | Must fail for |
 | --- | --- |
-| `test/facade/upload-wide-devices.test.ts` | A missing rule, NFC in place of NFKC, a rule that drops accents, a rule that comes first, a rule that ignores endings, another code |
+| `test/facade/upload-wide-devices.test.ts` | A missing rule, NFC in place of NFKC, a rule that drops accents, a rule that comes first or before the rule for accents, a rule that ignores endings, a rule that turns letters into capitals first, another code |
 | `test/facade/attacks.test.ts` | A fullwidth device that is accepted |
 | `tools/gates/runtime-corpus.test.ts` | Any other changed answer |
 
@@ -69,6 +70,20 @@ The handoff is your final message. It lists what you changed in the patch and wh
 
 ## For the coordinator
 
-- Changelog, README and `docs/decisions.md` get the new rule with the release, after a prose review and the owner's approval. The sentence of the README on names that a conversion could turn into a device gets narrower, and `docs/claims.json` with it.
-- The spike: 2,346 local tests pass. Eight planted defects are caught. Of 11,664 names made of fullwidth and ordinary parts, only those that NFKC turns into a device have another answer than in 1.1.1.
+- Changelog, README, `docs/decisions.md` and the row of 2026-12-27 in `docs/research.md` get the new rule with the release, after a prose review and the owner's approval. The sentence of the README on names that a conversion could turn into a device gets narrower, and `docs/claims.json` with it.
+- The README also has to say that a name such as `NUL•txt` still passes, although an older Windows program can turn it into `NUL.txt`. The owner decided this for 1.1.1 (118).
+- The spike: 2,346 local tests pass. Ten planted defects are caught. Of 11,664 names made of fullwidth and ordinary parts, only those that NFKC turns into a device have another answer than in 1.1.1.
 - Issue to close after landing: 60.
+
+## Task review
+
+Claude reviewed the first version of this task and its spike on 2026-12-27 (my6g1h09-vstgw4), with eight findings. The coordinator checked each.
+
+| Finding | Answer |
+| --- | --- |
+| F1, two files not in the table | Corrected |
+| F2, the dotless i has no test | Corrected. A rule that turns letters into capitals first fails now |
+| F3, "last" is tested only against "first" | Corrected. A rule before the one for accents fails now |
+| F4 and F5, two comments | Corrected |
+| F6 and F7, the documents | "For the coordinator" names them |
+| F8, a dot from an older character set | Settled by the owner (118). The README says it |
