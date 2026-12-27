@@ -10,6 +10,7 @@ import { callWith, errorWith, samples, strangers } from "./wrong-kinds.ts";
 
 const expected = { target: "posix", anchor: "rel", endpoint: "dir" };
 const right = posix.directoryFrom(["a"]);
+const second = posix.directoryFrom(["b"]);
 const isRight = ({ kind }: (typeof samples)[number]) =>
   JSON.stringify(kind) === JSON.stringify(expected);
 const rows = [
@@ -41,4 +42,70 @@ await test("the equality of a target refuses other values", () => {
     assert.throws(callWith(equals, value, right), refusal);
   const other = { code: "NotAPath", ...{ expected: { target: "posix" } } };
   assert.throws(callWith(equals, right, win32.empty), errorWith(other));
+});
+
+/** A collection that is no array, as a program of its own can have one. */
+const ownCollection = {
+  *[Symbol.iterator]() {
+    yield right;
+    yield second;
+  },
+};
+
+const reducers = Object.entries({
+  posix: forEffect.posix,
+  win32: forEffect.win32,
+  url: forEffect.url,
+  posixPaths: forEffect.posixPaths,
+  win32Paths: forEffect.win32Paths,
+});
+const holed = new Array<unknown>(3);
+const notLists: ReadonlyArray<unknown> = [
+  undefined,
+  null,
+  "",
+  "a/b",
+  new String(""),
+  new String("a"),
+  0,
+  true,
+  {},
+  posix.root,
+  { [Symbol.iterator]: "a" },
+  () => [],
+  holed,
+];
+
+for (const [name, { ReducerAppend }] of reducers) {
+  await test(name + " combines nothing but a list or another iterable", () => {
+    const { combineAll } = ReducerAppend;
+    for (const value of notLists) {
+      const refusal = errorWith({ code: "NotAList" });
+      assert.throws(callWith(combineAll, value), refusal);
+    }
+    const { initialValue } = ReducerAppend;
+    for (const none of [[], new Set(), new Map(), [].values()]) {
+      assert.deepEqual(callWith(combineAll, none)(), initialValue);
+    }
+  });
+}
+
+await test("combineAll reads any iterable once and in order", () => {
+  const { combine, combineAll } = forEffect.posix.ReducerAppend;
+  const both = combine(right, second);
+  assert.equal(posix.render(both), "a/b/");
+  const collections = [
+    [right, second],
+    [right, second].values(),
+    new Map([
+      ["a", right],
+      ["b", second],
+    ]).values(),
+    ownCollection,
+    ownCollection[Symbol.iterator](),
+  ];
+  for (const collection of collections) {
+    assert.deepEqual(combineAll(collection), both);
+  }
+  assert.deepEqual(combineAll(new Set([right])), right);
 });
