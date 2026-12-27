@@ -1,280 +1,326 @@
 diff --git a/src/facade/effect/native-upload.ts b/src/facade/effect/native-upload.ts
-index d856e54..6d92304 100644
+index d856e54..80446cd 100644
 --- a/src/facade/effect/native-upload.ts
 +++ b/src/facade/effect/native-upload.ts
-@@ -62,6 +62,13 @@ import { toResult } from "./result.ts";
+@@ -62,6 +62,16 @@ import { toResult } from "./result.ts";
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/effect/posix.ts b/src/facade/effect/posix.ts
-index 0f5eb1f..d2f6e8e 100644
+index 0f5eb1f..bf39076 100644
 --- a/src/facade/effect/posix.ts
 +++ b/src/facade/effect/posix.ts
-@@ -176,6 +176,13 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+@@ -176,6 +176,16 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
-index 1f4f46d..6435a18 100644
+index 1f4f46d..507ac3d 100644
 --- a/src/facade/effect/url.ts
 +++ b/src/facade/effect/url.ts
-@@ -180,6 +180,13 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+@@ -180,6 +180,16 @@ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/effect/win32-upload.ts b/src/facade/effect/win32-upload.ts
-index 523ef45..4d45e56 100644
+index 523ef45..8c3fa77 100644
 --- a/src/facade/effect/win32-upload.ts
 +++ b/src/facade/effect/win32-upload.ts
-@@ -62,6 +62,13 @@ import { toResult } from "./result.ts";
+@@ -62,6 +62,16 @@ import { toResult } from "./result.ts";
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/fp-ts/paths-service.ts b/src/facade/fp-ts/paths-service.ts
-index 27153b6..cb5c40a 100644
+index 27153b6..cb5ee46 100644
 --- a/src/facade/fp-ts/paths-service.ts
 +++ b/src/facade/fp-ts/paths-service.ts
-@@ -164,6 +164,13 @@ export const segment = /* @__PURE__ */ flow(native.segment, toEither);
+@@ -164,6 +164,16 @@ export const segment = /* @__PURE__ */ flow(native.segment, toEither);
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/fp-ts/posix.ts b/src/facade/fp-ts/posix.ts
-index 2d123aa..348a121 100644
+index 2d123aa..28fba4c 100644
 --- a/src/facade/fp-ts/posix.ts
 +++ b/src/facade/fp-ts/posix.ts
-@@ -94,6 +94,13 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+@@ -94,6 +94,16 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/fp-ts/url.ts b/src/facade/fp-ts/url.ts
-index b336322..dca2f10 100644
+index b336322..7f66a16 100644
 --- a/src/facade/fp-ts/url.ts
 +++ b/src/facade/fp-ts/url.ts
-@@ -94,6 +94,13 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+@@ -94,6 +94,16 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
-index 72171ff..0162411 100644
+index 72171ff..6b73d6e 100644
 --- a/src/facade/fp-ts/win32.ts
 +++ b/src/facade/fp-ts/win32.ts
-@@ -110,6 +110,13 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
+@@ -110,6 +110,16 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toEither);
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/neverthrow/native-upload.ts b/src/facade/neverthrow/native-upload.ts
-index 031c56a..0d331f0 100644
+index 031c56a..382cce4 100644
 --- a/src/facade/neverthrow/native-upload.ts
 +++ b/src/facade/neverthrow/native-upload.ts
-@@ -62,6 +62,13 @@ import { toResult } from "./result.ts";
+@@ -62,6 +62,16 @@ import { toResult } from "./result.ts";
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/neverthrow/posix.ts b/src/facade/neverthrow/posix.ts
-index 4e206b4..905a91c 100644
+index 4e206b4..3345e8e 100644
 --- a/src/facade/neverthrow/posix.ts
 +++ b/src/facade/neverthrow/posix.ts
-@@ -86,6 +86,13 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+@@ -86,6 +86,16 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/neverthrow/url.ts b/src/facade/neverthrow/url.ts
-index d32be19..566f688 100644
+index d32be19..b632c63 100644
 --- a/src/facade/neverthrow/url.ts
 +++ b/src/facade/neverthrow/url.ts
-@@ -79,6 +79,13 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+@@ -79,6 +79,16 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/neverthrow/win32.ts b/src/facade/neverthrow/win32.ts
-index 5043fc5..8a7ff5d 100644
+index 5043fc5..725fc6e 100644
 --- a/src/facade/neverthrow/win32.ts
 +++ b/src/facade/neverthrow/win32.ts
-@@ -101,6 +101,13 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
+@@ -101,6 +101,16 @@ export const segment = /* @__PURE__ */ flow(core.safeSegment, toResult);
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/posix.ts b/src/facade/posix.ts
-index d837766..f1f14d9 100644
+index d837766..1e9633d 100644
 --- a/src/facade/posix.ts
 +++ b/src/facade/posix.ts
-@@ -109,6 +109,13 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+@@ -109,6 +109,16 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/url.ts b/src/facade/url.ts
-index 945ed2a..f87c227 100644
+index 945ed2a..880c641 100644
 --- a/src/facade/url.ts
 +++ b/src/facade/url.ts
-@@ -109,6 +109,13 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
+@@ -109,6 +109,16 @@ export const segment: ThisTarget["segment"] = /* @__PURE__ */ flow(
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/facade/win32-upload.ts b/src/facade/win32-upload.ts
-index d07dedb..dba089a 100644
+index d07dedb..eb303b6 100644
 --- a/src/facade/win32-upload.ts
 +++ b/src/facade/win32-upload.ts
-@@ -66,6 +66,13 @@ type ThisTarget = Constructors<"win32">;
+@@ -66,6 +66,16 @@ type ThisTarget = Constructors<"win32">;
   *     character, as in `Q：a.txt`, unless that is a digit or a Chinese,
   *     Japanese or Korean character. Later in a name it passes, as in
   *     `議事録：最終.docx`.
-+ * 16. Names that a code page or NFKC gives a sign. `～`, `˜`, `∼`, `≈` and
-+ *     `U+0303` can become `~`, so `GIT～1` and `1～3.pdf` fail as in rule 11,
-+ *     and `～a.txt` fails at the start. So does a first character such as
-+ *     `─`, `█` or `↔`, which can become `-`. `‰` can become `%`, and `ƒ` can
-+ *     become `f`, so `a%2ƒb` fails as in rule 8. `100‰.txt` and
-+ *     `1月～3月.xlsx` pass. So does `còn.txt`, although it can become
-+ *     `con.txt`, the name of a Windows device.
++ * 16. Names that a code page or Unicode normalization gives a sign. `～`,
++ *     `˜`, `∼`, `≈` and `U+0303` can become `~`, so `GIT～1` and `1～3.pdf`
++ *     fail as in rule 11, and `～a.txt` fails at the start. So does a first
++ *     character such as `─`, `█` or `↔`, which can become `-`. `‰` can become
++ *     `%`, and a character such as `é`, `ƒ` or `∞` counts as the letter or
++ *     digit that it can become, so `a%2ƒb` and `a%2éb` fail as in rule 8.
++ *     The escapes `%7e` and `%2d` count as `~` and `-` in these places, so
++ *     `%7eroot` fails and `foo%7Ebar.txt` passes.
++ *     `100‰.txt` and `1月～3月.xlsx` pass. So does `còn.txt`, although it can
++ *     become `con.txt`, the name of a Windows device.
   *
   * Some harmless names fail, including `Škoda.pdf`, `.gitignore`, names with
   * yen or won signs, names with escaped percent signs, Japanese names with
 diff --git a/src/features/upload-patterns.ts b/src/features/upload-patterns.ts
 new file mode 100644
-index 0000000..2e7ccb8
+index 0000000..837ef0e
 --- /dev/null
 +++ b/src/features/upload-patterns.ts
-@@ -0,0 +1,51 @@
-+const percent = "[%\u066a]";
+@@ -0,0 +1,52 @@
++/** The ASCII and the Arabic percent sign, as a character class. */
++export const percent = "[%\u066a]";
 +const unsafeAscii = "[01][0-9a-f]|25|2[ef]|3[0-9a]|4[1-6]|5c|6[1-6]|7f";
 +
 +/**
@@ -411,16 +457,16 @@ index 5c3a483..ec85c39 100644
  ];
 diff --git a/src/features/upload-signs.ts b/src/features/upload-signs.ts
 new file mode 100644
-index 0000000..20c69c3
+index 0000000..9aeda11
 --- /dev/null
 +++ b/src/features/upload-signs.ts
-@@ -0,0 +1,103 @@
+@@ -0,0 +1,130 @@
 +import { pipe } from "../domain/flow.ts";
 +import type { Option } from "../domain/option.ts";
 +import { fromNullishOr, match, none, some } from "../domain/option.ts";
 +import type { InvalidUploadSegment } from "./invalid-upload.ts";
 +import { lookAlikeName } from "./invalid-upload.ts";
-+import { shortNameShape, unsafeEscape } from "./upload-patterns.ts";
++import { percent, shortNameShape, unsafeEscape } from "./upload-patterns.ts";
 +
 +// Older Windows programs use character sets called code pages. When a page
 +// lacks a character of a name, Windows can write a similar one, such as `~`
@@ -431,10 +477,11 @@ index 0000000..20c69c3
 +/**
 + * Each sign, digit or letter, with the characters that Windows turns into it
 + * on some page. `u` is here because of escapes such as `%u002f`. The rule
-+ * needs `-` only at the start, where an earlier rule refuses the characters
-+ * that Unicode calls dashes, so the list has only the others, such as `─`.
-+ * It also leaves out what `plainForm` finds, such as `é` for `e`, and the
-+ * Arabic percent sign U+066A, which `unsafeEscape` has.
++ * needs `-` only at the start. `unsafeStart` refuses the characters that
++ * Unicode calls dashes and U+2212 there, and `refuseInvisible` refuses
++ * U+00AD, so the list has only the others, such as `─`. It also leaves out
++ * what `plainForm` finds, such as `é` for `e`, and the Arabic percent sign
++ * U+066A, which `unsafeEscape` has.
 + */
 +const replacements: ReadonlyArray<readonly [string, string]> = [
 +  ["%", "\u2030"],
@@ -470,60 +517,86 @@ index 0000000..20c69c3
 +const oneAscii = /^\p{ASCII}$/u;
 +const notAscii = /\P{ASCII}/gu;
 +
++/** The escapes of `~` and `-`, which are safe in most places in a name. */
++const tildeEscape = /* @__PURE__ */ new RegExp(percent + "7e", "giu");
++const dashEscape = /* @__PURE__ */ new RegExp(percent + "2d", "giu");
++
 +type Rewrite = (character: string) => string;
 +
 +/**
 + * Refuses a name that starts with `~` or `-`, has the form of a short name or
 + * has an unsafe escape, once other programs have rewritten it. It reads the
 + * name in two forms, because `è` can become `e` on one page and `c` on
-+ * another. `～root`, `─rf`, `GIT～1` and `a%2ƒb` fail. `A～Z.txt` and
++ * another. `～root`, `─rf`, `GIT～1`, `%7eroot` and `a%2ƒb` fail. `A～Z.txt` and
 + * `100‰.txt` pass.
 + */
 +export const refuseSign = (text: string): Option<InvalidUploadSegment> => {
 +  const isUnsafe = (rewrite: Rewrite) =>
-+    hasUnsafeSign(text.replace(notAscii, character => rewrite(character)));
++    hasUnsafeSign(text.replace(notAscii, rewrite));
 +  const refused = [plainFirst, windowsFirst].some(isUnsafe);
 +  return refused ? some(lookAlikeName()) : none();
 +};
 +
-+const hasUnsafeSign = (text: string): boolean =>
-+  signStart.test(text) || shortNameShape.test(text) || unsafeEscape.test(text);
++/**
++ * Reads `%7e` as `~` and `%2d` as `-` for the start and the short name, since
++ * a server can decode them. `foo%7Ebar.txt` passes.
++ */
++const hasUnsafeSign = (text: string): boolean => {
++  const decoded = text.replace(tildeEscape, "~").replace(dashEscape, "-");
++  return (
++    signStart.test(decoded)
++    || shortNameShape.test(decoded)
++    || unsafeEscape.test(text)
++  );
++};
 +
-+/** The plain form if it is one ASCII character, such as `e` for `è`. */
++/**
++ * Prefers the plain form if it is one ASCII character, such as `e` for `è`.
++ * It keeps a longer form, such as `TM` for `™`, which NFKC writes.
++ */
 +const plainFirst: Rewrite = character => {
 +  const plain = plainForm(character);
-+  return oneAscii.test(plain) ? plain : windowsFirst(character);
++  return oneAscii.test(plain) ? plain : replacedOr(plain, character);
++};
++
++/**
++ * Prefers what Windows can write, such as `c` for `è`. A code page writes one
++ * character for one, so `™` stays, and counts once in a short name.
++ */
++const windowsFirst: Rewrite = character => {
++  const plain = plainForm(character);
++  const fallback = oneAscii.test(plain) ? plain : character;
++  return replacedOr(fallback, character);
 +};
 +
 +/** The sign, digit or letter of a row. */
 +const resultOf = ([result]: readonly [string, string]): string => result;
 +
-+/** What Windows can write, such as `c` for `è`, or else the plain form. */
-+const windowsFirst: Rewrite = character => {
++/** What Windows writes for a character in the list, or else the fallback. */
++const replacedOr = (fallback: string, character: string): string => {
 +  const isReplaced = ([, characters]: readonly [string, string]) =>
 +    characters.includes(character);
 +  return pipe(
 +    fromNullishOr(replacements.find(isReplaced)),
-+    match({ onNone: () => plainForm(character), onSome: resultOf }),
++    match({ onNone: () => fallback, onSome: resultOf }),
 +  );
 +};
 +
 +/**
 + * A character without its accents, in the compatible spelling of Unicode:
-+ * `e` for `é` and `~` for `～`. A lone accent stays as it is. The last step
-+ * puts a Korean syllable together again, which counts as one character.
++ * `e` for `é` and `~` for `～`. A lone accent stays as it is.
 + * @see https://www.unicode.org/reports/tr15/
 + */
 +const plainForm: Rewrite = character => {
 +  const plain = character.normalize("NFKD").replace(mark, emptyText);
-+  return plain === emptyText ? character : plain.normalize("NFKC");
++  return plain === emptyText ? character : plain;
 +};
 diff --git a/test/facade/upload-signs.test.ts b/test/facade/upload-signs.test.ts
 new file mode 100644
-index 0000000..c6cceef
+index 0000000..5b93d34
 --- /dev/null
 +++ b/test/facade/upload-signs.test.ts
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,123 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import type { InvalidUploadSegment } from "../../src/facade/index.ts";
@@ -566,6 +639,9 @@ index 0000000..c6cceef
 +  "1\uff5e3.pdf",
 +  "ch1\uff5e3.pdf",
 +  "file-1\uff5e3.pdf",
++  // One character can become two under NFKC and stays one on a page.
++  "\u2122\u2122\u2122\u2122\uff5e3.pdf",
++  "a\u20302\u3399b",
 +  // The same at the start, and drawing characters that become `-`.
 +  "\uff5eroot",
 +  "\uff5e\u30e1\u30e2\uff5e.txt",
@@ -575,6 +651,20 @@ index 0000000..c6cceef
 +  "\u2588 plan.txt",
 +  "\u2194rf",
 +  "\u00acrf",
++  // Escapes of `~` and `-` in the same places.
++  "%7eroot",
++  "%7E.txt",
++  "%2drf",
++  "%2Drf",
++  "GIT%7e1",
++  "GIT%7E1.TXT",
++  "\u20307eroot",
++  "\u066a7eroot",
++  "\u066a2drf",
++  "\uff057eroot",
++  "%2\u0111rf",
++  "GIT%7\u00e91",
++  "GIT%7e\uff11",
 +];
 +
 +const accepted: ReadonlyArray<string> = [
@@ -596,6 +686,10 @@ index 0000000..c6cceef
 +  "\u221e.txt",
 +  "\u03b1-\u03b2.txt",
 +  "c\u00f2n.txt",
++  "foo%7Ebar.txt",
++  "a%2db.txt",
++  "quarterly%7e1.txt",
++  "%20a.txt",
 +];
 +
 +await test("names that a code page turns into a sign are refused", () => {
@@ -610,7 +704,10 @@ index 0000000..c6cceef
 +
 +await test("ordinary names with the same signs pass", () => {
 +  for (const name of accepted) {
-+    assert.equal(faultOf(name), undefined, JSON.stringify(name));
++    for (const target of [posix, win32, url]) {
++      const { success } = target.safeUploadSegment(name);
++      assert.equal(success, true, JSON.stringify(name));
++    }
 +  }
 +});
 +
@@ -625,7 +722,7 @@ index 0000000..c6cceef
 +});
 diff --git a/tools/gates/code-page-signs.fixtures.ts b/tools/gates/code-page-signs.fixtures.ts
 new file mode 100644
-index 0000000..59806f7
+index 0000000..f94c366
 --- /dev/null
 +++ b/tools/gates/code-page-signs.fixtures.ts
 @@ -0,0 +1,36 @@
@@ -638,7 +735,7 @@ index 0000000..59806f7
 +
 +/**
 + * One line has a result, the characters that become it, and the code pages
-+ * where they do. The characters are hexadecimal, as in `% 066a,2030 850,858`.
++ * where they do. The characters are hexadecimal, as in `- 2552,255b,255c 1251`.
 + */
 +const conversionsOf = (line: string): ReadonlyArray<Conversion> => {
 +  const [result, characters, pages] = line.split(" ");
@@ -878,10 +975,10 @@ index 0000000..d2626e8
 +~ ff5e 37,437,500,720,737,775,850,852,857,858,862,866,870,874,875,1026,1047,1140,1141,1142,1143,1144,1145,1146,1147,1148,1149,1250,1251,1252,1253,1254,1255,1256,1257,1258,20127,20273,20277,20278,20280,20284,20285,20290,20297,20424,20833,20838,20871,20880,20905,20924,21025,28591,28592,28593,28594,28595,28596,28597,28598,28599,28603,28605,38598
 diff --git a/tools/gates/upload-chains.test.ts b/tools/gates/upload-chains.test.ts
 new file mode 100644
-index 0000000..119b704
+index 0000000..1819007
 --- /dev/null
 +++ b/tools/gates/upload-chains.test.ts
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,231 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { posix } from "../../src/facade/index.ts";
@@ -928,6 +1025,12 @@ index 0000000..119b704
 +    characterOfCode(code ?? "00"),
 +  );
 +
++/** What a program gets that decodes the escapes of ASCII characters once. */
++const decode = (text: string): string =>
++  text.replaceAll(/%(?:u00)?([0-7][0-9a-f])/giu, (_, code: string) =>
++    characterOfCode(code),
++  );
++
 +/**
 + * Whether a careless decoder can read a first byte and the next one as an
 + * ASCII character: `%c0%af` and `%e0%80%af` as `/`.
@@ -953,12 +1056,16 @@ index 0000000..119b704
 + * conversion alone can make a subfolder, as `1/4` from `\u00bc`, which stays
 + * below the folder.
 + */
-+const isUnsafe = (converted: string): boolean =>
-+  startsWithSign(converted)
-+  || isShortName(converted)
-+  || leadsAway(converted)
-+  || hasOverlongEscape(converted)
-+  || decodedBy(converted).some(isUnsafeWhenDecoded);
++const isUnsafe = (converted: string): boolean => {
++  const forms = [converted, decode(converted)];
++  return (
++    forms.some(startsWithSign)
++    || forms.some(isShortName)
++    || leadsAway(converted)
++    || hasOverlongEscape(converted)
++    || decodedBy(converted).some(isUnsafeWhenDecoded)
++  );
++};
 +
 +const everyName = (
 +  pieces: ReadonlyArray<string>,
@@ -977,6 +1084,14 @@ index 0000000..119b704
 +/** Every recorded character in each place where a sign or a digit matters. */
 +const framed: ReadonlyArray<string> = signs.flatMap(sign => [
 +  `${sign}rf`,
++  `${sign}7eroot`,
++  `${sign}2drf`,
++  `%${sign}eroot`,
++  `%7${sign}root`,
++  `%2${sign}rf`,
++  `GIT${sign}7e1`,
++  `GIT%7${sign}1`,
++  `GIT%7e${sign}`,
 +  `GIT${sign}1`,
 +  `GIT~${sign}`,
 +  `a${sign}2fb`,
@@ -1006,57 +1121,94 @@ index 0000000..119b704
 +const pieces = Array.from(
 +  "a%2f~1."
 +    + "\u2030\u066a\uff05\u0662\u0192\u00e8"
-+    + "\u00f0\u00bc\u2081\uff5e\u2248\u2500",
++    + "\u00f0\u00bc\u2081\uff5e\u2248\u2500\u2122\u3399",
 +);
 +
 +/**
-+ * NFKD writes `\u00f1` as `n` and U+0303, which can become `~`. The rule
-+ * accepts `Ni\u00f11.txt` all the same, so this step leaves such letters.
++ * NFD and NFKD write `\u00f1` as `n` and U+0303, which can become `~`. The rule
++ * accepts `Ni\u00f11.txt` all the same, so these steps leave such letters.
 + */
-+const decompose: Step = names =>
-+  names.replaceAll(/[^\p{ASCII}]/gu, character => {
-+    const decomposed = character.normalize("NFKD");
-+    const isLetterWithTilde =
-+      character !== "\u0303" && decomposed.includes("\u0303");
-+    return isLetterWithTilde ? character : decomposed;
-+  });
++const decomposeWith =
++  (form: "NFD" | "NFKD"): Step =>
++  names =>
++    names.replaceAll(/[^\p{ASCII}]/gu, character => {
++      const decomposed = character.normalize(form);
++      const isLetterWithTilde =
++        character !== "\u0303" && decomposed.includes("\u0303");
++      return isLetterWithTilde ? character : decomposed;
++    });
 +
 +const normalizers: ReadonlyArray<Step> = [
 +  names => names,
 +  names => names.normalize("NFC"),
 +  names => names.normalize("NFKC"),
-+  decompose,
++  decomposeWith("NFD"),
++  decomposeWith("NFKD"),
 +];
 +
 +const isAccepted = (name: string) => posix.safeUploadSegment(name).success;
 +
-+/** The names that some chain makes unsafe, for one code page. */
-+const unsafeOn =
-+  (names: ReadonlyArray<string>) =>
-+  (page: number): ReadonlyArray<string> => {
-+    const convert = conversionTo(page);
-+    const unsafeAfter = (normalize: Step) => {
-+      const converted = convert(normalize(names.join("\n"))).split("\n");
-+      assert.equal(converted.length, names.length);
-+      return names.filter((_, index) => isUnsafe(converted[index] ?? "/"));
-+    };
-+    return normalizers.flatMap(unsafeAfter);
++/**
++ * Pages that write every character of a text alike. One page of each group
++ * gives the answer of all of them.
++ */
++const distinctPages = (text: string): ReadonlyArray<number> => {
++  const characters = [...new Set(Array.from(text))].join(emptyText);
++  const group = (page: number): readonly [string, number] => [
++    conversionTo(page)(characters),
++    page,
++  ];
++  return [...new Map(pages.map(group)).values()];
++};
++
++/** The names that some chain makes unsafe, each with what it becomes. */
++const unsafeNames = (names: ReadonlyArray<string>): ReadonlyArray<string> => {
++  const lines = names.join("\n");
++  const normalized = [...new Set(normalizers.map(step => step(lines)))];
++  // The verdict on each text that is already checked, since many repeat.
++  const verdicts = new Map<string, boolean>();
++  const isUnsafeOnce = (converted: string): boolean => {
++    const known = verdicts.get(converted);
++    if (known !== undefined) return known;
++    const verdict = isUnsafe(converted);
++    verdicts.set(converted, verdict);
++    return verdict;
 +  };
++  const convertedBy = (page: number) => {
++    const convert = conversionTo(page);
++    return normalized.map(text => convert(text).split("\n"));
++  };
++  const found = distinctPages(normalized.join("\n"))
++    .flatMap(convertedBy)
++    .flatMap(converted => {
++      assert.equal(converted.length, names.length);
++      return names.filter((_, index) => isUnsafeOnce(converted[index] ?? "/"));
++    });
++  return [...new Set(found)];
++};
 +
 +await test("no chain of steps makes an accepted name unsafe", () => {
-+  const starts = [emptyText, "a%", "GIT", "a%c0"];
++  const starts = [
++    emptyText,
++    "a%",
++    "GIT",
++    "a%c0",
++    "\u2122\u2122\u2122",
++    "%7",
++    "GIT%7e",
++  ];
 +  const combined = everyName(pieces, 3);
 +  const continued = starts.flatMap(start => combined.map(end => start + end));
 +  const names = [...framed, ...continued];
 +  const accepted = names.filter(isAccepted);
 +  assert.ok(signs.length > 300 && accepted.length > 10_000);
-+  for (const page of pages) {
-+    const left = unsafeOn(accepted)(page);
-+    assert.deepEqual(left.slice(0, 20), [], `page ${String(page)}`);
-+  }
-+  // Without the rule there is something to find.
-+  const found = new Set(pages.flatMap(unsafeOn(["a%2\u0192b", "GIT\uff5e1"])));
-+  assert.equal(found.size, 2);
++  assert.deepEqual(unsafeNames(accepted).slice(0, 20), []);
++});
++
++await test("the chains find what the rule refuses", () => {
++  const unsafe = ["a%2\u0192b", "GIT\uff5e1", "\u2500rf", "%7eroot"];
++  const found = unsafeNames([...unsafe, "plain.txt"]);
++  assert.deepEqual([...found].sort(), [...unsafe].sort());
 +});
 diff --git a/tools/gates/windows-code-pages.fixtures.ts b/tools/gates/windows-code-pages.fixtures.ts
 index ca5940c..bb13c76 100644
