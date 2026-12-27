@@ -8,6 +8,21 @@ const indexSpelling = /^(?:0|[1-9][0-9]*)$/u;
 export const hasHole = (items: ReadonlyArray<unknown>): boolean =>
   indicesOf(items).length !== items.length;
 
+/** The `length` of an array, which is the only name beside its items. */
+const namesBesideItems = 1;
+
+/**
+ * Whether a list has an item at every index and no named property. For
+ * example, `Object.assign(["a"], { extra: "b" })` has a property that would
+ * be lost when only the items are written. The result of
+ * `"a-b".match(/(a)-(b)/)` has some too, such as `index`. A symbol key passes,
+ * because it changes how a list behaves and holds no item.
+ */
+export const hasOnlyItems = (items: ReadonlyArray<unknown>): boolean =>
+  !hasHole(items)
+  && Object.getOwnPropertyNames(items).length
+    === items.length + namesBesideItems;
+
 /**
  * Copies the array's own items in index order and drops the holes, so
  * `["a", , "b"]` gives `["a", "b"]`. An item with value `undefined` or

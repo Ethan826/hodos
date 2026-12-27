@@ -35,6 +35,17 @@ export const dataOrThrow = <Data>(
 ): Data => (result.success ? result.data : refuse(result.error));
 
 /**
+ * Makes a function like `dataOrThrow` for failures that need a message of
+ * their own. The message must have no text from a caller, as above.
+ */
+export const dataOrThrowAs =
+  <Failure extends object>(messageOf: (failure: Failure) => string) =>
+  <Data>(result: SafeResult<Data, Failure>): Data =>
+    result.success
+      ? result.data
+      : refuseAs(messageOf(result.error), result.error);
+
+/**
  * Gives the value of a core result, or throws a plain Error whose cause is
  * the written failure. It is for a function that has no safe form.
  */
@@ -55,5 +66,9 @@ export const throwingReader =
 
 const refuse = (cause: FailureCodes): never => {
   const message = failureMessage(cause);
+  throw new Error(message, { cause });
+};
+
+const refuseAs = (message: string, cause: object): never => {
   throw new Error(message, { cause });
 };

@@ -1,0 +1,47 @@
+import type {
+  RouteFailure,
+  RouteValues,
+} from "../../src/facade/neverthrow/routes/index.ts";
+import {
+  describeFailure,
+  integer,
+  optional,
+  param,
+  parse,
+  render,
+  route,
+} from "../../src/facade/neverthrow/routes/index.ts";
+import type { Answer, Incoming } from "./route-server.ts";
+import { broken, notFound } from "./route-server.ts";
+
+/** Writes a line for the people who run the program. */
+type Log = (line: string) => void;
+
+const order = route(["orders", param("id", integer)], {
+  page: optional(integer),
+});
+
+const linkToNext = ({ path, query: { page = 1 } }: RouteValues<typeof order>) =>
+  render(order, { path, query: { page: page + 1 } });
+
+const linked = (link: string): Answer => ({
+  status: 200,
+  body: "Next: " + link,
+});
+
+/** Logs why, and gives the answer that says nothing about it. */
+const refusedWith =
+  (log: Log, answer: Answer) =>
+  (failure: RouteFailure): Answer => {
+    log(describeFailure(failure));
+    return answer;
+  };
+
+/** Answers one request. */
+export const handle =
+  (log: Log) =>
+  ({ url }: Incoming): Answer => {
+    const showOrder = (values: RouteValues<typeof order>) =>
+      linkToNext(values).match(linked, refusedWith(log, broken));
+    return parse(order, url).match(showOrder, refusedWith(log, notFound));
+  };
