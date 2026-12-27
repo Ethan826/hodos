@@ -29,8 +29,12 @@ const stagingFiles = [
 ];
 /** The libraries that an adapter needs and the main entry does not. */
 export const peers = ["effect", "fp-ts", "neverthrow"];
-const adapterEntry = (peer: string) => `src/facade/${peer}/index.ts`;
-const entries = [facade, ...peers.map(adapterEntry)];
+/** The entries for routes that need one of those libraries. */
+export const routeAdapters = peers.map(peer => peer + "/routes");
+/** The entries with a folder of their own, in the order of the manifest. */
+export const folderEntries = [...peers, ...routeAdapters, "routes"];
+const folderEntry = (folder: string) => `src/facade/${folder}/index.ts`;
+const entries = [facade, ...folderEntries.map(folderEntry)];
 const archiveName = "library.tgz";
 const timeout = 60_000;
 
