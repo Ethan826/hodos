@@ -241,3 +241,25 @@ await test("a pattern names each parameter for a router", () => {
     });
   }
 });
+
+await test("a list that is refused as a whole has no item read", () => {
+  const route = routeOf([], { t: list(text) });
+  let reads = 0;
+  const first = {
+    enumerable: true,
+    get: () => {
+      reads += 1;
+      return "a";
+    },
+  };
+  const holed = Object.defineProperty(new Array(2), 0, first);
+  const named = Object.assign(Object.defineProperty([], 0, first), { x: "b" });
+  for (const t of [holed, named]) {
+    const refused = failureOf(renderRoute(route, { query: { t } }));
+    assert.deepEqual(refused, {
+      _tag: "InvalidQuery",
+      failures: [{ _tag: "UnwritableValue", name: "t", expected: "a list" }],
+    });
+  }
+  assert.equal(reads, 0);
+});

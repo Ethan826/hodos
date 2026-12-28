@@ -190,3 +190,19 @@ await test("a text that a lossy conversion writes otherwise is refused", () => {
     other,
   );
 });
+
+await test("a URL with two mismatches has the failure that comes first", () => {
+  const reports = routeOf(["users", { name: "id", as: integer }, "reports"]);
+  const rows = [
+    ["/user/7", noMatch("otherName", 0)],
+    ["/user/7/reports/x/", noMatch("otherName", 0)],
+    ["/users/x/report", noMatch("otherName", 2)],
+    ["/users/x/", noMatch("tooShort", 2)],
+    ["/users/x/reports/a/", noMatch("tooLong", 3)],
+    ["/users/x/reports/", noMatch("trailingSlash")],
+  ] as const;
+  for (const [url, failure] of rows) {
+    for (const read of [parseRoute, parseRouteLenient])
+      assert.deepEqual(failureOf(read(reports, url)), failure, url);
+  }
+});
