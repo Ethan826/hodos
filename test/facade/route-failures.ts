@@ -86,8 +86,7 @@ const readings: ReadonlyArray<Refusal> = [
     read("/u/%zz"),
     { code: "InvalidPath", reason: { code: "InvalidEncoding", position: 1 } },
     inPath
-      + "Name 2 has a broken escape or a character that has "
-      + "to be escaped.",
+      + "Name 2 has a broken escape or a character that has to be escaped.",
   ),
   refusal(
     read("/u/.."),
@@ -153,8 +152,7 @@ const readings: ReadonlyArray<Refusal> = [
     'The query parameter "page" occurs more than once. '
       + 'Item 2 of the query parameter "tag" is empty. '
       + 'The query parameter "q" is missing. '
-      + 'Item 2 of the query parameter "at" is wrong. '
-      + "Expected a whole number.",
+      + 'Item 2 of the query parameter "at" is wrong. Expected a whole number.',
   ),
   refusal(
     find("?q=&page=x"),
@@ -199,12 +197,12 @@ const writings: ReadonlyArray<Refusal> = [
   refusal(
     write({ path: { id: 7 } }),
     { code: "UndeclaredValue", part: "path", position: 0 },
-    "Value 1 of the path has a name that the route does not " + "declare.",
+    "Value 1 of the path has a name that the route does not declare.",
   ),
   refusal(
     write({ query: { q: "a", pgae: 7 } }),
     { code: "UndeclaredValue", part: "query", position: 1 },
-    "Value 2 of the query has a name that the route does not " + "declare.",
+    "Value 2 of the query has a name that the route does not declare.",
   ),
   refusal(
     callWith(safeRender, route(["s"], { 'a\n\u202e"b': text }), {}),
@@ -212,7 +210,7 @@ const writings: ReadonlyArray<Refusal> = [
       code: "InvalidQuery",
       failures: [{ code: "MissingValue", name: 'a\n\u202e"b' }],
     },
-    "The query parameter " + String.raw`"a\u{a}\u{202e}\u{22}b" has no value.`,
+    String.raw`The query parameter "a\u{a}\u{202e}\u{22}b" has no value.`,
   ),
   refusal(
     callWith(safeRender, user, {}),
@@ -248,8 +246,7 @@ const writings: ReadonlyArray<Refusal> = [
     'The query parameter "page" is wrong. Expected a whole number. '
       + 'Item 2 of the query parameter "tag" is empty. '
       + 'The query parameter "q" has no value. '
-      + 'Item 1 of the query parameter "at" is wrong. '
-      + "Expected a whole number.",
+      + 'Item 1 of the query parameter "at" is wrong. Expected a whole number.',
   ),
 ];
 

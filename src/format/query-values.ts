@@ -36,6 +36,15 @@ export interface QueryReading {
 
 const noEntries: ReadonlyArray<Entry> = [];
 
+/** Copies what a conversion expected, with the position for a list item. */
+export const expectationOf = (fault: {
+  readonly expected: string;
+  readonly position?: number;
+}) =>
+  "position" in fault
+    ? { position: fault.position, expected: fault.expected }
+    : { expected: fault.expected };
+
 /**
  * Reads declared parameters in route order and collects one fault per
  * parameter. Pairs the route does not declare stay in URL order, including

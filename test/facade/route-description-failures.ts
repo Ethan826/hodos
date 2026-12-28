@@ -64,12 +64,12 @@ const descriptions: ReadonlyArray<Refusal> = [
   refusal(
     () => safeRoute([param("a-b", text)]),
     { code: "InvalidParameterName", part: "path", position: 0 },
-    "Name 1 of the path of the route cannot be the name of a " + "parameter.",
+    "Name 1 of the path of the route cannot be the name of a parameter.",
   ),
   refusal(
     callWith(safeRoute, [], { q: text, "7": text }),
     { code: "InvalidParameterName", part: "query", position: 0 },
-    "Name 1 of the query of the route cannot be the name of a " + "parameter.",
+    "Name 1 of the query of the route cannot be the name of a parameter.",
   ),
   refusal(
     callWith(safeRoute, [], { q: 7 }),

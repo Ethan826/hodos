@@ -28,7 +28,7 @@ import type { SafeResult } from "../safe-result.ts";
 import { toSafe } from "../safe-result.ts";
 import { routeDataOrThrow } from "./route-or-throw.ts";
 import type { AppendedRoutes, QueryDescription } from "./typed.ts";
-import { describe, hasBothRoutes, join, writePattern } from "./typed.ts";
+import { describe, isPiped, join, writePattern } from "./typed.ts";
 
 // The functions that take a description apart from any URL. A failure here is
 // a mistake in the program, so each has a form that throws and one that
@@ -122,8 +122,8 @@ export function append<
   : <Before extends AnyRoute>(before: Before) => AppendedAfter<Before, First>;
 /** Joins two routes in either call style. */
 export function append(...routes: AppendedRoutes): unknown {
-  const [only] = routes;
-  return hasBothRoutes(routes) ? joining(...routes) : appending(only);
+  const [first, second] = routes;
+  return isPiped(routes) ? appending(first) : joining(first, second);
 }
 
 /**
@@ -143,8 +143,8 @@ export function safeAppend<
     ) => SafeResult<Appended<Before, First>, InvalidRoute | NotARoute>;
 /** Joins two routes in either call style and returns the failure. */
 export function safeAppend(...routes: AppendedRoutes): unknown {
-  const [only] = routes;
-  return hasBothRoutes(routes) ? safeJoining(...routes) : safeAppending(only);
+  const [first, second] = routes;
+  return isPiped(routes) ? safeAppending(first) : safeJoining(first, second);
 }
 
 /**
@@ -174,14 +174,16 @@ const toRoute = /* @__PURE__ */ toSafe(routeFailure);
 const toJoined = /* @__PURE__ */ toSafe(joinFailure);
 const toPattern = /* @__PURE__ */ toSafe(patternFailure);
 
-const safeJoining = (first: AnyRoute, second: AnyRoute) =>
-  pipe(join(first, second), toJoined);
+const safeJoining = (
+  first: AnyRoute | undefined,
+  second: AnyRoute | undefined,
+) => pipe(join(first, second), toJoined);
 
-const safeAppending = (second: AnyRoute) => (first: AnyRoute) =>
+const safeAppending = (second: AnyRoute | undefined) => (first: AnyRoute) =>
   safeJoining(first, second);
 
-const joining = (first: AnyRoute, second: AnyRoute) =>
+const joining = (first: AnyRoute | undefined, second: AnyRoute | undefined) =>
   pipe(safeJoining(first, second), routeDataOrThrow);
 
-const appending = (second: AnyRoute) => (first: AnyRoute) =>
+const appending = (second: AnyRoute | undefined) => (first: AnyRoute) =>
   joining(first, second);

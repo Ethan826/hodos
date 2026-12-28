@@ -17,6 +17,7 @@ import type {
   UnwritableParameter,
   UnwritableRoute,
 } from "./invalid-route-values.ts";
+import { expectationOf } from "./query-values.ts";
 import type { LenientReading } from "./route-parse.ts";
 import { parseRouteLenient } from "./route-parse.ts";
 import { renderRoute } from "./route-render.ts";
@@ -108,10 +109,7 @@ const faultOf =
   };
 
 /** Why a value was not written. */
-interface Refusal {
-  readonly expected: string;
-  readonly position?: number;
-}
+type Refusal = ReturnType<typeof expectationOf>;
 
 /** A conversion that is not pure can write a text that it does not read. */
 const notReadable = (): Refusal => ({ expected: readableValue });
@@ -129,8 +127,3 @@ const reasonOf = (fault: UnwritableParameter): Refusal => {
     ? { expected: item, position: fault.position }
     : { expected: "a value" };
 };
-
-const expectationOf = (fault: Refusal): Refusal =>
-  "position" in fault
-    ? { expected: fault.expected, position: fault.position }
-    : { expected: fault.expected };

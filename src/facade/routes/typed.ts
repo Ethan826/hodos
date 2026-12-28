@@ -5,7 +5,7 @@ import type { InvalidRoute, NotARoute } from "../../domain/invalid-route.ts";
 import type { NotAList } from "../../domain/list.ts";
 import { isSingleton } from "../../domain/list.ts";
 import type { Result } from "../../domain/result.ts";
-import { map } from "../../domain/result.ts";
+import { fail, map } from "../../domain/result.ts";
 import type { AnyRoute } from "../../domain/route.ts";
 import {
   checkRoute,
@@ -55,21 +55,17 @@ export type LenientRouteValues<R> = RouteValues<R> & {
   readonly unknown: ReadonlyArray<Pair>;
 };
 
-/** The arguments of `append(first, second)`, which joins at once. */
-type BothRoutes = readonly [first: AnyRoute, second: AnyRoute];
-
 /**
  * The arguments of `append` in both call styles. `append(second)` has one, and
- * waits for the route before it.
+ * waits for the route before it. JavaScript can omit both arguments.
  */
 export type AppendedRoutes = readonly [
-  route: AnyRoute,
+  route?: AnyRoute | undefined,
   second?: AnyRoute | undefined,
 ];
 
-/** Whether `append` got both routes, and does not have to wait for one. */
-export const hasBothRoutes = (routes: AppendedRoutes): routes is BothRoutes =>
-  !isSingleton(routes);
+/** Whether the single argument leaves `append` waiting for the first route. */
+export const isPiped = isSingleton;
 
 /** Checks a description whose names TypeScript knows. */
 export function describe<
@@ -90,13 +86,21 @@ export function describe(path: unknown, query: unknown = {}): unknown {
 }
 
 /** Joins two routes and the types of their values. */
-export function join<First extends AnyRoute, Second extends AnyRoute>(
+export function join<
+  First extends AnyRoute | undefined,
+  Second extends AnyRoute | undefined,
+>(
   first: First,
   second: Second,
 ): Result<Appended<First, Second>, InvalidRoute | NotARoute>;
 /** Joins two routes. */
-export function join(first: AnyRoute, second: AnyRoute): unknown {
-  return joinRoutes(first, second);
+export function join(
+  first: AnyRoute | undefined,
+  second: AnyRoute | undefined,
+): unknown {
+  return first === undefined || second === undefined
+    ? fail<NotARoute>({ _tag: "NotARoute" })
+    : joinRoutes(first, second);
 }
 
 /** Adds the slash to the route and to its type. */

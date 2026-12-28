@@ -13,7 +13,8 @@ import {
 } from "../../format/public-route-failure.ts";
 import type { RouteParts } from "../../format/route-parts.ts";
 import { partsOfRoute } from "../../format/route-parts.ts";
-import { valueOrThrow } from "../throwing.ts";
+import { toSafe } from "../safe-result.ts";
+import { routeDataOrThrow } from "./route-or-throw.ts";
 import { close, tryConversion, withoutParameters } from "./typed.ts";
 
 // These exports have the same result and error types in each routes entry.
@@ -80,7 +81,7 @@ export const param = <
  */
 export const withTrailingSlash = <R extends AnyRoute>(
   route: R,
-): WithTrailingSlash<R> => pipe(close(route), routeOrThrow);
+): WithTrailingSlash<R> => pipe(close(route), toRoute, routeDataOrThrow);
 
 /**
  * Gives the same route with no query parameters. The query is the part of a
@@ -88,7 +89,7 @@ export const withTrailingSlash = <R extends AnyRoute>(
  * routes, so use this first when the longer route should not have them.
  */
 export const withoutQuery = <R extends AnyRoute>(route: R): WithoutQuery<R> =>
-  pipe(withoutParameters(route), routeOrThrow);
+  pipe(withoutParameters(route), toRoute, routeDataOrThrow);
 
 /**
  * Gives the names in a route's path and whether it ends with a slash, as plain
@@ -108,7 +109,7 @@ export const withoutQuery = <R extends AnyRoute>(route: R): WithoutQuery<R> =>
  * ```
  */
 export const parts = (route: AnyRoute): RouteParts =>
-  pipe(partsOfRoute(route), routeOrThrow);
+  pipe(partsOfRoute(route), toRoute, routeDataOrThrow);
 
 /**
  * Tries a conversion of your own on some values, for a test of your program.
@@ -147,7 +148,7 @@ export const conversionFaults = <C extends AnyConversion>(
   values: ReadonlyArray<ValueOf<C>>,
   equals?: (left: ValueOf<C>, right: ValueOf<C>) => boolean,
 ): ReadonlyArray<ConversionFault<ValueOf<C>>> =>
-  pipe(tryConversion(checked, values, equals), faultsOrThrow);
+  pipe(tryConversion(checked, values, equals), toFaults, routeDataOrThrow);
 
-const routeOrThrow = /* @__PURE__ */ valueOrThrow(notARouteFailure);
-const faultsOrThrow = /* @__PURE__ */ valueOrThrow(trialFailure);
+const toRoute = /* @__PURE__ */ toSafe(notARouteFailure);
+const toFaults = /* @__PURE__ */ toSafe(trialFailure);

@@ -11,6 +11,7 @@ import type {
   UnreadableParameter as ReadFault,
   UnwritableParameter as WriteFault,
 } from "./invalid-route-values.ts";
+import { expectationOf } from "./query-values.ts";
 
 /** A value of a query parameter that its conversion refused. */
 type RefusedValue = TaggedAs<
@@ -76,13 +77,10 @@ const missingValue = ({
   name,
 });
 
-/** Only the fault of an item of a list has a position. */
-const refusedValue = (fault: RefusedValue) => {
-  const { name, expected } = fault;
-  return "position" in fault
-    ? { name, position: fault.position, expected }
-    : { name, expected };
-};
+const refusedValue = (fault: RefusedValue) => ({
+  name: fault.name,
+  ...expectationOf(fault),
+});
 
 const emptyItem = ({
   name,
