@@ -1,10 +1,9 @@
-import type { Conversion } from "../domain/conversion.ts";
+import type { AnyConversion, Conversion } from "../domain/conversion.ts";
 import { invalidConversion, single } from "../domain/conversion.ts";
 import type { Equivalence } from "../domain/equivalence.ts";
 import { strictEqual } from "../domain/equivalence.ts";
 import { identity, pipe } from "../domain/flow.ts";
 import { isNonEmpty } from "../domain/list.ts";
-import type { NonEmpty } from "../domain/list.ts";
 import { fromNullishOr, match } from "../domain/option.ts";
 import { fail, succeed } from "../domain/result.ts";
 import { isText } from "../domain/text.ts";
@@ -120,7 +119,7 @@ export const instant: Conversion<Date> = /* @__PURE__ */ spelled({
 });
 
 /** What `oneOf` can list. */
-type Choices = NonEmpty<string> | NonEmpty<number> | NonEmpty<boolean>;
+type Choice = string | number | boolean;
 
 /** How `oneOf` reads each kind of choice. `String` writes them all. */
 const kinds = [
@@ -139,18 +138,25 @@ const kinds = [
  * URL. A choice of another kind, `NaN` or an infinity gives an invalid
  * conversion, and so does an empty list. Describing a route with it fails.
  */
-export const oneOf = <const Listed extends Choices>(
-  ...choices: Listed
-): Conversion<Listed[number], Written<`${Listed[number]}`>> => {
-  const listed: ReadonlySet<unknown> = new Set<Listed[number]>(choices);
-  const isListed = (value: unknown): value is Listed[number] =>
-    listed.has(value);
+export function oneOf<const Text extends string>(
+  ...choices: ReadonlyArray<Text>
+): Conversion<Text, Written<Text>>;
+/** One of the listed numbers. */
+export function oneOf<const Listed extends number>(
+  ...choices: ReadonlyArray<Listed>
+): Conversion<Listed, Written<`${Listed}`>>;
+/** One of the listed booleans, such as `oneOf(true)` for a flag. */
+export function oneOf<const Listed extends boolean>(
+  ...choices: ReadonlyArray<Listed>
+): Conversion<Listed, Written<`${Listed}`>>;
+/** One of the listed values. */
+export function oneOf(...choices: ReadonlyArray<unknown>): AnyConversion {
+  const listed = new Set(choices);
+  const isListed = (value: unknown): value is Choice => listed.has(value);
   const hasOnly = ({ isChoice }: (typeof kinds)[number]) =>
     isNonEmpty(choices) && choices.every(isChoice);
-  type Value = Listed[number];
-  type Text = Written<`${Value}`>;
   const conversionOf = ({ parse }: (typeof kinds)[number]) =>
-    spelled<Value, Text>({
+    spelled({
       expected: "one of the listed values",
       isValue: isListed,
       parse,
@@ -159,6 +165,6 @@ export const oneOf = <const Listed extends Choices>(
     });
   return pipe(
     fromNullishOr(kinds.find(hasOnly)),
-    match({ onNone: invalidConversion<Value, Text>, onSome: conversionOf }),
+    match({ onNone: invalidConversion, onSome: conversionOf }),
   );
-};
+}

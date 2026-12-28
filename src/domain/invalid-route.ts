@@ -32,8 +32,8 @@ export type InvalidRoute = TaggedUnion<{
 
 /**
  * The input is not a route. TypeScript refuses such a call, but a value of
- * type `any` can still arrive. `structuredClone(route)` gives a copy with
- * no private field. A route from a second copy of Hodos has a different
- * private field and is refused too.
+ * type `any` can still arrive, and so can `structuredClone(route)`, whose
+ * copy loses the private key. A route from a second copy of Hodos has another
+ * key and is refused too.
  */
 export type NotARoute = TaggedUnion<{ NotARoute: object }>;

@@ -42,7 +42,7 @@ export interface ConversionParts<S extends Shape, P extends Presence> {
   readonly isMisplaced: boolean;
 }
 
-/** The symbol that keeps conversion data out of JSON and string keys. */
+/** The private key of a conversion's data, as in `Segment`. */
 const contents: unique symbol = Symbol("hodos/Conversion");
 
 /**
@@ -64,25 +64,6 @@ export interface AnyConversion<
   out P extends Presence = Presence,
 > {
   readonly [contents]: ConversionParts<S, P>;
-}
-
-/** A private field proves origin even when a caller copies symbol keys. */
-class ConversionHandle<
-  S extends Shape,
-  P extends Presence,
-> implements AnyConversion<S, P> {
-  readonly #checked = true;
-  readonly [contents]: ConversionParts<S, P>;
-
-  constructor(parts: ConversionParts<S, P>) {
-    this[contents] = Object.freeze({ ...parts });
-    Object.setPrototypeOf(this, shownConversion);
-    Object.freeze(this);
-  }
-
-  /** Tests the private field without calling a proxy's property traps. */
-  static readonly has = (value: object): value is AnyConversion =>
-    #checked in value;
 }
 
 /**
@@ -174,10 +155,10 @@ export const partsOf = <S extends Shape, P extends Presence>(
 
 /**
  * Whether a value was made by the functions of this file. A conversion from
- * a second copy of Hodos is refused, because each copy has its own class.
+ * a second copy of Hodos is refused, because each copy has its own key.
  */
 export const isConversion = (value: unknown): value is AnyConversion =>
-  typeof value === "object" && value !== null && ConversionHandle.has(value);
+  typeof value === "object" && value !== null && contents in value;
 
 /** Whether a conversion takes exactly one text. */
 export const isPlain = (
@@ -203,7 +184,11 @@ export const seal = <
   Text extends string,
 >(
   parts: ConversionParts<S, P>,
-): Sealed<S, P, A, Text> => new ConversionHandle(parts);
+): Sealed<S, P, A, Text> =>
+  Object.freeze({
+    __proto__: shownConversion,
+    [contents]: Object.freeze(parts),
+  });
 
 /** What `console.log` prints for a conversion. */
 const describeConversion = (value: unknown): unknown =>

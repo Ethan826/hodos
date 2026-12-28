@@ -27,7 +27,7 @@ interface RouteParts {
   readonly hasTrailingSlash: boolean;
 }
 
-/** The symbol that keeps route data out of JSON and string keys. */
+/** The private key of a route's data, as in `Segment`. */
 const contents: unique symbol = Symbol("hodos/Route");
 
 /** A checked route whose names and value types are not known here. */
@@ -35,34 +35,19 @@ export interface AnyRoute {
   readonly [contents]: RouteParts;
 }
 
-/** A private field proves origin even when a caller copies symbol keys. */
-class RouteHandle implements AnyRoute {
-  readonly #checked = true;
-  readonly [contents]: RouteParts;
-
-  constructor(parts: RouteParts) {
-    this[contents] = Object.freeze(parts);
-    Object.setPrototypeOf(this, shownRoute);
-    Object.freeze(this);
-  }
-
-  /** Tests the private field without calling a proxy's property traps. */
-  static readonly has = (value: object): value is AnyRoute => #checked in value;
-}
-
 /** The data behind a route. */
 export const routeParts = (route: AnyRoute): RouteParts => route[contents];
 
-/** Whether an unknown value was made as a route by this module. */
+/** Whether an unknown value holds the private key of a route. */
 const isAnyRoute = (input: unknown): input is AnyRoute =>
-  typeof input === "object" && input !== null && RouteHandle.has(input);
+  typeof input === "object" && input !== null && contents in input;
 
 /**
  * Keeps an input that is a route. The functions here that can fail call it
  * themselves. `closeRoute` and `dropQuery` cannot, so their public forms
  * have to check first.
  */
-export const checkRoute = <R>(input: R): Result<R & AnyRoute, NotARoute> =>
+export const checkRoute = <R>(input: R): Result<R, NotARoute> =>
   isAnyRoute(input) ? succeed(input) : fail({ _tag: "NotARoute" });
 
 /** Whether a piece of a path is a parameter. */
@@ -133,10 +118,13 @@ const joinChecked = (
 };
 
 const seal = ({ path, query, hasTrailingSlash }: RouteParts): AnyRoute =>
-  new RouteHandle({
-    path: Object.freeze([...path]),
-    query: Object.freeze([...query]),
-    hasTrailingSlash,
+  Object.freeze({
+    __proto__: shownRoute,
+    [contents]: Object.freeze({
+      path: Object.freeze([...path]),
+      query: Object.freeze([...query]),
+      hasTrailingSlash,
+    }),
   });
 
 /** A name can appear once in each part, since their values are separate. */
