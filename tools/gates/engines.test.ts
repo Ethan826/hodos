@@ -26,6 +26,8 @@ await test("package.json has the words that people search npm for", () => {
     "zip-slip",
     "windows",
     "url",
+    "routes",
+    "typed-routes",
     "effect",
     "typescript",
   ]);
