@@ -1273,10 +1273,10 @@ index 7698ae4..3387a0b 100644
   * Takes what a `read` returned. Only `success: true` with `data` other than
 diff --git a/src/format/describe-route-failure.ts b/src/format/describe-route-failure.ts
 new file mode 100644
-index 0000000..d3ac505
+index 0000000..236a704
 --- /dev/null
 +++ b/src/format/describe-route-failure.ts
-@@ -0,0 +1,226 @@
+@@ -0,0 +1,227 @@
 +import type {
 +  InvalidRoute,
 +  RouteFailure,
@@ -1379,8 +1379,9 @@ index 0000000..d3ac505
 + * `position` of the failure. An index of a character counts from 0 in both, as
 + * in `text[index]`.
 + *
-+ * A program without types can pass anything. For something that is no failure
-+ * of this version, the sentence says that.
++ * A program without types can pass anything. For something that is not an
++ * object, or has a `code` that this version does not know, the sentence says
++ * that. An object with a known `code` must have the fields of that failure.
 + */
 +export const describeFailure = (failure: RouteFailure): string => {
 +  if (!isObject(failure)) return unknownFailure;
@@ -2210,10 +2211,10 @@ index 0000000..53f80c0
 +});
 diff --git a/test/facade/conversion-faults.test.ts b/test/facade/conversion-faults.test.ts
 new file mode 100644
-index 0000000..bceffa1
+index 0000000..60cbbc3
 --- /dev/null
 +++ b/test/facade/conversion-faults.test.ts
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,218 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import {
@@ -2397,8 +2398,9 @@ index 0000000..bceffa1
 +});
 +
 +await test("values that are no list are refused, and not passed", () => {
-+  for (const values of [7, undefined, null, new Set([1.5]), { 0: 1.5 }]) {
-+    const call = () => untyped(conversionFaults, integer, values);
++  const strangers = [7, undefined, null, new Set([1.5]), { 0: 1.5 }];
++  for (const values of [...strangers, new Array(3), new Array(1).concat(2)]) {
++    const call = () => untyped(conversionFaults, optional(integer), values);
 +    assert.deepEqual(thrownBy(call), {
 +      message: "Hodos refused the input: NotAList",
 +      cause: { code: "NotAList" },
@@ -3431,7 +3433,7 @@ index 0000000..bb8ac8c
 +});
 diff --git a/test/facade/route-odd-values.ts b/test/facade/route-odd-values.ts
 new file mode 100644
-index 0000000..3e6bca0
+index 0000000..0f0f2bf
 --- /dev/null
 +++ b/test/facade/route-odd-values.ts
 @@ -0,0 +1,69 @@
@@ -3480,7 +3482,7 @@ index 0000000..3e6bca0
 + */
 +export const odd: ReadonlyArray<unknown> = [
 +  ...strangers,
-+  ...[-1, "/u/7", "\ud800", new Date(NaN), /a/u, new Error("a")],
++  ...[-1, "/u/7", "/u/7?x=1", "\ud800", new Date(NaN), /a/u, new Error("a")],
 +  ...[[undefined], new Array(3), longest, [[]], [7]],
 +  ...[{ code: "toString" }, { name: "id", as: 7 }, { name: Symbol("a") }],
 +  ...[{ read: () => null, write: () => null }, new Set(["a"])],
@@ -3666,10 +3668,10 @@ index 0000000..f5fe513
 +});
 diff --git a/test/facade/route-wrong-values.test.ts b/test/facade/route-wrong-values.test.ts
 new file mode 100644
-index 0000000..e93a924
+index 0000000..30e1f3a
 --- /dev/null
 +++ b/test/facade/route-wrong-values.test.ts
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,153 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import * as routes from "../../src/facade/routes/index.ts";
@@ -3691,6 +3693,8 @@ index 0000000..e93a924
 +    ? input.map(value => untyped(answer, value))
 +    : [answer];
 +};
++
++const notARoute = { code: "NotARoute" };
 +
 +const isFunction = (value: unknown): value is object =>
 +  typeof value === "function";
@@ -3779,6 +3783,47 @@ index 0000000..e93a924
 +    thrownBy(() => untyped(append, user, undefined)).cause,
 +    error,
 +  );
++});
++
++/** What a call throws as a cause, or nothing if it returns. */
++const refusalsOf = (call: object): ReadonlyArray<unknown> => {
++  const refusalOf = (input: ReadonlyArray<unknown>): unknown => {
++    const outcome = attempt(() => answerOf(call, input));
++    return "failure" in outcome ? causeOf(outcome.failure) : undefined;
++  };
++  return odd.flatMap(argumentsOf).map(refusalOf);
++};
++
++/** The failures that a safe form returns for the same calls. */
++const returnedBy = (call: object): ReadonlyArray<unknown> => {
++  const isRefused = (answer: unknown) =>
++    Reflect.get(Object(answer), "success") === false;
++  const errorOf = (input: ReadonlyArray<unknown>): unknown =>
++    Reflect.get(Object(answerOf(call, input).find(isRefused)), "error");
++  return odd.flatMap(argumentsOf).map(errorOf);
++};
++
++const twins = [
++  [routes.append, routes.safeAppend],
++  [routes.parse, routes.safeParse],
++  [routes.parseLenient, routes.safeParseLenient],
++  [routes.pattern, routes.safePattern],
++  [routes.route, routes.safeRoute],
++] as const;
++
++for (const [thrower, safe] of twins) {
++  await test(`${thrower.name} throws what ${safe.name} returns`, () => {
++    assert.deepEqual(refusalsOf(thrower), returnedBy(safe));
++  });
++}
++
++await test("a function of one route refuses only what is no route", () => {
++  const { parts, withoutQuery, withTrailingSlash } = routes;
++  for (const call of [parts, withoutQuery, withTrailingSlash]) {
++    const causes = refusalsOf(call).filter(cause => cause !== undefined);
++    assert.ok(causes.length > odd.length);
++    for (const cause of causes) assert.deepEqual(cause, notARoute);
++  }
 +});
 diff --git a/test/facade/routes.test.ts b/test/facade/routes.test.ts
 new file mode 100644
