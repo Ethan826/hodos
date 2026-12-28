@@ -38,7 +38,7 @@ for (const text of schemeTexts) {
   });
 }
 
-/** Whether each entry of the package reads a relative text. */
+/** Whether each entry for paths reads a relative text. */
 const readBy = (text: string) => {
   const file = "noTrailingSlash";
   const { parseLenient } = forFpTs.url;
@@ -50,7 +50,7 @@ const readBy = (text: string) => {
   ];
 };
 
-await test("every entry refuses a:b and reads ./a:b and [id]|a", () => {
+await test("each path entry refuses a:b and reads ./a:b and [id]|a", () => {
   assert.deepEqual(readBy("a:b"), [false, false, false, false]);
   assert.deepEqual(readBy("./a:b"), [true, true, true, true]);
   assert.deepEqual(readBy("[id]|a"), [true, true, true, true]);

@@ -100,7 +100,7 @@ jobs:
           for library in effect fp-ts neverthrow; do
             ln -s "$GITHUB_WORKSPACE/node_modules/$library" node_modules/
           done
-      - name: Compare the answers of the four entries
+      - name: Compare the answers of the eight entries
         run: |
           cp tools/packed-library/answers.mjs "$RUNNER_TEMP/project"
           bun build tools/gates/packed-answers.fixtures.ts --no-bundle \

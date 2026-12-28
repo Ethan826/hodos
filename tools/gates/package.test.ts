@@ -250,7 +250,7 @@ await test("packed npm package", async context => {
     }
   }
 
-  await context.test("every entry shares one core", () => {
+  await context.test("every entry for paths shares one core", () => {
     addPeers(consumer);
     const lines = [
       'import { append, posixPaths } from "hodos-path"',
