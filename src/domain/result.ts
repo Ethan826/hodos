@@ -1,4 +1,5 @@
 import { flow, pipe } from "./flow.ts";
+import type { NonEmpty } from "./list.ts";
 import type { Option } from "./option.ts";
 import * as Options from "./option.ts";
 import type { TaggedUnion } from "./tagged.ts";
@@ -59,6 +60,16 @@ export const fromOption =
     Options.isSome(option) ? succeed(option.value) : fail(onNone());
 
 /**
+ * Fails with the given fault, or calls `keep` for the success value. Effect
+ * has no such function. It is `fromOption(keep)` and then `flip`, and has a
+ * name because each check that looks for a fault ends with it.
+ */
+export const refuseFault =
+  <A>(keep: () => A) =>
+  <E>(fault: Option<E>): Result<A, E> =>
+    Options.isSome(fault) ? fail(fault.value) : succeed(keep());
+
+/**
  * Runs the next step on success. A failure skips it and comes out unchanged.
  */
 export const flatMap =
@@ -113,8 +124,32 @@ export const all = <A, E>(
 ): Result<ReadonlyArray<A>, E> => {
   const successes = () => results.filter(isSuccess).map(successOf);
   const firstFailure = Options.firstSomeOf(results.map(getFailure));
-  return pipe(firstFailure, fromOption(successes), flip);
+  return pipe(firstFailure, refuseFault(successes));
 };
+
+/**
+ * Collects every value in order, or every failure in order. `all` gives the
+ * first failure alone. That one is the head of the list here, so the type can
+ * say that the list has at least one item.
+ */
+export const validateAll = <A, E>(
+  results: ReadonlyArray<Result<A, E>>,
+): Result<ReadonlyArray<A>, NonEmpty<E>> => {
+  const everyFailure = (first: E): NonEmpty<E> => [
+    first,
+    ...failuresOf(results).slice(1),
+  ];
+  return pipe(all(results), mapError(everyFailure));
+};
+
+/** The reasons of the failed results, in order. */
+const failuresOf = <A, E>(
+  results: ReadonlyArray<Result<A, E>>,
+): ReadonlyArray<E> =>
+  results.map(getFailure).filter(Options.isSome).map(valueOf);
+
+/** The value of an option that is known to have one. */
+const valueOf = <A>({ value }: { readonly value: A }): A => value;
 
 /**
  * Whether a result is a success. Effect compares the `_tag`. The lint keeps

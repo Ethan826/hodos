@@ -21,6 +21,9 @@ export interface Spelling<T extends Target> {
  */
 export const emptyText = "";
 
+/** Whether a text has no characters. */
+export const isEmptyText = (text: string): boolean => text === emptyText;
+
 /**
  * A list that adds no names when joined with another list.
  */
@@ -39,5 +42,5 @@ export const renderWith =
     const names = segmentsOf(path).map(writeName);
     const end = endpointOf(path) === directory ? afterDirectory : emptyNames;
     const text = [...rootWordsOf(path), ...names, ...end].join(separator);
-    return text === emptyText ? emptyDirectory : text;
+    return isEmptyText(text) ? emptyDirectory : text;
   };

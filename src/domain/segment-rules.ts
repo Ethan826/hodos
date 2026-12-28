@@ -73,6 +73,15 @@ const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
   refuseMatch(refusedCharacter, forbiddenCharacter),
 ];
 
+/**
+ * Whether a text has half of a surrogate pair without the other half.
+ * JavaScript stores a character above U+FFFF, such as an emoji, in two
+ * UTF-16 units, which are such a pair. `"\uD800"` alone is half of one, and
+ * half of one cannot be encoded in a URL.
+ */
+export const hasLoneSurrogate = (text: string): boolean =>
+  loneSurrogate.test(text);
+
 /** The first match of a pattern in a text, if there is one. */
 const firstMatch =
   (pattern: RegExp) =>

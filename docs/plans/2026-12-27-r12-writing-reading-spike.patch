@@ -1,0 +1,2637 @@
+diff --git a/src/domain/conversion.ts b/src/domain/conversion.ts
+index 46b3cb7..9ffb550 100644
+--- a/src/domain/conversion.ts
++++ b/src/domain/conversion.ts
+@@ -18,8 +18,9 @@ export interface Codec {
+   readonly read: (text: string) => Result<unknown, string>;
+   readonly write: (value: unknown) => Result<string, string>;
+   /**
+-   * Texts that `write` gives for the choices of `oneOf`. A path refuses a
+-   * description with a choice that is no name, such as `"a/b"`.
++   * Texts for the check of a path, which refuses a description if one of them
++   * is no name, such as `"a/b"`. For `oneOf` they are the texts of its choices.
++   * For a pair they are a choice of one half beside an empty text, as in `a,`.
+    */
+   readonly choices: ReadonlyArray<string>;
+   /**
+diff --git a/src/domain/list.ts b/src/domain/list.ts
+index 15ffc58..a2f20b7 100644
+--- a/src/domain/list.ts
++++ b/src/domain/list.ts
+@@ -11,6 +11,9 @@ import type { TaggedUnion } from "./tagged.ts";
+  */
+ export type NotAList = TaggedUnion<{ NotAList: object }>;
+ 
++/** How many items a pair has. */
++const pairLength = 2;
++
+ /** Reports that an input cannot supply the requested list. */
+ export const notAList = (): NotAList => ({ _tag: "NotAList" });
+ 
+@@ -41,9 +44,6 @@ export const isNonEmpty = (list: ReadonlyArray<unknown>): boolean =>
+ export const isSingleton = (list: ReadonlyArray<unknown>): boolean =>
+   list.length === 1;
+ 
+-/** How many items a pair has. */
+-const pairLength = 2;
+-
+ /** Whether a list has exactly two items. */
+ export const isPair = (
+   list: ReadonlyArray<unknown>,
+diff --git a/src/domain/result.ts b/src/domain/result.ts
+index 5c7c22b..e1f3346 100644
+--- a/src/domain/result.ts
++++ b/src/domain/result.ts
+@@ -136,10 +136,10 @@ export const validateAll = <A, E>(
+ const failuresOf = <A, E>(
+   results: ReadonlyArray<Result<A, E>>,
+ ): ReadonlyArray<E> =>
+-  results
+-    .map(getFailure)
+-    .filter(Options.isSome)
+-    .map(({ value }) => value);
++  results.map(getFailure).filter(Options.isSome).map(valueOf);
++
++/** The value of an option that is known to have one. */
++const valueOf = <A>({ value }: { readonly value: A }): A => value;
+ 
+ /**
+  * Whether a result is a success. Effect compares the `_tag`. The lint keeps
+diff --git a/src/domain/route-names.ts b/src/domain/route-names.ts
+index b40dd40..a425867 100644
+--- a/src/domain/route-names.ts
++++ b/src/domain/route-names.ts
+@@ -1,4 +1,4 @@
+-import { flow, pipe } from "./flow.ts";
++import { pipe } from "./flow.ts";
+ import type { InvalidRoute, NamePlace } from "./invalid-route.ts";
+ import type { Option } from "./option.ts";
+ import { fromNullishOr, map } from "./option.ts";
+@@ -25,22 +25,6 @@ const onlyDigits = /^[0-9]*$/u;
+ /** Names supplied by Object.prototype, such as `constructor`. */
+ const inherited = Object.getOwnPropertyNames(Object.prototype);
+ 
+-/** An absent property such as `toString` would still resolve on `{}`. */
+-const isInherited = (name: string): boolean => inherited.includes(name);
+-
+-/** Whether a path parameter may have this name. */
+-const isPathName = (name: string): boolean =>
+-  identifier.test(name) && !isInherited(name);
+-
+-/** Whether a query parameter may have this name. */
+-const isQueryName = (name: string): boolean =>
+-  !onlyDigits.test(name) && !isInherited(name) && !hasLoneSurrogate(name);
+-
+-const invalidName = (place: NamePlace) => (): InvalidRoute => ({
+-  _tag: "InvalidParameterName",
+-  ...place,
+-});
+-
+ /** Checks the common router name rules and excludes Object.prototype names. */
+ export const admitPathName = (position: number) =>
+   liftPredicate(isPathName, invalidName({ part: "path", position }));
+@@ -60,18 +44,32 @@ export const admitQueryName =
+       : fail(invalid());
+   };
+ 
+-/** Refuses repeated names using a sort followed by one pass. */
++/**
++ * Refuses names that occur twice, and keeps `value` otherwise. Comparing every
++ * pair of names would be slow for a long list, so it sorts them first. If two
++ * names are repeated, the failure has the one that sorts first, which can be
++ * another one than the first repeat in the description.
++ */
+ export const refuseRepeats =
+   <Value>(value: Value) =>
+-  (names: ReadonlyArray<string>): Result<Value, InvalidRoute> =>
+-    pipe(
++  (names: ReadonlyArray<string>): Result<Value, InvalidRoute> => {
++    const unchanged = () => value;
++    return pipe(
+       firstRepeat(names),
+       map(repeatedName),
+-      flow(
+-        fromOption(() => value),
+-        flip,
+-      ),
++      fromOption(unchanged),
++      flip,
+     );
++  };
++
++/** The failure of a value that is no conversion at all. */
++export const invalidConversionFor = (
++  name: string,
++): Result<never, InvalidRoute> => fail({ _tag: "InvalidConversion", name });
++
++/** The failure of a conversion that its place does not allow. */
++export const misplaced = (name: string): Result<never, InvalidRoute> =>
++  fail({ _tag: "MisplacedConversion", name });
+ 
+ /** A sorted copy has equal names beside each other. */
+ const firstRepeat = (names: ReadonlyArray<string>): Option<string> => {
+@@ -86,11 +84,18 @@ const repeatedName = (name: string): InvalidRoute => ({
+   name,
+ });
+ 
+-/** The failure of a value that is no conversion at all. */
+-export const invalidConversionFor = (
+-  name: string,
+-): Result<never, InvalidRoute> => fail({ _tag: "InvalidConversion", name });
++/** An absent property such as `toString` would still resolve on `{}`. */
++const isInherited = (name: string): boolean => inherited.includes(name);
+ 
+-/** The failure of a conversion that its place does not allow. */
+-export const misplaced = (name: string): Result<never, InvalidRoute> =>
+-  fail({ _tag: "MisplacedConversion", name });
++/** Whether a path parameter may have this name. */
++const isPathName = (name: string): boolean =>
++  identifier.test(name) && !isInherited(name);
++
++/** Whether a query parameter may have this name. */
++const isQueryName = (name: string): boolean =>
++  !onlyDigits.test(name) && !isInherited(name) && !hasLoneSurrogate(name);
++
++const invalidName = (place: NamePlace) => (): InvalidRoute => ({
++  _tag: "InvalidParameterName",
++  ...place,
++});
+diff --git a/src/domain/route.ts b/src/domain/route.ts
+index e300a35..4792e90 100644
+--- a/src/domain/route.ts
++++ b/src/domain/route.ts
+@@ -117,6 +117,7 @@ const joinChecked = (
+   );
+ };
+ 
++/** Copies the parts and freezes them, and keeps them behind the private key. */
+ const seal = ({ path, query, hasTrailingSlash }: RouteParts): AnyRoute =>
+   Object.freeze({
+     __proto__: shownRoute,
+diff --git a/src/domain/segment-rules.ts b/src/domain/segment-rules.ts
+index 89e5106..a246dfe 100644
+--- a/src/domain/segment-rules.ts
++++ b/src/domain/segment-rules.ts
+@@ -74,9 +74,8 @@ const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
+ ];
+ 
+ /**
+- * JavaScript stores a character such as `😀` in two UTF-16 units, called a
+- * surrogate pair. This detects one half without its partner, such as a
+- * string containing only `"\uD800"`. That half cannot be encoded in a URL.
++ * Whether a text has half of a surrogate pair without the other half, as
++ * `loneSurrogate` explains. Such a half cannot be encoded in a URL.
+  */
+ export const hasLoneSurrogate = (text: string): boolean =>
+   loneSurrogate.test(text);
+diff --git a/src/format/conversion-text.ts b/src/format/conversion-text.ts
+index c4f07b5..20b47e5 100644
+--- a/src/format/conversion-text.ts
++++ b/src/format/conversion-text.ts
+@@ -1,7 +1,7 @@
+ import type { Codec } from "../domain/conversion.ts";
+ import { pipe } from "../domain/flow.ts";
+ import type { Result } from "../domain/result.ts";
+-import { fail, filterOrFail, flatMap, succeed } from "../domain/result.ts";
++import { filterOrFail, flatMap } from "../domain/result.ts";
+ import { hasLoneSurrogate } from "../domain/segment-rules.ts";
+ 
+ /** What was expected of a text that a URL cannot hold. */
+@@ -20,6 +20,7 @@ export const writeValue =
+   ({ read, write }: Codec) =>
+   (value: unknown): Result<string, string> => {
+     const notReadable = () => readableValue;
++    const notWhole = () => wholeCharacters;
+     const readBack = (text: string) => {
+       const isSame = (again: string) => again === text;
+       return pipe(
+@@ -28,8 +29,12 @@ export const writeValue =
+         filterOrFail(isSame, notReadable),
+       );
+     };
+-    return pipe(write(value), flatMap(refuseHalves), flatMap(readBack));
++    return pipe(
++      write(value),
++      filterOrFail(isWhole, notWhole),
++      flatMap(readBack),
++    );
+   };
+ 
+-const refuseHalves = (text: string): Result<string, string> =>
+-  hasLoneSurrogate(text) ? fail(wholeCharacters) : succeed(text);
++/** Whether a text has no half of a surrogate pair, so a URL can hold it. */
++const isWhole = (text: string): boolean => !hasLoneSurrogate(text);
+diff --git a/src/format/conversion.ts b/src/format/conversion.ts
+index 369b05f..7698ae4 100644
+--- a/src/format/conversion.ts
++++ b/src/format/conversion.ts
+@@ -1,4 +1,4 @@
+-import type { Conversion } from "../domain/conversion.ts";
++import type { Codec, Conversion } from "../domain/conversion.ts";
+ import {
+   anotherValue,
+   invalidConversion,
+@@ -8,7 +8,7 @@ import { wrapped } from "../domain/combined-conversions.ts";
+ import { either, strictEqual } from "../domain/equivalence.ts";
+ import { pipe } from "../domain/flow.ts";
+ import type { Result } from "../domain/result.ts";
+-import { fail, flatMap, succeed } from "../domain/result.ts";
++import { fail, flatMap, liftPredicate, succeed } from "../domain/result.ts";
+ import { isText } from "../domain/text.ts";
+ import { isSameValue } from "./instant-time.ts";
+ 
+@@ -138,14 +138,15 @@ const fromFunctions = <A, B, Text extends string>(
+     value === undefined
+       ? fail(anotherValue)
+       : succeed(Reflect.apply(write, functions, [value]));
+-  return wrapped(inner => ({
++  const throughInner = (inner: Codec): Codec => ({
+     read: text => pipe(inner.read(text), flatMap(readValue)),
+     write: value => pipe(writeValue(value), flatMap(inner.write)),
+     choices: inner.choices,
+     // A `UserId` can be the number itself with another type, or an object. The
+     // inner comparison accepts only equal data, so asking both is safe.
+     equals: either(inner.equals, isSameValue),
+-  }));
++  });
++  return wrapped(throughInner);
+ };
+ 
+ const isLooseReading = (value: unknown): value is LooseReading =>
+@@ -165,8 +166,13 @@ const fromReading = (reading: unknown): Result<unknown, string> => {
+   return fail(anotherValue);
+ };
+ 
++const isPresent = (data: unknown): boolean => data !== undefined;
++
++/** The value that a `read` gave. `undefined` means that there is none. */
+ const fromData = (data: unknown): Result<unknown, string> =>
+-  data === undefined ? fail(anotherValue) : succeed(data);
++  pipe(data, liftPredicate(isPresent, noValue));
++
++const noValue = (): string => anotherValue;
+ 
+ const fromError = (error: unknown): Result<never, string> =>
+   fail(isText(error) ? error : anotherValue);
+diff --git a/src/format/conversions.ts b/src/format/conversions.ts
+index adf2094..6d9ca61 100644
+--- a/src/format/conversions.ts
++++ b/src/format/conversions.ts
+@@ -76,7 +76,8 @@ export const integer: Conversion<number, `${number}`> = /* @__PURE__ */ spelled(
+   },
+ );
+ 
+-const isNumber = (value: unknown): value is number => Number.isFinite(value);
++const isFiniteNumber = (value: unknown): value is number =>
++  Number.isFinite(value);
+ 
+ /**
+  * A finite number in the spelling given by `String`, such as `1.5` or
+@@ -86,7 +87,7 @@ const isNumber = (value: unknown): value is number => Number.isFinite(value);
+  */
+ export const number: Conversion<number> = /* @__PURE__ */ spelled({
+   expected: "a number",
+-  isValue: isNumber,
++  isValue: isFiniteNumber,
+   parse: Number,
+   print: String,
+ });
+@@ -94,6 +95,10 @@ export const number: Conversion<number> = /* @__PURE__ */ spelled({
+ const isBoolean = (value: unknown): value is boolean =>
+   typeof value === "boolean";
+ 
++/**
++ * Any text but `true` gives `false`. The caller then writes the value again
++ * and compares, so `yes` is refused.
++ */
+ const parseBoolean = (text: string): boolean => text === "true";
+ 
+ /** `true` or `false`. */
+@@ -124,7 +129,7 @@ type Choice = string | number | boolean;
+ /** How `oneOf` reads each kind of choice. `String` writes them all. */
+ const kinds = [
+   { isChoice: isText, parse: identity<string> },
+-  { isChoice: isNumber, parse: Number },
++  { isChoice: isFiniteNumber, parse: Number },
+   { isChoice: isBoolean, parse: parseBoolean },
+ ];
+ 
+diff --git a/src/format/invalid-route-values.ts b/src/format/invalid-route-values.ts
+new file mode 100644
+index 0000000..b2b8c41
+--- /dev/null
++++ b/src/format/invalid-route-values.ts
+@@ -0,0 +1,73 @@
++import type { NamePlace, NotARoute } from "../domain/invalid-route.ts";
++import type { InvalidSegment } from "../domain/invalid-segment.ts";
++import type { NonEmpty } from "../domain/list.ts";
++import type { TaggedUnion } from "../domain/tagged.ts";
++import type { NotText } from "../domain/text.ts";
++import type { InvalidPath } from "./invalid-path.ts";
++
++/** Which part of a route's values a failure is about. */
++export type ValuePart = "values" | "path" | "query";
++
++/**
++ * A value that a conversion refused. If the value is an item of a list,
++ * `position` is its place among the items of that parameter, from 0.
++ */
++type RefusedValue =
++  | { name: string; expected: string }
++  | { name: string; position: number; expected: string };
++
++/** Why one parameter of a query cannot be written. A list has one fault. */
++export type UnwritableParameter = TaggedUnion<{
++  MissingValue: { name: string };
++  EmptyItem: { name: string; position: number };
++  UnwritableValue: RefusedValue;
++}>;
++
++/**
++ * Why values do not give the text of a route. A `name` is one that the route
++ * declares. A value that the route does not declare has only its place among
++ * the names of that part, because its name can come from someone else.
++ */
++export type UnwritableRoute =
++  | NotARoute
++  | TaggedUnion<{
++      InvalidValues: { part: ValuePart };
++      UndeclaredValue: NamePlace;
++      InvalidPathValue:
++        | { name: string; expected: string }
++        | { name: string; reason: InvalidSegment<"url"> };
++      InvalidQuery: { failures: NonEmpty<UnwritableParameter> };
++    }>;
++
++/** Why one parameter of a query cannot be read. A list has one fault. */
++export type UnreadableParameter = TaggedUnion<{
++  MissingParameter: { name: string };
++  RepeatedParameter: { name: string };
++  EmptyItem: { name: string; position: number };
++  InvalidValue: RefusedValue;
++}>;
++
++/**
++ * Where a URL stops matching a route. A `position` counts the names of the path
++ * from 0. The first name that differs is reported before another number of
++ * names, and that before the slash at the end, which has no position.
++ */
++type Mismatch =
++  | { problem: "otherName" | "tooShort" | "tooLong"; position: number }
++  | { problem: "trailingSlash" };
++
++/** Why a text does not give the values of a route. */
++export type UnreadableRoute =
++  | NotARoute
++  | NotText
++  | TaggedUnion<{
++      Fragment: { index: number };
++      ControlCharacter: { index: number };
++      InvalidPath: { reason: InvalidPath<"url"> };
++      NoMatch: Mismatch;
++      InvalidPathValue: { name: string; expected: string };
++      InvalidEncoding: { index: number };
++      InvalidQuery: { failures: NonEmpty<UnreadableParameter> };
++      UnknownParameter: object;
++      OtherSpelling: object;
++    }>;
+diff --git a/src/format/pair.ts b/src/format/pair.ts
+index 0a39308..be723f7 100644
+--- a/src/format/pair.ts
++++ b/src/format/pair.ts
+@@ -2,9 +2,10 @@ import type { Codec, Conversion } from "../domain/conversion.ts";
+ import { joined } from "../domain/combined-conversions.ts";
+ import { flow, pipe } from "../domain/flow.ts";
+ import { pairItems } from "../domain/list.ts";
+-import { isSome } from "../domain/option.ts";
++import type { Option } from "../domain/option.ts";
++import { isSome, none, some } from "../domain/option.ts";
+ import type { Result } from "../domain/result.ts";
+-import { fail, flatMap, fromOption, map, succeed } from "../domain/result.ts";
++import { filterOrFail, flatMap, fromOption, map } from "../domain/result.ts";
+ import { emptyText } from "./render.ts";
+ 
+ /** Two texts, before they become one or after they are taken apart. */
+@@ -47,6 +48,10 @@ export const pair = <A, B>(
+   second: Conversion<B>,
+ ): Conversion<readonly [A, B]> => joined(first, second, pairCodec);
+ 
++/**
++ * Reads and writes both halves. Its `choices` try each choice of a half beside
++ * an empty text, for the check of a path.
++ */
+ const pairCodec = (first: Codec, second: Codec): Codec => {
+   // Joining adds only commas and quotes. A slash, backslash, ASCII control
+   // or lone surrogate in either half still makes the pair invalid in a path.
+@@ -116,18 +121,31 @@ const fromField = (field: string): string =>
+  * Takes the two texts apart at the first comma outside quotes, and joins
+  * them again. The result must be the text that came in, so `"a",b` is
+  * refused, because its quotes are not needed. The same check refuses a text
+- * with no comma outside quotes, and one with a second comma.
++ * with a second comma outside quotes.
+  */
+ const splitText = (text: string): Result<Texts, string> => {
+-  const pieces = text.split(quote);
+-  const place = pieces.findIndex(hasOutsideComma);
+-  const [before = emptyText, ...after] = (pieces[place] ?? emptyText).split(
+-    comma,
++  const isSame = (texts: Texts) => joinTexts(texts) === text;
++  return pipe(
++    divide(text.split(quote)),
++    fromOption(textExpected),
++    filterOrFail(isSame, textExpected),
+   );
+-  const first = [...pieces.slice(0, place), before].join(quote);
+-  const second = [after.join(comma), ...pieces.slice(place + 1)].join(quote);
+-  const texts: Texts = [fromField(first), fromField(second)];
+-  return joinTexts(texts) === text ? succeed(texts) : fail(expectedText);
++};
++
++const textExpected = (): string => expectedText;
++
++/** The two fields around the first comma outside quotes, if there is one. */
++const divide = (pieces: ReadonlyArray<string>): Option<Texts> => {
++  const around = (place: number): Texts => {
++    const [before = emptyText, ...after] = (pieces[place] ?? emptyText).split(
++      comma,
++    );
++    const first = [...pieces.slice(0, place), before].join(quote);
++    const second = [after.join(comma), ...pieces.slice(place + 1)].join(quote);
++    return [fromField(first), fromField(second)];
++  };
++  const place = pieces.findIndex(hasOutsideComma);
++  return place < 0 ? none() : some(around(place));
+ };
+ 
+ /**
+diff --git a/src/format/query-encoding.ts b/src/format/query-encoding.ts
+new file mode 100644
+index 0000000..d4ba9b0
+--- /dev/null
++++ b/src/format/query-encoding.ts
+@@ -0,0 +1,63 @@
++import type { Option } from "../domain/option.ts";
++import { fromNullishOr, map } from "../domain/option.ts";
++import { pipe } from "../domain/flow.ts";
++import { escapedScalar } from "./url-encoding.ts";
++
++/** These five characters need escaping beyond what encodeURIComponent does. */
++const leftRaw = /[!'()*]/gu;
++
++/** Escapes are written with hexadecimal digits. */
++const hexadecimal = 16;
++
++const escapeAscii = (character: string): string =>
++  "%" + character.charCodeAt(0).toString(hexadecimal).toUpperCase();
++
++/**
++ * Leaves ASCII letters, digits and `- . _ ~` as written. Every other
++ * character becomes the UTF-8 bytes for that character, each written as
++ * `%` and two hexadecimal digits. For example, `é` becomes `%C3%A9`,
++ * a space becomes `%20`, and a literal plus becomes `%2B`.
++ */
++export const encodeQuery = (text: string): string =>
++  encodeURIComponent(text).replace(leftRaw, escapeAscii);
++
++/** A plus in a query means a space, as in the forms of browsers. */
++const plus = "+";
++const space = " ";
++
++/**
++ * Decodes a checked query name or value. A raw `+` means space, as in
++ * browser form submissions. `%2B` still gives a literal plus because
++ * escape decoding comes after this replacement.
++ */
++export const decodeQuery = (text: string): string =>
++  decodeURIComponent(text.replaceAll(plus, space));
++
++/**
++ * Stands for each character of a good escape, so that `%C3%A9` becomes six
++ * of these. The text keeps its length, and so the index of a broken escape
++ * after it stays right. Any character but a percent sign would do.
++ */
++const filler = "x";
++
++const fill = (escape: string): string => escape.replaceAll(/./gu, filler);
++
++/**
++ * After valid escapes are filled in, a remaining percent sign starts a
++ * broken escape. A lone UTF-16 unit such as `"\uD800"` is also invalid
++ * because it has no UTF-8 representation.
++ */
++const broken = /[%\p{Surrogate}]/u;
++
++const indexOf = ({ index }: RegExpExecArray): number => index;
++
++/**
++ * The index of the first broken escape or half of a surrogate pair. It counts
++ * UTF-16 code units, as `text[index]` does, so `😀` counts as two.
++ */
++export const firstBrokenEscape = (text: string): Option<number> =>
++  pipe(
++    broken.exec(text.replace(escapedScalar, fill)),
++    fromNullishOr,
++    map(indexOf),
++  );
+diff --git a/src/format/query-text.ts b/src/format/query-text.ts
+new file mode 100644
+index 0000000..1d03e9d
+--- /dev/null
++++ b/src/format/query-text.ts
+@@ -0,0 +1,66 @@
++import { pipe } from "../domain/flow.ts";
++import type { Result } from "../domain/result.ts";
++import { fail, succeed } from "../domain/result.ts";
++import { isSome } from "../domain/option.ts";
++import type { UnreadableRoute } from "./invalid-route-values.ts";
++import { decodeQuery, firstBrokenEscape } from "./query-encoding.ts";
++import { emptyText } from "./render.ts";
++
++/** One `name=text` of a query, decoded. */
++export type Pair = readonly [name: string, text: string];
++
++/**
++ * Reads the part after `?` as pairs separated by `&`. It skips empty
++ * pieces, as in `a=1&&b=2`, and splits each pair before decoding so that
++ * `q=a%26b` gives the value `a&b`. `start` is the index just after `?` in
++ * the full URL. It counts UTF-16 units, so an emoji like `😀` counts as two.
++ */
++export const readPairs = (
++  query: string,
++  start: number,
++): Result<ReadonlyArray<Pair>, UnreadableRoute> => {
++  const place = firstBrokenEscape(query);
++  return isSome(place)
++    ? fail({ _tag: "InvalidEncoding", index: start + place.value })
++    : succeed(query.split("&").filter(hasText).map(readPair));
++};
++
++const hasText = (piece: string): boolean => piece !== emptyText;
++
++/**
++ * The first `=` divides a name and value, so `q=a=b` has the value `a=b`.
++ * A piece with no `=`, such as `q`, has an empty value.
++ */
++const readPair = (piece: string): Pair => {
++  const [name = emptyText, ...rest] = piece.split("=");
++  return [decodeQuery(name), pipe(rest.join("="), decodeQuery)];
++};
++
++/**
++ * Groups equal decoded names beside each other. Equal names keep their
++ * input order, so `tag=b&x=1&tag=a` gives `["b", "a"]` for `tag`.
++ * The two maps record where each group starts and ends. A lookup for `tag`
++ * then visits only its own values, even when there are many other names.
++ */
++export const textsByName = (
++  pairs: ReadonlyArray<Pair>,
++): ((name: string) => ReadonlyArray<string>) => {
++  const sorted = [...pairs].sort(byName);
++  const placeOf = ([name]: Pair, index: number): readonly [string, number] => [
++    name,
++    index,
++  ];
++  const places = sorted.map(placeOf);
++  const last = new Map(places);
++  const first = new Map([...places].reverse());
++  const textOf = ([, text]: Pair): string => text;
++  return name =>
++    sorted.slice(first.get(name) ?? 0, next(last.get(name))).map(textOf);
++};
++
++/** The place after the last one, or the start when there is none. */
++const next = (place: number | undefined): number =>
++  place === undefined ? 0 : place + 1;
++
++const byName = ([left]: Pair, [right]: Pair): number =>
++  Number(left > right) - Number(left < right);
+diff --git a/src/format/query-values.ts b/src/format/query-values.ts
+new file mode 100644
+index 0000000..5ec88fb
+--- /dev/null
++++ b/src/format/query-values.ts
+@@ -0,0 +1,127 @@
++import type {
++  Codec,
++  ConversionParts,
++  Presence,
++  Shape,
++} from "../domain/conversion.ts";
++import { flow, pipe } from "../domain/flow.ts";
++import type { NonEmpty } from "../domain/list.ts";
++import { isNonEmpty, isSingleton } from "../domain/list.ts";
++import type { Result } from "../domain/result.ts";
++import {
++  all,
++  fail,
++  map,
++  mapError,
++  succeed,
++  validateAll,
++} from "../domain/result.ts";
++import type { QueryParameter } from "../domain/route-pieces.ts";
++import { nameOf } from "../domain/route-pieces.ts";
++import type {
++  UnreadableParameter,
++  UnreadableRoute,
++} from "./invalid-route-values.ts";
++import type { Pair } from "./query-text.ts";
++import { textsByName } from "./query-text.ts";
++import { emptyText } from "./render.ts";
++import type { Entry, Values } from "./route-entries.ts";
++import { toEntry, toValues } from "./route-entries.ts";
++
++/** What a query says: the declared values, and every other parameter. */
++export interface QueryReading {
++  readonly query: Values;
++  readonly unknown: ReadonlyArray<Pair>;
++}
++
++const toList = (entry: Entry): ReadonlyArray<Entry> => [entry];
++
++/**
++ * Reads declared parameters in route order and collects one fault per
++ * parameter. Pairs the route does not declare stay in URL order, including
++ * any repeated names.
++ */
++export const readQuery =
++  (query: ReadonlyArray<QueryParameter>) =>
++  (pairs: ReadonlyArray<Pair>): Result<QueryReading, UnreadableRoute> => {
++    const declared = new Set(query.map(nameOf));
++    const isUnknown = ([name]: Pair) => !declared.has(name);
++    const textsOf = textsByName(pairs);
++    const read = ({ name, conversion }: QueryParameter) =>
++      readTexts(name, conversion, textsOf(name));
++    const refuse = (
++      failures: NonEmpty<UnreadableParameter>,
++    ): UnreadableRoute => ({ _tag: "InvalidQuery", failures });
++    const toReading = (entries: ReadonlyArray<ReadonlyArray<Entry>>) => ({
++      query: toValues(entries.flat()),
++      unknown: pairs.filter(isUnknown),
++    });
++    return pipe(validateAll(query.map(read)), mapError(refuse), map(toReading));
++  };
++
++/**
++ * One parameter's entry, or none if it is optional and not there. A required
++ * list that is not there is empty, because a browser sends no name for a
++ * group of checkboxes with no box ticked. The exact reader still refuses that
++ * URL, since Hodos writes the empty list as `tag=`.
++ */
++const readTexts = (
++  name: string,
++  { codec, shape, presence }: ConversionParts<Shape, Presence>,
++  texts: ReadonlyArray<string>,
++): Result<ReadonlyArray<Entry>, UnreadableParameter> => {
++  const read = shape === "single" ? readSingle : readList;
++  if (isNonEmpty(texts))
++    return pipe(read(name, texts, codec), map(flow(toEntry(name), toList)));
++  if (presence === "optional") return succeed([]);
++  return shape === "list"
++    ? succeed([[name, []]])
++    : fail({ _tag: "MissingParameter", name });
++};
++
++/**
++ * A single parameter takes exactly one occurrence. For example, `a=1&a=1`
++ * is refused even though the occurrences agree. The caller has already
++ * checked that there is at least one text.
++ */
++const readSingle = (
++  name: string,
++  [text = emptyText, ...others]: ReadonlyArray<string>,
++  { read }: Codec,
++): Result<unknown, UnreadableParameter> => {
++  const invalid = (expected: string): UnreadableParameter => ({
++    _tag: "InvalidValue",
++    name,
++    expected,
++  });
++  return isNonEmpty(others)
++    ? fail({ _tag: "RepeatedParameter", name })
++    : pipe(read(text), mapError(invalid));
++};
++
++/**
++ * Reads each item, or gives the fault of the first bad one. `tag=` alone is
++ * the empty list, so no item can be an empty text.
++ */
++const readList = (
++  name: string,
++  texts: ReadonlyArray<string>,
++  { read }: Codec,
++): Result<unknown, UnreadableParameter> => {
++  const isEmpty = (text: string) => text === emptyText;
++  if (isSingleton(texts) && texts.some(isEmpty)) return succeed([]);
++  const readItem = (text: string, position: number) =>
++    isEmpty(text)
++      ? fail<UnreadableParameter>({ _tag: "EmptyItem", name, position })
++      : pipe(read(text), mapError(invalidItem(name, position)));
++  return all(texts.map(readItem));
++};
++
++const invalidItem =
++  (name: string, position: number) =>
++  (expected: string): UnreadableParameter => ({
++    _tag: "InvalidValue",
++    name,
++    position,
++    expected,
++  });
+diff --git a/src/format/route-entries.ts b/src/format/route-entries.ts
+new file mode 100644
+index 0000000..c7e9942
+--- /dev/null
++++ b/src/format/route-entries.ts
+@@ -0,0 +1,14 @@
++/** Values by name, with no key for a value that is absent. */
++export type Values = Readonly<Record<string, unknown>>;
++
++/** One entry of an object of values. */
++export type Entry = readonly [name: string, value: unknown];
++
++/** Makes an object of the values that are there. */
++export const toValues = (entries: ReadonlyArray<Entry>): Values =>
++  Object.fromEntries(entries);
++
++/** Gives a value its name. */
++export const toEntry =
++  (name: string) =>
++  (value: unknown): Entry => [name, value];
+diff --git a/src/format/route-mismatch.ts b/src/format/route-mismatch.ts
+new file mode 100644
+index 0000000..2f96d7b
+--- /dev/null
++++ b/src/format/route-mismatch.ts
+@@ -0,0 +1,75 @@
++import { flow, pipe } from "../domain/flow.ts";
++import { haveSameLength, isNonEmpty, length } from "../domain/list.ts";
++import type { Option } from "../domain/option.ts";
++import * as Options from "../domain/option.ts";
++import type { Result } from "../domain/result.ts";
++import { flip, fromOption } from "../domain/result.ts";
++import { isParameter } from "../domain/route.ts";
++import type { PathPiece } from "../domain/route-pieces.ts";
++import { textOf } from "../domain/segment.ts";
++import type { UnreadableRoute } from "./invalid-route-values.ts";
++
++type Names = ReadonlyArray<string>;
++type Pieces = ReadonlyArray<PathPiece>;
++
++/** What every failure here begins with. */
++const noMatch = { _tag: "NoMatch" } as const;
++
++/**
++ * Keeps the names of a URL if they are those of the route: as many names, each
++ * fixed name exactly the same, and the slash at the end that the route has. A
++ * parameter matches any name here, and its value is read later. Otherwise the
++ * failure says where the two part. It has no text of the URL and none of the
++ * route, because a program can send it to a visitor.
++ */
++export const refuseMismatch =
++  (path: Pieces, isSameEnd: boolean) =>
++  (names: Names): Result<Names, UnreadableRoute> => {
++    const problems = [
++      otherName(path, names),
++      otherLength(path, names),
++      otherEnd(names, isSameEnd),
++    ];
++    return pipe(
++      Options.firstSomeOf(problems),
++      flow(
++        fromOption(() => names),
++        flip,
++      ),
++    );
++  };
++
++/** The first fixed name that differs from the name in its place. */
++const otherName = (path: Pieces, names: Names): Option<UnreadableRoute> => {
++  const differsAt = (name: string, position: number) => {
++    const piece = path[position];
++    return piece !== undefined && !matches(piece, name) ? [position] : [];
++  };
++  const [first] = names.flatMap(differsAt);
++  const otherNameAt = (position: number): UnreadableRoute => ({
++    ...noMatch,
++    problem: "otherName",
++    position,
++  });
++  return pipe(Options.fromNullishOr(first), Options.map(otherNameAt));
++};
++
++const matches = (piece: PathPiece, name: string): boolean =>
++  isParameter(piece) || textOf(piece.fixed) === name;
++
++/** The place after the last name of the shorter one, if one is shorter. */
++const otherLength = (path: Pieces, names: Names): Option<UnreadableRoute> => {
++  if (haveSameLength(names, path)) return Options.none();
++  return length(names) < length(path)
++    ? Options.some({ ...noMatch, problem: "tooShort", position: length(names) })
++    : Options.some({ ...noMatch, problem: "tooLong", position: length(path) });
++};
++
++/**
++ * Whether only one of the two ends with a slash. The root `/` ends with one in
++ * every URL, so for a path with no names the slash says nothing.
++ */
++const otherEnd = (names: Names, isSameEnd: boolean): Option<UnreadableRoute> =>
++  isSameEnd || !isNonEmpty(names)
++    ? Options.none()
++    : Options.some({ ...noMatch, problem: "trailingSlash" });
+diff --git a/src/format/route-parse.ts b/src/format/route-parse.ts
+new file mode 100644
+index 0000000..4abbbe2
+--- /dev/null
++++ b/src/format/route-parse.ts
+@@ -0,0 +1,129 @@
++import { flow, pipe } from "../domain/flow.ts";
++import { isNonEmpty } from "../domain/list.ts";
++import type { Result } from "../domain/result.ts";
++import {
++  fail,
++  filterOrFail,
++  flatMap,
++  flip,
++  fromOption,
++  map,
++  mapError,
++  succeed,
++} from "../domain/result.ts";
++import type { AnyRoute } from "../domain/route.ts";
++import { checkRoute, routeParts } from "../domain/route.ts";
++import { refuseMatch } from "../domain/segment-rules.ts";
++import { isText, notText } from "../domain/text.ts";
++import type { UnreadableRoute } from "./invalid-route-values.ts";
++import { readPairs } from "./query-text.ts";
++import type { QueryReading } from "./query-values.ts";
++import { readQuery } from "./query-values.ts";
++import type { Values } from "./route-entries.ts";
++import { readPath } from "./route-path.ts";
++import { renderRoute } from "./route-render.ts";
++
++/** What a URL says about a route. */
++export interface ExactReading {
++  readonly path: Values;
++  readonly query: Values;
++}
++
++/** The same, with the parameters that the route does not know. */
++export type LenientReading = ExactReading & QueryReading;
++
++/** Where a path ends: at the first `?`, or at the end of the text. */
++const pathEnd = /\?|$/u;
++
++/** `#intro` in `/u#intro` is a fragment, which names a place in the page. */
++const fragmentStart = /#/u;
++
++/** U+0000 through U+001F and U+007F, when written outside an escape. */
++const asciiControl = /(?=\p{ASCII})\p{Cc}/u;
++
++/**
++ * Reads the spelling that `renderRoute` writes. For example, a query value
++ * containing a space must spell it `%20`. The reader checks for unknown
++ * parameters and compares the input with a fresh rendering of its values.
++ */
++export const parseRoute = (
++  route: AnyRoute,
++  text: string,
++): Result<ExactReading, UnreadableRoute> => {
++  const otherSpelling = (): UnreadableRoute => ({ _tag: "OtherSpelling" });
++  const isSame = (again: string) => again === text;
++  const compare = ({ path, query }: LenientReading) =>
++    pipe(
++      renderRoute(route, { path, query }),
++      mapError(otherSpelling),
++      filterOrFail(isSame, otherSpelling),
++      map(() => ({ path, query })),
++    );
++  return pipe(
++    parseRouteLenient(route, text),
++    flatMap(refuseUnknown),
++    flatMap(compare),
++  );
++};
++
++const refuseUnknown = (
++  reading: LenientReading,
++): Result<LenientReading, UnreadableRoute> =>
++  isNonEmpty(reading.unknown)
++    ? fail({ _tag: "UnknownParameter" })
++    : succeed(reading);
++
++/**
++ * Reads a path and its query without requiring the writer's exact spelling.
++ * For example, `/users/%61` and `/users/a` have the same second name.
++ * An escape such as `%61` represents a byte with two hexadecimal digits.
++ * Unrecognized query pairs are returned in input order, including repeats.
++ */
++export const parseRouteLenient = (
++  route: AnyRoute,
++  text: string,
++): Result<LenientReading, UnreadableRoute> => {
++  const read = (checked: AnyRoute): Result<LenientReading, UnreadableRoute> =>
++    isText(text)
++      ? pipe(refuseCharacters(text), flatMap(readParts(checked)))
++      : fail(notText());
++  return pipe(checkRoute(route), flatMap(read));
++};
++
++/**
++ * Routes cover only the path and query. A raw `#` starts a fragment and
++ * is checked first. Raw ASCII controls are refused before URL parsing
++ * could discard a tab or newline. The escapes `%23` and `%09` can still
++ * be read as query data.
++ */
++const refuseCharacters = (text: string): Result<string, UnreadableRoute> => {
++  const refuse = (pattern: RegExp, tag: "Fragment" | "ControlCharacter") =>
++    pipe(
++      text,
++      refuseMatch(pattern, (index): UnreadableRoute => ({ _tag: tag, index })),
++      flow(
++        fromOption(() => text),
++        flip,
++      ),
++    );
++  return pipe(
++    refuse(fragmentStart, "Fragment"),
++    flatMap(() => refuse(asciiControl, "ControlCharacter")),
++  );
++};
++
++/** Reads the path, and then the query after the first `?`. */
++const readParts =
++  (route: AnyRoute) =>
++  (text: string): Result<LenientReading, UnreadableRoute> => {
++    const end = text.search(pathEnd);
++    const path = text.slice(0, end);
++    const start = end + 1;
++    const withQuery = (values: Values) =>
++      pipe(
++        readPairs(text.slice(start), start),
++        flatMap(readQuery(routeParts(route).query)),
++        map(rest => ({ path: values, ...rest })),
++      );
++    return pipe(readPath(route, path), flatMap(withQuery));
++  };
+diff --git a/src/format/route-path.ts b/src/format/route-path.ts
+new file mode 100644
+index 0000000..8aca348
+--- /dev/null
++++ b/src/format/route-path.ts
+@@ -0,0 +1,76 @@
++import { flow, pipe } from "../domain/flow.ts";
++import type { AnyPath } from "../domain/path.ts";
++import { segmentsOf } from "../domain/path.ts";
++import type { Result } from "../domain/result.ts";
++import { all, flatMap, map, mapError } from "../domain/result.ts";
++import type { AnyRoute } from "../domain/route.ts";
++import { isParameter, routeParts } from "../domain/route.ts";
++import type { PathPiece } from "../domain/route-pieces.ts";
++import { textOf } from "../domain/segment.ts";
++import type { UnreadableRoute } from "./invalid-route-values.ts";
++import { emptyText } from "./render.ts";
++import { refuseMismatch } from "./route-mismatch.ts";
++import type { Entry, Values } from "./route-entries.ts";
++import { toEntry, toValues } from "./route-entries.ts";
++import { parseLenient as parsePath } from "./url-lenient.ts";
++
++/**
++ * Reads a path rooted at `/` with the lenient URL path reader. A valid
++ * path must match the route's fixed names, number of names and trailing
++ * slash before any path conversion runs.
++ */
++export const readPath = (
++  route: AnyRoute,
++  text: string,
++): Result<Values, UnreadableRoute> => {
++  const { path, hasTrailingSlash } = routeParts(route);
++  const isClosed = text.endsWith("/");
++  const endpoint = isClosed ? "trailingSlash" : "noTrailingSlash";
++  const refuseOthers = refuseMismatch(path, isClosed === hasTrailingSlash);
++  const invalidPath = flow(
++    parsePath,
++    mapError((reason): UnreadableRoute => ({ _tag: "InvalidPath", reason })),
++  );
++  return pipe(
++    invalidPath("abs", endpoint, text),
++    map(namesOf),
++    flatMap(refuseOthers),
++    flatMap(readNames(path)),
++    map(toValues),
++  );
++};
++
++const namesOf = (path: AnyPath<"url">) => segmentsOf(path).map(textOf);
++
++/**
++ * Reads the value of each parameter from the name in its place. It gives the
++ * entries in the order of the route, or the fault of the first bad value.
++ */
++const readNames =
++  (path: ReadonlyArray<PathPiece>) =>
++  (
++    names: ReadonlyArray<string>,
++  ): Result<ReadonlyArray<Entry>, UnreadableRoute> => {
++    const readAt = (piece: PathPiece, index: number) =>
++      readPiece(piece, names[index]);
++    return all(path.flatMap(readAt));
++  };
++
++/**
++ * Reads one parameter's value. Fixed names have already matched and
++ * contribute no value. `refuseMismatch` ensures that the text exists at this
++ * position, so the default for an unchecked array index is never used.
++ */
++const readPiece = (
++  piece: PathPiece,
++  text = emptyText,
++): ReadonlyArray<Result<Entry, UnreadableRoute>> => {
++  if (!isParameter(piece)) return [];
++  const { name, codec } = piece;
++  const invalid = (expected: string): UnreadableRoute => ({
++    _tag: "InvalidPathValue",
++    name,
++    expected,
++  });
++  return [pipe(codec.read(text), map(toEntry(name)), mapError(invalid))];
++};
+diff --git a/src/format/route-pattern.ts b/src/format/route-pattern.ts
+new file mode 100644
+index 0000000..74a310e
+--- /dev/null
++++ b/src/format/route-pattern.ts
+@@ -0,0 +1,41 @@
++import type { Result } from "../domain/result.ts";
++import { fail, flatMap, succeed } from "../domain/result.ts";
++import type { TaggedUnion } from "../domain/tagged.ts";
++import { flow } from "../domain/flow.ts";
++import type { NotARoute } from "../domain/invalid-route.ts";
++import type { AnyRoute } from "../domain/route.ts";
++import { checkRoute, isParameter, routeParts } from "../domain/route.ts";
++import type { PathPiece } from "../domain/route-pieces.ts";
++import { textOf } from "../domain/segment.ts";
++import { emptyText } from "./render.ts";
++
++/** The route has a fixed name that the routers write in different ways. */
++export type NoCommonPattern = TaggedUnion<{ NoCommonPattern: object }>;
++
++/** The common set of literal characters is ASCII letters, digits and `._~-`. */
++const common = /^[A-Za-z0-9._~-]*$/u;
++
++const pieceOf = (piece: PathPiece): string =>
++  isParameter(piece) ? ":" + piece.name : textOf(piece.fixed);
++
++const isCommon = (piece: PathPiece): boolean =>
++  isParameter(piece) || common.test(textOf(piece.fixed));
++
++const writePattern = (route: AnyRoute): Result<string, NoCommonPattern> => {
++  const { path, hasTrailingSlash } = routeParts(route);
++  if (!path.every(isCommon)) return fail({ _tag: "NoCommonPattern" });
++  const end = hasTrailingSlash ? "/" : emptyText;
++  return succeed("/" + path.map(pieceOf).join("/") + end);
++};
++
++/**
++ * Gives a route pattern such as `/users/:user_id`, with the trailing slash
++ * if specified. Fixed names must use the common literal characters.
++ * A fixed name like `"a:b"` would need a router-specific escape.
++ */
++export const patternOf: (
++  route: AnyRoute,
++) => Result<string, NoCommonPattern | NotARoute> = /* @__PURE__ */ flow(
++  checkRoute<AnyRoute>,
++  flatMap(writePattern),
++);
+diff --git a/src/format/route-render.ts b/src/format/route-render.ts
+new file mode 100644
+index 0000000..0cf435c
+--- /dev/null
++++ b/src/format/route-render.ts
+@@ -0,0 +1,222 @@
++import type {
++  Codec,
++  ConversionParts,
++  Presence,
++  Shape,
++} from "../domain/conversion.ts";
++import { flow, pipe } from "../domain/flow.ts";
++import { hasOnlyItems } from "../domain/holes.ts";
++import type { NonEmpty } from "../domain/list.ts";
++import { isList, isNonEmpty, itemsOf } from "../domain/list.ts";
++import type { Option } from "../domain/option.ts";
++import { isSome } from "../domain/option.ts";
++import { makePath } from "../domain/path.ts";
++import type { PlainObject } from "../domain/plain-object.ts";
++import type { Result } from "../domain/result.ts";
++import {
++  all,
++  fail,
++  flatMap,
++  fromOption,
++  map,
++  mapError,
++  succeed,
++  validateAll,
++} from "../domain/result.ts";
++import type { AnyRoute } from "../domain/route.ts";
++import { checkRoute, isParameter, routeParts } from "../domain/route.ts";
++import type { PathPiece, QueryParameter } from "../domain/route-pieces.ts";
++import { nameOf } from "../domain/route-pieces.ts";
++import type { Segment } from "../domain/segment.ts";
++import { singleRoot } from "../domain/start.ts";
++import { segment } from "../domain/url.ts";
++import { writeValue } from "./conversion-text.ts";
++import type {
++  UnwritableParameter,
++  UnwritableRoute,
++} from "./invalid-route-values.ts";
++import { encodeQuery } from "./query-encoding.ts";
++import { emptyText } from "./render.ts";
++import { admitHalf, admitValues, valueAt } from "./route-values.ts";
++import { render } from "./url-render.ts";
++
++/** What a value should have been if there was none. */
++const anyValue = "a value";
++
++/** An empty list writes `tag=`, distinct from an omitted optional list. */
++const emptyList: ReadonlyArray<string> = [emptyText];
++
++/**
++ * Writes a URL such as `/users/7?page=2&tag=a` from its path and query values.
++ * Query pairs follow description order, and an omitted optional value writes
++ * no pair. Every supplied property must be declared, so a misspelling cannot
++ * disappear. Values belong in plain objects such as `{ page: 2 }`.
++ */
++export const renderRoute = (
++  route: AnyRoute,
++  values: unknown,
++): Result<string, UnwritableRoute> => {
++  const write = (checked: AnyRoute) =>
++    pipe(admitValues(values), flatMap(writeHalves(checked)));
++  return pipe(checkRoute(route), flatMap(write));
++};
++
++/** Writes the path, and then the query. The first failure is reported. */
++const writeHalves =
++  (route: AnyRoute) =>
++  (halves: PlainObject): Result<string, UnwritableRoute> => {
++    const { path, query } = routeParts(route);
++    const admitQuery = admitHalf("query", query.map(nameOf));
++    const writePieces = (found: PlainObject) =>
++      all(path.map(writePiece(found)));
++    const afterPath = (written: string) => (text: string) => written + text;
++    const withQuery = (written: string) =>
++      pipe(
++        halves,
++        admitQuery,
++        flatMap(writeQuery(query)),
++        map(afterPath(written)),
++      );
++    return pipe(
++      halves,
++      admitHalf("path", path.filter(isParameter).map(nameOf)),
++      flatMap(writePieces),
++      map(writePath(route)),
++      flatMap(withQuery),
++    );
++  };
++
++/** The path `/` is a directory with no names, whatever the route says. */
++const writePath =
++  (route: AnyRoute) =>
++  (segments: ReadonlyArray<Segment<"url">>): string => {
++    const { path, hasTrailingSlash } = routeParts(route);
++    const isOpen = isNonEmpty(path) && !hasTrailingSlash;
++    const endpoint = isOpen ? "noTrailingSlash" : "trailingSlash";
++    return render(makePath({ start: singleRoot("url"), endpoint, segments }));
++  };
++
++/** Gives the fixed name, or writes the parameter's value as a name. */
++const writePiece =
++  (values: PlainObject) =>
++  (piece: PathPiece): Result<Segment<"url">, UnwritableRoute> => {
++    if (!isParameter(piece)) return succeed(piece.fixed);
++    const { name, codec } = piece;
++    const unwritable = (expected: string): UnwritableRoute => ({
++      _tag: "InvalidPathValue",
++      name,
++      expected,
++    });
++    return pipe(
++      valueAt(values, name),
++      fromOption(() => anyValue),
++      flatMap(writeValue(codec)),
++      mapError(unwritable),
++      flatMap(admitName(name)),
++    );
++  };
++
++const admitName = (name: string) =>
++  flow(
++    segment,
++    mapError((reason): UnwritableRoute => ({
++      _tag: "InvalidPathValue",
++      name,
++      reason,
++    })),
++  );
++
++/** Writes every parameter in the order of the route, with its `?`. */
++const writeQuery =
++  (query: ReadonlyArray<QueryParameter>) =>
++  (values: PlainObject): Result<string, UnwritableRoute> => {
++    const refuse = (
++      failures: NonEmpty<UnwritableParameter>,
++    ): UnwritableRoute => ({ _tag: "InvalidQuery", failures });
++    return pipe(
++      validateAll(query.map(writeParameter(values))),
++      mapError(refuse),
++      map(joinPairs),
++    );
++  };
++
++const joinPairs = (pairs: ReadonlyArray<ReadonlyArray<string>>): string => {
++  const text = pairs.flat().join("&");
++  return text === emptyText ? emptyText : "?" + text;
++};
++
++/** The `name=text` pairs of one parameter. */
++const writeParameter =
++  (values: PlainObject) =>
++  ({
++    name,
++    conversion,
++  }: QueryParameter): Result<ReadonlyArray<string>, UnwritableParameter> => {
++    const pairOf = (text: string) =>
++      encodeQuery(name) + "=" + encodeQuery(text);
++    const toPairs = (texts: ReadonlyArray<string>) => texts.map(pairOf);
++    return pipe(
++      writeTexts(name, conversion, valueAt(values, name)),
++      map(toPairs),
++    );
++  };
++
++const writeTexts = (
++  name: string,
++  { codec, shape, presence }: ConversionParts<Shape, Presence>,
++  value: Option<unknown>,
++): Result<ReadonlyArray<string>, UnwritableParameter> => {
++  const unwritable = (expected: string): UnwritableParameter => ({
++    _tag: "UnwritableValue",
++    name,
++    expected,
++  });
++  const toList = (text: string) => [text];
++  const writeSingle = (found: unknown) =>
++    pipe(found, writeValue(codec), mapError(unwritable), map(toList));
++  const write = shape === "single" ? writeSingle : writeList(name, codec);
++  const missing = (): UnwritableParameter => ({ _tag: "MissingValue", name });
++  return presence === "optional" && !isSome(value)
++    ? succeed([])
++    : pipe(value, fromOption(missing), flatMap(write));
++};
++
++/**
++ * Writes each item, or gives the fault of the first bad one. A list with a
++ * hole or a named property is refused before it is walked. The longest
++ * array has 4,294,967,295 places, and a walk over so many holes would use up
++ * the memory of the program.
++ */
++const writeList =
++  (name: string, codec: Codec) =>
++  (value: unknown): Result<ReadonlyArray<string>, UnwritableParameter> => {
++    if (!isList(value) || !hasOnlyItems(value))
++      return fail({ _tag: "UnwritableValue", name, expected: "a list" });
++    const writeItem = (item: unknown, position: number) =>
++      pipe(
++        item,
++        writeValue(codec),
++        mapError(unwritableItem(name, position)),
++        flatMap(refuseEmpty(name, position)),
++      );
++    const orEmptyList = (texts: ReadonlyArray<string>) =>
++      isNonEmpty(texts) ? texts : emptyList;
++    return pipe(all(itemsOf(value).map(writeItem)), map(orEmptyList));
++  };
++
++const unwritableItem =
++  (name: string, position: number) =>
++  (expected: string): UnwritableParameter => ({
++    _tag: "UnwritableValue",
++    name,
++    position,
++    expected,
++  });
++
++/** An empty item would read back as an empty list. */
++const refuseEmpty =
++  (name: string, position: number) =>
++  (text: string): Result<string, UnwritableParameter> =>
++    text === emptyText
++      ? fail({ _tag: "EmptyItem", name, position })
++      : succeed(text);
+diff --git a/src/format/route-values.ts b/src/format/route-values.ts
+new file mode 100644
+index 0000000..49d7321
+--- /dev/null
++++ b/src/format/route-values.ts
+@@ -0,0 +1,75 @@
++import { pipe } from "../domain/flow.ts";
++import type { Option } from "../domain/option.ts";
++import { fromNullishOr, map, match, none, some } from "../domain/option.ts";
++import type { PlainObject } from "../domain/plain-object.ts";
++import { isPlainObject, ownNames } from "../domain/plain-object.ts";
++import type { Result } from "../domain/result.ts";
++import { fail, flip, fromOption, succeed } from "../domain/result.ts";
++import type { UnwritableRoute, ValuePart } from "./invalid-route-values.ts";
++
++/** The two halves of a route's values. */
++export type Half = "path" | "query";
++
++/** What a caller passes when a half has no values. */
++const noValues: PlainObject = {};
++
++/**
++ * Reads an own property once so a getter supplies the same value for the
++ * presence check and the write. `undefined` means absent. `null` is a value.
++ */
++export const valueAt = (object: PlainObject, name: string): Option<unknown> => {
++  if (!Object.hasOwn(object, name)) return none();
++  const value = object[name];
++  return value === undefined ? none() : some(value);
++};
++
++const refusePart = (part: ValuePart): Result<never, UnwritableRoute> =>
++  fail({ _tag: "InvalidValues", part });
++
++/** Checks what a caller passes as the values of a route. */
++export const admitValues = (
++  values: unknown,
++): Result<PlainObject, UnwritableRoute> => {
++  const isHalf = (name: string | symbol) => name === "path" || name === "query";
++  return isPlainObject(values) && ownNames(values).every(isHalf)
++    ? succeed(values)
++    : refusePart("values");
++};
++
++/** One half of a route's values, which may be left out. */
++export const admitHalf =
++  (half: Half, declared: ReadonlyArray<string>) =>
++  (values: PlainObject): Result<PlainObject, UnwritableRoute> => {
++    const admit = (found: unknown) =>
++      isPlainObject(found)
++        ? refuseUndeclared(half, declared, found)
++        : refusePart(half);
++    const whenAbsent = () => succeed(noValues);
++    return pipe(
++      valueAt(values, half),
++      match({ onNone: whenAbsent, onSome: admit }),
++    );
++  };
++
++/** A value for a name that the route does not have would be lost. */
++const refuseUndeclared = (
++  half: Half,
++  declared: ReadonlyArray<string>,
++  values: PlainObject,
++): Result<PlainObject, UnwritableRoute> => {
++  const known = new Set<string | symbol>(declared);
++  const undeclaredAt = (name: string | symbol, position: number) =>
++    known.has(name) ? [] : [position];
++  const [first] = ownNames(values).flatMap(undeclaredAt);
++  const undeclared = (position: number): UnwritableRoute => ({
++    _tag: "UndeclaredValue",
++    part: half,
++    position,
++  });
++  return pipe(
++    fromNullishOr(first),
++    map(undeclared),
++    fromOption(() => values),
++    flip,
++  );
++};
+diff --git a/src/format/url-encoding.ts b/src/format/url-encoding.ts
+index a4d48c8..cbf7d96 100644
+--- a/src/format/url-encoding.ts
++++ b/src/format/url-encoding.ts
+@@ -31,7 +31,7 @@ const continuation = "%[89AB]" + hex;
+  * @see Unicode 17.0, section 3.9, table 3-7
+  * https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/
+  */
+-const escapedScalar = /* @__PURE__ */ new RegExp(
++export const escapedScalar = /* @__PURE__ */ new RegExp(
+   [
+     "%[0-7]" + hex,
+     "(?:%C[2-9A-F]|%D" + hex + ")" + continuation,
+diff --git a/test/format/conversion-reading.test.ts b/test/format/conversion-reading.test.ts
+new file mode 100644
+index 0000000..2038894
+--- /dev/null
++++ b/test/format/conversion-reading.test.ts
+@@ -0,0 +1,69 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as fc from "fast-check";
++import { conversion } from "../../src/format/conversion.ts";
++import { parseRouteLenient } from "../../src/format/route-parse.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import { failureOf, routeOf, successOf } from "./route-fixtures.ts";
++
++/** A conversion whose `read` returns what a careless program might. */
++const readingAs = (returned: unknown): unknown =>
++  Reflect.apply(conversion, undefined, [
++    { read: () => returned, write: () => "x" },
++  ]);
++
++/** What the lenient reader says of `/u?x=1` when `read` returns this. */
++const readWith = (returned: unknown) =>
++  parseRouteLenient(routeOf(["u"], { x: readingAs(returned) }), "/u?x=1");
++
++const refused = (expected: string) => ({
++  _tag: "InvalidQuery",
++  failures: [{ _tag: "InvalidValue", name: "x", expected }],
++});
++
++await test("a read that returns no result is a refusal, not a throw", () => {
++  for (const returned of [undefined, null, 7, "text"])
++    assert.deepEqual(failureOf(readWith(returned)), refused("another value"));
++});
++
++await test("a read gets every text, the empty one too", () => {
++  const as = conversion<string>({
++    read: data => ({ success: true, data }),
++    write: value => value,
++  });
++  const route = routeOf(["u"], { x: as });
++  for (const x of ["", " ", "é", '"', "undefined"]) {
++    const url = successOf(renderRoute(route, { query: { x } }));
++    assert.deepEqual(successOf(parseRouteLenient(route, url)).query, { x });
++  }
++});
++
++await test("writing with such a read is a refusal too", () => {
++  const route = routeOf(["u"], { x: readingAs(undefined) });
++  assert.equal("failure" in renderRoute(route, { query: { x: 1 } }), true);
++});
++
++await test("what a read expected is always a text", () => {
++  assert.deepEqual(
++    failureOf(readWith({ success: false })),
++    refused("another value"),
++  );
++  assert.deepEqual(
++    failureOf(readWith({ success: false, error: { secret: 1 } })),
++    refused("another value"),
++  );
++});
++
++await test("only `success: true` is a success", () => {
++  assert.ok("failure" in readWith({ success: "no", data: 5 }));
++});
++
++await test("no return value of a read makes the readers throw", async () => {
++  const check = (returned: unknown) => {
++    const result = readWith(returned);
++    if ("failure" in result && "failures" in result.failure)
++      for (const fault of result.failure.failures)
++        assert.equal("expected" in fault && typeof fault.expected, "string");
++  };
++  await fc.assert(fc.property(fc.anything(), check));
++});
+diff --git a/test/format/conversions-in-routes.test.ts b/test/format/conversions-in-routes.test.ts
+new file mode 100644
+index 0000000..0bbf95b
+--- /dev/null
++++ b/test/format/conversions-in-routes.test.ts
+@@ -0,0 +1,29 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { list } from "../../src/domain/combined-conversions.ts";
++import { conversion } from "../../src/format/conversion.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import { routeOf } from "./route-fixtures.ts";
++
++await test("a custom conversion cannot write an absent list item", () => {
++  const custom = conversion({
++    read: (data: string) => ({ success: true, data }),
++    write: String,
++  });
++  const route = routeOf([], { tag: list(custom) });
++  const values = { query: { tag: ["a", undefined] } };
++  assert.deepEqual(renderRoute(route, values), {
++    _tag: "Failure",
++    failure: {
++      _tag: "InvalidQuery",
++      failures: [
++        {
++          _tag: "UnwritableValue",
++          name: "tag",
++          position: 1,
++          expected: "another value",
++        },
++      ],
++    },
++  });
++});
+diff --git a/test/format/pair-in-routes.test.ts b/test/format/pair-in-routes.test.ts
+new file mode 100644
+index 0000000..f329300
+--- /dev/null
++++ b/test/format/pair-in-routes.test.ts
+@@ -0,0 +1,71 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as fc from "fast-check";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import { integer, number, text } from "../../src/format/conversions.ts";
++import { pair } from "../../src/format/pair.ts";
++import { parseRoute, parseRouteLenient } from "../../src/format/route-parse.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import { failureOf, routeOf, successOf } from "./route-fixtures.ts";
++
++const texts = pair(text, text);
++const range = pair(integer, integer);
++
++await test("a pair of any values reads back in a URL", async () => {
++  const route = routeOf(["u"], {
++    p: pair(pair(text, integer), pair(number, text)),
++    l: optional(list(texts)),
++  });
++  const word = fc.oneof(
++    fc.string({ unit: "grapheme" }),
++    fc.string({ unit: fc.constantFrom(",", '"', "\n", "\r", "&", "=", "+") }),
++  );
++  const finite = fc
++    .double({ noNaN: true, noDefaultInfinity: true })
++    .map(value => value + 0);
++  const values = fc.record(
++    {
++      p: fc.tuple(fc.tuple(word, fc.maxSafeInteger()), fc.tuple(finite, word)),
++      l: fc.array(fc.tuple(word, word)),
++    },
++    { noNullPrototype: true },
++  );
++  const check = (query: unknown) => {
++    const url = successOf(renderRoute(route, { query }));
++    assert.deepEqual(successOf(parseRoute(route, url)).query, query);
++    const { searchParams } = new URL(url, "https://h.example");
++    const params = new URLSearchParams(searchParams).toString();
++    const again = successOf(parseRouteLenient(route, "/u?" + params));
++    assert.deepEqual(again.query, query);
++  };
++  await fc.assert(fc.property(values, check));
++});
++
++await test("a pair has the same text in a path and in a query", () => {
++  const route = routeOf(["r", { name: "x", as: range }], { y: range });
++  const url = "/r/1%2C5?y=2%2C6";
++  const values = { path: { x: [1, 5] }, query: { y: [2, 6] } };
++  assert.equal(successOf(renderRoute(route, values)), url);
++  assert.deepEqual(successOf(parseRoute(route, url)), values);
++  const other = successOf(parseRouteLenient(route, "/r/1,5?y=2,6"));
++  assert.deepEqual({ path: other.path, query: other.query }, values);
++});
++
++await test("a path takes a pair of texts that would each be refused", () => {
++  const route = routeOf([{ name: "x", as: texts }]);
++  for (const x of [
++    ["", ""],
++    [".", ".."],
++    ["..", ""],
++  ]) {
++    const url = successOf(renderRoute(route, { path: { x } }));
++    assert.equal(new URL(url, "https://h.example").pathname, url);
++    assert.deepEqual(successOf(parseRoute(route, url)).path, { x });
++  }
++  const slash = renderRoute(route, { path: { x: ["a/b", ""] } });
++  assert.deepEqual(failureOf(slash), {
++    _tag: "InvalidPathValue",
++    name: "x",
++    reason: { _tag: "ForbiddenCharacter", index: 1 },
++  });
++});
+diff --git a/test/format/route-laws.test.ts b/test/format/route-laws.test.ts
+new file mode 100644
+index 0000000..3d80a9c
+--- /dev/null
++++ b/test/format/route-laws.test.ts
+@@ -0,0 +1,87 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import type {
++  InvalidRoute,
++  NotARoute,
++} from "../../src/domain/invalid-route.ts";
++import { pipe } from "../../src/domain/flow.ts";
++import type { Result } from "../../src/domain/result.ts";
++import { flatMap } from "../../src/domain/result.ts";
++import type { AnyRoute } from "../../src/domain/route.ts";
++import { joinRoutes, routeParts } from "../../src/domain/route.ts";
++import { integer, text } from "../../src/format/conversions.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import { closedRouteOf, routeOf, shown, successOf } from "./route-fixtures.ts";
++
++const optionalText = optional(text);
++const texts = optional(list(text));
++
++/** Small routes of every kind, with names that some of them share. */
++const routes: ReadonlyArray<AnyRoute> = [
++  routeOf([]),
++  ...["x", "y", "z"].flatMap(name => [
++    routeOf([name]),
++    routeOf([{ name, as: text }]),
++    routeOf([{ name, as: integer }], { [name]: optionalText }),
++    closedRouteOf([name], { [name]: text }),
++    routeOf([], { [name]: texts }),
++  ]),
++];
++
++type Joined = Result<AnyRoute, InvalidRoute | NotARoute>;
++
++const joinAfter =
++  (first: AnyRoute) =>
++  (second: AnyRoute): Joined =>
++    joinRoutes(first, second);
++const joinBefore =
++  (second: AnyRoute) =>
++  (first: AnyRoute): Joined =>
++    joinRoutes(first, second);
++
++await test("joining groups either way, refusals included", () => {
++  // One grouping can find `RepeatedName` first and the other `EndsWithSlash`,
++  // so the law compares that both refuse, and not the reasons.
++  const outcome = (result: Joined) =>
++    "success" in result ? routeParts(result.success) : "refused";
++  for (const a of routes) {
++    for (const b of routes) {
++      for (const c of routes) {
++        const left = pipe(joinRoutes(a, b), flatMap(joinBefore(c)));
++        const right = pipe(joinRoutes(b, c), flatMap(joinAfter(a)));
++        assert.deepEqual(outcome(left), outcome(right));
++      }
++    }
++  }
++});
++
++await test("the route with no names changes nothing", () => {
++  const empty = routeOf([]);
++  for (const route of routes) {
++    assert.deepEqual(shown(joinRoutes(empty, route)), routeParts(route));
++    const { hasTrailingSlash } = routeParts(route);
++    const expected = hasTrailingSlash
++      ? { _tag: "EndsWithSlash" }
++      : routeParts(route);
++    assert.deepEqual(shown(joinRoutes(route, empty)), expected);
++  }
++});
++
++await test("a joined route writes both paths, and then both queries", () => {
++  const first = routeOf(["u", { name: "id", as: integer }], {
++    z: text,
++    b: optionalText,
++  });
++  const second = closedRouteOf(["r", { name: "tab", as: text }], {
++    a: texts,
++    y: text,
++  });
++  const values = {
++    path: { tab: "t", id: 7 },
++    query: { a: ["1", "2"], b: "3", y: "4", z: "5" },
++  };
++  const joined = successOf(joinRoutes(first, second));
++  const url = "/u/7/r/t/?z=5&b=3&a=1&a=2&y=4";
++  assert.equal(successOf(renderRoute(joined, values)), url);
++});
+diff --git a/test/format/route-oracle.test.ts b/test/format/route-oracle.test.ts
+new file mode 100644
+index 0000000..9731981
+--- /dev/null
++++ b/test/format/route-oracle.test.ts
+@@ -0,0 +1,147 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import type { AnyRoute } from "../../src/domain/route.ts";
++import { integer, text } from "../../src/format/conversions.ts";
++import { parseRoute, parseRouteLenient } from "../../src/format/route-parse.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import { closedRouteOf, routeOf, successOf } from "./route-fixtures.ts";
++
++// Every text up to a length, from a few tokens. What is right is decided here
++// by regular expressions, `URL` and `URLSearchParams`, and never by Hodos.
++
++/** Every text of at most `length` of the tokens, after a beginning. */
++const textsOf = (
++  start: string,
++  tokens: ReadonlyArray<string>,
++  length: number,
++): ReadonlyArray<string> => {
++  const all = [start];
++  let longest = [start];
++  for (let count = 0; count < length; count += 1) {
++    longest = longest.flatMap(begun => tokens.map(token => begun + token));
++    all.push(...longest);
++  }
++  return all;
++};
++
++/** What a reader gives, or nothing if it refuses. */
++const answerOf = (read: typeof parseRoute, route: AnyRoute, url: string) => {
++  const result = read(route, url);
++  return "success" in result ? result.success : undefined;
++};
++
++/** Checks both readers against the values that a URL should have. */
++const checkBoth = (
++  route: AnyRoute,
++  url: string,
++  lenient: { readonly unknown: ReadonlyArray<unknown> } | undefined,
++  isExact: boolean,
++) => {
++  assert.deepEqual(answerOf(parseRouteLenient, route, url), lenient, url);
++  const exact = answerOf(parseRoute, route, url);
++  assert.equal(exact !== undefined, isExact, url);
++  if (lenient === undefined) return;
++  const { unknown, ...values } = lenient;
++  if (isExact) {
++    assert.deepEqual(exact, values);
++    assert.deepEqual(unknown, []);
++  }
++  const written = successOf(renderRoute(route, values));
++  assert.deepEqual(successOf(parseRoute(route, written)), values, url);
++  if (isExact) assert.equal(written, url);
++};
++
++/** A percent sign that begins none of the good escapes among the tokens. */
++const brokenEscape = /%(?!61|2B|3B|C3%A9|A9)/u;
++
++/** The values of a list, where one empty text means an empty list. */
++const listOf = (items: ReadonlyArray<string>) =>
++  items.join("") === "" ? [] : items;
++
++await test("queries are read as URLSearchParams reads them", () => {
++  const route = routeOf(["u"], { a: text, b: optional(list(text)) });
++  const unit = "(?:[ab]|%(?:2B|3B|20|26|3D|25|3F|C3%A9))";
++  const written = new RegExp(`^/u\\?a=${unit}*(?:&b=|(?:&b=${unit}+)*)$`, "u");
++  const tokens = ["a", "b", "=", "&", "+", "%61", "%2B", "%3B", "%", "#", ";"];
++  const urls = textsOf("/u?", [...tokens, "?", "é", "%C3%A9", "\t"], 4);
++  assert.equal(urls.length, 54_241);
++  for (const url of urls) {
++    const query = url.slice("/u?".length);
++    const params = new URLSearchParams("?" + query);
++    const [a, ...others] = params.getAll("a");
++    const b = params.getAll("b");
++    const isRead =
++      !brokenEscape.test(query)
++      && !/[#\t]/u.test(url)
++      && a !== undefined
++      && others.length === 0
++      && !(b.length > 1 && b.includes(""));
++    const unknown = [...params].filter(
++      ([name]) => name !== "a" && name !== "b",
++    );
++    const values = b.length === 0 ? { a } : { a, b: listOf(b) };
++    const lenient = { path: {}, query: values, unknown };
++    checkBoth(route, url, isRead ? lenient : undefined, written.test(url));
++  }
++});
++
++/** The integer that a text writes, by a rule of its own. */
++const integerOf = (written: string) =>
++  /^(?:0|-?[1-9][0-9]*)$/u.test(written) ? Number(written) : undefined;
++
++await test("an optional integer is read as URLSearchParams reads it", () => {
++  const route = routeOf(["u"], { n: optional(integer) });
++  const tokens = ["n", "=", "&", "-", "0", "1", "+", "%31"];
++  const urls = textsOf("/u?", tokens, 5);
++  assert.equal(urls.length, 37_449);
++  for (const url of urls) {
++    const params = new URLSearchParams(url.slice("/u".length));
++    const texts = params.getAll("n");
++    const numbers = texts.map(integerOf);
++    const isRead = texts.length < 2 && !numbers.includes(undefined);
++    const query = Object.fromEntries(numbers.map(n => ["n", n]));
++    const unknown = [...params].filter(([name]) => name !== "n");
++    const isExact = isRead && /^\/u\?n=[-0-9]+$/u.test(url);
++    const lenient = { path: {}, query, unknown };
++    checkBoth(route, url, isRead ? lenient : undefined, isExact);
++  }
++});
++
++await test("paths are read by the rules for names", () => {
++  const tokens = ["/", "u", "U", "a", "1", "042", "-3", "..", ".", "%2e"];
++  const escapes = ["%61", "%2F", "%C3%A9", "%c3%a9", "é", "@", "%40"];
++  const urls = ["/", "/u/"].flatMap(start =>
++    textsOf(start, [...tokens, ...escapes], 3),
++  );
++  assert.equal(urls.length, 10_440);
++  const shapes = [
++    [routeOf, /^\/([^/]+)\/([^/]+)$/u, ""],
++    [closedRouteOf, /^\/([^/]+)\/([^/]+)\/$/u, "/"],
++  ] as const;
++  const kinds = [
++    [text, (name: string) => name],
++    [integer, integerOf],
++  ] as const;
++  for (const [make, shape, end] of shapes) {
++    for (const [as, valueOf] of kinds) {
++      const route = make(["u", { name: "p", as }]);
++      for (const url of urls) {
++        const [, first = "", second = ""] = shape.exec(url) ?? [];
++        const name = decodeURIComponent(second);
++        const isName = !["", ".", ".."].includes(name) && !name.includes("/");
++        const isRead =
++          decodeURIComponent(first) === "u" && isName && !url.includes("é");
++        const p = isRead ? valueOf(name) : undefined;
++        const lenient = { path: { p }, query: {}, unknown: [] };
++        const exact = "/u/" + encodeURIComponent(name) + end;
++        checkBoth(
++          route,
++          url,
++          p === undefined ? undefined : lenient,
++          p !== undefined && url === exact,
++        );
++      }
++    }
++  }
++});
+diff --git a/test/format/route-parse.test.ts b/test/format/route-parse.test.ts
+new file mode 100644
+index 0000000..4a8cd3b
+--- /dev/null
++++ b/test/format/route-parse.test.ts
+@@ -0,0 +1,208 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import { conversion } from "../../src/format/conversion.ts";
++import { integer, text } from "../../src/format/conversions.ts";
++import { parseRoute, parseRouteLenient } from "../../src/format/route-parse.ts";
++import {
++  closedRouteOf,
++  failureOf,
++  routeOf,
++  successOf,
++} from "./route-fixtures.ts";
++
++const user = routeOf(["u", { name: "id", as: integer }], {
++  q: optional(text),
++  tag: optional(list(text)),
++  page: optional(integer),
++});
++const other = { _tag: "OtherSpelling" };
++const unknown = { _tag: "UnknownParameter" };
++const inQuery = (failure: object) => ({
++  _tag: "InvalidQuery",
++  failures: [failure],
++});
++
++/** What only the lenient reader accepts, and why the exact one refuses it. */
++const spellings: ReadonlyArray<
++  readonly [url: string, query: object, failure: object]
++> = [
++  ["/u/7?page=1&q=a", { q: "a", page: 1 }, other],
++  ["/u/7?q=%61", { q: "a" }, other],
++  ["/u/7?q=%c3%a9", { q: "é" }, other],
++  ["/u/7?q=é;", { q: "é;" }, other],
++  ["/u/7?&&q=a&", { q: "a" }, other],
++  ["/u/7?", {}, other],
++  ["/u/7?q=a+b", { q: "a b" }, other],
++  ["/u/7?q", { q: "" }, other],
++  ["/u/7?q=a=b?c", { q: "a=b?c" }, other],
++  ["/u/7?tag", { tag: [] }, other],
++  ["/%75/7", {}, other],
++  ["/u/7?x=1&q=a", { q: "a" }, unknown],
++];
++
++await test("the lenient reader takes other spellings of the same", () => {
++  for (const [url, query, failure] of spellings) {
++    const reading = successOf(parseRouteLenient(user, url));
++    assert.deepEqual(reading.path, { id: 7 });
++    assert.deepEqual(reading.query, query, url);
++    assert.deepEqual(failureOf(parseRoute(user, url)), failure, url);
++  }
++});
++
++const noMatch = (problem: string, ...position: ReadonlyArray<number>) => ({
++  _tag: "NoMatch",
++  problem,
++  ...Object.fromEntries(position.map(place => ["position", place])),
++});
++
++/** What both readers refuse, in the order in which faults are looked for. */
++const refusals: ReadonlyArray<readonly [url: unknown, failure: object]> = [
++  [undefined, { _tag: "NotText" }],
++  [["/u/7"], { _tag: "NotText" }],
++  ["/u/7\t#", { _tag: "Fragment", index: 5 }],
++  ["//u/7\t", { _tag: "ControlCharacter", index: 5 }],
++  ["/u/7\u007f", { _tag: "ControlCharacter", index: 4 }],
++  ["//h/u/7", { _tag: "InvalidPath", reason: { _tag: "InvalidRoot" } }],
++  [
++    "u/7",
++    { _tag: "InvalidPath", reason: { _tag: "WrongAnchor", expected: "abs" } },
++  ],
++  [
++    "/v/%zz",
++    { _tag: "InvalidPath", reason: { _tag: "InvalidEncoding", position: 1 } },
++  ],
++  ["/v/x?a=%zz", noMatch("otherName", 0)],
++  ["/U/7", noMatch("otherName", 0)],
++  ["/u/7/", noMatch("trailingSlash")],
++  ["/u", noMatch("tooShort", 1)],
++  ["/u/7/a", noMatch("tooLong", 2)],
++  [
++    "/u/x?a=%zz",
++    { _tag: "InvalidPathValue", name: "id", expected: "a whole number" },
++  ],
++  ["/u/7?page=x&a=%zz", { _tag: "InvalidEncoding", index: 14 }],
++  ["/u/7?a=%C3%A9%ff", { _tag: "InvalidEncoding", index: 13 }],
++  ["/u/7?a=\ud800", { _tag: "InvalidEncoding", index: 7 }],
++  ["/u/7?a=😀%C3%A9%zz", { _tag: "InvalidEncoding", index: 15 }],
++  [
++    "/u/7?x=1&page=042",
++    inQuery({ _tag: "InvalidValue", name: "page", expected: "a whole number" }),
++  ],
++  ["/u/7?q=a&q=a", inQuery({ _tag: "RepeatedParameter", name: "q" })],
++  ["/u/7?tag=a&tag=", inQuery({ _tag: "EmptyItem", name: "tag", position: 1 })],
++  ["/u/7?tag=&tag=", inQuery({ _tag: "EmptyItem", name: "tag", position: 0 })],
++  [
++    "/u/7?page=",
++    inQuery({ _tag: "InvalidValue", name: "page", expected: "a whole number" }),
++  ],
++];
++
++await test("both readers refuse a URL for the first fault in it", () => {
++  const check = () => {
++    for (const [url, failure] of refusals) {
++      for (const read of [parseRoute, parseRouteLenient]) {
++        const result: unknown = Reflect.apply(read, undefined, [user, url]);
++        assert.deepEqual(result, { _tag: "Failure", failure }, String(url));
++      }
++    }
++  };
++  assert.doesNotThrow(check);
++});
++
++await test("every fault of a query is reported, in the route's order", () => {
++  const route = routeOf([], { a: integer, b: integer, c: optional(integer) });
++  assert.deepEqual(failureOf(parseRoute(route, "/?c=1&c=2&a=x")), {
++    _tag: "InvalidQuery",
++    failures: [
++      { _tag: "InvalidValue", name: "a", expected: "a whole number" },
++      { _tag: "MissingParameter", name: "b" },
++      { _tag: "RepeatedParameter", name: "c" },
++    ],
++  });
++});
++
++await test("a list has one fault, the first, with its position", () => {
++  const route = routeOf([], { t: list(integer) });
++  const invalid = { name: "t", position: 1, expected: "a whole number" };
++  assert.deepEqual(
++    failureOf(parseRoute(route, "/?t=1&other=x&t=x&t=&t=y")),
++    inQuery({ _tag: "InvalidValue", ...invalid }),
++  );
++  assert.deepEqual(
++    failureOf(parseRoute(route, "/?t=&t=x&t=")),
++    inQuery({ _tag: "EmptyItem", name: "t", position: 0 }),
++  );
++});
++
++/** A form with no box ticked sends no name for the group of boxes. */
++await test("the lenient reader takes an absent required list as empty", () => {
++  const route = routeOf(["u"], { tag: list(text) });
++  const { query, unknown } = successOf(parseRouteLenient(route, "/u"));
++  assert.deepEqual({ query, unknown }, { query: { tag: [] }, unknown: [] });
++  assert.deepEqual(failureOf(parseRoute(route, "/u")), {
++    _tag: "OtherSpelling",
++  });
++});
++
++await test("the order of a list and of unknown parameters is kept", () => {
++  const url = "/u/7?b=1&tag=2&a=2&tag=1&b=3&__proto__=x&tag=3";
++  const { query, unknown: others } = successOf(parseRouteLenient(user, url));
++  assert.deepEqual(query, { tag: ["2", "1", "3"] });
++  assert.deepEqual(others, [
++    ["b", "1"],
++    ["a", "2"],
++    ["b", "3"],
++    ["__proto__", "x"],
++  ]);
++});
++
++await test("an absent value has no key", () => {
++  const { path, query } = successOf(parseRoute(user, "/u/7"));
++  assert.deepEqual(Object.keys(path), ["id"]);
++  assert.deepEqual(Object.keys(query), []);
++});
++
++await test("the slash at the end must be that of the route", () => {
++  const closed = closedRouteOf(["u"]);
++  assert.deepEqual(successOf(parseRoute(closed, "/u/")).query, {});
++  assert.deepEqual(
++    failureOf(parseRoute(closed, "/u")),
++    noMatch("trailingSlash"),
++  );
++  assert.deepEqual(successOf(parseRoute(routeOf([]), "/")).path, {});
++});
++
++await test("a text that a lossy conversion writes otherwise is refused", () => {
++  const cents = conversion<number>({
++    read: written => ({ success: true, data: Number(written) }),
++    write: value => value.toFixed(2),
++  });
++  const never = conversion<string>({
++    read: data => ({ success: true, data }),
++    write: value => (value === "no" ? "\ud800" : value),
++  });
++  const route = routeOf([], { x: cents });
++  assert.deepEqual(successOf(parseRoute(route, "/?x=1.25")).query, { x: 1.25 });
++  assert.deepEqual(failureOf(parseRoute(route, "/?x=1.005")), other);
++  assert.deepEqual(
++    failureOf(parseRoute(routeOf([], { x: never }), "/?x=no")),
++    other,
++  );
++});
++
++await test("a URL with two mismatches has the failure that comes first", () => {
++  const reports = routeOf(["users", { name: "id", as: integer }, "reports"]);
++  const rows = [
++    ["/user/7", noMatch("otherName", 0)],
++    ["/user/7/reports/x/", noMatch("otherName", 0)],
++    ["/users/x/report", noMatch("otherName", 2)],
++    ["/users/x/", noMatch("tooShort", 2)],
++    ["/users/x/reports/a/", noMatch("tooLong", 3)],
++    ["/users/x/reports/", noMatch("trailingSlash")],
++  ] as const;
++  for (const [url, failure] of rows) {
++    for (const read of [parseRoute, parseRouteLenient])
++      assert.deepEqual(failureOf(read(reports, url)), failure, url);
++  }
++});
+diff --git a/test/format/route-render.test.ts b/test/format/route-render.test.ts
+new file mode 100644
+index 0000000..e7112d5
+--- /dev/null
++++ b/test/format/route-render.test.ts
+@@ -0,0 +1,265 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import { boolean, integer, text } from "../../src/format/conversions.ts";
++import { patternOf } from "../../src/format/route-pattern.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import {
++  closedRouteOf,
++  failureOf,
++  routeOf,
++  successOf,
++  withoutIterator,
++} from "./route-fixtures.ts";
++
++/** An object with no prototype. */
++const bare = { __proto__: null, page: 2 };
++/** An object with a name that a loop over its names would miss. */
++const hidden: unknown = Object.defineProperty({}, "x", { value: 1 });
++/** An object that inherits its values. */
++const heirOf = (values: object): unknown => Object.create(values);
++
++const user = { name: "user_id", as: integer };
++const reports = routeOf(["users", user, "reports"], {
++  page: optional(integer),
++  tag: optional(list(text)),
++});
++const search = routeOf(["s"], { page: optional(integer) });
++const named = routeOf(["u", { name: "p", as: text }]);
++
++const written: ReadonlyArray<
++  readonly [route: typeof reports, values: unknown, url: string]
++> = [
++  [
++    reports,
++    { path: { user_id: 7 }, query: { page: 2, tag: ["a", "b"] } },
++    "/users/7/reports?page=2&tag=a&tag=b",
++  ],
++  [reports, { path: { user_id: 7 } }, "/users/7/reports"],
++  [
++    reports,
++    { path: { user_id: 7 }, query: { tag: [], page: undefined } },
++    "/users/7/reports?tag=",
++  ],
++  [routeOf([]), {}, "/"],
++  [closedRouteOf([]), {}, "/"],
++  [routeOf([], { q: text }), { query: { q: "" } }, "/?q="],
++  [closedRouteOf(["u"], { q: text }), { query: { q: "a" } }, "/u/?q=a"],
++  [
++    routeOf(["a b"], { "tag[]": text }),
++    { query: { "tag[]": "a b+c'()*!~é&=" } },
++    "/a%20b?tag%5B%5D=a%20b%2Bc%27%28%29%2A%21~%C3%A9%26%3D",
++  ],
++  [named, { path: { p: "it's (a)*" } }, "/u/it's%20(a)*"],
++  [search, { query: bare }, "/s?page=2"],
++];
++
++await test("a route is written in one spelling", () => {
++  for (const [route, values, url] of written) {
++    assert.equal(successOf(renderRoute(route, values)), url);
++  }
++});
++
++await test("a URL keeps the written text, and the server stays", () => {
++  for (const [, , url] of written) {
++    const { host, pathname, search: query } = new URL(url, "https://h.example");
++    assert.equal(host, "h.example");
++    assert.equal(pathname + query, url);
++  }
++});
++
++class Values {
++  readonly #page = 2;
++  get page() {
++    return this.#page;
++  }
++}
++const undeclared = (position: number) => ({
++  _tag: "UndeclaredValue",
++  part: "query",
++  position,
++});
++const invalid = (part: string) => ({ _tag: "InvalidValues", part });
++
++const refusals: ReadonlyArray<
++  readonly [name: string, values: unknown, failure: object]
++> = [
++  ["null", null, invalid("values")],
++  ["a list", [], invalid("values")],
++  ["another key", { quary: {} }, invalid("values")],
++  ["a path of null", { path: null }, invalid("path")],
++  ["a list of values", { query: [] }, invalid("query")],
++  ["an instance of a class", { query: new Values() }, invalid("query")],
++  ["inherited", { query: heirOf({ page: 2 }) }, invalid("query")],
++  ["inherited from a bare object", { query: heirOf(bare) }, invalid("query")],
++  ["a misspelled name", { query: { page: 1, pgae: 2 } }, undeclared(1)],
++  ["a symbol", { query: { [Symbol("a")]: 1 } }, undeclared(0)],
++  ["a hidden name", { query: hidden }, undeclared(0)],
++];
++
++for (const [name, values, failure] of refusals) {
++  await test("values that would be lost are refused: " + name, () => {
++    assert.deepEqual(failureOf(renderRoute(search, values)), failure);
++  });
++}
++
++await test("a path value must be a URL name", () => {
++  const refused = (values: unknown) => failureOf(renderRoute(named, values));
++  const failure = { _tag: "InvalidPathValue", name: "p" };
++  for (const [p, reason] of [
++    ["", { _tag: "EmptySegment" }],
++    ["..", { _tag: "DotSegment", text: ".." }],
++    ["a/b", { _tag: "ForbiddenCharacter", index: 1 }],
++    ["a\n", { _tag: "ForbiddenCharacter", index: 1 }],
++  ] as const) {
++    assert.deepEqual(refused({ path: { p } }), { ...failure, reason });
++  }
++  assert.deepEqual(refused({}), { ...failure, expected: "a value" });
++  assert.deepEqual(refused({ path: { p: 1 } }), {
++    ...failure,
++    expected: "a text",
++  });
++});
++
++await test("every fault of a query is reported, in the route's order", () => {
++  const route = routeOf([], {
++    a: integer,
++    b: boolean,
++    c: list(text),
++    d: list(integer),
++    e: optional(integer),
++    f: integer,
++  });
++  const query = { a: 1.5, c: ["x", ""], d: 7, e: null, f: 1 };
++  assert.deepEqual(failureOf(renderRoute(route, { query })), {
++    _tag: "InvalidQuery",
++    failures: [
++      { _tag: "UnwritableValue", name: "a", expected: "a whole number" },
++      { _tag: "MissingValue", name: "b" },
++      { _tag: "EmptyItem", name: "c", position: 1 },
++      { _tag: "UnwritableValue", name: "d", expected: "a list" },
++      { _tag: "UnwritableValue", name: "e", expected: "a whole number" },
++    ],
++  });
++});
++
++await test("a list has one fault, the first, with its position", () => {
++  const route = routeOf([], { t: list(text) });
++  const failuresOf = (t: unknown) =>
++    failureOf(renderRoute(route, { query: { t } }));
++  const empty = { _tag: "EmptyItem", name: "t", position: 1 };
++  const unwritable = {
++    _tag: "UnwritableValue",
++    name: "t",
++    position: 1,
++    expected: "a text",
++  };
++  assert.deepEqual(failuresOf(["a", 1, "", 2]), {
++    _tag: "InvalidQuery",
++    failures: [unwritable],
++  });
++  assert.deepEqual(failuresOf(["a", "", 1]), {
++    _tag: "InvalidQuery",
++    failures: [empty],
++  });
++});
++
++await test("a list is read by index, whatever its iterator is", () => {
++  const route = routeOf([], { t: list(text) });
++  const query = { t: withoutIterator(["a", "b"]) };
++  assert.doesNotThrow(() => renderRoute(route, { query }));
++  assert.equal(successOf(renderRoute(route, { query })), "/?t=a&t=b");
++});
++
++await test("a list with a hole or a name of its own is refused", () => {
++  const route = routeOf([], { t: list(text) });
++  const holed = ["a", "b"];
++  Reflect.deleteProperty(holed, 0);
++  const named = Object.assign(["a"], { extra: "lost" });
++  for (const t of [holed, named])
++    assert.deepEqual(failureOf(renderRoute(route, { query: { t } })), {
++      _tag: "InvalidQuery",
++      failures: [{ _tag: "UnwritableValue", name: "t", expected: "a list" }],
++    });
++});
++
++await test("a value read from a getter is the value that gets written", () => {
++  let reads = 0;
++  const query = {
++    get page() {
++      reads += 1;
++      return reads === 1 ? 2 : undefined;
++    },
++  };
++  assert.deepEqual(renderRoute(search, { query }), {
++    _tag: "Success",
++    success: "/s?page=2",
++  });
++});
++
++await test("a values object from a getter is read once", () => {
++  let reads = 0;
++  const values = {
++    get query() {
++      reads += 1;
++      return reads === 1 ? { page: 2 } : null;
++    },
++  };
++  assert.deepEqual(renderRoute(search, values), {
++    _tag: "Success",
++    success: "/s?page=2",
++  });
++});
++
++await test("a list writes the item its getter gave before shrinking it", () => {
++  const route = routeOf([], { t: list(text) });
++  const t = ["a"];
++  Object.defineProperty(t, 0, {
++    get: () => {
++      t.length = 0;
++      return "a";
++    },
++  });
++  assert.deepEqual(renderRoute(route, { query: { t } }), {
++    _tag: "Success",
++    success: "/?t=a",
++  });
++});
++
++await test("a pattern names each parameter for a router", () => {
++  const patterns = [
++    [reports, "/users/:user_id/reports"],
++    [closedRouteOf(["a.b", user]), "/a.b/:user_id/"],
++    [routeOf([]), "/"],
++  ] as const;
++  for (const [route, pattern] of patterns) {
++    assert.equal(successOf(patternOf(route)), pattern);
++  }
++  for (const name of ["a:b", "*", "(x)", "{y}", "a b", "é", "a+", "a?"]) {
++    assert.deepEqual(failureOf(patternOf(routeOf([name]))), {
++      _tag: "NoCommonPattern",
++    });
++  }
++});
++
++await test("a list that is refused as a whole has no item read", () => {
++  const route = routeOf([], { t: list(text) });
++  let reads = 0;
++  const first = {
++    enumerable: true,
++    get: () => {
++      reads += 1;
++      return "a";
++    },
++  };
++  const holed = Object.defineProperty(new Array(2), 0, first);
++  const named = Object.assign(Object.defineProperty([], 0, first), { x: "b" });
++  for (const t of [holed, named]) {
++    const refused = failureOf(renderRoute(route, { query: { t } }));
++    assert.deepEqual(refused, {
++      _tag: "InvalidQuery",
++      failures: [{ _tag: "UnwritableValue", name: "t", expected: "a list" }],
++    });
++  }
++  assert.equal(reads, 0);
++});
+diff --git a/test/format/route-wrong-kinds-in-routes.test.ts b/test/format/route-wrong-kinds-in-routes.test.ts
+new file mode 100644
+index 0000000..5a574d2
+--- /dev/null
++++ b/test/format/route-wrong-kinds-in-routes.test.ts
+@@ -0,0 +1,105 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import {
++  checkRoute,
++  describeRoute,
++  joinRoutes,
++} from "../../src/domain/route.ts";
++import { conversion } from "../../src/format/conversion.ts";
++import { integer, text } from "../../src/format/conversions.ts";
++import { parseRoute, parseRouteLenient } from "../../src/format/route-parse.ts";
++import { patternOf } from "../../src/format/route-pattern.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import { untyped } from "./returns.ts";
++import { routeOf, successOf } from "./route-fixtures.ts";
++
++const user = routeOf(["u", { name: "id", as: integer }]);
++
++/** Values that are no route and no conversion. */
++const strangers: ReadonlyArray<unknown> = [
++  undefined,
++  null,
++  7,
++  "/u",
++  {},
++  [],
++  () => user,
++  structuredClone({ ...user }),
++];
++
++await test("a value that is no route is refused by every function", () => {
++  const refused = { _tag: "Failure", failure: { _tag: "NotARoute" } };
++  for (const stranger of [...strangers, integer]) {
++    const answers = [
++      untyped(checkRoute, stranger),
++      untyped(renderRoute, stranger, {}),
++      untyped(parseRoute, stranger, "/u"),
++      untyped(parseRouteLenient, stranger, "/u"),
++      untyped(patternOf, stranger),
++      untyped(joinRoutes, stranger, user),
++      untyped(joinRoutes, user, stranger),
++    ];
++    for (const answer of answers) assert.deepEqual(answer, refused);
++  }
++});
++
++await test("the route is checked before the text and the values", () => {
++  assert.deepEqual(untyped(parseRoute, {}, 7), untyped(parseRoute, {}, "/"));
++  assert.deepEqual(untyped(renderRoute, {}, 7), untyped(renderRoute, {}, {}));
++});
++
++await test("no failure repeats a name that was refused", () => {
++  const secret = "s3cret/";
++  const answers = [
++    describeRoute(["u", secret], {}),
++    describeRoute([{ name: secret, as: text }], {}),
++    describeRoute([], { [`${secret}\ud800`]: text }),
++    renderRoute(user, { path: { id: 1, [secret]: 1 } }),
++    renderRoute(user, { path: { id: secret } }),
++    parseRoute(user, `/u/${secret}`),
++    parseRoute(user, `/u/7?${secret}=${secret}`),
++  ];
++  for (const answer of answers) {
++    assert.ok("failure" in answer);
++    assert.doesNotMatch(JSON.stringify(answer), /s3cret/u);
++  }
++});
++
++/** A conversion whose methods need their object, for `$2` or `€2`. */
++class Money {
++  readonly #sign: string;
++  constructor(sign: string) {
++    this.#sign = sign;
++  }
++  read(written: string) {
++    return written.startsWith(this.#sign)
++      ? ({ success: true, data: Number(written.slice(1)) } as const)
++      : ({ success: false, error: "money" } as const);
++  }
++  write(value: number) {
++    return this.#sign + String(value);
++  }
++}
++
++await test("a conversion can be an object with methods", () => {
++  const route = routeOf([], { x: conversion(new Money("$")) });
++  assert.deepEqual(successOf(parseRoute(route, "/?x=%242")).query, { x: 2 });
++  assert.equal(successOf(renderRoute(route, { query: { x: 2 } })), "/?x=%242");
++});
++
++await test("a function can hold the two functions of a conversion", () => {
++  const read = (data: string) => ({ success: true, data }) as const;
++  const holder = Object.assign(() => 0, { read, write: String });
++  const route = routeOf([], { x: conversion<string>(holder) });
++  assert.equal(successOf(renderRoute(route, { query: { x: "a" } })), "/?x=a");
++});
++
++await test("a conversion keeps the functions that it was made from", () => {
++  const functions = {
++    read: (data: string) => ({ success: true, data }) as const,
++    write: (value: string) => value,
++  };
++  const route = routeOf([], { x: conversion(functions) });
++  Object.assign(functions, { read: 1, write: () => "changed" });
++  assert.equal(successOf(renderRoute(route, { query: { x: "a" } })), "/?x=a");
++});
+diff --git a/test/format/route.test.ts b/test/format/route.test.ts
+index 2e91d2a..c9ed609 100644
+--- a/test/format/route.test.ts
++++ b/test/format/route.test.ts
+@@ -6,6 +6,7 @@ import {
+   closeRoute,
+   describeRoute,
+   dropQuery,
++  isParameter,
+   joinRoutes,
+   routeParts,
+ } from "../../src/domain/route.ts";
+@@ -176,12 +177,14 @@ await test("nothing in a route can be changed", () => {
+     routeOf(["u", param("id", text)], { a: list(oneOf("x")) }),
+   );
+   const conversions = query.map(({ conversion }) => conversion);
+-  const { codec } = partsOf(oneOf("x"));
+-  for (const part of [...path, ...query, ...conversions]) {
+-    assert.ok(Object.isFrozen(part));
+-  }
+-  assert.ok(Object.isFrozen(codec));
+-  assert.ok(Object.isFrozen(codec.choices));
++  const codecs = [
++    ...path.filter(isParameter).map(({ codec }) => codec),
++    ...conversions.map(({ codec }) => codec),
++  ];
++  assert.equal(codecs.length, 2);
++  const choices = codecs.map(codec => codec.choices);
++  const parts = [...path, ...query, ...conversions, ...codecs, ...choices];
++  for (const part of parts) assert.ok(Object.isFrozen(part));
+ });
+ 
+ await test("an invalid conversion has frozen parts and a frozen codec", () => {
+diff --git a/test/format/transform-in-routes.test.ts b/test/format/transform-in-routes.test.ts
+new file mode 100644
+index 0000000..85f9ece
+--- /dev/null
++++ b/test/format/transform-in-routes.test.ts
+@@ -0,0 +1,142 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { AnyConversion } from "../../src/domain/conversion.ts";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import { pipe } from "../../src/domain/flow.ts";
++import { transform } from "../../src/format/conversion.ts";
++import {
++  boolean,
++  instant,
++  integer,
++  number,
++  oneOf,
++  text,
++} from "../../src/format/conversions.ts";
++import { pair } from "../../src/format/pair.ts";
++import { parseRoute, parseRouteLenient } from "../../src/format/route-parse.ts";
++import { renderRoute } from "../../src/format/route-render.ts";
++import { untyped } from "./returns.ts";
++import { failureOf, routeOf, successOf, write } from "./route-fixtures.ts";
++
++/** A user in the program, made from a positive whole number. */
++interface UserId {
++  readonly userId: number;
++}
++const positive = "a positive whole number";
++const userId = pipe(
++  integer,
++  transform({
++    read: (id: number) =>
++      id > 0
++        ? { success: true, data: { userId: id } }
++        : { success: false, error: positive },
++    write: (user: UserId) => user.userId,
++  }),
++);
++
++await test("a wrapped conversion works in every place of a route", () => {
++  const route = routeOf(["u", { name: "id", as: userId }], {
++    by: userId,
++    also: list(userId),
++    last: optional(userId),
++    span: pair(userId, text),
++    all: optional(list(pair(userId, userId))),
++  });
++  const [one, two] = [{ userId: 1 }, { userId: 2 }];
++  const values = {
++    path: { id: one },
++    query: {
++      by: two,
++      also: [one, two],
++      last: one,
++      span: [two, "a,b"],
++      all: [[one, two]],
++    },
++  };
++  const url = "/u/1?by=2&also=1&also=2&last=1&span=2%2C%22a%2Cb%22&all=1%2C2";
++  assert.equal(successOf(renderRoute(route, values)), url);
++  assert.deepEqual(successOf(parseRoute(route, url)), values);
++  assert.deepEqual(failureOf(parseRoute(route, "/u/0?by=2")), {
++    _tag: "InvalidPathValue",
++    name: "id",
++    expected: positive,
++  });
++  const lenient = parseRouteLenient(route, "/u/1?by=2&also=1&also=-1&span=1,");
++  assert.deepEqual(failureOf(lenient), {
++    _tag: "InvalidQuery",
++    failures: [
++      { _tag: "InvalidValue", name: "also", position: 1, expected: positive },
++    ],
++  });
++});
++
++await test("a wrapper that does not undo itself is found or refused", () => {
++  const size = pipe(
++    integer,
++    transform({
++      read: (value: number) => ({ success: true, data: Math.abs(value) }),
++      write: (value: number) => value,
++    }),
++  );
++  const route = routeOf([], { x: size });
++  const lenient = successOf(parseRouteLenient(route, "/?x=-7"));
++  assert.deepEqual(lenient.query, { x: 7 });
++  assert.deepEqual(failureOf(parseRoute(route, "/?x=-7")), {
++    _tag: "OtherSpelling",
++  });
++  assert.equal(
++    failureOf(write(size, -7)),
++    "a value that reads back as it was written",
++  );
++});
++
++await test("every built-in conversion can be wrapped", () => {
++  const boxed = transform({
++    read: (inside: unknown) => ({ success: true, data: { inside } }),
++    write: (box: { readonly inside: unknown }) => box.inside,
++  });
++  const rows: ReadonlyArray<readonly [as: AnyConversion, value: unknown]> = [
++    [text, "a/b"],
++    [integer, -3],
++    [number, 1e21],
++    [boolean, false],
++    [instant, new Date(0)],
++    [oneOf("a", "b"), "b"],
++    [oneOf(10, 25), 25],
++    [pair(text, integer), [",", 1]],
++    [userId, { userId: 1 }],
++  ];
++  for (const [as, value] of rows) {
++    const made = untyped(boxed, as);
++    const route = routeOf([], { x: made });
++    const query = { x: { inside: value } };
++    const url = successOf(renderRoute(route, { query }));
++    assert.deepEqual(successOf(parseRoute(route, url)).query, query);
++    const plain = routeOf([], { x: as });
++    assert.equal(url, successOf(renderRoute(plain, { query: { x: value } })));
++  }
++});
++
++await test("what a wrapper returns is checked as for a conversion", () => {
++  for (const returned of [
++    undefined,
++    null,
++    7,
++    {},
++    { success: "yes", data: 1 },
++  ]) {
++    const as = untyped(
++      untyped(transform, { read: () => returned, write: () => 1 }) ?? {},
++      integer,
++    );
++    assert.deepEqual(
++      failureOf(parseRouteLenient(routeOf([], { x: as }), "/?x=1")),
++      {
++        _tag: "InvalidQuery",
++        failures: [
++          { _tag: "InvalidValue", name: "x", expected: "another value" },
++        ],
++      },
++    );
++  }
++});
