@@ -1,4 +1,4 @@
-# Adapters for Effect, neverthrow and fp-ts
+# Adapters for Effect, neverthrow, and fp-ts
 
 In an adapter, a function that can refuse, such as `segment`, returns the result
 type of the library. That is a `Result` for Effect and neverthrow, and an

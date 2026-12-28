@@ -17,7 +17,10 @@ import { projectConfig } from "./compiler-fixture.ts";
 import { facade, repository } from "./lint-fixtures.ts";
 import { pathFromRoot } from "./system-path.ts";
 
+/** The pages for users that the package has beside the README. */
+const pages = ["docs/adapters.md", "docs/examples.md", "docs/routes.md"];
 const stagingFiles = [
+  ...pages,
   "package.json",
   "tsconfig.json",
   "tsconfig.build.json",
@@ -119,6 +122,7 @@ export const expectedFiles = (): ReadonlyArray<string> => {
   return [
     "package/LICENSE",
     "package/README.md",
+    ...pages.map(page => "package/" + page),
     "package/package.json",
     "package/THIRD_PARTY_NOTICES.txt",
     ...program.getSourceFiles().filter(isModule).flatMap(outputFiles),

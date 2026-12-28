@@ -2,7 +2,7 @@
 
 To run a program from this page, install Hodos and save the program as `try.mts`,
 as the [README](../README.md#run-the-examples) describes. A program that
-imports `hodos-path/effect`, `hodos-path/neverthrow` or `hodos-path/fp-ts` also
+imports `hodos-path/effect`, `hodos-path/neverthrow`, or `hodos-path/fp-ts` also
 needs that library.
 
 ## Put an uploaded file in its folder
@@ -251,7 +251,7 @@ the settings are valid
 `native.PathFromString` is a schema, so the decoded settings contain paths that
 Hodos has already checked. The schema uses the path functions of the layer that
 you supply, so the same `Settings` reads Linux paths and Windows paths. `posix`,
-`win32` and `url` have a `PathFromString` too, which needs no layer.
+`win32`, and `url` have a `PathFromString` too, which needs no layer.
 
 With neverthrow:
 

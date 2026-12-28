@@ -20,8 +20,10 @@ import {
   win32Paths,
 } from "../../src/facade/index.ts";
 import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
+import { parts } from "../../src/facade/routes/index.ts";
 import { conversions } from "../../test/facade/code-pages.fixtures.ts";
 import { callWith, errorWith } from "../../test/facade/wrong-kinds.ts";
+import { compileText } from "./compiler-fixture.ts";
 import { refusalRows } from "./windows-refusals.fixtures.ts";
 
 // Sentences of the README, most of them from the section on `parse` and
@@ -152,6 +154,7 @@ await test("each kind of argument has its code", () => {
     [posix.render, [win32.drive("C")], "NotAPath"],
     [file, [wrong], "NotAName"],
     [extend, [wrong], "NotAnExtension"],
+    [parts, [wrong], "NotARoute"],
     [posix.directory, [wrong], "NotAList"],
     [posix.directory, [new Array(3)], "NotAList"],
     [win32.drive, [wrong], "InvalidRoot"],
@@ -287,4 +290,37 @@ await test("the table of names has what the trial recorded", () => {
     assert.ok(posix.safeSegment(name).success, name);
     assert.equal(win32.safeSegment(name).success, false, name);
   }
+});
+
+await test("`url` refuses a query", () => {
+  const read = url.safeParseLenient("abs", "noTrailingSlash", "/docs/a?q=1");
+  assert.ok(!read.success);
+  assert.equal(
+    url.safeParse("abs", "noTrailingSlash", "/docs/a").success,
+    true,
+  );
+});
+
+await test("a join that makes no sense does not compile", () => {
+  const prelude = [
+    'import { append, posix, url } from "../../src/facade/index.ts";',
+    'const folder = posix.parse("abs", "dir", "/a/");',
+    'const file = posix.parse("rel", "file", "b");',
+    'const other = posix.parse("abs", "file", "/b");',
+    'const page = url.parse("rel", "noTrailingSlash", "b");',
+    "append(folder, file);",
+  ];
+  const isRefused = (call: string) =>
+    compileText([...prelude, call].join("\n"), "test/facade/virtual.ts")
+      .map(({ line }) => line)
+      .includes(prelude.length + 1);
+  const senseless = [
+    "append(folder, other);",
+    "append(file, file);",
+    "append(folder, page);",
+    'append(folder, "b");',
+  ];
+  assert.deepEqual(senseless.filter(isRefused), senseless);
+  assert.ok(!isRefused("append(folder, file);"));
+  assert.ok(!isRefused("`${posix.render(folder)}/${posix.render(other)}`;"));
 });

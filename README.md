@@ -5,113 +5,18 @@
   <img src="https://raw.githubusercontent.com/Ethan826/hodos/main/docs/artwork/the-roadmaker.png" width="60%" alt="The Roadmaker: a small roadmaker in a red cap sets a stone in a winding path while a crow waits on a milestone.">
 </picture>
 
-Hodos is a TypeScript library for building and reading file paths and URL paths,
-and it checks each name before the name goes into a path.
+Hodos is a TypeScript library that builds paths out of checked parts instead of
+strings. A string does not say whether it is absolute or relative, whether it ends at a
+file or a directory, or whether it is a file path or a URL path, so TypeScript lets
+you join any two of them. Hodos keeps all of this in the type of a path, and a join that makes no
+sense does not compile. You turn the path into text once, at the end.
 
-## A filename from a user can lead out of your folder
+Another key benefit is security. Hodos checks each name before the name goes into a
+path, so a name such as `../../root/.ssh/authorized_keys` cannot [lead out of your
+folder](#a-filename-from-a-user-can-lead-out-of-your-folder).
 
-Consider a server that saves uploaded files in `/srv/uploads`. The person who
-sends a file can write anything as its name. Suppose someone sends
-`../../root/.ssh/authorized_keys`, and the server adds it to the folder with Node's
-[`path.join`](https://nodejs.org/api/path.html#pathjoinpaths):
-
-```ts
-import { posix } from "node:path";
-
-const filename = "../../root/.ssh/authorized_keys";
-console.log(posix.join("/srv/uploads", filename));
-```
-
-```text
-/root/.ssh/authorized_keys
-```
-
-`path.join` goes up one folder for each `..`, so the server leaves the upload
-folder and writes to `/root/.ssh/authorized_keys`. That file lists the keys that
-can log in to the server, so the attacker can now log in with their own.
-
-Hodos requires you to check a filename before you add it to a path. Here is the
-same server with two uploads, `report.pdf` and the filename from the attack. We
-trust neither, so `uploadPath` checks both with `safeUploadSegment`:
-
-```ts
-import { append, posixPaths } from "hodos-path";
-
-const uploads = posixPaths.parse("abs", "dir", "/srv/uploads/");
-
-const uploadPath = (filename: string) => {
-  const name = posixPaths.safeUploadSegment(filename);
-  if (!name.success) return name;
-  return posixPaths.safeRender(append(uploads, posixPaths.file(name.data)));
-};
-
-console.log(uploadPath("report.pdf"));
-console.log(uploadPath("../../root/.ssh/authorized_keys"));
-```
-
-```text
-{ success: true, data: '/srv/uploads/report.pdf' }
-{ success: false, error: { code: 'ForbiddenCharacter', index: 2 } }
-```
-
-Hodos refused the second filename because it contains a `/`, and the error gives
-the index of that `/`, which is 2. Hodos also refuses `.` and `..`, so the path
-always stays below `/srv/uploads`.
-
-## Installation
-
-```sh
-npm install hodos-path
-```
-
-You need Node 22 or later, or [Bun](https://bun.sh). To compile your program,
-use TypeScript 5.4 or later.
-
-The library has no dependencies. If you use its adapter for Effect, neverthrow or
-fp-ts, install that library too, for example with `npm install effect`.
-
-## When to use Hodos, and when to use `node:path`
-
-Use Hodos when your program builds paths out of parts, and above all when some
-of the names come from users or the program runs on several systems.
-
-Stay with `node:path` for now if your program goes up with `..`. Hodos can't go
-up yet. [Directions after 1.0](https://github.com/Ethan826/hodos/blob/main/docs/future-directions.md) has the plans for
-that, including zippers, which let a program move up and down in a tree of
-folders. Hodos also does not resolve a path against the current directory.
-
-## Check each name before it goes into a path
-
-We can't trust unsanitized input from users. In the example above, an attacker has
-fashioned a string that traverses directories in the filename position. This
-attack is called [path
-traversal](https://cwe.mitre.org/data/definitions/22.html). A program that
-[unpacks archives](https://security.snyk.io/research/zip-slip-vulnerability) can
-be attacked in the same way, through the filenames in the archive.
-
-With Hodos, you check each name once, join the checked names into a path, and turn
-the path into text at the point where your program needs text. In `uploadPath`,
-`safeUploadSegment` checks the name, `append` joins it to the folder, and
-`safeRender` writes the text.
-
-`safeUploadSegment` also refuses some names that have no `/`, such as `.htaccess`.
-[Valid filenames can still be unsafe](#valid-filenames-can-still-be-unsafe) lists
-what it refuses.
-
-## Run the examples
-
-To run an example from this page, use Bun, or Node 22.18 or later. Earlier
-versions of Node 22 [cannot run a TypeScript
-file](https://nodejs.org/docs/latest-v22.x/api/typescript.html) without an extra
-option. Save the example as `try.mts` in the folder where you installed Hodos:
-
-```sh
-node try.mts
-```
-
-The name ends in `.mts` because Node can refuse the `import` lines of a `.ts` file
-if your `package.json` does not say `"type": "module"`. With Bun, run
-`bun try.mts`.
+You can also [describe a URL once](#describe-a-url-once), as a typed route, and use
+the route to write links and to read requests.
 
 ## It's easy to mess up manually building paths
 
@@ -170,9 +75,53 @@ TypeScript knows what each path is. If `profile` were an absolute path, as in th
 mistake above, the call to `append` would not compile. You also cannot append
 anything to a file, or append a plain string.
 
+## Installation
+
+```sh
+npm install hodos-path
+```
+
+You need Node 22 or later, or [Bun](https://bun.sh). To compile your program,
+use TypeScript 5.4 or later.
+
+The library has no dependencies. If you use its adapter for Effect, neverthrow, or
+fp-ts, install that library too, for example with `npm install effect`.
+
+The pages [Adapters](https://github.com/Ethan826/hodos/blob/main/docs/adapters.md),
+[Examples](https://github.com/Ethan826/hodos/blob/main/docs/examples.md), and [Typed
+URL routes](https://github.com/Ethan826/hodos/blob/main/docs/routes.md) are also in
+the package, in `node_modules/hodos-path/docs`.
+
+## When to use Hodos, and when to use `node:path`
+
+Use Hodos when your program builds paths out of parts, and above all when it runs on
+several systems or takes some of the names from users.
+
+Stay with `node:path` for now if your program goes up with `..`. Hodos can't go
+up yet. [Directions after 1.0](https://github.com/Ethan826/hodos/blob/main/docs/future-directions.md) has the plans for
+that, including zippers, which let a program move up and down in a tree of
+folders. Hodos also does not resolve a path against the current directory.
+
+## Run the examples
+
+To run an example from this page, use Bun, or Node 22.18 or later. Earlier
+versions of Node 22 [cannot run a TypeScript
+file](https://nodejs.org/docs/latest-v22.x/api/typescript.html) without an extra
+option. Save the example as `try.mts` in the folder where you installed Hodos:
+
+```sh
+node try.mts
+```
+
+The name ends in `.mts` because Node can refuse the `import` lines of a `.ts` file
+if your `package.json` does not say `"type": "module"`. With Bun, run
+`bun try.mts`.
+
 ## You can write a function once for Linux and Windows
 
-To fix the design of `profilePath`, give it the path functions as an argument:
+The [first `profilePath`](#its-easy-to-mess-up-manually-building-paths) has the `/`
+and the folder of the application written into it. To fix its design, give it the
+path functions as an argument:
 
 ```ts
 import { append, posixPaths, win32Paths } from "hodos-path";
@@ -207,31 +156,14 @@ writing can fail: a path that starts at `C:\` cannot be written for Linux.
 Hodos does not check which system it is running on, so you can test the Windows
 paths on a Mac.
 
-## Use Hodos with Effect, neverthrow or fp-ts
-
-Hodos works on its own, and has adapters for [Effect](https://effect.website),
-[neverthrow](https://github.com/supermacro/neverthrow) and
-[fp-ts](https://github.com/gcanti/fp-ts). [Adapters](https://github.com/Ethan826/hodos/blob/main/docs/adapters.md)
-has a `profilePath` with Effect and one with neverthrow.
-
-[Examples](https://github.com/Ethan826/hodos/blob/main/docs/examples.md) has eight tasks, each written with Effect and with
-neverthrow. It also shows the fp-ts adapter, where the path functions are one part
-of a `Reader`'s environment.
-
-## Describe a URL once
-
-`hodos-path/routes` is for the addresses of your own pages, such as
-`/users/7/orders?page=2`. You describe such an address once. Your program then
-writes links to it from typed values, and reads the user and the page number out of
-each request. [Typed URL routes](https://github.com/Ethan826/hodos/blob/main/docs/routes.md)
-shows how, with programs that you can run. Routes are new in version 1.2.0.
-
 ## You can build the end of a path before you know its start
 
 The code for profiles can build `users/ada.json` without knowing where the
 application keeps its data. The code that calls it can then put `/srv/app/data/`
 in front, or a temporary folder in a test. It does not matter which parts you
-join first, because `append` gives the same path either way.
+join first, because `append` gives the same path either way. `append` follows [two
+laws](https://github.com/Ethan826/hodos/blob/main/docs/laws.md): this one, and that
+an empty directory adds nothing, which the next section uses.
 
 ## A folder can be optional
 
@@ -272,6 +204,17 @@ there is one.
 [The laws behind `append`](https://github.com/Ethan826/hodos/blob/main/docs/laws.md) explains why you can group the
 parts as you like and why `paths.empty` adds nothing.
 
+## Use Hodos with Effect, neverthrow, or fp-ts
+
+Hodos works on its own, and has adapters for [Effect](https://effect.website),
+[neverthrow](https://github.com/supermacro/neverthrow), and
+[fp-ts](https://github.com/gcanti/fp-ts). [Adapters](https://github.com/Ethan826/hodos/blob/main/docs/adapters.md)
+has a `profilePath` with Effect and one with neverthrow.
+
+[Examples](https://github.com/Ethan826/hodos/blob/main/docs/examples.md) has eight tasks, each written with Effect and with
+neverthrow. It also shows the fp-ts adapter, where the path functions are one part
+of a `Reader`'s environment.
+
 ## `parse` reads a path, and `render` writes it
 
 `parse` turns text into a path, and `render` turns a path into text. You tell
@@ -293,17 +236,17 @@ returns `{ success: true, data }` or `{ success: false, error }`, as [Zod's
 | `directoryFrom` | `safeDirectoryFrom` | a list of names, as a relative directory |
 | `win32.share` | `win32.safeShare` | a Windows server and share |
 
-Use `parseLenient` for a directory from `process.cwd()`, `os.tmpdir()` or a
+Use `parseLenient` for a directory from `process.cwd()`, `os.tmpdir()`, or a
 settings file. Such a directory usually has no separator at the end. `parse`
 refuses `/srv/data`, for example, because it expects `/srv/data/`.
 
-`posix`, `win32` and `url` each have these functions, and so do `posixPaths` and
+`posix`, `win32`, and `url` each have these functions, and so do `posixPaths` and
 `win32Paths`. Only `win32` has `share`. For writing, `posixPaths` and
 `win32Paths` have only `safeRender`, because writing can fail when a path starts
 at a root of the other system. The adapters use the plain names, and return the
 result type of their library.
 
-`append`, `file`, `posix.render` and most other functions that take a path or a
+`append`, `file`, `posix.render`, and most other functions that take a path or a
 checked name have no safe form. Neither has `win32.drive`, which takes one
 capital letter. TypeScript finds most wrong arguments to them before your
 program runs. If one arrives anyway, these functions throw, in the adapters too.
@@ -358,6 +301,7 @@ runs. The code depends on what belongs there:
 | a path | `NotAPath` |
 | a checked name | `NotAName` |
 | a checked extension | `NotAnExtension` |
+| a route | `NotARoute` |
 | a list | `NotAList`, also for a list with an empty place, such as `new Array(3)` |
 | a drive letter | `InvalidRoot` |
 | the server or the name of a share | `InvalidServer` or `InvalidShareName` |
@@ -401,6 +345,74 @@ the names are private and the output goes to a log. In a template such as
 `${plan}`, a path becomes `[object Object]`, so call `render` when you want its
 text.
 
+## A filename from a user can lead out of your folder
+
+Consider a server that saves uploaded files in `/srv/uploads`. The person who
+sends a file can write anything as its name. Suppose someone sends
+`../../root/.ssh/authorized_keys`, and the server adds it to the folder with Node's
+[`path.join`](https://nodejs.org/api/path.html#pathjoinpaths):
+
+```ts
+import { posix } from "node:path";
+
+const filename = "../../root/.ssh/authorized_keys";
+console.log(posix.join("/srv/uploads", filename));
+```
+
+```text
+/root/.ssh/authorized_keys
+```
+
+`path.join` goes up one folder for each `..`, so the server leaves the upload
+folder and writes to `/root/.ssh/authorized_keys`. That file lists the keys that
+can log in to the server, so the attacker can now log in with their own.
+
+Hodos requires you to check a filename before you add it to a path. Here is the
+same server with two uploads, `report.pdf` and the filename from the attack. We
+trust neither, so `uploadPath` checks both with `safeUploadSegment`:
+
+```ts
+import { append, posixPaths } from "hodos-path";
+
+const uploads = posixPaths.parse("abs", "dir", "/srv/uploads/");
+
+const uploadPath = (filename: string) => {
+  const name = posixPaths.safeUploadSegment(filename);
+  if (!name.success) return name;
+  return posixPaths.safeRender(append(uploads, posixPaths.file(name.data)));
+};
+
+console.log(uploadPath("report.pdf"));
+console.log(uploadPath("../../root/.ssh/authorized_keys"));
+```
+
+```text
+{ success: true, data: '/srv/uploads/report.pdf' }
+{ success: false, error: { code: 'ForbiddenCharacter', index: 2 } }
+```
+
+Hodos refused the second filename because it contains a `/`, and the error gives
+the index of that `/`, which is 2. Hodos also refuses `.` and `..`, so the path
+always stays below `/srv/uploads`.
+
+## Check each name before it goes into a path
+
+We can't trust unsanitized input from users. In the example above, an attacker has
+fashioned a string that traverses directories in the filename position. This
+attack is called [path
+traversal](https://cwe.mitre.org/data/definitions/22.html). A program that
+[unpacks archives](https://security.snyk.io/research/zip-slip-vulnerability) can
+be attacked in the same way, through the filenames in the archive.
+
+With Hodos, you check each name once, join the checked names into a path, and turn
+the path into text at the point where your program needs text. In `uploadPath`,
+`safeUploadSegment` checks the name, `append` joins it to the folder, and
+`safeRender` writes the text.
+
+`safeUploadSegment` also refuses some names that have no `/`, such as `.htaccess`.
+[Valid filenames can still be unsafe](#valid-filenames-can-still-be-unsafe) lists
+what it refuses.
+
 ## Valid filenames can still be unsafe
 
 `segment` checks only that a name is valid, and `.htaccess` is a valid name. The
@@ -409,13 +421,13 @@ reads settings from files with that name, so someone who uploads one could
 change how the server treats the folder. `uploadSegment` refuses the name,
 because it starts with a dot.
 
-`posix`, `win32`, `url` and `NativePaths` each have `uploadSegment`, with the
+`posix`, `win32`, `url`, and `NativePaths` each have `uploadSegment`, with the
 same rules, because a file uploaded to one system is often opened on another.
 `uploadSegment` refuses:
 
 - every name that `win32.segment` refuses
 - names over 255 bytes, the most that common file systems store
-- a dot, a dash or `~` at the start, and `%2d` and `%7e`, the escapes of a dash
+- a dot, a dash, or `~` at the start, and `%2d` and `%7e`, the escapes of a dash
   and `~`, in the same place
 - white space at the start or the end, and three or more white space characters
   in a row, which can push an ending such as `.exe` out of view
@@ -425,7 +437,7 @@ same rules, because a file uploaded to one system is often opened on another.
   the blank braille pattern (U+2800), unless a script such as Persian or an
   emoji needs them
 - characters such as the fullwidth slash `／`, which other programs can turn
-  into `/`, `\` or `..`
+  into `/`, `\`, or `..`
 - escapes such as `%2f`, which a server may decode to `/`
 - names in the form of a short name, such as `GIT~1.TXT`. Windows can give a file
   a second, short name of this form, so a program that opens `GIT~1` can get the
@@ -439,7 +451,7 @@ same rules, because a file uploaded to one system is often opened on another.
 `uploadSegment` accepts most emoji, and letters of every script with a few
 exceptions, such as `Š` at the start. It accepts one or two spaces between
 words, as in `Invoice  2026.pdf`. But it refuses some harmless names, such as
-`.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `1～3.pdf`, `請求¥5000.pdf` and
+`.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `1～3.pdf`, `請求¥5000.pdf`, and
 `50%25%20off.pdf`, because another program could give them a special meaning.
 For example, an older Windows program converts a name to its own character set.
 If that set lacks a character, Windows can write another one in its place,
@@ -567,14 +579,14 @@ The colon starts the name of a
 [stream](https://learn.microsoft.com/en-us/windows/win32/fileio/file-streams), a
 second set of contents inside the file `a`. `NUL` is the name of a device and
 not of a file. `NUL.txt` worked on both versions of Windows, but Hodos refuses
-it with `CON`, `COM1` and the other device names, because [Microsoft
+it with `CON`, `COM1`, and the other device names, because [Microsoft
 says](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) not
 to use device names and that `NUL.txt` is equivalent to `NUL`. Another reason
 to refuse `NUL.txt` is that versions of Windows before 11 can read it as the
 device. [What Windows did with 498 names](https://github.com/Ethan826/hodos/blob/main/docs/windows-names.md#the-names-that-hodos-refuses)
 has the sources.
 
-Hodos also refuses `pipe`, `mailslot` and `IPC$` as the name of a share, because
+Hodos also refuses `pipe`, `mailslot`, and `IPC$` as the name of a share, because
 a share with one of these names leads to a channel for messages between
 programs.
 
@@ -611,7 +623,10 @@ same reason.
 ## `url` is for web addresses
 
 `url` reads and writes the path of an HTTP or HTTPS address, which is `/docs/a`
-in `https://example.test/docs/a?q=1`.
+in `https://example.test/docs/a?q=1`. `url` does not read or
+write a query. If your address has one, or if your program reads values such as a
+user's ID out of the path, [describe the address as a route](#describe-a-url-once)
+instead.
 
 To link to a file called `what now?.pdf`, you have to escape the `?`, because a
 `?` in a URL starts the query. If you put the plain name in the link, the
@@ -660,6 +675,47 @@ URLs](https://www.rfc-editor.org/rfc/rfc3986#section-4.2) does not allow a colon
 there. `url.parseLenient` refuses `12:30` with the code `InvalidEncoding`, and
 reads `/12:30`. `url.render` writes the `%3A` for you.
 
+## Describe a URL once
+
+`hodos-path/routes` is for the addresses of your own pages, such as
+`/users/7/orders?page=2`. You describe such an address once, as a route, and
+the route stands for every user and every page number. Your program then uses it to
+write links and to read requests:
+
+```ts
+import * as Routes from "hodos-path/routes";
+
+const orders = Routes.route(
+  ["users", Routes.param("userId", Routes.integer), "orders"],
+  { page: Routes.optional(Routes.integer) },
+);
+
+const values = { path: { userId: 7 }, query: { page: 2 } };
+console.log(Routes.safeRender(orders, values));
+console.log(Routes.safeParse(orders, "/users/7/orders?page=2"));
+console.log(Routes.safeParse(orders, "/users/me/orders"));
+```
+
+```text
+{ success: true, data: '/users/7/orders?page=2' }
+{ success: true, data: { path: { userId: 7 }, query: { page: 2 } } }
+{
+  success: false,
+  error: {
+    code: 'InvalidPathValue',
+    name: 'userId',
+    expected: 'a whole number'
+  }
+}
+```
+
+The last call fails because `me` is not a whole number. TypeScript knows from the
+route that `userId` and `page` are numbers, and that `page` can be absent.
+
+[Typed URL routes](https://github.com/Ethan826/hodos/blob/main/docs/routes.md)
+explains the rest, such as making your own conversions, joining two routes, and
+using a route with your router. Routes are new in version 1.2.0.
+
 ## What Hodos does not protect against
 
 Hodos checks only text and never reads the disk or the network, so your program
@@ -678,14 +734,14 @@ has to deal with these dangers itself:
 A system can still refuse a long name, because only `uploadSegment` limits the
 length.
 
-A cast, `any` or untyped JavaScript can get plain text past TypeScript where a
+A cast, `any`, or untyped JavaScript can get plain text past TypeScript where a
 path or a name belongs. Hodos refuses that text when your program runs. The
 checks do not protect you from code that runs in your own program. Such code can
 call `Object.getOwnPropertySymbols` on a name to find the hidden property where
 Hodos keeps the text, and then make a name such as `../../secret.txt`. A person
 who only sends your program a filename cannot do this.
 
-## Tests run on Linux, Windows and macOS
+## Tests run on Linux, Windows, and macOS
 
 The tests include 42 families of known path attacks, each with its source. For
 each attack, the tests record whether Hodos refuses the text, and if not, why.
@@ -699,7 +755,7 @@ each attack, the tests record whether Hodos refuses the text, and if not, why.
 The runs on GitHub use Node 26.6.0. One more run on Ubuntu uses Node 24.0.0. The
 full tests need a newer Node than 22.0.0, the lowest version that Hodos
 supports. So another run installs the built package on Node 22.0.0, calls its
-functions and compares the results with the expected ones.
+functions, and compares the results with the expected ones.
 
 The tests above check text. In a separate trial, we created 498 names on Windows
 Server 2025 and Windows 11 on ARM. Of the 406 names that Hodos accepts, Windows
@@ -708,18 +764,18 @@ Windows did with 498 names](https://github.com/Ethan826/hodos/blob/main/docs/win
 
 ## List `hodos-path` as a peer dependency of your library
 
-If you publish a library whose functions take or return Hodos paths, list
+If you publish a library whose functions take or return Hodos paths or routes, list
 `hodos-path` in its
 [`peerDependencies`](https://docs.npmjs.com/cli/v11/configuring-npm/package-json#peerdependencies),
 so that your library and the program that uses it share one copy of Hodos. With
-two copies installed, each copy refuses the paths of the other with the code
-`NotAPath`, and its checked names with `NotAName`.
+two copies installed, each copy refuses values that the other made: paths with
+the code `NotAPath`, checked names with `NotAName`, and routes with `NotARoute`.
 
 ## Design
 
 - [Vision and release contract](https://github.com/Ethan826/hodos/blob/main/vision.md)
 - [Decision-core architecture](https://github.com/Ethan826/hodos/blob/main/docs/architecture.md)
-- [Research, algebraic laws and accepted decisions](https://github.com/Ethan826/hodos/blob/main/docs/research.md)
+- [Research, algebraic laws, and accepted decisions](https://github.com/Ethan826/hodos/blob/main/docs/research.md)
 - [The laws behind `append`](https://github.com/Ethan826/hodos/blob/main/docs/laws.md)
 - [Original research brief](https://github.com/Ethan826/hodos/blob/main/docs/brief.md)
 - [Directions after 1.0](https://github.com/Ethan826/hodos/blob/main/docs/future-directions.md)

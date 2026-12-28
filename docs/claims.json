@@ -2,6 +2,64 @@
   "sections": [
     {
       "document": "README.md",
+      "heading": "Hodos",
+      "claims": [
+        {
+          "sentence": "Hodos is a TypeScript library that builds paths out of checked parts instead of strings.",
+          "untested": "It says what the library is."
+        },
+        {
+          "sentence": "A string does not say whether it is absolute or relative, whether it ends at a file or a directory, or whether it is a file path or a URL path, so TypeScript lets you join any two of them.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a join that makes no sense does not compile"
+            }
+          ]
+        },
+        {
+          "sentence": "Hodos keeps all of this in the type of a path, and a join that makes no sense does not compile.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "a join that makes no sense does not compile"
+            }
+          ]
+        },
+        {
+          "sentence": "You turn the path into text once, at the end.",
+          "untested": "It describes how a program uses the library."
+        },
+        {
+          "sentence": "Another key benefit is security.",
+          "untested": "It introduces the next sentence."
+        },
+        {
+          "sentence": "Hodos checks each name before the name goes into a path, so a name such as `../../root/.ssh/authorized_keys` cannot lead out of your folder.",
+          "tests": [
+            {
+              "file": "test/facade/attack-context.test.ts",
+              "name": "no request for a start or end admits a refused POSIX path"
+            },
+            {
+              "file": "test/facade/attacks.test.ts",
+              "name": "each function that reads text meets every attack for it"
+            }
+          ]
+        },
+        {
+          "sentence": "You can also describe a URL once, as a typed route, and use the route to write links and to read requests.",
+          "tests": [
+            {
+              "file": "test/facade/routes.test.ts",
+              "name": "one description writes, reads and gives the pattern"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "document": "README.md",
       "heading": "A filename from a user can lead out of your folder",
       "claims": [
         {
@@ -264,7 +322,7 @@
           ]
         },
         {
-          "sentence": "Use `parseLenient` for a directory from `process.cwd()`, `os.tmpdir()` or a settings file.",
+          "sentence": "Use `parseLenient` for a directory from `process.cwd()`, `os.tmpdir()`, or a settings file.",
           "tests": [
             {
               "file": "tools/gates/readme-reading.test.ts",
@@ -286,7 +344,7 @@
           ]
         },
         {
-          "sentence": "`posix`, `win32` and `url` each have these functions, and so do `posixPaths` and `win32Paths`.",
+          "sentence": "`posix`, `win32`, and `url` each have these functions, and so do `posixPaths` and `win32Paths`.",
           "tests": [
             {
               "file": "tools/gates/readme-reading.test.ts",
@@ -322,7 +380,7 @@
           ]
         },
         {
-          "sentence": "`append`, `file`, `posix.render` and most other functions that take a path or a checked name have no safe form.",
+          "sentence": "`append`, `file`, `posix.render`, and most other functions that take a path or a checked name have no safe form.",
           "tests": [
             {
               "file": "tools/gates/readme-reading.test.ts",
@@ -473,6 +531,15 @@
         },
         {
           "sentence": "| a checked extension | `NotAnExtension` |",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "each kind of argument has its code"
+            }
+          ]
+        },
+        {
+          "sentence": "| a route | `NotARoute` |",
           "tests": [
             {
               "file": "tools/gates/readme-reading.test.ts",
@@ -646,6 +713,19 @@
               "name": "URL strict and lenient reading invert canonical rendering"
             }
           ]
+        },
+        {
+          "sentence": "`url` does not read or write a query.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-reading.test.ts",
+              "name": "`url` refuses a query"
+            }
+          ]
+        },
+        {
+          "sentence": "If your address has one, or if your program reads values such as a user's ID out of the path, describe the address as a route instead.",
+          "untested": "Advice to the reader."
         },
         {
           "sentence": "To link to a file called `what now?.pdf`, you have to escape the `?`, because a `?` in a URL starts the query.",
@@ -858,7 +938,7 @@
           ]
         },
         {
-          "sentence": "`posix`, `win32`, `url` and `NativePaths` each have `uploadSegment`, with the same rules, because a file uploaded to one system is often opened on another.",
+          "sentence": "`posix`, `win32`, `url`, and `NativePaths` each have `uploadSegment`, with the same rules, because a file uploaded to one system is often opened on another.",
           "tests": [
             {
               "file": "test/facade/readme-claims.test.ts",
@@ -889,7 +969,7 @@
           ]
         },
         {
-          "sentence": "a dot, a dash or `~` at the start, and `%2d` and `%7e`, the escapes of a dash and `~`, in the same place",
+          "sentence": "a dot, a dash, or `~` at the start, and `%2d` and `%7e`, the escapes of a dash and `~`, in the same place",
           "tests": [
             {
               "file": "test/facade/readme-claims.test.ts",
@@ -945,7 +1025,7 @@
           ]
         },
         {
-          "sentence": "characters such as the fullwidth slash `／`, which other programs can turn into `/`, `\\` or `..`",
+          "sentence": "characters such as the fullwidth slash `／`, which other programs can turn into `/`, `\\`, or `..`",
           "tests": [
             {
               "file": "test/facade/readme-claims.test.ts",
@@ -1048,7 +1128,7 @@
           ]
         },
         {
-          "sentence": "But it refuses some harmless names, such as `.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `1～3.pdf`, `請求¥5000.pdf` and `50%25%20off.pdf`, because another program could give them a special meaning.",
+          "sentence": "But it refuses some harmless names, such as `.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `1～3.pdf`, `請求¥5000.pdf`, and `50%25%20off.pdf`, because another program could give them a special meaning.",
           "tests": [
             {
               "file": "test/facade/readme-claims.test.ts",
@@ -1326,7 +1406,7 @@
           ]
         },
         {
-          "sentence": "A cast, `any` or untyped JavaScript can get plain text past TypeScript where a path or a name belongs.",
+          "sentence": "A cast, `any`, or untyped JavaScript can get plain text past TypeScript where a path or a name belongs.",
           "tests": [
             {
               "file": "tools/gates/untyped-matrix.test.ts",
@@ -1448,7 +1528,7 @@
           ]
         },
         {
-          "sentence": "`NUL.txt` worked on both versions of Windows, but Hodos refuses it with `CON`, `COM1` and the other device names, because Microsoft says not to use device names and that `NUL.txt` is equivalent to `NUL`.",
+          "sentence": "`NUL.txt` worked on both versions of Windows, but Hodos refuses it with `CON`, `COM1`, and the other device names, because Microsoft says not to use device names and that `NUL.txt` is equivalent to `NUL`.",
           "tests": [
             {
               "file": "tools/gates/readme-reading.test.ts",
@@ -1478,7 +1558,7 @@
           "untested": "It points to a page."
         },
         {
-          "sentence": "Hodos also refuses `pipe`, `mailslot` and `IPC$` as the name of a share, because a share with one of these names leads to a channel for messages between programs.",
+          "sentence": "Hodos also refuses `pipe`, `mailslot`, and `IPC$` as the name of a share, because a share with one of these names leads to a channel for messages between programs.",
           "tests": [
             {
               "file": "test/domain/win32-admission.test.ts",

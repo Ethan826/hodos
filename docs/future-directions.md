@@ -91,7 +91,7 @@ refuse a symbolic link, or the link can still lead out.
 
 Rust's [cap-std](https://github.com/cap-std/cap-std) has a directory handle that
 refuses every path leading outside the directory, whether through `..`, a
-symbolic link or an absolute path. Linux and FreeBSD offer the same rule in the
+symbolic link, or an absolute path. Linux and FreeBSD offer the same rule in the
 kernel, under the name `RESOLVE_BENEATH`.
 
 Before any design, settle how to open the files. `node:fs` in Node 26.6.0 does
@@ -159,12 +159,12 @@ the stricter check for untrusted names applies, whether a folder in the name is
 refused or dropped, and what to write in the plain form when the name does not
 fit.
 
-## 6. Adapters for Effect, fp-ts and neverthrow
+## 6. Adapters for Effect, fp-ts, and neverthrow
 
 The owner moved the three adapters into 1.0 on 2026-12-24.
 [Research](research.md) has the decision, under "Adapters in 1.0".
 
-## 7. Smaller additions, new targets and tools
+## 7. Smaller additions, new targets, and tools
 
 The owner likes these ideas, which date from 2026-12-22, and has not ranked them.
 Each one has questions to settle before a design.
@@ -237,7 +237,7 @@ one service or a common part of several.
 #### JSON Pointer
 
 A JSON Pointer is a path into a JSON document, such as `/a~1b` ([RFC
-6901](https://www.rfc-editor.org/rfc/rfc6901.html)). Hodos could split, escape
+6901](https://www.rfc-editor.org/rfc/rfc6901.html)). Hodos could split, escape,
 and append these paths as it does now. The rules for names would differ: every
 text is a valid name, the empty one and `..` included, and there are no files or
 directories. Settle whether a target may lack an endpoint.
@@ -294,7 +294,7 @@ acceptable.
   `root.pipe(append(tenant), append(filename))`. The owner asked on 2026-12-21
   to consider it later. It does not need a dependency or an import of a `pipe`
   function. It would be the first public method on a path value, so settle what
-  it means for opaque values, equality and the Effect adapter, where Effect's
+  it means for opaque values, equality, and the Effect adapter, where Effect's
   `Pipeable` is the interface to match.
 - A total order that agrees with equality, for deterministic listings.
 - "Is inside", by name only, and the longest common directory of two paths
@@ -316,7 +316,7 @@ common directory, which is their greatest lower bound (a meet-semilattice). The
 order is not a lattice, because two directories side by side have nothing below
 both. Two roots have nothing in common, so across roots the answer is absent.
 
-"Is inside", `stripPrefix` and the longest common directory are three views of
+"Is inside", `stripPrefix`, and the longest common directory are three views of
 this one order. Design them together, so that they cannot disagree:
 
 - `b` is inside `a` exactly when `stripPrefix` succeeds.
@@ -342,7 +342,7 @@ A `Result` that stops at the first failure is a monad. One that collects
 failures is only an applicative, usually called a validation, because a later
 step cannot run on a value that is missing. The names of a path do not depend on
 each other, so their faults can be collected. The reader would still stop at the
-first fault in the root, the anchor or the endpoint. Settle the shape of the
+first fault in the root, the anchor, or the endpoint. Settle the shape of the
 list of faults, and whether a caller asks for the list with another function or
 an option.
 

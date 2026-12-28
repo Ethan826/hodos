@@ -45,7 +45,7 @@ owner decided on 2026-12-23. Microsoft's [Naming Files, Paths, and
 Namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file),
 read on the same day, still says to avoid the names of devices, and that
 `NUL.txt` is equivalent to `NUL`. The two tested versions created `NUL.txt`,
-`CON` and `COM1` as ordinary files by full path, but `NUL` alone was still the
+`CON`, and `COM1` as ordinary files by full path, but `NUL` alone was still the
 device through .NET.
 
 Hodos refuses a device name with an extension, such as `nul.txt`, because the
@@ -91,13 +91,13 @@ results of `Path.GetFullPath` under different current directories and drives.
 
 The trial made each name by its full path, and Windows made `CON` and `COM1` that
 way as ordinary files. So the test now also asks Windows about names without a
-folder in front of them. It gives 11 such names, among them `NUL`, `COM0` and
+folder in front of them. It gives 11 such names, among them `NUL`, `COM0`, and
 `report`, to `Path.GetFullPath`, which opens nothing. For a device, Windows gives
 a path that starts with `\\.\`, such as `\\.\NUL`. For another name it gives a
 path in the current directory. The test fails if Hodos accepts a name that leads
 to a device, or if `NUL` does not lead to one.
 
-On 2026-12-26, both versions of Windows treated `COM0`, `LPT0`, `CLOCK$` and
+On 2026-12-26, both versions of Windows treated `COM0`, `LPT0`, `CLOCK$`, and
 `conın$`, which has a dotless i, as ordinary names ([run
 51998200929](https://github.com/Ethan826/hodos/actions/runs/51998200929)). Hodos
 accepts all four.
@@ -110,9 +110,9 @@ character from U+0080 to U+FFFF, except the halves of surrogate pairs, which are
 not characters by themselves. On GitHub's Windows machines, 137 code pages lack
 some characters, and the test uses all of these pages. It fails in two cases:
 
-- The characters that become `/`, `\`, `.` or `:` differ from the list in
+- The characters that become `/`, `\`, `.`, or `:` differ from the list in
   `test/facade/code-pages.fixtures.ts`.
-- The characters that become `~`, `-`, `%`, a hexadecimal digit or `u` differ from
+- The characters that become `~`, `-`, `%`, a hexadecimal digit, or `u` differ from
   the list in `tools/gates/code-page-signs.txt`. The `u` matters because some
   programs also decode escapes such as `%u002f`.
 
@@ -143,4 +143,4 @@ tests, with none skipped, in [run
 
 The results apply only to the .NET and Node calls that we made, and to what
 those calls returned or listed. We did not test other file systems, Explorer,
-cmd, older versions of Windows or other servers.
+cmd, older versions of Windows, or other servers.

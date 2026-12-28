@@ -45,7 +45,7 @@ The table below is for code that uses these functions.
 A wrapper such as the first is often there because a `const` is used before it
 is declared. Move the declaration up.
 
-**Name the question.** When a condition is a count, an index or a comparison of
+**Name the question.** When a condition is a count, an index, or a comparison of
 parts, give a function the name of the question that it answers.
 
 ```ts
@@ -64,7 +64,7 @@ example.
 ## Comments
 
 **Know who is reading.** They know TypeScript and some functional code, and they
-have used paths. They do not know how Windows, POSIX, URLs or Unicode work
+have used paths. They do not know how Windows, POSIX, URLs, or Unicode work
 underneath, or words such as covariant and monad. Explain a term where it is
 first needed.
 
@@ -107,7 +107,7 @@ the function inside said which names are refused, and why, but someone who reads
 the public comment never sees the inner comment.
 
 **Leave out our paperwork.** The documentation of anything exported does not cite
-a ruling, a finding or a task, because its reader cannot look one up.
+a ruling, a finding, or a task, because its reader cannot look one up.
 
 ## When a person finds a problem
 

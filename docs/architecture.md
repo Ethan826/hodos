@@ -4,17 +4,17 @@ Hodos follows the decision-core architecture of the Skills repository, the
 owner's collection of agent skills. In this architecture a core of plain
 functions makes every decision. These functions decide what a path means and
 which names Hodos accepts. Code outside the core translates text, calls the
-platform and presents the public functions.
+platform, and presents the public functions.
 
 [architecture.layers.json](../architecture.layers.json) lists which layer may
 import which, and the layer gate described below enforces it.
 
 | Layer | What goes in it | May import |
 | --- | --- | --- |
-| Domain | The types for paths and names, the words for roots and endpoints, the rules for names and roots, and the errors of a refused name or share. Domain also checks what kind of path, name or extension a value is, and defines when two paths are equal and the algebra of sequences | Domain |
-| Features | Operations a user would recognize, built from Domain and returning its tagged results. Today these are the two call styles of `append`, the checks of the values that `append`, `equals`, `withExtension` and the instances of the adapters take, the conversion of relative Windows paths to POSIX, which cannot fail, and `uploadSegment`, the stricter check for untrusted names, with its errors | Domain, Features |
-| Format | The strict and lenient readers for native and URL text. Format also decides the canonical spelling, writes roots such as `C:\`, encodes names and decodes them. It has the errors of a text that is not the requested path. It calls Domain's rules and translates every failure to public codes and messages | Domain, Features result types, Format |
-| Runtime | Implementations, for Node and compatible systems, of the POSIX, Win32 and WHATWG URL capabilities that Domain declares | Domain, Runtime, platform APIs |
+| Domain | The types for paths and names, the words for roots and endpoints, the rules for names and roots, and the errors of a refused name or share. Domain also checks what kind of path, name, or extension a value is, and defines when two paths are equal and the algebra of sequences | Domain |
+| Features | Operations a user would recognize, built from Domain and returning its tagged results. Today these are the two call styles of `append`, the checks of the values that `append`, `equals`, `withExtension`, and the instances of the adapters take, the conversion of relative Windows paths to POSIX, which cannot fail, and `uploadSegment`, the stricter check for untrusted names, with its errors | Domain, Features |
+| Format | The strict and lenient readers for native and URL text. Format also decides the canonical spelling, writes roots such as `C:\`, encodes names, and decodes them. It has the errors of a text that is not the requested path. It calls Domain's rules and translates every failure to public codes and messages | Domain, Features result types, Format |
+| Runtime | Implementations, for Node and compatible systems, of the POSIX, Win32, and WHATWG URL capabilities that Domain declares | Domain, Runtime, platform APIs |
 | Program | The choice of an implementation for each target, where a platform capability is needed | Domain, Features, Format, Runtime, Program |
 | Facade | The public functions. In the main entry, a function that reads any text has a safe and a throwing form. Most functions that take a checked value, such as `file`, have only the throwing form. The facade calls the other layers directly or through Program, and does not make decisions about paths | Domain, Features, Format, Program, Facade |
 
@@ -42,15 +42,15 @@ opaque values.
 
 A wrong value can still get past TypeScript. A part of `JSON.parse(body)` has the
 type `any`, and `structuredClone(path)` has the type of a path but is an empty
-object. So the public functions that take a path, a name or an extension first
+object. So the public functions that take a path, a name, or an extension first
 check what kind of value they got. Checking a path takes the same work however
-many names it has, because the check reads only its target, its anchor and its
+many names it has, because the check reads only its target, its anchor, and its
 endpoint.
 
-Domain has these checks, in `path-kind.ts` for paths, `name-kind.ts` for names
+Domain has these checks, in `path-kind.ts` for paths, `name-kind.ts` for names,
 and `extension.ts` for extensions. A function that needs only one of them, such
 as `posix.render`, uses it directly. `src/features/checked-paths.ts` says what
-`append`, `equals`, `withExtension` and the instances of the adapters need, and
+`append`, `equals`, `withExtension`, and the instances of the adapters need, and
 in which order to check it. For example, `append(base, child)` first checks that
 the base is a directory, and then that the child is a relative path of the same
 target. Both layers return results, and the facade throws.
@@ -72,7 +72,7 @@ implementation can be given a path that starts at a root of the other system. It
 cannot write that path, so `safeRender` returns a result, and `NativePaths` has
 no `render` that throws.
 
-POSIX, Windows and URL paths share one renderer and one reader. The targets
+POSIX, Windows, and URL paths share one renderer and one reader. The targets
 differ in spelling, in the words for endpoints, in the rules for encoding and
 accepting names, and in how a root is recognized. The renderer joins the text of
 a checked root to the encoded names and adds the separators.
@@ -94,14 +94,14 @@ The URL reader works in this order:
 5. Apply Domain's rules for names.
 
 All five steps come before any WHATWG parsing, which would remove the dot
-segments that Hodos must refuse. The origin, the query and the fragment are
+segments that Hodos must refuse. The origin, the query, and the fragment are
 separate values.
 
 The decision-core architecture also describes an application shell and a Native
 layer. Hodos has neither, because it is a library. The Skills repository is to
 be the first other project that uses Hodos.
 
-The optional adapters for Effect, fp-ts and neverthrow belong in facade modules.
+The optional adapters for Effect, fp-ts, and neverthrow belong in facade modules.
 Those for paths came with 1.0, and those for routes with 1.2.0. An adapter may
 depend on its library, but Domain and Features may not. If a capability has to
 vary at runtime, write it as an ordinary record of functions, as `NativePaths`
@@ -121,7 +121,7 @@ the tests run every law on them.
 
 A bundle must include only the functions that an application imports and the
 code that those functions call. `package.json` declares that no module has side
-effects, and `posix`, `win32` and `url` are module namespaces. Each call that
+effects, and `posix`, `win32`, and `url` are module namespaces. Each call that
 initializes one of their constructors is marked `@__PURE__`.
 
 `tools/gates/tree-shaking.test.ts` bundles single exports with Bun and checks
@@ -132,8 +132,8 @@ Bun drops that whole module when nothing uses it.
 ## Where the check runs
 
 GitHub Actions runs the full `bun run check` on `ubuntu-24.04`,
-`ubuntu-24.04-arm`, `windows-2025` and `windows-11-arm` for every pull request,
-push to `main` and manual dispatch. These jobs use Node 26.6.0. One more job on
+`ubuntu-24.04-arm`, `windows-2025`, and `windows-11-arm` for every pull request,
+push to `main`, and manual dispatch. These jobs use Node 26.6.0. One more job on
 `ubuntu-24.04` runs the check on Node 24.0.0. That is the lowest version for the
 tests, which are TypeScript files that Node 22.0.0 cannot run.
 
@@ -173,7 +173,7 @@ preload uses a file URL.
 the few imports that the core may have. Both rules come from
 architecture.layers.json. The check also covers the facade's contract, the words
 for each target, which layer defines each typed error, misuse that must not
-compile, the algebraic proofs and the fast-check properties.
+compile, the algebraic proofs, and the fast-check properties.
 
 ### Layer gate
 
@@ -184,7 +184,7 @@ against the layer table, type imports included.
 
 It fails when it finds:
 
-- a hidden entry, a symbolic link or another kind of file, except a regular
+- a hidden entry, a symbolic link, or another kind of file, except a regular
   `.DS_Store`, which it ignores
 - no source file, or no facade entry point
 - an unresolved import or a cycle
@@ -193,11 +193,11 @@ It fails when it finds:
 - an import from Features into Format that is not a type-only import or export.
   Marking every name inline with `type` does not count, because the declaration
   is still a value declaration
-- a triple-slash `path`, `lib` or `types` reference.
+- a triple-slash `path`, `lib`, or `types` reference.
 
 The same rules cover `test/<layer>/`, including the type-only rule for Format,
 and the only other file allowed there is a regular `test/tsconfig.json`. Tests
-may also import `node:test`, `node:assert/strict` and `fast-check`, and Facade
+may also import `node:test`, `node:assert/strict`, and `fast-check`, and Facade
 tests may import Effect and its subpaths. These test rules apply to Runtime
 tests as well. Source modules cannot import tests.
 
@@ -215,7 +215,8 @@ are in `tools/gates`.
 
 A gate test packs the library as npm would, installs the tarball in an empty
 project and uses it there. It fails when the tarball has a file that no entry
-point needs, or lacks one that an entry point does. It also fails when the
+point needs, apart from the README, the license texts, and three pages of `docs`, or
+lacks one that an entry point needs. It also fails when the
 package has an entry point besides the four for paths and the four for routes,
 or a dependency besides the optional libraries of the adapters. The installed
 library must run on Node and Bun, type-check, and give the expected answers
@@ -248,7 +249,7 @@ list. These tests take the right answers from other programs:
 | What Hodos decides | Compared with |
 | --- | --- |
 | Which names Windows reserves | Python's `ntpath.isreserved` |
-| Which characters are invisible, dashes or white space | Perl's `Unicode::UCD` |
+| Which characters are invisible, dashes, or white space | Perl's `Unicode::UCD` |
 | How to read a URL path and its escapes | `URL` and `TextDecoder` |
 | Which characters an older Windows program can change | The character sets of Windows, asked on Windows |
 
@@ -261,7 +262,7 @@ change an answer by hand without changing the test too.
 
 TypeScript refuses a wrong value, but a program can still pass one, for example a
 part of `JSON.parse(body)`. `untyped-matrix.test.ts` calls every function of the
-package with 47 values, such as `undefined`, `7` and a path of another system, in
+package with 47 values, such as `undefined`, `7`, and a path of another system, in
 each argument. Hodos has to answer each wrong one with a failure that has the right
 code. The provider of the fp-ts entry is the only exception, because a wrong one is
 a mistake in the setup of a program. If you export a new function, the test fails
@@ -319,8 +320,8 @@ not count a loop over the indices of a list, so it can miss one.
 
 `.claude/skills` contains four skills copied byte for byte from a Skills
 release, so that every agent in a checkout can read them. `.agents/skills` is a
-link to them for Codex. `VENDORED.json` records the release, its commit and the
-SHA-256 of each file. `bun run check` refuses a changed, missing, extra or linked
+link to them for Codex. `VENDORED.json` records the release, its commit, and the
+SHA-256 of each file. `bun run check` refuses a changed, missing, extra, or linked
 file, and a Codex link that leads elsewhere. The check cannot tell whether the
 manifest matches the release.
 
@@ -333,13 +334,13 @@ copied.
 The lint uses two vendored bundles of rules, one from Skills and one from
 Tarlatan, the owner's supervisor for coding agents. `bun run check` compares
 both with a complete list of SHA-256 digests before it loads them. ESLint then
-applies the strict Skills rules for types, functional style, syntax and
+applies the strict Skills rules for types, functional style, syntax, and
 recursion to the TypeScript in `src` and `test`, adjusted for a core with no
 dependencies.
 
 These rules concern tagged values:
 
-- Domain and Features may use native methods, null checks and `length`, and may
+- Domain and Features may use native methods, null checks, and `length`, and may
   switch directly on `_tag`. So may `src/format/public-failure.ts`, which
   translates the internal tags to public codes.
 - A switch over a union must cover every case, even when it has a default.
@@ -356,19 +357,19 @@ allows a switch only directly on a discriminant.
 
 Core code may not use:
 
-- `globalThis`, `eval`, `Function`, `Date`, `Math`, `Reflect`, `Intl` or the
+- `globalThis`, `eval`, `Function`, `Date`, `Math`, `Reflect`, `Intl`, or the
   mutable native collections
 - `WeakRef`, `FinalizationRegistry`, `SharedArrayBuffer`, `Atomics`,
-  `ArrayBuffer`, `DataView` or the typed arrays
-- `localeCompare`, `toLocaleUpperCase`, `toLocaleLowerCase` or `toLocaleString`
-  on any value, whether by a dot, a static computed name or destructuring.
+  `ArrayBuffer`, `DataView`, or the typed arrays
+- `localeCompare`, `toLocaleUpperCase`, `toLocaleLowerCase`, or `toLocaleString`
+  on any value, whether by a dot, a static computed name, or destructuring.
 
 For the names in the first two items, the lint reports only a use as a value, so
 a type, such as a parameter of type `Map` or `Uint8Array`, passes.
 
 Source may not have dynamic imports, namespaces, or ambient declarations other
 than those of unique symbol brands. Type imports marked only inline, promises
-that nobody awaits (voided ones too), type assertions and suppression comments
+that nobody awaits (voided ones too), type assertions, and suppression comments
 also fail. Tests follow the bundle's rules for tests, which permit native
 promises and async functions. In tests, dynamic imports and dropped promises
 fail, including the promise of a fast-check assertion.
@@ -376,7 +377,7 @@ fail, including the promise of a fast-check assertion.
 A source file may have 250 lines, and a test file or a fixture 350, because
 Prettier gives each entry of a long table its own lines. A line may have 80
 Unicode code points. A declaration in the source may have 30 lines, three nested
-decisions, eight counting branches and eight local bindings. All of these limits
+decisions, eight counting branches, and eight local bindings. All of these limits
 come from the Tarlatan bundle, except the 350 lines, which Hodos sets. Any
 ESLint diagnostic fails the check.
 

@@ -108,7 +108,7 @@ These conversions come with Hodos:
 | `instant` | a `Date` | `2027-03-01T00:00:00.000Z` |
 | `pair(integer, text)` | two values, such as `[1, "a"]` | `1,a` |
 
-The values of one `oneOf` are all texts, all numbers or all booleans.
+The values of one `oneOf` are all texts, all numbers, or all booleans.
 
 The table shows the text before Hodos escapes it. In the URL, the comma of a pair
 is `%2C`, and the colons of a date are `%3A`.
@@ -151,7 +151,7 @@ https://shop.example/cities/Paris%3F
 ```
 
 The third name would lead to another page, so Hodos refuses it. A `text` in a path
-cannot be empty, `.` or `..`, and cannot contain a slash, a backslash or a control
+cannot be empty, `.`, or `..`, and cannot contain a slash, a backslash, or a control
 character. In a query, a `text` can be empty and can contain all of these. If you
 need such a value in a path, [make a conversion for
 it](#put-a-slash-or-an-empty-text-in-a-path).
@@ -326,7 +326,7 @@ Your functions have to follow three rules:
 
 `safeRender` refuses a value whose text `read` refuses, but not one that comes
 back changed. To find such values, use `conversionFaults` in a test. It writes
-each value, reads it again and lists those that changed or were refused. This
+each value, reads it again, and lists those that changed or were refused. This
 conversion loses part of a price:
 
 ```ts
@@ -441,7 +441,7 @@ Hodos writes the comma as `%2C`, and `safeParse` accepts only that spelling. Use
 `safeParseLenient` if the other program writes a plain comma.
 
 `read` writes the numbers again and compares the two texts. Without that check, it
-would read `7,,12` as 7, 0 and 12, because `Number("")` is 0.
+would read `7,,12` as 7, 0, and 12, because `Number("")` is 0.
 
 The list can be empty in a query. In a path, Hodos refuses the empty text that
 this conversion writes for it.
@@ -564,9 +564,9 @@ users/[userId]/orders
 ```
 
 We tried such patterns with Express, Fastify, Hono, React Router, the router of
-Effect and the standard `URLPattern`, and all of them accept them. They differ in
+Effect, and the standard `URLPattern`, and all of them accept them. They differ in
 how they write a name such as `a b` or `é`. So `pattern` throws if a fixed name
-has any character but `A` to `Z`, `a` to `z`, digits, `.`, `_`, `~` and `-`.
+has any character but `A` to `Z`, `a` to `z`, digits, `.`, `_`, `~`, and `-`.
 
 In the function that the router calls, read the URL again with `safeParse` or
 `safeParseLenient`. The parameters that the router found can differ from those in
@@ -583,7 +583,7 @@ the URL, and the router can accept other URLs than the route does:
 
 In Next.js, use `safeParseLenient`. Next.js writes the query again before your
 program sees it, so `safeParse` refuses a URL that Hodos wrote if a value has a
-space, `~` or `*`. If your program then redirects the visitor to the URL that
+space, `~`, or `*`. If your program then redirects the visitor to the URL that
 Hodos writes, Next.js changes that one too, and the redirects never end.
 
 ## Answer a URL that the route refuses
@@ -678,18 +678,18 @@ The only text that a failure repeats from a URL is a name `.` or `..`. So a
 visitor cannot use it to put other text into your log, unless your own conversion
 copies the input into its `error`.
 
-`route`, `append` and `pattern` throw if a route is described wrongly, for example
+`route`, `append`, and `pattern` throw if a route is described wrongly, for example
 with the fixed name `..`. If you describe your routes at the top of a file, you
 see the error when the program starts. If the names come from a file or another
-program, use `safeRoute`, `safeAppend` and `safePattern`, which return the
+program, use `safeRoute`, `safeAppend`, and `safePattern`, which return the
 failure.
 
-## Use routes with Effect, neverthrow or fp-ts
+## Use routes with Effect, neverthrow, or fp-ts
 
 Each of these libraries has its own type for a result, and Hodos has an entry for
 each that returns it. The functions there that read and write URLs have the names
-from this page without `safe`, so `parse`, `render` and `renderUrl` return a result.
-`route`, `append` and `pattern` still throw. `safeRoute`, `safeAppend` and
+from this page without `safe`, so `parse`, `render`, and `renderUrl` return a result.
+`route`, `append`, and `pattern` still throw. `safeRoute`, `safeAppend`, and
 `safePattern` are only in `hodos-path/routes`.
 
 With [Effect](https://effect.website):
@@ -775,7 +775,7 @@ No such page
 ```
 
 In the results for Effect and fp-ts, a failure has `_tag` in place of `code`. If
-`route`, `append` or `pattern` throws, the `cause` of the `Error` has a `code` in
+`route`, `append`, or `pattern` throws, the `cause` of the `Error` has a `code` in
 every entry.
 
 ## What routes do not do
@@ -785,7 +785,7 @@ every entry.
   of a path with one parameter, or `/lisbon-porto` with two.
 - There are no default values. Give the default where you use the value, as in
   `query.page ?? 1`.
-- You cannot describe a server, `https:` or the part after `#`.
+- You cannot describe a server, `https:`, or the part after `#`.
 - `write` in your own conversion cannot refuse a value. Refuse it in `read`, and
   `safeRender` refuses it too, because it reads each value back.
 - `parts` does not give the parameters of the query.

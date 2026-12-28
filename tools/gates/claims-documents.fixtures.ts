@@ -1,6 +1,7 @@
 import ts from "typescript";
 
 const fencedCode = /^```[\s\S]*?^```$/gm;
+const picture = /^<picture>[\s\S]*?^<\/picture>$/gm;
 const link = /!?\[([^\]]*)\]\([^)]*\)/gu;
 const whiteSpace = /\s+/gu;
 const headingLine = /^(#+) (.*)$/u;
@@ -16,20 +17,25 @@ export const plainText = (text: string): string =>
 
 /**
  * The text below a heading, up to the next heading of its level or above, or
- * `undefined` when the document does not have the heading.
+ * `undefined` when the document does not have the heading. The title is above
+ * every other heading, so its text is only the opening: it ends at the first
+ * heading of any level.
  */
 const sectionLines = (
   document: string,
   heading: string,
 ): ReadonlyArray<string> | undefined => {
-  const lines = document.replace(fencedCode, "").split("\n");
+  const text = document.replace(fencedCode, "").replace(picture, "");
+  const lines = text.split("\n");
   const levelOf = (line: string) => headingLine.exec(line)?.[1]?.length ?? 0;
   const isHeading = (line: string) => headingLine.exec(line)?.[2] === heading;
   const start = lines.findIndex(isHeading);
   if (start < 0) return undefined;
   const level = levelOf(lines[start] ?? "");
   const rest = lines.slice(start + 1);
-  const isNext = (line: string) => levelOf(line) > 0 && levelOf(line) <= level;
+  const isTitle = level === 1;
+  const isNext = (line: string) =>
+    levelOf(line) > 0 && (isTitle || levelOf(line) <= level);
   const end = rest.findIndex(isNext);
   return end < 0 ? rest : rest.slice(0, end);
 };

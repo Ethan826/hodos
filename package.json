@@ -1,7 +1,7 @@
 {
   "name": "hodos-path",
-  "version": "1.2.0",
-  "description": "A TypeScript library for building and reading file paths and URL paths.",
+  "version": "1.2.1",
+  "description": "A TypeScript library for building and reading file paths and URL paths, and for typed URL routes.",
   "keywords": [
     "path",
     "filename",
@@ -10,6 +10,8 @@
     "zip-slip",
     "windows",
     "url",
+    "routes",
+    "typed-routes",
     "effect",
     "typescript"
   ],
@@ -56,6 +58,9 @@
   },
   "files": [
     "dist",
+    "docs/adapters.md",
+    "docs/examples.md",
+    "docs/routes.md",
     "THIRD_PARTY_NOTICES.txt"
   ],
   "engines": {

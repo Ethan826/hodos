@@ -115,6 +115,15 @@ await test("a section gives each sentence, list item and table row", () => {
   assert.equal(sentencesOf(page, "Nam"), undefined);
 });
 
+await test("the section of the title is the opening without a picture", () => {
+  const picture = '<picture>\n  <img alt="A road. A crow.">\n</picture>';
+  const opened = page.replace("Not in", picture + "\n\nIt opens. Not in");
+  assert.deepEqual(sentencesOf(opened, "Page"), [
+    "It opens.",
+    "Not in the section.",
+  ]);
+});
+
 const testFile = [
   'test("a slash fails", () => {});',
   'await test("two " + "parts", { concurrency: 2 }, () => {});',
