@@ -9,7 +9,6 @@ import type * as ForFpTs from "../../src/facade/fp-ts/index.ts";
 import type * as ForNeverthrow from "../../src/facade/neverthrow/index.ts";
 import type * as EffectRoutes from "../../src/facade/effect/routes/index.ts";
 import type * as FpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
-import type * as Neverthrow from "../../src/facade/neverthrow/routes/index.ts";
 import type * as Routes from "../../src/facade/routes/index.ts";
 
 // The answers that the installed package has to give, for each of its eight
@@ -17,6 +16,9 @@ import type * as Routes from "../../src/facade/routes/index.ts";
 // run TypeScript, so the types are removed first and
 // `tools/packed-library/answers.mjs` runs the result. An answer that depends
 // on the Unicode version of the runtime does not belong here.
+
+type NeverthrowRoutes =
+  typeof import("../../src/facade/neverthrow/routes/index.ts");
 
 /** The eight entries of the installed package. */
 export interface Entries {
@@ -27,7 +29,7 @@ export interface Entries {
   readonly routes: typeof Routes;
   readonly effectRoutes: typeof EffectRoutes;
   readonly fpTsRoutes: typeof FpTsRoutes;
-  readonly neverthrowRoutes: typeof Neverthrow;
+  readonly neverthrowRoutes: NeverthrowRoutes;
 }
 
 /** What a call gave, and what it has to give. */

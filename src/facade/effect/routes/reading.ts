@@ -71,9 +71,10 @@ export const renderUrl = <R extends AnyRoute>(
  *
  * Every other spelling is refused: parameters in another order, a parameter
  * that the route does not declare, such as `utm_source`, a `+` for a space, or
- * `%61` for `a`. Use the decoded values for access decisions. For links
- * from other places use `parseLenient`. An exception from your conversion
- * reaches the caller.
+ * `%61` for `a`. So one page has one URL. For a decision about access use the
+ * values that this gives, and never the text of the URL. For links from other
+ * places use `parseLenient`. An exception from your conversion reaches the
+ * caller.
  *
  * Reports failures in Effect's `Result` with `_tag`.
  */
@@ -96,8 +97,8 @@ export const parse = <R extends AnyRoute>(
  * It refuses repeated declared parameters unless they are lists. It also
  * refuses a bad optional value, a broken escape, invalid UTF-8, a raw ASCII
  * control character, a `#`, a different path or a different trailing slash.
- * Use the decoded values for access decisions. An exception from your
- * conversion reaches the caller.
+ * For a decision about access use the values that this gives, and never the
+ * text of the URL. An exception from your conversion reaches the caller.
  *
  * To send a visitor to the exact URL, pass `path` and `query` of the result to
  * `render`.

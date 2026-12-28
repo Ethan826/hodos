@@ -1,5 +1,6 @@
-// When a program exports a route or an inferred result, TypeScript can use
-// these names in the program's generated declarations.
+// TypeScript can name a type in a program's generated declarations only if the
+// entry exports it. The route entries export these types so a program can
+// export a route or a value of an inferred type.
 
 export type {
   AppendedAfter,

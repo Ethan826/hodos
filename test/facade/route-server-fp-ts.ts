@@ -1,6 +1,7 @@
 import * as E from "fp-ts/lib/Either.js";
 import { flow, pipe } from "fp-ts/lib/function.js";
 import * as W from "fp-ts/lib/Writer.js";
+import { isTagged } from "../../src/domain/is-tagged.ts";
 import type {
   RouteFailure,
   RouteValues,
@@ -53,13 +54,12 @@ const showOrder = flow(
   E.match(refusedWith(broken), flow(linked, answered)),
 );
 
-/**
- * Another path, or a bad value in it, is a 404. Every other fault is a 400. Of
- * the failures of `parse`, only `NoMatch` has a `problem`, and only
- * `InvalidPathValue` has a `name`.
- */
+const isOtherPath = isTagged("NoMatch");
+const isBadName = isTagged("InvalidPathValue");
+
+/** Another path, or a bad value in it, is a 404. Every other fault is a 400. */
 const answerTo = (failure: UnreadableRoute): Answer =>
-  "problem" in failure || "name" in failure ? notFound : badRequest;
+  isOtherPath(failure) || isBadName(failure) ? notFound : badRequest;
 
 const refuse = (failure: UnreadableRoute) =>
   pipe(failure, refusedWith(answerTo(failure)));

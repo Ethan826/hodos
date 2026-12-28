@@ -141,7 +141,7 @@ const built = fc.record({
     { requiredKeys: ["q"] },
   ),
 });
-/** Gives what fast-check built the prototype of a plain object. */
+/** Copies fast-check's record with the prototype of a plain object. */
 const plain = (input: unknown): unknown => structuredClone(input);
 
 await test("every entry writes and reads built values alike", async () => {
