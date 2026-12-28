@@ -148,7 +148,7 @@ const right = [
   "conversionFaults(userId, [UserId(7)]);",
   "const row = pipe(pair(integer, text), transform({",
   "  read: ([id, title]) => ({ success: true, data: { id, title } }),",
-  "  write: ({ id, title }) => [id, title] as const,",
+  "  write: ({ id, title }): readonly [number, string] => [id, title],",
   "}));",
   "const rows: Exact<typeof row, Routes.Conversion<",
   "  { id: number; title: string }>> = true;",

@@ -68,7 +68,9 @@ export const route = <
   const Query extends QueryDescription = NoQuery,
 >(
   path: Path & CheckPath<Path>,
-  query?: Query & CheckQuery<Query>,
+  ...[query]: [Query] extends [NoQuery]
+    ? readonly [query?: Query & CheckQuery<Query>]
+    : readonly [query: Query & CheckQuery<Query>]
 ): Route<Path, Query> & Open =>
   pipe(describe<Path, Query>(path, query), toRoute, routeDataOrThrow);
 
@@ -81,7 +83,9 @@ export function safeRoute<
   const Query extends QueryDescription = NoQuery,
 >(
   path: Path & CheckPath<Path>,
-  query?: Query & CheckQuery<Query>,
+  ...args: [Query] extends [NoQuery]
+    ? readonly [query?: Query & CheckQuery<Query>]
+    : readonly [query: Query & CheckQuery<Query>]
 ): SafeResult<Route<Path, Query> & Open, InvalidRoute>;
 /**
  * Describes a URL whose names are only known when the program runs, such as

@@ -1,7 +1,10 @@
 import type { AnyConversion, Shape, TextOf } from "../domain/conversion.ts";
 import type { DescriptionOf, IsClosed } from "../domain/route-end-types.ts";
 import type { NoQuery, Param, Part } from "../domain/route-types.ts";
+import type { emptyText } from "./render.ts";
 import type { Written } from "./written-text.ts";
+
+type EmptyText = typeof emptyText;
 
 /** The type of one name of a path, such as `users` or `${number}`. */
 type NameText<P> = P extends string
@@ -33,13 +36,13 @@ type AddName<Done extends string, Name extends string> =
  * What a path has after its last name. It is both if the type of the route
  * does not say how it ends, because then `HasSlash` is `boolean`.
  */
-type EndOf<HasSlash> = HasSlash extends true ? "/" : "";
+type EndOf<HasSlash> = HasSlash extends true ? "/" : EmptyText;
 
 /** A path of unknown length ends in `string`, whatever its last names are. */
 type PathText<
   Path extends ReadonlyArray<Part>,
   End extends string,
-  Done extends string = "",
+  Done extends string = EmptyText,
 > = Path extends readonly []
   ? `${Done}${End}`
   : Path extends readonly [
@@ -47,14 +50,14 @@ type PathText<
         ...infer Rest extends ReadonlyArray<Part>,
       ]
     ? PathText<Rest, End, AddName<Done, NameText<First>>>
-    : Done extends ""
+    : Done extends EmptyText
       ? `/${string}`
       : `${Done}${string}`;
 
 /**
- * The names of a query that are certain to be written. An object with no
- * names fits the type of a name alone if the description can lack the name,
- * as in `Record<string, Conversion<string>>`.
+ * The names that must be present and use a required conversion. An empty
+ * record fits `Pick<Query, Name>` when the name can be absent, as with an
+ * optional property or a query typed as `Record<string, QueryPart>`.
  */
 type CertainNames<Query> = {
   readonly [Name in keyof Query]-?: Readonly<
@@ -71,9 +74,9 @@ type CertainNames<Query> = {
  * names of an object stand, so the parameters are not spelled out.
  */
 type QueryText<Query> = Query extends NoQuery
-  ? ""
+  ? EmptyText
   : [CertainNames<Query>] extends [never]
-    ? "" | `?${string}`
+    ? EmptyText | `?${string}`
     : `?${string}`;
 
 /**
@@ -81,20 +84,22 @@ type QueryText<Query> = Query extends NoQuery
  * `"/edit" | "/view"` or `/s?${string}`. Use it for a parameter that takes only
  * the URLs of one route: `(url: RouteUrl<typeof user>) => void`.
  *
- * It can be wider than what Hodos writes, and says `string` where it does not
- * know more:
+ * The type can include URLs the route would never write.
  *
  * - `${string}` also stands for texts with a slash, so `/users/${string}`
  *   includes `/users/7/edit`.
  * - A name that is escaped, such as `a b`, and a value of `text`, `number`,
  *   `instant`, `pair` or your own conversion are `string`. A conversion that
  *   `transform` makes in a pipe keeps the type of the one inside.
- * - The parameters of a query are not spelled out.
- * - If two parameters of a path have a set of texts, only the first set is.
- * - A query that TypeScript was not told about, as one of the type `{}` or
- *   `object`, may or may not write a `?`, and the type has both. So leave the
- *   query out if there is none, and do not pass `{}`.
- * - The same is true of the slash at the end, if a type of your own hides it.
+ * - A `oneOf` with an escaped choice gives `string` for the whole set.
+ *   When several names offer a set of choices, the type keeps the first
+ *   set. A path of unknown length ends in `${string}`.
+ * - A required query parameter gives a suffix of `?${string}`. The
+ *   suffix is optional when all parameters are optional, or when their
+ *   names are hidden, as in a query of type `{}` or `object`. Leaving out the
+ *   query description or calling `withoutQuery` gives only the path.
+ * - A route type that hides whether the path ends with a slash includes
+ *   both endings. The root path has a single slash.
  *
  * TypeScript gives an error for a fixed name or a choice of about 1,000
  * characters.

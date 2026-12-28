@@ -30,7 +30,7 @@ const types: ReadonlyArray<readonly [route: string, url: string]> = [
   ['route([param("on", oneOf(true))])', '"/true"'],
   // `1e+21` is written `1e%2B21`.
   ['route([param("n", oneOf(1, 1e21))])', "`/${string}`"],
-  ['route([param("n", oneOf({} as number))])', "`/${string}`"],
+  ['route([param("n", oneOf(numericChoice))])', "`/${string}`"],
   // The comma of a pair is written `%2C`.
   ['route([param("in", pair(integer, integer))])', "`/${string}`"],
   // A wrapped conversion writes what the one inside writes.
@@ -51,23 +51,20 @@ const types: ReadonlyArray<readonly [route: string, url: string]> = [
   ['append(route(["s"]), route(["t"]))', '"/s/t"'],
   // A type can hide what a query has. `{}` is also the type of an empty one.
   ['route(["s"], {})', '"/s" | `/s?${string}`'],
-  ['route(["s"], {} as object)', '"/s" | `/s?${string}`'],
+  ['route(["s"], hiddenQuery)', '"/s" | `/s?${string}`'],
   [
-    'append(route(["s"]), route(["t"], {} as object))',
+    'append(route(["s"]), route(["t"], hiddenQuery))',
     '"/s/t" | `/s/t?${string}`',
   ],
   [
-    'append(route(["s"], {} as object), route(["t"]))',
+    'append(route(["s"], hiddenQuery), route(["t"]))',
     '"/s/t" | `/s/t?${string}`',
   ],
   // A type can also hide the slash at the end.
-  ['{} as Route<readonly ["s"], NoQuery>', '"/s" | "/s/"'],
-  ["{} as Route<readonly [], NoQuery>", '"/"'],
-  [
-    'append(route(["s"]), {} as Route<readonly ["t"], NoQuery>)',
-    '"/s/t" | "/s/t/"',
-  ],
-  ['withTrailingSlash({} as Route<readonly ["s"], NoQuery>)', '"/s/"'],
+  ["hiddenEnd", '"/s" | "/s/"'],
+  ["hiddenRootEnd", '"/"'],
+  ['append(route(["s"]), hiddenNextEnd)', '"/s/t" | "/s/t/"'],
+  ["withTrailingSlash(hiddenEnd)", '"/s/"'],
   ['route(["s"], { q: text })', "`/s?${string}`"],
   ['route(["s"], { t: list(text) })', "`/s?${string}`"],
   ['route(["s"], { q: optional(text) })', '"/s" | `/s?${string}`'],
@@ -77,17 +74,14 @@ const types: ReadonlyArray<readonly [route: string, url: string]> = [
   ['route(["\u00e9", "x"])', "`/${string}/x`"],
   ['route([param("tab", oneOf("a", "b c"))])', "`/${string}`"],
   // `" 7"` is a `${number}` too, and it is written `%207`.
-  [
-    'route([param("n", oneOf(...({} as ReadonlyArray<`${number}`>)))])',
-    "`/${string}`",
-  ],
-  ["looseRoute([{} as `${number}`])", "`/${string}`"],
-  ['looseRoute([{} as `a${"b" | "c"}`])', '"/ab" | "/ac"'],
-  ["looseRoute([{} as `a${string}`])", "`/${string}`"],
+  ['route([param("n", oneOf(...numericTexts))])', "`/${string}`"],
+  ["looseRoute([numericText])", "`/${string}`"],
+  ["looseRoute([twoTexts])", '"/ab" | "/ac"'],
+  ["looseRoute([textPrefix])", "`/${string}`"],
   // The type of a URL has no mark that a program put on its own texts.
-  ["looseRoute([{} as string & { readonly mark: 1 }])", "`/${string}`"],
-  ['looseRoute([{} as "ab" & { readonly mark: 1 }])', "`/${string}`"],
-  ["looseRoute([{} as Uppercase<string>])", "`/${string}`"],
+  ["looseRoute([markedText])", "`/${string}`"],
+  ["looseRoute([markedLiteral])", "`/${string}`"],
+  ["looseRoute([uppercaseText])", "`/${string}`"],
   // A value of a program's own conversion can have any text.
   [
     'route([param("n", conversion<number>({ read: () => ({ success: true, '
@@ -101,24 +95,12 @@ const types: ReadonlyArray<readonly [route: string, url: string]> = [
   ["looseRoute(names)", "`/${string}`"],
   ['looseRoute(["a", ...names])', "`/a${string}`"],
   ['looseRoute([...names, "a"])', "`/${string}`"],
-  [
-    'looseRoute(["a"], {} as Readonly<Record<string, QueryPart>>)',
-    '"/a" | `/a?${string}`',
-  ],
-  [
-    'looseRoute(["a"], {} as Readonly<Record<string, Conversion<string>>>)',
-    '"/a" | `/a?${string}`',
-  ],
-  ['looseRoute(["a"], { q: {} as QueryPart })', '"/a" | `/a?${string}`'],
-  [
-    'looseRoute(["a"], {} as { readonly q?: Conversion<string> })',
-    '"/a" | `/a?${string}`',
-  ],
-  [
-    'looseRoute(["a"], {} as Readonly<Record<`x${string}`, typeof text>>)',
-    '"/a" | `/a?${string}`',
-  ],
-  ["{} as AnyRoute", "`/${string}` | `/${string}?${string}`"],
+  ['looseRoute(["a"], queryParts)', '"/a" | `/a?${string}`'],
+  ['looseRoute(["a"], queryConversions)', '"/a" | `/a?${string}`'],
+  ['looseRoute(["a"], { q: queryPart })', '"/a" | `/a?${string}`'],
+  ['looseRoute(["a"], optionalKey)', '"/a" | `/a?${string}`'],
+  ['looseRoute(["a"], queryPrefix)', '"/a" | `/a?${string}`'],
+  ["unknownRoute", "`/${string}` | `/${string}?${string}`"],
   // Joining.
   ['withoutQuery(withTrailingSlash(route(["a"], { q: text })))', '"/a/"'],
   ['pipe(route(["a"]), append(route(["b"])))', '"/a/b"'],
@@ -165,6 +147,7 @@ const uses = [
   'const lost: Route<readonly ["s"], NoQuery> = withTrailingSlash(',
   '  route(["s"]));',
   'const lostPattern: Exact<PatternOf<typeof lost>, "/s" | "/s/"> = true;',
+  "const erased: AnyRoute = closed;",
 ];
 
 const wrong = [
@@ -183,10 +166,16 @@ const wrong = [
   'safeRenderUrl(user, { path: { id: "7" } });',
   'safeRenderUrl(closed, { path: { id: "7" } });',
   // A query that may hold something is no query that was left out.
-  'const e1: Route<readonly ["s"], NoQuery> = route(["s"], {} as object);',
+  'const e1: Route<readonly ["s"], NoQuery> = route(["s"], hiddenQuery);',
   'const e2: Route<readonly ["s"], NoQuery> = route(["s"], { q: text });',
   'const e3: Route<readonly ["s"], object> = route(["s"], { q: text });',
   "const e4: typeof user & Open = withTrailingSlash(user);",
+  'const reopened: Route<readonly ["s"], NoQuery> & Open = lost;',
+  'const changed: Route<readonly ["teams"], NoQuery> = erased;',
+  'route<readonly ["s"], { q: typeof text }>(["s"]);',
+  'route<readonly ["s"], { q: typeof text }>(["s"], undefined);',
+  'safeRoute<readonly ["s"], { q: typeof text }>(["s"]);',
+  'safeRoute<readonly ["s"], { q: typeof text }>(["s"], undefined);',
 ];
 
 await test("a wrong URL is refused on its own line", () => {

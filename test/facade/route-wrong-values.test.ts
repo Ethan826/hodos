@@ -156,16 +156,16 @@ await test("a function of one route refuses only what is no route", () => {
   }
 });
 
-await test("a second route of another kind is refused in both forms", () => {
+await test("both forms of append refuse a non-route in either slot", () => {
   const { append, route, safeAppend } = routes;
   const user = route(["u"]);
-  for (const second of [null, 7, "u", {}, ["u"]]) {
+  for (const wrong of [null, 7, "u", {}, ["u"]]) {
     const refused = { success: false, error: notARoute };
-    assert.deepEqual(untyped(safeAppend, user, second), refused);
-    assert.deepEqual(untyped(safeAppend, second, user), refused);
+    assert.deepEqual(untyped(safeAppend, user, wrong), refused);
+    assert.deepEqual(untyped(safeAppend, wrong, user), refused);
     for (const pair of [
-      [user, second],
-      [second, user],
+      [user, wrong],
+      [wrong, user],
     ]) {
       const { cause } = thrownBy(() => untyped(append, ...pair));
       assert.deepEqual(cause, notARoute);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type {
   AnyRoute,
   InvalidRoute,
+  Optional,
   SafeResult,
 } from "../../src/facade/routes/index.ts";
 import {
@@ -48,14 +49,16 @@ const search = route(["s"], {
   n: optional(list(integer)),
 });
 
-const many = <A>(make: (index: number) => A): ReadonlyArray<A> =>
-  Array.from({ length: size }, (_, index) => make(index));
+const many = <A>(make: (index: number) => A): ReadonlyArray<A> => {
+  const makeAt = (_: unknown, index: number) => make(index);
+  return Array.from({ length: size }, makeAt);
+};
 
 const nameAt = (index: number) => "p" + String(index);
 const pairAt = (index: number) => nameAt(index) + "=a";
 /**
- * Reads a query. The URL is made once, before the measurement. A copy in each
- * call would cost far more than the reader, and jump at some size.
+ * Builds the URL before measuring the reader. Copying the query on each call
+ * would add the cost of allocating a long string to every sample.
  */
 const read = (query: string) => {
   const url = "/s?" + query;
@@ -74,23 +77,29 @@ const made = <R extends AnyRoute>(result: SafeResult<R, InvalidRoute>): R => {
 };
 
 /** As many names in a path as the size, each of them a parameter. */
-const longPath = () => many(index => param(nameAt(index), text));
-const wideQuery = () =>
-  Object.fromEntries(many(index => [nameAt(index), optional(text)]));
-const allValues = () => Object.fromEntries(many(i => [nameAt(i), "a"]));
+const longPath = () => many(parameterAt);
+const parameterAt = (index: number) => param(nameAt(index), text);
+const optionalEntryAt = (
+  index: number,
+): readonly [string, Optional<typeof text>] => [nameAt(index), optional(text)];
+const valueEntryAt = (index: number): readonly [string, string] => [
+  nameAt(index),
+  "a",
+];
+const wideQuery = () => Object.fromEntries(many(optionalEntryAt));
+const allValues = () => Object.fromEntries(many(valueEntryAt));
+const tagValue = () => "é";
+const encodedTag = () => "tag=%C3%A9";
+const encodedTags = () => many(encodedTag).join("&");
+const parameterPatternAt = (index: number) => "/:" + nameAt(index);
+const longPattern = () => many(parameterPatternAt).join("");
 const badNumber = { name: "n", expected: "a whole number" };
 
 const works: Readonly<Record<string, () => Work>> = {
   repeats: () =>
     giving(read("tag=a&".repeat(size)), found({ tag: many(() => "a") })),
   unknown: () =>
-    giving(
-      read(many(pairAt).join("&")),
-      found(
-        {},
-        many(index => [nameAt(index), "a"]),
-      ),
-    ),
+    giving(read(many(pairAt).join("&")), found({}, many(valueEntryAt))),
   ampersands: () => giving(read("&".repeat(size)), found({})),
   equals: () =>
     giving(read("q=" + "=".repeat(size)), found({ q: "=".repeat(size) })),
@@ -122,8 +131,8 @@ const works: Readonly<Record<string, () => Work>> = {
     });
   },
   exact: () => {
-    const tag = many(() => "é");
-    const url = "/s?" + many(() => "tag=%C3%A9").join("&");
+    const tag = many(tagValue);
+    const url = "/s?" + encodedTags();
     return giving(() => safeParse(search, url), { path: {}, query: { tag } });
   },
   wideRead: () => {
@@ -142,15 +151,15 @@ const works: Readonly<Record<string, () => Work>> = {
     );
   },
   write: () => {
-    const query = { tag: many(() => "é") };
-    const url = "/s?" + many(() => "tag=%C3%A9").join("&");
+    const query = { tag: many(tagValue) };
+    const url = "/s?" + encodedTags();
     return giving(() => safeRender(search, { query }), url);
   },
   describe: () => {
     const path = longPath();
     const query = wideQuery();
     const call = () => safePattern(made(safeRoute(path, query)));
-    return giving(call, many(index => "/:" + nameAt(index)).join(""));
+    return giving(call, longPattern());
   },
   join: () => {
     const first = made(safeRoute(longPath()));
@@ -159,7 +168,7 @@ const works: Readonly<Record<string, () => Work>> = {
       const joined = safeAppend(first, second);
       return joined.success ? safePattern(joined.data) : joined;
     };
-    const pattern = many(index => "/:" + nameAt(index)).join("") + "/:last";
+    const pattern = longPattern() + "/:last";
     return giving(call, pattern);
   },
   choices: () => {
