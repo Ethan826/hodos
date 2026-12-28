@@ -1,4 +1,5 @@
 import { flow, pipe } from "./flow.ts";
+import type { NonEmpty } from "./list.ts";
 import type { Option } from "./option.ts";
 import * as Options from "./option.ts";
 import type { TaggedUnion } from "./tagged.ts";
@@ -115,6 +116,30 @@ export const all = <A, E>(
   const firstFailure = Options.firstSomeOf(results.map(getFailure));
   return pipe(firstFailure, fromOption(successes), flip);
 };
+
+/**
+ * Collects every value in order, or every failure in order. `all` gives the
+ * first failure alone. That one is the head of the list here, so the type can
+ * say that the list has at least one item.
+ */
+export const validateAll = <A, E>(
+  results: ReadonlyArray<Result<A, E>>,
+): Result<ReadonlyArray<A>, NonEmpty<E>> => {
+  const everyFailure = (first: E): NonEmpty<E> => [
+    first,
+    ...failuresOf(results).slice(1),
+  ];
+  return pipe(all(results), mapError(everyFailure));
+};
+
+/** The reasons of the failed results, in order. */
+const failuresOf = <A, E>(
+  results: ReadonlyArray<Result<A, E>>,
+): ReadonlyArray<E> =>
+  results
+    .map(getFailure)
+    .filter(Options.isSome)
+    .map(({ value }) => value);
 
 /**
  * Whether a result is a success. Effect compares the `_tag`. The lint keeps

@@ -1,0 +1,127 @@
+import type {
+  Codec,
+  ConversionParts,
+  Presence,
+  Shape,
+} from "../domain/conversion.ts";
+import { flow, pipe } from "../domain/flow.ts";
+import type { NonEmpty } from "../domain/list.ts";
+import { isNonEmpty, isSingleton } from "../domain/list.ts";
+import type { Result } from "../domain/result.ts";
+import {
+  all,
+  fail,
+  map,
+  mapError,
+  succeed,
+  validateAll,
+} from "../domain/result.ts";
+import type { QueryParameter } from "../domain/route-pieces.ts";
+import { nameOf } from "../domain/route-pieces.ts";
+import type {
+  UnreadableParameter,
+  UnreadableRoute,
+} from "./invalid-route-values.ts";
+import type { Pair } from "./query-text.ts";
+import { textsByName } from "./query-text.ts";
+import { emptyText } from "./render.ts";
+import type { Entry, Values } from "./route-entries.ts";
+import { toEntry, toValues } from "./route-entries.ts";
+
+/** What a query says: the declared values, and every other parameter. */
+export interface QueryReading {
+  readonly query: Values;
+  readonly unknown: ReadonlyArray<Pair>;
+}
+
+const toList = (entry: Entry): ReadonlyArray<Entry> => [entry];
+
+/**
+ * Reads declared parameters in route order and collects one fault per
+ * parameter. Pairs the route does not declare stay in URL order, including
+ * any repeated names.
+ */
+export const readQuery =
+  (query: ReadonlyArray<QueryParameter>) =>
+  (pairs: ReadonlyArray<Pair>): Result<QueryReading, UnreadableRoute> => {
+    const declared = new Set(query.map(nameOf));
+    const isUnknown = ([name]: Pair) => !declared.has(name);
+    const textsOf = textsByName(pairs);
+    const read = ({ name, conversion }: QueryParameter) =>
+      readTexts(name, conversion, textsOf(name));
+    const refuse = (
+      failures: NonEmpty<UnreadableParameter>,
+    ): UnreadableRoute => ({ _tag: "InvalidQuery", failures });
+    const toReading = (entries: ReadonlyArray<ReadonlyArray<Entry>>) => ({
+      query: toValues(entries.flat()),
+      unknown: pairs.filter(isUnknown),
+    });
+    return pipe(validateAll(query.map(read)), mapError(refuse), map(toReading));
+  };
+
+/**
+ * One parameter's entry, or none if it is optional and not there. A required
+ * list that is not there is empty, because a browser sends no name for a
+ * group of checkboxes with no box ticked. The exact reader still refuses that
+ * URL, since Hodos writes the empty list as `tag=`.
+ */
+const readTexts = (
+  name: string,
+  { codec, shape, presence }: ConversionParts<Shape, Presence>,
+  texts: ReadonlyArray<string>,
+): Result<ReadonlyArray<Entry>, UnreadableParameter> => {
+  const read = shape === "single" ? readSingle : readList;
+  if (isNonEmpty(texts))
+    return pipe(read(name, texts, codec), map(flow(toEntry(name), toList)));
+  if (presence === "optional") return succeed([]);
+  return shape === "list"
+    ? succeed([[name, []]])
+    : fail({ _tag: "MissingParameter", name });
+};
+
+/**
+ * A single parameter takes exactly one occurrence. For example, `a=1&a=1`
+ * is refused even though the occurrences agree. The caller has already
+ * checked that there is at least one text.
+ */
+const readSingle = (
+  name: string,
+  [text = emptyText, ...others]: ReadonlyArray<string>,
+  { read }: Codec,
+): Result<unknown, UnreadableParameter> => {
+  const invalid = (expected: string): UnreadableParameter => ({
+    _tag: "InvalidValue",
+    name,
+    expected,
+  });
+  return isNonEmpty(others)
+    ? fail({ _tag: "RepeatedParameter", name })
+    : pipe(read(text), mapError(invalid));
+};
+
+/**
+ * Reads each item, or gives the fault of the first bad one. `tag=` alone is
+ * the empty list, so no item can be an empty text.
+ */
+const readList = (
+  name: string,
+  texts: ReadonlyArray<string>,
+  { read }: Codec,
+): Result<unknown, UnreadableParameter> => {
+  const isEmpty = (text: string) => text === emptyText;
+  if (isSingleton(texts) && texts.some(isEmpty)) return succeed([]);
+  const readItem = (text: string, position: number) =>
+    isEmpty(text)
+      ? fail<UnreadableParameter>({ _tag: "EmptyItem", name, position })
+      : pipe(read(text), mapError(invalidItem(name, position)));
+  return all(texts.map(readItem));
+};
+
+const invalidItem =
+  (name: string, position: number) =>
+  (expected: string): UnreadableParameter => ({
+    _tag: "InvalidValue",
+    name,
+    position,
+    expected,
+  });
