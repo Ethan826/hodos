@@ -69,3 +69,11 @@ export const haveSameLength = (
 
 /** How many items a list has, as Effect's `Array.length` says it. */
 export const length = (list: ReadonlyArray<unknown>): number => list.length;
+
+/** Finds the first matching item's index, or returns `None` when absent. */
+export const findFirstIndex =
+  <Item>(matches: (item: Item, index: number) => boolean) =>
+  (items: ReadonlyArray<Item>): Option<number> => {
+    const index = items.findIndex(matches);
+    return index < 0 ? none() : some(index);
+  };

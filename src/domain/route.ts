@@ -38,9 +38,12 @@ export interface AnyRoute {
 /** The data behind a route. */
 export const routeParts = (route: AnyRoute): RouteParts => route[contents];
 
-/** Whether an unknown value holds the private key of a route. */
+/** A route has the original prototype and owns its private key. */
 const isAnyRoute = (input: unknown): input is AnyRoute =>
-  typeof input === "object" && input !== null && contents in input;
+  typeof input === "object"
+  && input !== null
+  && Object.getPrototypeOf(input) === shownRoute
+  && Object.hasOwn(input, contents);
 
 /**
  * Keeps an input that is a route. The functions here that can fail call it
@@ -117,7 +120,7 @@ const joinChecked = (
   );
 };
 
-/** Copies the parts and freezes them, and keeps them behind the private key. */
+/** Keeps frozen copies of the parts behind the private key. */
 const seal = ({ path, query, hasTrailingSlash }: RouteParts): AnyRoute =>
   Object.freeze({
     __proto__: shownRoute,

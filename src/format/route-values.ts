@@ -1,8 +1,9 @@
 import { pipe } from "../domain/flow.ts";
+import { findFirstIndex, isList } from "../domain/list.ts";
 import type { Option } from "../domain/option.ts";
-import { fromNullishOr, map, match, none, some } from "../domain/option.ts";
+import { map, match, none, some } from "../domain/option.ts";
 import type { PlainObject } from "../domain/plain-object.ts";
-import { isPlainObject, ownNames } from "../domain/plain-object.ts";
+import { isPlainObject } from "../domain/plain-object.ts";
 import type { Result } from "../domain/result.ts";
 import { fail, flip, fromOption, succeed } from "../domain/result.ts";
 import type { UnwritableRoute, ValuePart } from "./invalid-route-values.ts";
@@ -23,15 +24,11 @@ export const valueAt = (object: PlainObject, name: string): Option<unknown> => {
   return value === undefined ? none() : some(value);
 };
 
-const refusePart = (part: ValuePart): Result<never, UnwritableRoute> =>
-  fail({ _tag: "InvalidValues", part });
-
 /** Checks what a caller passes as the values of a route. */
 export const admitValues = (
   values: unknown,
 ): Result<PlainObject, UnwritableRoute> => {
-  const isHalf = (name: string | symbol) => name === "path" || name === "query";
-  return isPlainObject(values) && ownNames(values).every(isHalf)
+  return isValuesObject(values) && Reflect.ownKeys(values).every(isHalf)
     ? succeed(values)
     : refusePart("values");
 };
@@ -41,7 +38,7 @@ export const admitHalf =
   (half: Half, declared: ReadonlyArray<string>) =>
   (values: PlainObject): Result<PlainObject, UnwritableRoute> => {
     const admit = (found: unknown) =>
-      isPlainObject(found)
+      isValuesObject(found)
         ? refuseUndeclared(half, declared, found)
         : refusePart(half);
     const whenAbsent = () => succeed(noValues);
@@ -51,23 +48,34 @@ export const admitHalf =
     );
   };
 
-/** A value for a name that the route does not have would be lost. */
+const isHalf = (name: string | symbol) => name === "path" || name === "query";
+
+/** An array still has items if its prototype was set to null. */
+const isValuesObject = (value: unknown): value is PlainObject =>
+  !isList(value) && isPlainObject(value);
+
+const refusePart = (part: ValuePart): Result<never, UnwritableRoute> =>
+  fail({ _tag: "InvalidValues", part });
+
+/**
+ * A value for a name that the route does not have would be lost. The index
+ * follows the object's own key order, which includes hidden and symbol keys.
+ */
 const refuseUndeclared = (
   half: Half,
   declared: ReadonlyArray<string>,
   values: PlainObject,
 ): Result<PlainObject, UnwritableRoute> => {
   const known = new Set<string | symbol>(declared);
-  const undeclaredAt = (name: string | symbol, position: number) =>
-    known.has(name) ? [] : [position];
-  const [first] = ownNames(values).flatMap(undeclaredAt);
+  const isUndeclared = (name: string | symbol) => !known.has(name);
   const undeclared = (position: number): UnwritableRoute => ({
     _tag: "UndeclaredValue",
     part: half,
     position,
   });
   return pipe(
-    fromNullishOr(first),
+    Reflect.ownKeys(values),
+    findFirstIndex(isUndeclared),
     map(undeclared),
     fromOption(() => values),
     flip,

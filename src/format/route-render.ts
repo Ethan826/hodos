@@ -46,6 +46,9 @@ const anyValue = "a value";
 /** An empty list writes `tag=`, distinct from an omitted optional list. */
 const emptyList: ReadonlyArray<string> = [emptyText];
 
+/** An absent optional parameter contributes no query values. */
+const omitted: ReadonlyArray<string> = [];
+
 /**
  * Writes a URL such as `/users/7?page=2&tag=a` from its path and query values.
  * Query pairs follow description order, and an omitted optional value writes
@@ -142,7 +145,7 @@ const writeQuery =
 
 const joinPairs = (pairs: ReadonlyArray<ReadonlyArray<string>>): string => {
   const text = pairs.flat().join("&");
-  return text === emptyText ? emptyText : "?" + text;
+  return isEmpty(text) ? emptyText : "?" + text;
 };
 
 /** The `name=text` pairs of one parameter. */
@@ -177,7 +180,7 @@ const writeTexts = (
   const write = shape === "single" ? writeSingle : writeList(name, codec);
   const missing = (): UnwritableParameter => ({ _tag: "MissingValue", name });
   return presence === "optional" && !isSome(value)
-    ? succeed([])
+    ? succeed(omitted)
     : pipe(value, fromOption(missing), flatMap(write));
 };
 
@@ -217,6 +220,6 @@ const unwritableItem =
 const refuseEmpty =
   (name: string, position: number) =>
   (text: string): Result<string, UnwritableParameter> =>
-    text === emptyText
-      ? fail({ _tag: "EmptyItem", name, position })
-      : succeed(text);
+    isEmpty(text) ? fail({ _tag: "EmptyItem", name, position }) : succeed(text);
+
+const isEmpty = (text: string): boolean => text === emptyText;

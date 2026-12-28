@@ -1,9 +1,9 @@
 import type { Codec, Conversion } from "../domain/conversion.ts";
 import { joined } from "../domain/combined-conversions.ts";
 import { flow, pipe } from "../domain/flow.ts";
-import { pairItems } from "../domain/list.ts";
+import { findFirstIndex, pairItems } from "../domain/list.ts";
 import type { Option } from "../domain/option.ts";
-import { isSome, none, some } from "../domain/option.ts";
+import { isSome, map as mapOption } from "../domain/option.ts";
 import type { Result } from "../domain/result.ts";
 import { filterOrFail, flatMap, fromOption, map } from "../domain/result.ts";
 import { emptyText } from "./render.ts";
@@ -144,8 +144,7 @@ const divide = (pieces: ReadonlyArray<string>): Option<Texts> => {
     const second = [after.join(comma), ...pieces.slice(place + 1)].join(quote);
     return [fromField(first), fromField(second)];
   };
-  const place = pieces.findIndex(hasOutsideComma);
-  return place < 0 ? none() : some(around(place));
+  return pipe(pieces, findFirstIndex(hasOutsideComma), mapOption(around));
 };
 
 /**

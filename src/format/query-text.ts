@@ -21,19 +21,8 @@ export const readPairs = (
 ): Result<ReadonlyArray<Pair>, UnreadableRoute> => {
   const place = firstBrokenEscape(query);
   return isSome(place)
-    ? fail({ _tag: "InvalidEncoding", index: start + place.value })
-    : succeed(query.split("&").filter(hasText).map(readPair));
-};
-
-const hasText = (piece: string): boolean => piece !== emptyText;
-
-/**
- * The first `=` divides a name and value, so `q=a=b` has the value `a=b`.
- * A piece with no `=`, such as `q`, has an empty value.
- */
-const readPair = (piece: string): Pair => {
-  const [name = emptyText, ...rest] = piece.split("=");
-  return [decodeQuery(name), pipe(rest.join("="), decodeQuery)];
+    ? fail(brokenAt(start, place.value))
+    : succeed(pairsOf(query));
 };
 
 /**
@@ -53,10 +42,30 @@ export const textsByName = (
   const places = sorted.map(placeOf);
   const last = new Map(places);
   const first = new Map([...places].reverse());
-  const textOf = ([, text]: Pair): string => text;
   return name =>
     sorted.slice(first.get(name) ?? 0, next(last.get(name))).map(textOf);
 };
+
+const brokenAt = (start: number, position: number): UnreadableRoute => ({
+  _tag: "InvalidEncoding",
+  index: start + position,
+});
+
+const pairsOf = (query: string) =>
+  query.split("&").filter(hasText).map(readPair);
+
+const hasText = (piece: string): boolean => piece !== emptyText;
+
+/**
+ * The first `=` divides a name and value, so `q=a=b` has the value `a=b`.
+ * A piece with no `=`, such as `q`, has an empty value.
+ */
+const readPair = (piece: string): Pair => {
+  const [name = emptyText, ...rest] = piece.split("=");
+  return [decodeQuery(name), pipe(rest.join("="), decodeQuery)];
+};
+
+const textOf = ([, text]: Pair): string => text;
 
 /** The place after the last one, or the start when there is none. */
 const next = (place: number | undefined): number =>

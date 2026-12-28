@@ -25,6 +25,8 @@ const strangers: ReadonlyArray<unknown> = [
   [],
   () => user,
   structuredClone({ ...user }),
+  Object.create(user),
+  { ...user },
 ];
 
 await test("a value that is no route is refused by every function", () => {

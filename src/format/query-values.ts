@@ -34,7 +34,7 @@ export interface QueryReading {
   readonly unknown: ReadonlyArray<Pair>;
 }
 
-const toList = (entry: Entry): ReadonlyArray<Entry> => [entry];
+const noEntries: ReadonlyArray<Entry> = [];
 
 /**
  * Reads declared parameters in route order and collects one fault per
@@ -71,9 +71,9 @@ const readTexts = (
   texts: ReadonlyArray<string>,
 ): Result<ReadonlyArray<Entry>, UnreadableParameter> => {
   const read = shape === "single" ? readSingle : readList;
-  if (isNonEmpty(texts))
+  if (hasTexts(texts))
     return pipe(read(name, texts, codec), map(flow(toEntry(name), toList)));
-  if (presence === "optional") return succeed([]);
+  if (presence === "optional") return succeed(noEntries);
   return shape === "list"
     ? succeed([[name, []]])
     : fail({ _tag: "MissingParameter", name });
@@ -86,7 +86,7 @@ const readTexts = (
  */
 const readSingle = (
   name: string,
-  [text = emptyText, ...others]: ReadonlyArray<string>,
+  [first, ...others]: NonEmpty<string>,
   { read }: Codec,
 ): Result<unknown, UnreadableParameter> => {
   const invalid = (expected: string): UnreadableParameter => ({
@@ -94,9 +94,9 @@ const readSingle = (
     name,
     expected,
   });
-  return isNonEmpty(others)
-    ? fail({ _tag: "RepeatedParameter", name })
-    : pipe(read(text), mapError(invalid));
+  return !isNonEmpty(others)
+    ? pipe(read(first), mapError(invalid))
+    : fail({ _tag: "RepeatedParameter", name });
 };
 
 /**
@@ -105,17 +105,26 @@ const readSingle = (
  */
 const readList = (
   name: string,
-  texts: ReadonlyArray<string>,
+  texts: NonEmpty<string>,
   { read }: Codec,
 ): Result<unknown, UnreadableParameter> => {
   const isEmpty = (text: string) => text === emptyText;
-  if (isSingleton(texts) && texts.some(isEmpty)) return succeed([]);
+  if (isEmptyList(texts)) return succeed([]);
   const readItem = (text: string, position: number) =>
     isEmpty(text)
       ? fail<UnreadableParameter>({ _tag: "EmptyItem", name, position })
       : pipe(read(text), mapError(invalidItem(name, position)));
   return all(texts.map(readItem));
 };
+
+/** One occurrence with an empty value represents the empty list. */
+const isEmptyList = (texts: NonEmpty<string>): boolean =>
+  isSingleton(texts) && texts.includes(emptyText);
+
+const hasTexts = (texts: ReadonlyArray<string>): texts is NonEmpty<string> =>
+  isNonEmpty(texts);
+
+const toList = (entry: Entry): ReadonlyArray<Entry> => [entry];
 
 const invalidItem =
   (name: string, position: number) =>

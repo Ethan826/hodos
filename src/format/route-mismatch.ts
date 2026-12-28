@@ -1,5 +1,10 @@
 import { flow, pipe } from "../domain/flow.ts";
-import { haveSameLength, isNonEmpty, length } from "../domain/list.ts";
+import {
+  findFirstIndex,
+  haveSameLength,
+  isNonEmpty,
+  length,
+} from "../domain/list.ts";
 import type { Option } from "../domain/option.ts";
 import * as Options from "../domain/option.ts";
 import type { Result } from "../domain/result.ts";
@@ -18,20 +23,20 @@ const noMatch = { _tag: "NoMatch" } as const;
 /**
  * Keeps the names of a URL if they are those of the route: as many names, each
  * fixed name exactly the same, and the slash at the end that the route has. A
- * parameter matches any name here, and its value is read later. Otherwise the
- * failure says where the two part. It has no text of the URL and none of the
- * route, because a program can send it to a visitor.
+ * parameter matches any name here, and its value is read later. On failure,
+ * the result gives the first differing fixed name's position, the first
+ * missing or extra name's position, or a trailing slash mismatch, in that
+ * order. The failure carries only the problem and position for visitor use.
  */
 export const refuseMismatch =
   (path: Pieces, isSameEnd: boolean) =>
   (names: Names): Result<Names, UnreadableRoute> => {
-    const problems = [
-      otherName(path, names),
-      otherLength(path, names),
-      otherEnd(names, isSameEnd),
-    ];
+    const checkLength = () => otherLength(path, names);
+    const checkEnd = () => otherEnd(names, isSameEnd);
     return pipe(
-      Options.firstSomeOf(problems),
+      otherName(path, names),
+      Options.orElse(checkLength),
+      Options.orElse(checkEnd),
       flow(
         fromOption(() => names),
         flip,
@@ -43,15 +48,14 @@ export const refuseMismatch =
 const otherName = (path: Pieces, names: Names): Option<UnreadableRoute> => {
   const differsAt = (name: string, position: number) => {
     const piece = path[position];
-    return piece !== undefined && !matches(piece, name) ? [position] : [];
+    return piece !== undefined && !matches(piece, name);
   };
-  const [first] = names.flatMap(differsAt);
   const otherNameAt = (position: number): UnreadableRoute => ({
     ...noMatch,
     problem: "otherName",
     position,
   });
-  return pipe(Options.fromNullishOr(first), Options.map(otherNameAt));
+  return pipe(names, findFirstIndex(differsAt), Options.map(otherNameAt));
 };
 
 const matches = (piece: PathPiece, name: string): boolean =>

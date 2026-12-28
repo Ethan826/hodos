@@ -1,4 +1,4 @@
-import { flow, pipe } from "../domain/flow.ts";
+import { pipe } from "../domain/flow.ts";
 import { isNonEmpty } from "../domain/list.ts";
 import type { Result } from "../domain/result.ts";
 import {
@@ -7,9 +7,9 @@ import {
   flatMap,
   flip,
   fromOption,
+  liftPredicate,
   map,
   mapError,
-  succeed,
 } from "../domain/result.ts";
 import type { AnyRoute } from "../domain/route.ts";
 import { checkRoute, routeParts } from "../domain/route.ts";
@@ -38,7 +38,7 @@ const pathEnd = /\?|$/u;
 /** `#intro` in `/u#intro` is a fragment, which names a place in the page. */
 const fragmentStart = /#/u;
 
-/** U+0000 through U+001F and U+007F, when written outside an escape. */
+/** Matches raw U+0000 through U+001F and U+007F across the path and query. */
 const asciiControl = /(?=\p{ASCII})\p{Cc}/u;
 
 /**
@@ -52,26 +52,22 @@ export const parseRoute = (
 ): Result<ExactReading, UnreadableRoute> => {
   const otherSpelling = (): UnreadableRoute => ({ _tag: "OtherSpelling" });
   const isSame = (again: string) => again === text;
-  const compare = ({ path, query }: LenientReading) =>
-    pipe(
-      renderRoute(route, { path, query }),
+  const compare = ({ path, query }: LenientReading) => {
+    const values = { path, query };
+    const toValues = () => values;
+    return pipe(
+      renderRoute(route, values),
       mapError(otherSpelling),
       filterOrFail(isSame, otherSpelling),
-      map(() => ({ path, query })),
+      map(toValues),
     );
+  };
   return pipe(
     parseRouteLenient(route, text),
     flatMap(refuseUnknown),
     flatMap(compare),
   );
 };
-
-const refuseUnknown = (
-  reading: LenientReading,
-): Result<LenientReading, UnreadableRoute> =>
-  isNonEmpty(reading.unknown)
-    ? fail({ _tag: "UnknownParameter" })
-    : succeed(reading);
 
 /**
  * Reads a path and its query without requiring the writer's exact spelling.
@@ -90,6 +86,14 @@ export const parseRouteLenient = (
   return pipe(checkRoute(route), flatMap(read));
 };
 
+/** The exact reader accepts only the query names in the route. */
+const refuseUnknown = (reading: LenientReading) =>
+  pipe(reading, liftPredicate(hasOnlyDeclared, unknownParameter));
+
+const hasOnlyDeclared = ({ unknown }: LenientReading) => !isNonEmpty(unknown);
+
+const unknownParameter = (): UnreadableRoute => ({ _tag: "UnknownParameter" });
+
 /**
  * Routes cover only the path and query. A raw `#` starts a fragment and
  * is checked first. Raw ASCII controls are refused before URL parsing
@@ -97,19 +101,22 @@ export const parseRouteLenient = (
  * be read as query data.
  */
 const refuseCharacters = (text: string): Result<string, UnreadableRoute> => {
-  const refuse = (pattern: RegExp, tag: "Fragment" | "ControlCharacter") =>
-    pipe(
-      text,
-      refuseMatch(pattern, (index): UnreadableRoute => ({ _tag: tag, index })),
-      flow(
-        fromOption(() => text),
-        flip,
-      ),
-    );
+  const refuseControl = () =>
+    refuseCharacter(text, asciiControl, "ControlCharacter");
   return pipe(
-    refuse(fragmentStart, "Fragment"),
-    flatMap(() => refuse(asciiControl, "ControlCharacter")),
+    refuseCharacter(text, fragmentStart, "Fragment"),
+    flatMap(refuseControl),
   );
+};
+
+const refuseCharacter = (
+  text: string,
+  pattern: RegExp,
+  tag: "Fragment" | "ControlCharacter",
+) => {
+  const fault = (index: number): UnreadableRoute => ({ _tag: tag, index });
+  const keep = () => text;
+  return pipe(text, refuseMatch(pattern, fault), fromOption(keep), flip);
 };
 
 /** Reads the path, and then the query after the first `?`. */
@@ -119,11 +126,13 @@ const readParts =
     const end = text.search(pathEnd);
     const path = text.slice(0, end);
     const start = end + 1;
-    const withQuery = (values: Values) =>
-      pipe(
+    const withQuery = (values: Values) => {
+      const toReading = (rest: QueryReading) => ({ path: values, ...rest });
+      return pipe(
         readPairs(text.slice(start), start),
         flatMap(readQuery(routeParts(route).query)),
-        map(rest => ({ path: values, ...rest })),
+        map(toReading),
       );
+    };
     return pipe(readPath(route, path), flatMap(withQuery));
   };

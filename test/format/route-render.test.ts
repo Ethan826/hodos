@@ -16,6 +16,7 @@ import {
 const bare = { __proto__: null, page: 2 };
 /** An object with a name that a loop over its names would miss. */
 const hidden: unknown = Object.defineProperty({}, "x", { value: 1 });
+const prototypeFreeList: unknown = Object.setPrototypeOf([], null);
 /** An object that inherits its values. */
 const heirOf = (values: object): unknown => Object.create(values);
 
@@ -81,6 +82,13 @@ const undeclared = (position: number) => ({
 });
 const invalid = (part: string) => ({ _tag: "InvalidValues", part });
 
+await test("the undeclared position uses the order of own keys", () => {
+  const hiddenName = Symbol("hidden");
+  const values = { page: 1, [hiddenName]: 2 };
+  const query = new Proxy(values, { ownKeys: () => [hiddenName, "page"] });
+  assert.deepEqual(failureOf(renderRoute(search, { query })), undeclared(0));
+});
+
 const refusals: ReadonlyArray<
   readonly [name: string, values: unknown, failure: object]
 > = [
@@ -89,6 +97,7 @@ const refusals: ReadonlyArray<
   ["another key", { quary: {} }, invalid("values")],
   ["a path of null", { path: null }, invalid("path")],
   ["a list of values", { query: [] }, invalid("query")],
+  ["a list with no prototype", { query: prototypeFreeList }, invalid("query")],
   ["an instance of a class", { query: new Values() }, invalid("query")],
   ["inherited", { query: heirOf({ page: 2 }) }, invalid("query")],
   ["inherited from a bare object", { query: heirOf(bare) }, invalid("query")],

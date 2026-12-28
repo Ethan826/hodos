@@ -7,8 +7,8 @@ import type { AnyRoute } from "../domain/route.ts";
 import { isParameter, routeParts } from "../domain/route.ts";
 import type { PathPiece } from "../domain/route-pieces.ts";
 import { textOf } from "../domain/segment.ts";
+import type { InvalidPath } from "./invalid-path.ts";
 import type { UnreadableRoute } from "./invalid-route-values.ts";
-import { emptyText } from "./render.ts";
 import { refuseMismatch } from "./route-mismatch.ts";
 import type { Entry, Values } from "./route-entries.ts";
 import { toEntry, toValues } from "./route-entries.ts";
@@ -27,10 +27,7 @@ export const readPath = (
   const isClosed = text.endsWith("/");
   const endpoint = isClosed ? "trailingSlash" : "noTrailingSlash";
   const refuseOthers = refuseMismatch(path, isClosed === hasTrailingSlash);
-  const invalidPath = flow(
-    parsePath,
-    mapError((reason): UnreadableRoute => ({ _tag: "InvalidPath", reason })),
-  );
+  const invalidPath = flow(parsePath, mapError(pathFault));
   return pipe(
     invalidPath("abs", endpoint, text),
     map(namesOf),
@@ -42,6 +39,11 @@ export const readPath = (
 
 const namesOf = (path: AnyPath<"url">) => segmentsOf(path).map(textOf);
 
+const pathFault = (reason: InvalidPath<"url">): UnreadableRoute => ({
+  _tag: "InvalidPath",
+  reason,
+});
+
 /**
  * Reads the value of each parameter from the name in its place. It gives the
  * entries in the order of the route, or the fault of the first bad value.
@@ -51,21 +53,21 @@ const readNames =
   (
     names: ReadonlyArray<string>,
   ): Result<ReadonlyArray<Entry>, UnreadableRoute> => {
-    const readAt = (piece: PathPiece, index: number) =>
-      readPiece(piece, names[index]);
-    return all(path.flatMap(readAt));
+    const readAt = (text: string, index: number) =>
+      readPiece(path[index], text);
+    return all(names.flatMap(readAt));
   };
 
 /**
  * Reads one parameter's value. Fixed names have already matched and
- * contribute no value. `refuseMismatch` ensures that the text exists at this
- * position, so the default for an unchecked array index is never used.
+ * contribute no value. `refuseMismatch` ensures there is a piece at every
+ * name index, though TypeScript also allows `undefined` from the lookup.
  */
 const readPiece = (
-  piece: PathPiece,
-  text = emptyText,
+  piece: PathPiece | undefined,
+  text: string,
 ): ReadonlyArray<Result<Entry, UnreadableRoute>> => {
-  if (!isParameter(piece)) return [];
+  if (piece === undefined || !isParameter(piece)) return [];
   const { name, codec } = piece;
   const invalid = (expected: string): UnreadableRoute => ({
     _tag: "InvalidPathValue",
