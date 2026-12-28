@@ -94,6 +94,9 @@ export const parse =
  * lowercase escapes, a `+` or `%20` for a space, `?a` for an empty text, and
  * empty pieces such as `&&`.
  *
+ * It takes the route first and waits for the URL, for use in a pipe:
+ * `pipe(url, parseLenient(user))`.
+ *
  * Parameters that the route does not declare come back in `unknown`, as pairs
  * in URL order, including repeats. Some names, such as `__proto__`, have
  * special meaning as object keys. Check the names before using them as keys.

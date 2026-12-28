@@ -22,7 +22,7 @@ export const examplesIn = (document: string): ReadonlyArray<Example> => {
   return [...document.matchAll(programWithOutput)].map(exampleOf);
 };
 
-/** The names of the POSIX service in the four entries, and their partners. */
+/** The POSIX service's names in the four entries for paths, with partners. */
 const partners: ReadonlyArray<readonly [posix: string, windows: string]> = [
   ["posixPaths", "win32Paths"],
   ["layerPosix", "layerWin32"],

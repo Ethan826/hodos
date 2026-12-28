@@ -30,7 +30,7 @@ import {
 } from "./untyped-parameters.fixtures.ts";
 import { reducerOf, schemasOf } from "./untyped-effect.fixtures.ts";
 
-/** The functions with the same arguments in every entry. */
+/** The functions with the same arguments in every entry for paths. */
 const commonOf = (target: Target): Table => {
   const name = parameter(
     "name",
@@ -128,7 +128,7 @@ const anyName = parameter(
 const left = path("left", { target: "posix" });
 const right = path("right", { target: "posix" });
 
-/** What every entry exports beside its targets. */
+/** What every entry for paths exports beside its targets. */
 const shared: Table = {
   anchorOf: anyPath,
   endpointOf: anyPath,

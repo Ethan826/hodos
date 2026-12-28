@@ -1,4 +1,7 @@
-/** What every entry exports unchanged, because none of it has a safe form. */
+/**
+ * What every entry for paths exports unchanged, because none of it has a safe
+ * form.
+ */
 export type { AnyPath, Path } from "../domain/path.ts";
 export {
   anchorOf,

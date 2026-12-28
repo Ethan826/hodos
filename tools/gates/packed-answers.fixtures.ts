@@ -17,6 +17,7 @@ import type * as Routes from "../../src/facade/routes/index.ts";
 // `tools/packed-library/answers.mjs` runs the result. An answer that depends
 // on the Unicode version of the runtime does not belong here.
 
+/** Named here, because an import with this name is wider than 80 columns. */
 type NeverthrowRoutes =
   typeof import("../../src/facade/neverthrow/routes/index.ts");
 

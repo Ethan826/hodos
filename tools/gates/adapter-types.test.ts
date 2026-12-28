@@ -181,7 +181,7 @@ for (const adapter of adapters) {
   });
 }
 
-await test("every entry gives the parts of a failure one shape", () => {
+await test("each path entry gives the parts of a failure one shape", () => {
   const partChecks = (target: (typeof targets)[number]) => {
     const path = `Neverthrow.InvalidPath<"${target}">`;
     const common = `CommonPathFault<"${target}">`;
