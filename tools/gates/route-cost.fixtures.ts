@@ -53,7 +53,14 @@ const many = <A>(make: (index: number) => A): ReadonlyArray<A> =>
 
 const nameAt = (index: number) => "p" + String(index);
 const pairAt = (index: number) => nameAt(index) + "=a";
-const read = (query: string) => () => safeParseLenient(search, "/s?" + query);
+/**
+ * Reads a query. The URL is made once, before the measurement. A copy in each
+ * call would cost far more than the reader, and jump at some size.
+ */
+const read = (query: string) => {
+  const url = "/s?" + query;
+  return () => safeParseLenient(search, url);
+};
 const found = (query: object, unknown: ReadonlyArray<unknown> = []) => ({
   path: {},
   query,
@@ -106,12 +113,14 @@ const works: Readonly<Record<string, () => Work>> = {
       code: "InvalidQuery",
       failures: [{ code: "InvalidValue", ...badNumber, position: 0 }],
     }),
-  names: () =>
-    failing(() => safeParseLenient(search, "/a".repeat(size)), {
+  names: () => {
+    const url = "/a".repeat(size);
+    return failing(() => safeParseLenient(search, url), {
       code: "NoMatch",
       problem: "otherName",
       position: 0,
-    }),
+    });
+  },
   exact: () => {
     const tag = many(() => "é");
     const url = "/s?" + many(() => "tag=%C3%A9").join("&");
