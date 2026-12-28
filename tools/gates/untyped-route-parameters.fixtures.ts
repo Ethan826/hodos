@@ -108,6 +108,14 @@ const isFullList = (value: unknown): boolean =>
   Array.isArray(value) && Object.keys(value).length === value.length;
 export const tried = parameter("values", [7], ["NotAList"], isFullList);
 
+/** The comparison of two values, which a program can leave out. */
+export const comparison = parameter(
+  "comparison",
+  Object.is,
+  ["NotAFunction"],
+  value => value === undefined || typeof value === "function",
+);
+
 export const choice = parameter(
   "choice",
   "a",

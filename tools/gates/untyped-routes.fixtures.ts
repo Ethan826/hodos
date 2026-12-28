@@ -6,6 +6,7 @@ import {
   as,
   checked,
   choice,
+  comparison,
   described,
   failure,
   first,
@@ -82,11 +83,7 @@ const ofRoute = takes([described]);
 const reads = takes([described, url]);
 const writes = takes([root, values]);
 
-/**
- * What every entry for routes exports. `conversionFaults` has a third argument,
- * a function that compares two values, which the gate leaves out: JavaScript
- * itself throws a `TypeError` for a value that is no function.
- */
+/** What every entry for routes exports. */
 const shared: Table = {
   boolean: constant,
   instant: constant,
@@ -95,7 +92,7 @@ const shared: Table = {
   text: constant,
   append: joins,
   conversion: makes([functions]),
-  conversionFaults: takes([checked.kind, tried]),
+  conversionFaults: takes([checked.kind, tried, comparison]),
   describeFailure: describesFailures([failure]),
   list: makes([item.kind], [item.place]),
   oneOf: makes([choice, { ...choice, name: "other choice" }]),

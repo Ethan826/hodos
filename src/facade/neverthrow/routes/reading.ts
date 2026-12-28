@@ -39,13 +39,23 @@ export const render = <R extends AnyRoute>(
 ): Result<string, UnwritableRoute> => toResult(safeRender(described, values));
 
 /**
- * Writes a URL as `render` does, with a type that says what it looks like. For
- * `route(["users", param("id", integer)])` the type is `/users/${number}`, so
- * a function that takes `RouteUrl<typeof user>` refuses the URL of another
- * route. `RouteUrl` says where the type is wider than the URL.
+ * Writes the URL of a route from its values, or says why it cannot. The result
+ * is a path and a query, such as `/users/7?page=2`, with no server before it.
+ * Pass each value as it is. For example, Hodos escapes `"a b"` to `"a%20b"`.
  *
- * Use `render` where a program keeps URLs of several routes in one variable,
- * because this type fits only one of them.
+ * `path` or `query` can be left out if nothing in it is required, and an
+ * optional value can be left out or be `undefined`. A value for a name that the
+ * route does not declare is refused, so a misspelled name cannot disappear.
+ * Values belong in plain objects, as `{}` makes them. An instance of a class is
+ * refused.
+ *
+ * A refusal gives the same failure as `render`. Whatever this writes,
+ * `parse` reads back as the same values when each conversion undoes what
+ * it writes. See `conversionFaults` for testing your own conversions.
+ *
+ * With `route(["users", param("id", integer)])`, a successful result has the
+ * type `/users/${number}`. See `RouteUrl` for cases where the type is wider
+ * than the URLs the route writes.
  *
  * Reports failures in neverthrow's `Result` with `code`.
  */
