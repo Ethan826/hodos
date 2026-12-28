@@ -13,16 +13,17 @@ import { emptyText } from "./render.ts";
 export type NoCommonPattern = TaggedUnion<{ NoCommonPattern: object }>;
 
 /**
- * ASCII letters, digits and `._~-` work as literal characters in all six
- * routers tested in the typed routes design.
- * @see docs/plans/2026-12-25-routes-design.md, decision 13
+ * ASCII letters, digits and `._~-` are read literally by Express, Fastify,
+ * Hono, React Router, Effect and `URLPattern`.
+ * @see docs/plans/2026-12-25-routes-design.md
  */
 const common = /^[A-Za-z0-9._~-]*$/u;
 
 /**
  * Gives a route pattern such as `/users/:user_id`, with the trailing slash
- * if specified. Fixed names must use the common literal characters.
- * A fixed name like `"a:b"` would need a router-specific escape.
+ * if specified. Fixed names may have only `A-Z a-z 0-9 . _ ~ -`. Any other
+ * character, such as the `:` of `"a:b"`, is refused, because each router
+ * needs its own escape for it.
  */
 export const patternOf: (
   route: AnyRoute,

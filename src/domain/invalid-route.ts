@@ -16,7 +16,8 @@ export interface NamePlace {
 export type InvalidRoute = TaggedUnion<{
   /**
    * The path is not a list of texts and parameters, or it has a hole or a
-   * named property. Or the query is not a plain object.
+   * named property, or a parameter has a key besides `name` and `as`. Or the
+   * query is not a plain object.
    */
   InvalidDescription: { part: "path" | "query" };
   InvalidFixedName: InvalidText<"url">;

@@ -22,6 +22,17 @@ export type ThrowingReader<T extends Target> = <
 ) => Path<T, A, E>;
 
 /**
+ * Makes a function like `dataOrThrow` for failures that need a message of
+ * their own. The message must have no text from a caller.
+ */
+export const dataOrThrowAs =
+  <Failure extends object>(messageOf: (failure: Failure) => string) =>
+  <Data>(result: SafeResult<Data, Failure>): Data =>
+    result.success
+      ? result.data
+      : refuseAs(messageOf(result.error), result.error);
+
+/**
  * Returns the admitted value or throws a plain Error with the safe result's
  * failure as its `cause`. The message lists only the failure codes, as in
  * "Hodos refused the input: InvalidName, DotSegment".
@@ -30,9 +41,9 @@ export type ThrowingReader<T extends Target> = <
  * message nor the cause holds the refused text, except for the fixed dot
  * names `.` and `..` in a DotSegment failure.
  */
-export const dataOrThrow = <Data>(
+export const dataOrThrow: <Data>(
   result: SafeResult<Data, FailureCodes>,
-): Data => (result.success ? result.data : refuse(result.error));
+) => Data = /* @__PURE__ */ dataOrThrowAs(failureMessage);
 
 /**
  * Gives the value of a core result, or throws a plain Error whose cause is
@@ -53,7 +64,9 @@ export const throwingReader =
   (anchor, endpoint, text) =>
     pipe(read(anchor, endpoint, text), dataOrThrow);
 
-const refuse = (cause: FailureCodes): never => {
-  const message = failureMessage(cause);
+const refuse = (cause: FailureCodes): never =>
+  refuseAs(failureMessage(cause), cause);
+
+const refuseAs = (message: string, cause: object): never => {
   throw new Error(message, { cause });
 };

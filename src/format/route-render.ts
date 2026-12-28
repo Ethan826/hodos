@@ -36,7 +36,7 @@ import type {
   UnwritableRoute,
 } from "./invalid-route-values.ts";
 import { encodeQuery } from "./query-encoding.ts";
-import { emptyText } from "./render.ts";
+import { emptyText, isEmptyText } from "./render.ts";
 import { admitHalf, admitValues, valueAt } from "./route-values.ts";
 import { render } from "./url-render.ts";
 
@@ -152,7 +152,7 @@ const writeQuery =
 
 const joinPairs = (pairs: ReadonlyArray<ReadonlyArray<string>>): string => {
   const text = pairs.flat().join("&");
-  return isEmpty(text) ? emptyText : "?" + text;
+  return isEmptyText(text) ? emptyText : "?" + text;
 };
 
 /** The `name=text` pairs of one parameter. */
@@ -227,6 +227,6 @@ const unwritableItem =
 const refuseEmpty =
   (name: string, position: number) =>
   (text: string): Result<string, UnwritableParameter> =>
-    isEmpty(text) ? fail({ _tag: "EmptyItem", name, position }) : succeed(text);
-
-const isEmpty = (text: string): boolean => text === emptyText;
+    isEmptyText(text)
+      ? fail({ _tag: "EmptyItem", name, position })
+      : succeed(text);

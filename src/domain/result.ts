@@ -59,7 +59,11 @@ export const fromOption =
   <A>(option: Option<A>): Result<A, E> =>
     Options.isSome(option) ? succeed(option.value) : fail(onNone());
 
-/** Fails with the given fault, or calls `keep` for the success value. */
+/**
+ * Fails with the given fault, or calls `keep` for the success value. Effect
+ * has no such function. It is `fromOption(keep)` and then `flip`, and has a
+ * name because each check that looks for a fault ends with it.
+ */
 export const refuseFault =
   <A>(keep: () => A) =>
   <E>(fault: Option<E>): Result<A, E> =>

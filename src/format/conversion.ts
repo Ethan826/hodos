@@ -10,6 +10,7 @@ import { pipe } from "../domain/flow.ts";
 import type { Result } from "../domain/result.ts";
 import { fail, flatMap, liftPredicate, succeed } from "../domain/result.ts";
 import { isText } from "../domain/text.ts";
+import { isObject } from "../domain/plain-object.ts";
 import { isSameValue } from "./instant-time.ts";
 
 /**
@@ -150,7 +151,7 @@ const fromFunctions = <A, B, Text extends string>(
 };
 
 const isLooseReading = (value: unknown): value is LooseReading =>
-  typeof value === "object" && value !== null;
+  isObject(value);
 
 /**
  * Takes what a `read` returned. Only `success: true` with `data` other than

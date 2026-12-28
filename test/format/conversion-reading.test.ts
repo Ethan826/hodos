@@ -40,7 +40,11 @@ await test("a read gets every text, the empty one too", () => {
 
 await test("writing with such a read is a refusal too", () => {
   const route = routeOf(["u"], { x: readingAs(undefined) });
-  assert.equal("failure" in renderRoute(route, { query: { x: 1 } }), true);
+  const failure = { _tag: "UnwritableValue", name: "x" };
+  assert.deepEqual(failureOf(renderRoute(route, { query: { x: 1 } })), {
+    _tag: "InvalidQuery",
+    failures: [{ ...failure, expected: "another value" }],
+  });
 });
 
 await test("what a read expected is always a text", () => {
@@ -55,7 +59,10 @@ await test("what a read expected is always a text", () => {
 });
 
 await test("only `success: true` is a success", () => {
-  assert.ok("failure" in readWith({ success: "no", data: 5 }));
+  assert.deepEqual(
+    failureOf(readWith({ success: "no", data: 5 })),
+    refused("another value"),
+  );
 });
 
 await test("no return value of a read makes the readers throw", async () => {

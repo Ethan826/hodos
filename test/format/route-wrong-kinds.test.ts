@@ -73,6 +73,19 @@ await test("an item of a path that is no name or parameter is refused", () => {
     assert.deepEqual(failureOf(describeRoute(["u", item], {})), refused);
 });
 
+await test("a parameter with another key is refused, and not ignored", () => {
+  const refused = { _tag: "InvalidDescription", part: "path" };
+  const parameter = { name: "id", as: text };
+  const hidden = Object.defineProperty({ ...parameter }, "optional", {
+    value: true,
+  });
+  const extras = [{ optional: true }, { note: undefined }, { [Symbol()]: 1 }];
+  const items = [...extras.map(extra => ({ ...parameter, ...extra })), hidden];
+  for (const item of items)
+    assert.deepEqual(failureOf(describeRoute(["u", item], {})), refused);
+  assert.ok("success" in describeRoute(["u", parameter], {}));
+});
+
 await test("a path with a hole or a name of its own is refused", () => {
   const refused = { _tag: "InvalidDescription", part: "path" };
   const paths = [new Array(1), Object.assign(["u"], { extra: "v" })];

@@ -206,3 +206,27 @@ await test("a URL with two mismatches has the failure that comes first", () => {
       assert.deepEqual(failureOf(read(reports, url)), failure, url);
   }
 });
+
+await test("no conversion runs for a URL of another route", () => {
+  let calls = 0;
+  const counted = conversion<string>({
+    read: data => {
+      calls += 1;
+      return { success: true, data };
+    },
+    write: value => value,
+  });
+  const route = routeOf(["u", { name: "id", as: counted }, "edit"]);
+  const rows: ReadonlyArray<readonly [url: string, failure: object]> = [
+    ["/v/7/edit", noMatch("otherName", 0)],
+    ["/u/7", noMatch("tooShort", 2)],
+    ["/u/7/edit/a", noMatch("tooLong", 3)],
+    ["/u/7/edit/", noMatch("trailingSlash")],
+  ];
+  for (const [url, failure] of rows) {
+    for (const read of [parseRoute, parseRouteLenient])
+      assert.deepEqual([failureOf(read(route, url)), calls], [failure, 0], url);
+  }
+  successOf(parseRouteLenient(route, "/u/7/edit"));
+  assert.equal(calls, 1);
+});

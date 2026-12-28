@@ -4,7 +4,7 @@ import { flow, pipe } from "./flow.ts";
 import type { InvalidRoute } from "./invalid-route.ts";
 import type { InvalidText } from "./invalid-text.ts";
 import { invalidTextAt } from "./invalid-text.ts";
-import { isPlainObject } from "./plain-object.ts";
+import { isPlainObject, ownNames } from "./plain-object.ts";
 import type { PlainObject } from "./plain-object.ts";
 import type { Result } from "./result.ts";
 import { all, fail, flatMap, map, mapError, succeed } from "./result.ts";
@@ -45,21 +45,31 @@ export const invalidDescription = (
  * Checks one item of a described path. A text such as `"users"` is a fixed
  * name and must be a valid URL name. A plain object with a text as its `name`
  * is a parameter, and its name and its conversion are checked. Anything else,
- * such as `7`, refuses the description. The name is read once, so a getter
- * cannot give one name to the check and another to the route.
+ * such as `7`, refuses the description, and so does a parameter with another
+ * key. A program that writes `optional: true` there would otherwise believe
+ * that it had an effect. The name is read once, so a getter cannot give one
+ * name to the check and another to the route.
  */
 export const admitPiece = (
   piece: unknown,
   position: number,
 ): Result<PathPiece, InvalidRoute> => {
   if (isText(piece)) return admitFixed(piece, position);
-  if (!isPlainObject(piece)) return invalidDescription("path");
+  if (!isPlainObject(piece) || !hasOnlyParameterKeys(piece))
+    return invalidDescription("path");
   const name = piece["name"];
   if (!isText(name)) return invalidDescription("path");
   const withConversion = (checked: string) =>
     admitPathConversion(checked, piece["as"]);
   return pipe(name, admitPathName(position), flatMap(withConversion));
 };
+
+/** Whether an object has no key but those of a parameter, symbols included. */
+const hasOnlyParameterKeys = (piece: PlainObject): boolean =>
+  ownNames(piece).every(isParameterKey);
+
+const isParameterKey = (key: string | symbol): boolean =>
+  key === "name" || key === "as";
 
 /** Keeps a checked URL name and reports the position of a refused one. */
 const admitFixed = (

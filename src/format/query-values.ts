@@ -24,7 +24,7 @@ import type {
 } from "./invalid-route-values.ts";
 import type { Pair } from "./query-text.ts";
 import { textsByName } from "./query-text.ts";
-import { emptyText } from "./render.ts";
+import { emptyText, isEmptyText } from "./render.ts";
 import type { Entry, Values } from "./route-entries.ts";
 import { toEntry, toValues } from "./route-entries.ts";
 
@@ -35,6 +35,15 @@ export interface QueryReading {
 }
 
 const noEntries: ReadonlyArray<Entry> = [];
+
+/** Copies what a conversion expected, with the position for a list item. */
+export const expectationOf = (fault: {
+  readonly expected: string;
+  readonly position?: number;
+}) =>
+  "position" in fault
+    ? { position: fault.position, expected: fault.expected }
+    : { expected: fault.expected };
 
 /**
  * Reads declared parameters in route order and collects one fault per
@@ -110,10 +119,9 @@ const readList = (
   texts: NonEmpty<string>,
   { read }: Codec,
 ): Result<unknown, UnreadableParameter> => {
-  const isEmpty = (text: string) => text === emptyText;
   if (isEmptyList(texts)) return succeed([]);
   const readItem = (text: string, position: number) =>
-    isEmpty(text)
+    isEmptyText(text)
       ? fail<UnreadableParameter>({ _tag: "EmptyItem", name, position })
       : pipe(read(text), mapError(invalidItem(name, position)));
   return all(texts.map(readItem));

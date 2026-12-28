@@ -1,3 +1,7 @@
+/** Whether a value is an object. A function is none here, nor is `null`. */
+export const isObject = (value: unknown): value is object =>
+  typeof value === "object" && value !== null;
+
 /** An object that `{}` makes, or one with no prototype. */
 export type PlainObject = Readonly<Record<string, unknown>>;
 
@@ -8,7 +12,7 @@ export type PlainObject = Readonly<Record<string, unknown>>;
  * have a different `Object.prototype` and are refused too.
  */
 export const isPlainObject = (value: unknown): value is PlainObject => {
-  if (typeof value !== "object" || value === null) return false;
+  if (!isObject(value)) return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === null || prototype === Object.prototype;
 };
