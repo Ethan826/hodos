@@ -121,6 +121,10 @@ await test("a list is written as a query writes it", () => {
       expected: "a text that is not empty",
     },
   ]);
+  const expected = "a whole number";
+  assert.deepEqual(conversionFaults(list(integer), [[1, 1.5]]), [
+    { problem: "unwritable", value: [1, 1.5], position: 1, expected },
+  ]);
   assert.deepEqual(conversionFaults(list(price), [[1, 1.005]]), [
     {
       problem: "changed",
@@ -197,4 +201,17 @@ await test("a comparison that is no function is refused before any use", () => {
     }
   }
   assert.deepEqual(untyped(conversionFaults, integer, [1], undefined), []);
+});
+
+await test("the values are checked before the comparison", () => {
+  const call = () => untyped(conversionFaults, integer, 7, 7);
+  assert.deepEqual(thrownBy(call).cause, { code: "NotAList" });
+  const both = () => untyped(conversionFaults, 7, [1], 7);
+  assert.deepEqual(thrownBy(both).cause, { code: "NotAFunction" });
+});
+
+await test("a comparison gets the value first, and then what was read", () => {
+  const wasRounded = (value: number, read: number) =>
+    value === 1.005 && read === 1;
+  assert.deepEqual(conversionFaults(price, [1.005], wasRounded), []);
 });

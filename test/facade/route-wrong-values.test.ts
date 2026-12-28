@@ -3,6 +3,7 @@ import { test } from "node:test";
 import * as routes from "../../src/facade/routes/index.ts";
 import { attempt, untyped } from "../format/returns.ts";
 import { argumentsOf, odd } from "./route-odd-values.ts";
+import { thrownBy } from "./thrown.ts";
 
 /** An object that throws for every question except `typeof`. */
 const revoked = () => {
@@ -87,5 +88,23 @@ await test("a revoked proxy is refused by JavaScript itself", () => {
   assert.deepEqual(
     others.filter(name => !stopped.includes(name)),
     ["conversionFaults", "oneOf", "param"],
+  );
+});
+
+/**
+ * With one argument, `append` waits for the route before it. A program that
+ * passes `undefined` as the second one has lost a route, and must hear of it.
+ */
+await test("an undefined second route is refused, and not waited for", () => {
+  const { append, route, safeAppend } = routes;
+  const user = route(["u"]);
+  const error = { code: "NotARoute" };
+  assert.deepEqual(untyped(safeAppend, user, undefined), {
+    success: false,
+    error,
+  });
+  assert.deepEqual(
+    thrownBy(() => untyped(append, user, undefined)).cause,
+    error,
   );
 });
