@@ -64,28 +64,34 @@ export const renderRoute = (
   return pipe(checkRoute(route), flatMap(write));
 };
 
-/** Writes the path, and then the query. The first failure is reported. */
+/** Checks the path and query objects before calling any conversion. */
 const writeHalves =
   (route: AnyRoute) =>
   (halves: PlainObject): Result<string, UnwritableRoute> => {
     const { path, query } = routeParts(route);
     const admitQuery = admitHalf("query", query.map(nameOf));
-    const writePieces = (found: PlainObject) =>
-      all(path.map(writePiece(found)));
-    const afterPath = (written: string) => (text: string) => written + text;
-    const withQuery = (written: string) =>
-      pipe(
-        halves,
-        admitQuery,
-        flatMap(writeQuery(query)),
-        map(afterPath(written)),
-      );
+    const checkQuery = (pathValues: PlainObject) =>
+      pipe(halves, admitQuery, flatMap(writeCheckedHalves(route, pathValues)));
     return pipe(
       halves,
       admitHalf("path", path.filter(isParameter).map(nameOf)),
-      flatMap(writePieces),
+      flatMap(checkQuery),
+    );
+  };
+
+/** Writes the checked path first, then appends the checked query. */
+const writeCheckedHalves =
+  (route: AnyRoute, pathValues: PlainObject) =>
+  (queryValues: PlainObject): Result<string, UnwritableRoute> => {
+    const { path, query } = routeParts(route);
+    const appendQuery = (written: string) => {
+      const append = (text: string) => written + text;
+      return pipe(queryValues, writeQuery(query), map(append));
+    };
+    return pipe(
+      all(path.map(writePiece(pathValues))),
       map(writePath(route)),
-      flatMap(withQuery),
+      flatMap(appendQuery),
     );
   };
 
@@ -110,9 +116,10 @@ const writePiece =
       name,
       expected,
     });
+    const missing = () => anyValue;
     return pipe(
       valueAt(values, name),
-      fromOption(() => anyValue),
+      fromOption(missing),
       flatMap(writeValue(codec)),
       mapError(unwritable),
       flatMap(admitName(name)),

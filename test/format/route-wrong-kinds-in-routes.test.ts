@@ -25,9 +25,21 @@ const strangers: ReadonlyArray<unknown> = [
   [],
   () => user,
   structuredClone({ ...user }),
-  Object.create(user),
-  { ...user },
 ];
+
+await test("a copy or heir of a route keeps its checked data", () => {
+  const heir: unknown = Object.create(user);
+  for (const route of [heir, { ...user }]) {
+    assert.deepEqual(untyped(checkRoute, route), {
+      _tag: "Success",
+      success: route,
+    });
+    assert.deepEqual(untyped(renderRoute, route, { path: { id: 7 } }), {
+      _tag: "Success",
+      success: "/u/7",
+    });
+  }
+});
 
 await test("a value that is no route is refused by every function", () => {
   const refused = { _tag: "Failure", failure: { _tag: "NotARoute" } };

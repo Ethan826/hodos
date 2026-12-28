@@ -3,7 +3,7 @@ import type { InvalidRoute, NamePlace } from "./invalid-route.ts";
 import type { Option } from "./option.ts";
 import { fromNullishOr, map } from "./option.ts";
 import type { Result } from "./result.ts";
-import { fail, flip, fromOption, liftPredicate } from "./result.ts";
+import { fail, liftPredicate, refuseFault } from "./result.ts";
 import { hasLoneSurrogate } from "./segment-rules.ts";
 import { isText } from "./text.ts";
 
@@ -54,12 +54,7 @@ export const refuseRepeats =
   <Value>(value: Value) =>
   (names: ReadonlyArray<string>): Result<Value, InvalidRoute> => {
     const unchanged = () => value;
-    return pipe(
-      firstRepeat(names),
-      map(repeatedName),
-      fromOption(unchanged),
-      flip,
-    );
+    return pipe(firstRepeat(names), map(repeatedName), refuseFault(unchanged));
   };
 
 /** The failure of a value that is no conversion at all. */

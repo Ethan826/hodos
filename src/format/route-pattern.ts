@@ -12,7 +12,11 @@ import { emptyText } from "./render.ts";
 /** The route has a fixed name that the routers write in different ways. */
 export type NoCommonPattern = TaggedUnion<{ NoCommonPattern: object }>;
 
-/** The common set of literal characters is ASCII letters, digits and `._~-`. */
+/**
+ * ASCII letters, digits and `._~-` work as literal characters in all six
+ * routers tested in the typed routes design.
+ * @see docs/plans/2026-12-25-routes-design.md, decision 13
+ */
 const common = /^[A-Za-z0-9._~-]*$/u;
 
 /**
@@ -35,6 +39,5 @@ const writePattern = (route: AnyRoute): Result<string, NoCommonPattern> => {
 const pieceOf = (piece: PathPiece): string =>
   isParameter(piece) ? ":" + piece.name : textOf(piece.fixed);
 
-/** A router treats any character outside the common set in its own way. */
 const isCommon = (piece: PathPiece): boolean =>
   isParameter(piece) || common.test(textOf(piece.fixed));

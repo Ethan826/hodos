@@ -3,7 +3,12 @@ import { joined } from "../domain/combined-conversions.ts";
 import { flow, pipe } from "../domain/flow.ts";
 import { findFirstIndex, pairItems } from "../domain/list.ts";
 import type { Option } from "../domain/option.ts";
-import { isSome, map as mapOption } from "../domain/option.ts";
+import {
+  flatMap as flatMapOption,
+  fromNullishOr,
+  isSome,
+  map as mapOption,
+} from "../domain/option.ts";
 import type { Result } from "../domain/result.ts";
 import { filterOrFail, flatMap, fromOption, map } from "../domain/result.ts";
 import { emptyText } from "./render.ts";
@@ -136,15 +141,18 @@ const textExpected = (): string => expectedText;
 
 /** The two fields around the first comma outside quotes, if there is one. */
 const divide = (pieces: ReadonlyArray<string>): Option<Texts> => {
-  const around = (place: number): Texts => {
-    const [before = emptyText, ...after] = (pieces[place] ?? emptyText).split(
-      comma,
-    );
-    const first = [...pieces.slice(0, place), before].join(quote);
-    const second = [after.join(comma), ...pieces.slice(place + 1)].join(quote);
-    return [fromField(first), fromField(second)];
+  const around = (place: number): Option<Texts> => {
+    const split = (piece: string): Texts => {
+      const separator = piece.indexOf(comma);
+      const before = piece.slice(0, separator);
+      const after = piece.slice(separator + 1);
+      const first = [...pieces.slice(0, place), before].join(quote);
+      const second = [after, ...pieces.slice(place + 1)].join(quote);
+      return [fromField(first), fromField(second)];
+    };
+    return pipe(pieces[place], fromNullishOr, mapOption(split));
   };
-  return pipe(pieces, findFirstIndex(hasOutsideComma), mapOption(around));
+  return pipe(pieces, findFirstIndex(hasOutsideComma), flatMapOption(around));
 };
 
 /**

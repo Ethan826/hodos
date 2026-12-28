@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { list, optional } from "../../src/domain/combined-conversions.ts";
+import { conversion } from "../../src/format/conversion.ts";
 import { boolean, integer, text } from "../../src/format/conversions.ts";
 import { patternOf } from "../../src/format/route-pattern.ts";
 import { renderRoute } from "../../src/format/route-render.ts";
@@ -111,6 +112,23 @@ for (const [name, values, failure] of refusals) {
     assert.deepEqual(failureOf(renderRoute(search, values)), failure);
   });
 }
+
+await test("both value shapes are checked before a conversion runs", () => {
+  let calls = 0;
+  const counted = conversion<string>({
+    read: data => ({ success: true, data }),
+    write: value => {
+      calls += 1;
+      return value;
+    },
+  });
+  const route = routeOf(["u", { name: "id", as: counted }]);
+  const path = { id: "/" };
+  assert.deepEqual(
+    [renderRoute(route, { path, query: [] }), calls],
+    [{ _tag: "Failure", failure: invalid("query") }, 0],
+  );
+});
 
 await test("a path value must be a URL name", () => {
   const refused = (values: unknown) => failureOf(renderRoute(named, values));

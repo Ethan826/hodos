@@ -1,9 +1,13 @@
 import type { Option } from "../domain/option.ts";
-import { fromNullishOr, map } from "../domain/option.ts";
-import { pipe } from "../domain/flow.ts";
+import { identity, pipe } from "../domain/flow.ts";
+import { refuseMatch } from "../domain/segment-rules.ts";
 import { escapedScalar } from "./url-encoding.ts";
 
-/** These five characters need escaping beyond what encodeURIComponent does. */
+/**
+ * Of `! ' ( ) * ~`, which `encodeURIComponent` leaves alone, only `~` is
+ * unreserved under RFC 3986. Escape the other five in a written query.
+ * @see https://www.rfc-editor.org/rfc/rfc3986#section-2.3
+ */
 const leftRaw = /[!'()*]/gu;
 
 /** Escapes are written with hexadecimal digits. */
@@ -21,14 +25,14 @@ const escapeAscii = (character: string): string =>
 export const encodeQuery = (text: string): string =>
   encodeURIComponent(text).replace(leftRaw, escapeAscii);
 
-/** A plus in a query means a space, as in the forms of browsers. */
 const plus = "+";
 const space = " ";
 
 /**
- * Decodes a checked query name or value. A raw `+` means space, as in
- * browser form submissions. `%2B` still gives a literal plus because
- * escape decoding comes after this replacement.
+ * Decodes a checked query name or value. The URL Standard's form parser
+ * replaces a raw `+` with a space before decoding escapes, so `%2B`
+ * gives a literal plus.
+ * @see https://url.spec.whatwg.org/#concept-urlencoded-parser
  */
 export const decodeQuery = (text: string): string =>
   decodeURIComponent(text.replaceAll(plus, space));
@@ -49,15 +53,9 @@ const fill = (escape: string): string => escape.replaceAll(/./gu, filler);
  */
 const broken = /[%\p{Surrogate}]/u;
 
-const indexOf = ({ index }: RegExpExecArray): number => index;
-
 /**
  * The index of the first broken escape or half of a surrogate pair. It counts
  * UTF-16 code units, as `text[index]` does, so `😀` counts as two.
  */
 export const firstBrokenEscape = (text: string): Option<number> =>
-  pipe(
-    broken.exec(text.replace(escapedScalar, fill)),
-    fromNullishOr,
-    map(indexOf),
-  );
+  pipe(text.replace(escapedScalar, fill), refuseMatch(broken, identity));

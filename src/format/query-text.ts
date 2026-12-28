@@ -9,6 +9,8 @@ import { emptyText } from "./render.ts";
 /** One `name=text` of a query, decoded. */
 export type Pair = readonly [name: string, text: string];
 
+const noTexts: ReadonlyArray<string> = [];
+
 /**
  * Reads the part after `?` as pairs separated by `&`. It skips empty
  * pieces, as in `a=1&&b=2`, and splits each pair before decoding so that
@@ -42,8 +44,12 @@ export const textsByName = (
   const places = sorted.map(placeOf);
   const last = new Map(places);
   const first = new Map([...places].reverse());
-  return name =>
-    sorted.slice(first.get(name) ?? 0, next(last.get(name))).map(textOf);
+  return name => {
+    const begin = first.get(name);
+    const end = last.get(name);
+    if (begin === undefined || end === undefined) return noTexts;
+    return sorted.slice(begin, end + 1).map(textOf);
+  };
 };
 
 const brokenAt = (start: number, position: number): UnreadableRoute => ({
@@ -66,10 +72,6 @@ const readPair = (piece: string): Pair => {
 };
 
 const textOf = ([, text]: Pair): string => text;
-
-/** The place after the last one, or the start when there is none. */
-const next = (place: number | undefined): number =>
-  place === undefined ? 0 : place + 1;
 
 const byName = ([left]: Pair, [right]: Pair): number =>
   Number(left > right) - Number(left < right);

@@ -5,11 +5,10 @@ import {
   fail,
   filterOrFail,
   flatMap,
-  flip,
-  fromOption,
   liftPredicate,
   map,
   mapError,
+  refuseFault,
 } from "../domain/result.ts";
 import type { AnyRoute } from "../domain/route.ts";
 import { checkRoute, routeParts } from "../domain/route.ts";
@@ -116,7 +115,7 @@ const refuseCharacter = (
 ) => {
   const fault = (index: number): UnreadableRoute => ({ _tag: tag, index });
   const keep = () => text;
-  return pipe(text, refuseMatch(pattern, fault), fromOption(keep), flip);
+  return pipe(text, refuseMatch(pattern, fault), refuseFault(keep));
 };
 
 /** Reads the path, and then the query after the first `?`. */

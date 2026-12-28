@@ -59,6 +59,12 @@ export const fromOption =
   <A>(option: Option<A>): Result<A, E> =>
     Options.isSome(option) ? succeed(option.value) : fail(onNone());
 
+/** Fails with the given fault, or calls `keep` for the success value. */
+export const refuseFault =
+  <A>(keep: () => A) =>
+  <E>(fault: Option<E>): Result<A, E> =>
+    Options.isSome(fault) ? fail(fault.value) : succeed(keep());
+
 /**
  * Runs the next step on success. A failure skips it and comes out unchanged.
  */
@@ -114,7 +120,7 @@ export const all = <A, E>(
 ): Result<ReadonlyArray<A>, E> => {
   const successes = () => results.filter(isSuccess).map(successOf);
   const firstFailure = Options.firstSomeOf(results.map(getFailure));
-  return pipe(firstFailure, fromOption(successes), flip);
+  return pipe(firstFailure, refuseFault(successes));
 };
 
 /**

@@ -61,9 +61,11 @@ export const readQuery =
 
 /**
  * One parameter's entry, or none if it is optional and not there. A required
- * list that is not there is empty, because a browser sends no name for a
- * group of checkboxes with no box ticked. The exact reader still refuses that
- * URL, since Hodos writes the empty list as `tag=`.
+ * list that is not there is empty. The HTML Standard omits unchecked
+ * checkboxes when building form data, so a group with no checked box sends
+ * no name. The exact reader still refuses that URL, since Hodos writes the
+ * empty list as `tag=`.
+ * @see https://html.spec.whatwg.org/#constructing-form-data-set
  */
 const readTexts = (
   name: string,

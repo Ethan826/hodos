@@ -5,7 +5,7 @@ import { map, match, none, some } from "../domain/option.ts";
 import type { PlainObject } from "../domain/plain-object.ts";
 import { isPlainObject } from "../domain/plain-object.ts";
 import type { Result } from "../domain/result.ts";
-import { fail, flip, fromOption, succeed } from "../domain/result.ts";
+import { fail, refuseFault, succeed } from "../domain/result.ts";
 import type { UnwritableRoute, ValuePart } from "./invalid-route-values.ts";
 
 /** The two halves of a route's values. */
@@ -58,8 +58,10 @@ const refusePart = (part: ValuePart): Result<never, UnwritableRoute> =>
   fail({ _tag: "InvalidValues", part });
 
 /**
- * A value for a name that the route does not have would be lost. The index
- * follows the object's own key order, which includes hidden and symbol keys.
+ * A value for a name that the route does not have would be lost. Its position
+ * follows `Reflect.ownKeys`. For plain objects it lists array-index names
+ * such as `"2"` in ascending order, then other string names in the order
+ * they were added, then symbols. Non-enumerable keys count too.
  */
 const refuseUndeclared = (
   half: Half,
@@ -73,11 +75,11 @@ const refuseUndeclared = (
     part: half,
     position,
   });
+  const keepValues = () => values;
   return pipe(
     Reflect.ownKeys(values),
     findFirstIndex(isUndeclared),
     map(undeclared),
-    fromOption(() => values),
-    flip,
+    refuseFault(keepValues),
   );
 };

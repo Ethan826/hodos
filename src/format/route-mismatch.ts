@@ -1,4 +1,4 @@
-import { flow, pipe } from "../domain/flow.ts";
+import { pipe } from "../domain/flow.ts";
 import {
   findFirstIndex,
   haveSameLength,
@@ -8,7 +8,7 @@ import {
 import type { Option } from "../domain/option.ts";
 import * as Options from "../domain/option.ts";
 import type { Result } from "../domain/result.ts";
-import { flip, fromOption } from "../domain/result.ts";
+import { refuseFault } from "../domain/result.ts";
 import { isParameter } from "../domain/route.ts";
 import type { PathPiece } from "../domain/route-pieces.ts";
 import { textOf } from "../domain/segment.ts";
@@ -26,21 +26,20 @@ const noMatch = { _tag: "NoMatch" } as const;
  * parameter matches any name here, and its value is read later. On failure,
  * the result gives the first differing fixed name's position, the first
  * missing or extra name's position, or a trailing slash mismatch, in that
- * order. The failure carries only the problem and position for visitor use.
+ * order. The failure can be shown to a visitor because it contains neither
+ * text from the URL nor the name of the route.
  */
 export const refuseMismatch =
   (path: Pieces, isSameEnd: boolean) =>
   (names: Names): Result<Names, UnreadableRoute> => {
     const checkLength = () => otherLength(path, names);
     const checkEnd = () => otherEnd(names, isSameEnd);
+    const keepNames = () => names;
     return pipe(
       otherName(path, names),
       Options.orElse(checkLength),
       Options.orElse(checkEnd),
-      flow(
-        fromOption(() => names),
-        flip,
-      ),
+      refuseFault(keepNames),
     );
   };
 

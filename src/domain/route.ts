@@ -38,12 +38,9 @@ export interface AnyRoute {
 /** The data behind a route. */
 export const routeParts = (route: AnyRoute): RouteParts => route[contents];
 
-/** A route has the original prototype and owns its private key. */
+/** Whether an unknown value holds the private key of a route. */
 const isAnyRoute = (input: unknown): input is AnyRoute =>
-  typeof input === "object"
-  && input !== null
-  && Object.getPrototypeOf(input) === shownRoute
-  && Object.hasOwn(input, contents);
+  typeof input === "object" && input !== null && contents in input;
 
 /**
  * Keeps an input that is a route. The functions here that can fail call it
