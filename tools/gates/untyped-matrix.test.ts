@@ -3,10 +3,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import * as forEffect from "../../src/facade/effect/index.ts";
+import * as effectRoutes from "../../src/facade/effect/routes/index.ts";
 import * as forFpTs from "../../src/facade/fp-ts/index.ts";
+import * as fpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
 import type { SafeResult } from "../../src/facade/index.ts";
 import * as main from "../../src/facade/index.ts";
 import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
+import * as neverthrowRoutes from "../../src/facade/neverthrow/routes/index.ts";
+import * as routes from "../../src/facade/routes/index.ts";
 import { dataOrThrow } from "../../src/facade/throwing.ts";
 import { repository } from "./lint-fixtures.ts";
 import type { Table } from "./untyped-calls.fixtures.ts";
@@ -18,23 +22,33 @@ import {
   takes,
 } from "./untyped-calls.fixtures.ts";
 import { permanentExceptions } from "./untyped-faults.fixtures.ts";
+import { routeTables } from "./untyped-routes.fixtures.ts";
 import { tables } from "./untyped-tables.fixtures.ts";
-import { wrongValues } from "./untyped-values.fixtures.ts";
+import { wrongRouteValues, wrongValues } from "./untyped-values.fixtures.ts";
 
 // TypeScript refuses the calls that this gate makes. A program can still make
 // them with a value of type `any`, such as a part of `JSON.parse(body)`. The
-// gate calls every function of the four entries with a wrong value in each
+// gate calls every function of the eight entries with a wrong value in each
 // argument. Hodos has to answer with one of its failures each time.
 //
 // The gate cannot find a wrong value that the list in
 // `untyped-values.fixtures.ts` lacks, or two arguments that are only wrong
 // together. It does not run values with code of their own, such as a `Proxy`.
+// It also misses a wrong value inside another, such as a wrong `id` in the
+// values of a route. The sweep in `test/facade/route-wrong-values.test.ts`
+// passes those.
 
 const entries = {
   ".": main,
   "./effect": forEffect,
   "./fp-ts": forFpTs,
   "./neverthrow": forNeverthrow,
+};
+const routeEntries = {
+  "./effect/routes": effectRoutes,
+  "./fp-ts/routes": fpTsRoutes,
+  "./neverthrow/routes": neverthrowRoutes,
+  "./routes": routes,
 };
 
 /** The names under `exports` in package.json. */
@@ -48,25 +62,37 @@ const packageEntries = (): ReadonlyArray<string> => {
 };
 
 await test("the gate reads every entry of the package", () => {
-  assert.deepEqual(packageEntries(), Object.keys(entries));
-  assert.deepEqual(Object.keys(tables), Object.keys(entries));
+  const listed = Object.keys({ ...entries, ...routeEntries });
+  assert.deepEqual(packageEntries(), listed);
+  assert.deepEqual(Object.keys({ ...tables, ...routeTables }), listed);
 });
 
 await test("every function refuses wrong values with a failure", () => {
   const inspect = (entry: keyof typeof entries) =>
     inspectEntry(entry, entries[entry], tables[entry], wrongValues);
+  const inspectRoutes = (entry: keyof typeof routeEntries) =>
+    inspectEntry(
+      entry,
+      routeEntries[entry],
+      routeTables[entry],
+      wrongRouteValues,
+    );
   const reports = [
     inspect("."),
     inspect("./effect"),
     inspect("./fp-ts"),
     inspect("./neverthrow"),
+    inspectRoutes("./effect/routes"),
+    inspectRoutes("./fp-ts/routes"),
+    inspectRoutes("./neverthrow/routes"),
+    inspectRoutes("./routes"),
   ];
   const findings = reports.flatMap(report => report.findings);
   assert.deepEqual([...findings].sort(), [...permanentExceptions].sort());
   const functions = reports.map(report => report.functions);
-  assert.deepEqual(functions, [94, 81, 60, 63]);
+  assert.deepEqual(functions, [94, 81, 60, 63, 19, 19, 19, 24]);
   const calls = reports.reduce((sum, report) => sum + report.calls, 0);
-  assert.ok(calls > 15_000, `only ${String(calls)} calls`);
+  assert.ok(calls > 25_000, `only ${String(calls)} calls`);
 });
 
 const isText = (value: unknown) => typeof value === "string";

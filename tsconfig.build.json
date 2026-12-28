@@ -12,7 +12,11 @@
     "src/facade/index.ts",
     "src/facade/effect/index.ts",
     "src/facade/fp-ts/index.ts",
-    "src/facade/neverthrow/index.ts"
+    "src/facade/neverthrow/index.ts",
+    "src/facade/effect/routes/index.ts",
+    "src/facade/fp-ts/routes/index.ts",
+    "src/facade/neverthrow/routes/index.ts",
+    "src/facade/routes/index.ts"
   ],
   "include": [],
   "exclude": []
