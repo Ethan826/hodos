@@ -2,13 +2,13 @@
 
 The second of four sessions for [the design of the typed routes](2026-12-25-routes-design.md), issue 56. The first one, [R11](2026-12-27-r11-conversions-task.md), made the conversions and the descriptions of routes, and they are in the base.
 
-This session makes the functions that write a URL such as `/users/7?page=2` from values, and read it back. Nothing is public yet. The public entry `hodos-path/routes` comes with session 3, and the entries for Effect, neverthrow and fp-ts with session 4.
+This session makes the functions that write a URL such as `/users/7?page=2` from values, and read it back. Nothing is public yet. The public entry `hodos-path/routes` comes with session 3, with `safeRenderUrl` and the exact type `RouteUrl` of a written URL, and the entries for Effect, neverthrow and fp-ts with session 4.
 
 Read `AGENTS.md`, `docs/code-style.md`, `docs/architecture.md`, the design and the section "Typed routes" of `docs/decisions.md` first, and load the four skills in `.claude/skills`: `readable-functional-code` (with its `typescript.md`), `test-first`, `exact-and-total` and `decision-core-architecture`. `AGENTS.md` lists other skills, which are not in this worktree. The coordinator follows those. Where the design and `docs/decisions.md` differ, `docs/decisions.md` is right, and a ruling below wins over both.
 
 ## Start from the spike
 
-Run `git apply docs/plans/2026-12-27-r12-writing-reading-spike.patch`. It has all the code and tests of this session, 2,162 added lines in 32 files:
+Run `git apply docs/plans/2026-12-27-r12-writing-reading-spike.patch`. It has all the code and tests of this session, 2,200 added lines in 32 files:
 
 | File | Content |
 | --- | --- |
@@ -44,7 +44,7 @@ All are settled. The numbers after "Owner" are those of the owner's list of deci
 
 1. (Owner, the design) Both readers report the first failure in this order: `NotText`, `Fragment`, `ControlCharacter`, `InvalidPath`, `NoMatch`, `InvalidPathValue`, `InvalidEncoding`, `InvalidQuery`. The exact reader adds `UnknownParameter` and then `OtherSpelling`.
 2. (Owner, 132) `NoMatch` has `problem` and, but for `"trailingSlash"`, `position`, counted from 0. The first name that differs wins over the length, and the length over the slash. No conversion runs before the names match. The failure has no text of the URL and no name of the route.
-3. (Owner, 127) `UndeclaredValue` has the position of the name and never the name.
+3. (Owner, 127) `UndeclaredValue` has the position of the name and never the name. (Coordinator) The position counts the names as `Reflect.ownKeys` lists them, as for a description: whole numbers such as `"2"` first, then other names in the order in which they were added, then symbols.
 4. (Owner, 59) The lenient reader reads a missing required list as empty. The exact reader refuses that URL with `OtherSpelling`. An optional list keeps absent and empty apart.
 5. (Owner, the design) `tag=` is the empty list, so an item cannot be an empty text. `tag=&tag=` has an empty item and is refused.
 6. (Owner, the design) A value is written, read and written again, and refused if the two texts differ.
@@ -60,8 +60,8 @@ The patch has them. If an assertion is too weak, you may make it stricter: name 
 
 | File | Must fail for |
 | --- | --- |
-| `route-parse.test.ts` | An exact reader that takes another spelling or an unknown parameter, a wrong order of failures, a control character such as U+007F that is taken, a wrong index or position |
-| `route-render.test.ts` | An undeclared value that disappears, a list with a hole that is walked, a missing escape, a getter that is read twice |
+| `route-parse.test.ts` | An exact reader that takes another spelling or an unknown parameter, a wrong order of failures, a control character such as U+007F that is taken, a wrong index or position, a wrong choice between two mismatches of one URL, a conversion that runs before the names match |
+| `route-render.test.ts` | An undeclared value that disappears, a list whose items are read before it is refused as a whole, a missing escape, a getter that is read twice |
 | `route-oracle.test.ts` | A query that is read in another way than `URLSearchParams` reads it, or a path in another way than the rules for names |
 | `route-laws.test.ts` | A joined route that writes something else than its two parts |
 | The four files that end in `-in-routes.test.ts`, and `conversion-reading.test.ts` | A value that does not survive a URL, or a wrong value that makes a function throw |
@@ -84,12 +84,24 @@ Your work is complete when every test above passes, the commands above exit 0 wi
 
 The handoff is your final message. It lists what you changed in the patch and why, every file that you read in full, every changed file that you did not read in full, and each command with its exit code. Work left to the coordinator goes under the heading "For the coordinator", and so does a question that this task leaves open, with what the code does now. Neither is a reason to write "Work incomplete", and neither is the disk test. Write those words only if you stopped early.
 
-## For the reviewer
+## For the reviewer, not the implementer
 
-Open every path under "Changed paths" and read it in full, the tests included. In your reply, list each changed path that you did not read in full, or say that there is none. If there is one, write the line `Review incomplete: <reason>`, as the last part of your brief describes.
+Open every path under "Changed paths" of your brief and read it in full, the tests included. In your reply, list each changed path that you did not read in full, or say that there is none. If there is one, write the line `Review incomplete: <reason>`, as the last part of your brief describes.
 
-## For the coordinator
+## For the coordinator, not the implementer
 
 - After each review, run `coverage.py` on its log and compare the result with the reviewer's own list.
-- After each launch that changes files: read the whole difference, run `defects-2.py` (24 defects, all caught in the spike), put the files under the code of sessions 3 and 4 and run their tests, and a round on GitHub.
+- After each launch that changes files: read the whole difference, run `defects-2.py` (29 defects, all caught in the spike), put the files under the code of sessions 3 and 4 and run their tests, and a round on GitHub.
 - The commit stays local until all four sessions are done.
+
+## Task review
+
+Claude reviewed the first version of this task and its spike on 2026-12-27 (my6l1x3s-6j1g0q), with five findings. The coordinator checked each.
+
+| Finding | Answer |
+| --- | --- |
+| F1, no URL with two mismatches is tested | Corrected, with six rows. Four planted defects of this kind are caught |
+| F2, nothing shows that a refused list is not walked | Corrected. A getter counts its reads |
+| F3, the position of an undeclared value is not defined | Ruling 3 |
+| F4, no session is named for `safeRenderUrl` | Session 3 |
+| F5, two sections are not for the implementer | Their headings say so |
