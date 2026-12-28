@@ -20,6 +20,8 @@ const answerOf = (call: object, input: ReadonlyArray<unknown>) => {
     : [answer];
 };
 
+const notARoute = { code: "NotARoute" };
+
 const isFunction = (value: unknown): value is object =>
   typeof value === "function";
 const functions = Object.entries(routes)
@@ -107,4 +109,45 @@ await test("an undefined second route is refused, and not waited for", () => {
     thrownBy(() => untyped(append, user, undefined)).cause,
     error,
   );
+});
+
+/** What a call throws as a cause, or nothing if it returns. */
+const refusalsOf = (call: object): ReadonlyArray<unknown> => {
+  const refusalOf = (input: ReadonlyArray<unknown>): unknown => {
+    const outcome = attempt(() => answerOf(call, input));
+    return "failure" in outcome ? causeOf(outcome.failure) : undefined;
+  };
+  return odd.flatMap(argumentsOf).map(refusalOf);
+};
+
+/** The failures that a safe form returns for the same calls. */
+const returnedBy = (call: object): ReadonlyArray<unknown> => {
+  const isRefused = (answer: unknown) =>
+    Reflect.get(Object(answer), "success") === false;
+  const errorOf = (input: ReadonlyArray<unknown>): unknown =>
+    Reflect.get(Object(answerOf(call, input).find(isRefused)), "error");
+  return odd.flatMap(argumentsOf).map(errorOf);
+};
+
+const twins = [
+  [routes.append, routes.safeAppend],
+  [routes.parse, routes.safeParse],
+  [routes.parseLenient, routes.safeParseLenient],
+  [routes.pattern, routes.safePattern],
+  [routes.route, routes.safeRoute],
+] as const;
+
+for (const [thrower, safe] of twins) {
+  await test(`${thrower.name} throws what ${safe.name} returns`, () => {
+    assert.deepEqual(refusalsOf(thrower), returnedBy(safe));
+  });
+}
+
+await test("a function of one route refuses only what is no route", () => {
+  const { parts, withoutQuery, withTrailingSlash } = routes;
+  for (const call of [parts, withoutQuery, withTrailingSlash]) {
+    const causes = refusalsOf(call).filter(cause => cause !== undefined);
+    assert.ok(causes.length > odd.length);
+    for (const cause of causes) assert.deepEqual(cause, notARoute);
+  }
 });

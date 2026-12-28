@@ -100,8 +100,9 @@ const valued = {
  * `position` of the failure. An index of a character counts from 0 in both, as
  * in `text[index]`.
  *
- * A program without types can pass anything. For something that is no failure
- * of this version, the sentence says that.
+ * A program without types can pass anything. For something that is not an
+ * object, or has a `code` that this version does not know, the sentence says
+ * that. An object with a known `code` must have the fields of that failure.
  */
 export const describeFailure = (failure: RouteFailure): string => {
   if (!isObject(failure)) return unknownFailure;

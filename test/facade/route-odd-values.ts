@@ -43,7 +43,7 @@ const longest: unknown = new Array(2 ** 32 - 1);
  */
 export const odd: ReadonlyArray<unknown> = [
   ...strangers,
-  ...[-1, "/u/7", "\ud800", new Date(NaN), /a/u, new Error("a")],
+  ...[-1, "/u/7", "/u/7?x=1", "\ud800", new Date(NaN), /a/u, new Error("a")],
   ...[[undefined], new Array(3), longest, [[]], [7]],
   ...[{ code: "toString" }, { name: "id", as: 7 }, { name: Symbol("a") }],
   ...[{ read: () => null, write: () => null }, new Set(["a"])],

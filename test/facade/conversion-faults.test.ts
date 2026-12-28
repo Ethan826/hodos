@@ -181,8 +181,9 @@ await test("something that is no conversion throws, as in a route", () => {
 });
 
 await test("values that are no list are refused, and not passed", () => {
-  for (const values of [7, undefined, null, new Set([1.5]), { 0: 1.5 }]) {
-    const call = () => untyped(conversionFaults, integer, values);
+  const strangers = [7, undefined, null, new Set([1.5]), { 0: 1.5 }];
+  for (const values of [...strangers, new Array(3), new Array(1).concat(2)]) {
+    const call = () => untyped(conversionFaults, optional(integer), values);
     assert.deepEqual(thrownBy(call), {
       message: "Hodos refused the input: NotAList",
       cause: { code: "NotAList" },
