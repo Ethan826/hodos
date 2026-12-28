@@ -1,3 +1,96 @@
+diff --git a/src/domain/route-end-types.ts b/src/domain/route-end-types.ts
+index 2fa51cd..1c1bbe9 100644
+--- a/src/domain/route-end-types.ts
++++ b/src/domain/route-end-types.ts
+@@ -2,8 +2,8 @@ import type { QueryPart, Joined, NoQuery, Part, Route } from "./route-types.ts";
+ import type { CheckJoin, Refused } from "./route-name-types.ts";
+ 
+ /**
+- * This key exists only in types. It marks a route that ends with a slash, so
+- * that the type of its pattern can end with one too.
++ * This key exists only in types. It says whether a route ends with a slash,
++ * so that the types of its pattern and its URLs can say it too.
+  */
+ declare const trailingSlash: unique symbol;
+ 
+@@ -12,8 +12,23 @@ export interface Closed {
+   readonly [trailingSlash]?: true;
+ }
+ 
+-/** Whether the type of a route says that it ends with a slash. */
+-export type IsClosed<R> = typeof trailingSlash extends keyof R ? true : false;
++/** The mark of a route that has no slash at its end, unless it is `/`. */
++export interface Open {
++  readonly [trailingSlash]?: false;
++}
++
++/**
++ * Whether a route ends with a slash, or `boolean` if its type does not say it.
++ * A program can lose the mark with a type of its own, as in
++ * `const users: Route<["users"], NoQuery> = withTrailingSlash(...)`.
++ */
++export type IsClosed<R> = R extends Closed
++  ? R extends Open
++    ? boolean
++    : true
++  : R extends Open
++    ? false
++    : boolean;
+ 
+ /**
+  * A route that was described with names of the type `string`. TypeScript does
+@@ -30,8 +45,13 @@ export type DescriptionOf<R> =
+     ? { readonly path: Path; readonly query: Query }
+     : never;
+ 
+-/** Marks the first type as closed if the second one is. */
+-type EndingAs<R, End> = IsClosed<End> extends true ? R & Closed : R;
++/** Gives the first type the mark of the second one, if that has one. */
++type EndingAs<R, End> =
++  IsClosed<End> extends true
++    ? R & Closed
++    : IsClosed<End> extends false
++      ? R & Open
++      : R;
+ 
+ /** The route `/` has its slash already, so its type stays as it is. */
+ export type WithTrailingSlash<R> =
+diff --git a/src/domain/route-types.ts b/src/domain/route-types.ts
+index 1ec5bf4..c1223ca 100644
+--- a/src/domain/route-types.ts
++++ b/src/domain/route-types.ts
+@@ -13,8 +13,20 @@ export type Part = string | Param<string, AnyConversion<"single", "required">>;
+ /** What a described query holds for each name. */
+ export type QueryPart = AnyConversion;
+ 
+-/** The query of a route that has none. */
+-export type NoQuery = object;
++/**
++ * The query of a route that was described without one. No value has this type.
++ * It is not `{}` or `object`, because those can also be the type of a query
++ * whose parameters TypeScript was not told about, as in
++ * `const query: object = { q: text }`.
++ */
++export type NoQuery = (none: never) => never;
++
++/** The query of two routes together. One that was left out adds nothing. */
++type JoinedQuery<First, Second> = First extends NoQuery
++  ? Second
++  : Second extends NoQuery
++    ? First
++    : First & Second;
+ 
+ /**
+  * This key exists only in types. It records the description so TypeScript
+@@ -107,7 +119,7 @@ export type SharedNames<First, Second> =
+ export type Joined<First, Second> = [SharedNames<First, Second>] extends [never]
+   ? First extends Route<infer Path, infer Query>
+     ? Second extends Route<infer Next, infer NextQuery>
+-      ? Route<readonly [...Path, ...Next], Query & NextQuery>
++      ? Route<readonly [...Path, ...Next], JoinedQuery<Query, NextQuery>>
+       : never
+     : never
+   : never;
 diff --git a/src/domain/route.ts b/src/domain/route.ts
 index 7b3e729..3bd959d 100644
 --- a/src/domain/route.ts
@@ -36,6 +129,36 @@ index 7b3e729..3bd959d 100644
  };
  
  /** The same route with a slash at its end. `/` has one already. */
+diff --git a/src/facade/routes/describing.ts b/src/facade/routes/describing.ts
+index 5820981..1283f01 100644
+--- a/src/facade/routes/describing.ts
++++ b/src/facade/routes/describing.ts
+@@ -5,6 +5,7 @@ import type {
+   AppendedAfter,
+   Following,
+   LooseRoute,
++  Open,
+ } from "../../domain/route-end-types.ts";
+ import type { CheckPath, CheckQuery } from "../../domain/route-name-types.ts";
+ import type {
+@@ -68,7 +69,7 @@ export const route = <
+ >(
+   path: Path & CheckPath<Path>,
+   query?: Query & CheckQuery<Query>,
+-): Route<Path, Query> =>
++): Route<Path, Query> & Open =>
+   pipe(describe<Path, Query>(path, query), toRoute, routeDataOrThrow);
+ 
+ /**
+@@ -81,7 +82,7 @@ export function safeRoute<
+ >(
+   path: Path & CheckPath<Path>,
+   query?: Query & CheckQuery<Query>,
+-): SafeResult<Route<Path, Query>, InvalidRoute>;
++): SafeResult<Route<Path, Query> & Open, InvalidRoute>;
+ /**
+  * Describes a URL whose names are only known when the program runs, such as
+  * names from a file. TypeScript cannot know its values, so they have the type
 diff --git a/src/facade/routes/index.ts b/src/facade/routes/index.ts
 index 8197f13..f80eacf 100644
 --- a/src/facade/routes/index.ts
@@ -48,6 +171,26 @@ index 8197f13..f80eacf 100644
  } from "./reading.ts";
  export type {
    InvalidRoute,
+diff --git a/src/facade/routes/named-types.ts b/src/facade/routes/named-types.ts
+index 2b2a39f..47237c3 100644
+--- a/src/facade/routes/named-types.ts
++++ b/src/facade/routes/named-types.ts
+@@ -5,6 +5,7 @@
+ export type {
+   AppendedAfter,
+   Closed,
++  Open,
+   WithoutQuery,
+   WithTrailingSlash,
+ } from "../../domain/route-end-types.ts";
+@@ -12,6 +13,7 @@ export type { CheckPath, CheckQuery } from "../../domain/route-name-types.ts";
+ export type {
+   Flat,
+   Joined,
++  NoQuery,
+   PathValues,
+   RequiredValues,
+   ValueOf,
 diff --git a/src/facade/routes/reading.ts b/src/facade/routes/reading.ts
 index 04ca138..16925c2 100644
 --- a/src/facade/routes/reading.ts
@@ -102,7 +245,7 @@ index 0dcb2d4..85c3d9e 100644
  export type { LenientRouteValues } from "./typed.ts";
  
 diff --git a/src/facade/routes/typed.ts b/src/facade/routes/typed.ts
-index f252488..6fdff64 100644
+index f252488..d8b5f4e 100644
 --- a/src/facade/routes/typed.ts
 +++ b/src/facade/routes/typed.ts
 @@ -5,7 +5,7 @@ import type { InvalidRoute, NotARoute } from "../../domain/invalid-route.ts";
@@ -114,7 +257,15 @@ index f252488..6fdff64 100644
  import type { AnyRoute } from "../../domain/route.ts";
  import {
    checkRoute,
-@@ -34,12 +34,18 @@ import type {
+@@ -17,6 +17,7 @@ import {
+ import type {
+   Appended,
+   LooseRoute,
++  Open,
+   WithoutQuery,
+   WithTrailingSlash,
+ } from "../../domain/route-end-types.ts";
+@@ -34,12 +35,18 @@ import type {
    NotAFunction,
  } from "../../format/conversion-faults.ts";
  import { findFaults } from "../../format/conversion-faults.ts";
@@ -134,7 +285,16 @@ index f252488..6fdff64 100644
  
  // The core checks routes, values and texts at runtime. Its results do not
  // carry the names or value types of a particular description. The overloads
-@@ -98,9 +104,7 @@ export function join(
+@@ -74,7 +81,7 @@ export function describe<
+ >(
+   path: Path & CheckPath<Path>,
+   query?: Query & CheckQuery<Query>,
+-): Result<Route<Path, Query>, InvalidRoute>;
++): Result<Route<Path, Query> & Open, InvalidRoute>;
+ /** Checks any description. */
+ export function describe(
+   path: ReadonlyArray<Part>,
+@@ -98,9 +105,7 @@ export function join(
    first: AnyRoute | undefined,
    second: AnyRoute | undefined,
  ): unknown {
@@ -145,7 +305,7 @@ index f252488..6fdff64 100644
  }
  
  /** Adds the slash to the route and to its type. */
-@@ -141,6 +145,16 @@ export function readLenient(route: AnyRoute, text: string): unknown {
+@@ -141,6 +146,16 @@ export function readLenient(route: AnyRoute, text: string): unknown {
    return parseRouteLenient(route, text);
  }
  
@@ -209,13 +369,13 @@ index a781881..848e6d2 100644
  /**
 diff --git a/src/format/route-url-type.ts b/src/format/route-url-type.ts
 new file mode 100644
-index 0000000..299565f
+index 0000000..4cda70f
 --- /dev/null
 +++ b/src/format/route-url-type.ts
-@@ -0,0 +1,105 @@
+@@ -0,0 +1,110 @@
 +import type { AnyConversion, Shape, TextOf } from "../domain/conversion.ts";
 +import type { DescriptionOf, IsClosed } from "../domain/route-end-types.ts";
-+import type { Param, Part } from "../domain/route-types.ts";
++import type { NoQuery, Param, Part } from "../domain/route-types.ts";
 +import type { Written } from "./written-text.ts";
 +
 +/** The type of one name of a path, such as `users` or `${number}`. */
@@ -244,8 +404,11 @@ index 0000000..299565f
 +      : `${Done}/${Name}`
 +    : `${Done}/${Name}`;
 +
-+/** What a path has after its last name. */
-+type EndOf<R> = IsClosed<R> extends true ? "/" : "";
++/**
++ * What a path has after its last name. It is both if the type of the route
++ * does not say how it ends, because then `HasSlash` is `boolean`.
++ */
++type EndOf<HasSlash> = HasSlash extends true ? "/" : "";
 +
 +/** A path of unknown length ends in `string`, whatever its last names are. */
 +type PathText<
@@ -282,7 +445,7 @@ index 0000000..299565f
 + * The type of a query with its `?`. A type cannot say in which order the
 + * names of an object stand, so the parameters are not spelled out.
 + */
-+type QueryText<Query> = [keyof Query] extends [never]
++type QueryText<Query> = Query extends NoQuery
 +  ? ""
 +  : [CertainNames<Query>] extends [never]
 +    ? "" | `?${string}`
@@ -303,11 +466,13 @@ index 0000000..299565f
 + *   `transform` makes in a pipe keeps the type of the one inside.
 + * - The parameters of a query are not spelled out.
 + * - If two parameters of a path have a set of texts, only the first set is.
++ * - A query that TypeScript was not told about, as one of the type `{}` or
++ *   `object`, may or may not write a `?`, and the type has both. So leave the
++ *   query out if there is none, and do not pass `{}`.
++ * - The same is true of the slash at the end, if a type of your own hides it.
 + *
 + * TypeScript gives an error for a fixed name or a choice of about 1,000
-+ * characters. The type is false in one case: if a program gives both the
-+ * description of the query and its values the type `{}`, it hides an optional
-+ * parameter from TypeScript, and then the type lacks the `?`.
++ * characters.
 + */
 +export type RouteUrl<R> =
 +  DescriptionOf<R> extends {
@@ -316,7 +481,7 @@ index 0000000..299565f
 +  }
 +    ? Path extends readonly []
 +      ? `/${QueryText<Query>}`
-+      : `${PathText<Path, EndOf<R>>}${QueryText<Query>}`
++      : `${PathText<Path, EndOf<IsClosed<R>>>}${QueryText<Query>}`
 +    : never;
 diff --git a/test/facade/route-attacks.test.ts b/test/facade/route-attacks.test.ts
 index 95e77b7..31b8b94 100644
@@ -490,7 +655,7 @@ index 0000000..5866c34
 +  assert.equal(folder.join("/"), "users/[user_id]");
 +});
 diff --git a/test/facade/route-wrong-values.test.ts b/test/facade/route-wrong-values.test.ts
-index dbb8195..0ec8503 100644
+index dbb8195..f8a0354 100644
 --- a/test/facade/route-wrong-values.test.ts
 +++ b/test/facade/route-wrong-values.test.ts
 @@ -36,7 +36,7 @@ const throwing = [
@@ -502,7 +667,7 @@ index dbb8195..0ec8503 100644
    assert.equal(total.length, functions.length - throwing.length);
  });
  
-@@ -155,3 +155,15 @@ await test("a function of one route refuses only what is no route", () => {
+@@ -155,3 +155,20 @@ await test("a function of one route refuses only what is no route", () => {
      for (const cause of causes) assert.deepEqual(cause, notARoute);
    }
  });
@@ -514,8 +679,13 @@ index dbb8195..0ec8503 100644
 +    const refused = { success: false, error: notARoute };
 +    assert.deepEqual(untyped(safeAppend, user, second), refused);
 +    assert.deepEqual(untyped(safeAppend, second, user), refused);
-+    const { cause } = thrownBy(() => untyped(append, user, second));
-+    assert.deepEqual(cause, notARoute);
++    for (const pair of [
++      [user, second],
++      [second, user],
++    ]) {
++      const { cause } = thrownBy(() => untyped(append, ...pair));
++      assert.deepEqual(cause, notARoute);
++    }
 +  }
 +});
 diff --git a/tools/gates/compiler-fixture.ts b/tools/gates/compiler-fixture.ts
@@ -544,10 +714,10 @@ index fde37da..64545b4 100644
    const host = ts.createCompilerHost(options);
 diff --git a/tools/gates/route-bundles.test.ts b/tools/gates/route-bundles.test.ts
 new file mode 100644
-index 0000000..aadf846
+index 0000000..69a889e
 --- /dev/null
 +++ b/tools/gates/route-bundles.test.ts
-@@ -0,0 +1,93 @@
+@@ -0,0 +1,96 @@
 +import assert from "node:assert/strict";
 +import { join } from "node:path";
 +import { test } from "node:test";
@@ -620,13 +790,17 @@ index 0000000..aadf846
 +  ["integer", ["conversion"]],
 +  ["instant", ["conversion", "date"]],
 +  ["param", []],
-+  ["describeFailure", ["description", "reader", "writer", "pattern"]],
++  [
++    "describeFailure",
++    ["description", "reader", "writer", "pattern", "sentence"],
++  ],
 +  ["route", ["description", "conversion", "message"]],
 +  ["safeRoute", ["description", "conversion"]],
 +  ["withTrailingSlash", ["message"]],
 +  ["pattern", ["pattern", "message"]],
 +  ["parts", ["message"]],
 +  ["safeRender", ["writer"]],
++  ["safeRenderUrl", ["writer"]],
 +  ["safeParseLenient", ["reader"]],
 +  ["safeParse", ["reader", "writer"]],
 +];
@@ -637,8 +811,7 @@ index 0000000..aadf846
 +      context,
 +      `import { ${name} } from ${routesModule}\nconsole.log(${name})`,
 +    );
-+    const expected = name === "describeFailure" ? [...kept, "sentence"] : kept;
-+    assert.deepEqual([...markersIn(code)].sort(), [...expected].sort());
++    assert.deepEqual([...markersIn(code)].sort(), [...kept].sort());
 +  });
 +}
 diff --git a/tools/gates/route-cost.fixtures.ts b/tools/gates/route-cost.fixtures.ts
@@ -891,10 +1064,10 @@ index 0000000..e06b86e
 +}
 diff --git a/tools/gates/route-entry-types.test.ts b/tools/gates/route-entry-types.test.ts
 new file mode 100644
-index 0000000..4f9c929
+index 0000000..7ea9cbf
 --- /dev/null
 +++ b/tools/gates/route-entry-types.test.ts
-@@ -0,0 +1,336 @@
+@@ -0,0 +1,337 @@
 +import assert from "node:assert/strict";
 +import { join } from "node:path";
 +import { test } from "node:test";
@@ -1212,8 +1385,9 @@ index 0000000..4f9c929
 +  // A program names these only in its declarations.
 +  declared:
 +    "AppendedAfter CheckPath CheckQuery Closed Flat InvalidPath "
-+    + "InvalidSegment Joined ListRefusal PathValues QueryDescription "
-+    + "RequiredValues ValueOf WithTrailingSlash WithoutQuery",
++    + "InvalidSegment Joined ListRefusal NoQuery Open PathValues "
++    + "QueryDescription RequiredValues ValueOf WithTrailingSlash "
++    + "WithoutQuery",
 +};
 +
 +await test("the entry exports exactly the approved names", () => {
@@ -1233,13 +1407,16 @@ index 0000000..4f9c929
 +});
 diff --git a/tools/gates/route-list-holes.test.ts b/tools/gates/route-list-holes.test.ts
 new file mode 100644
-index 0000000..de44085
+index 0000000..a97472a
 --- /dev/null
 +++ b/tools/gates/route-list-holes.test.ts
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,31 @@
 +import assert from "node:assert/strict";
 +import { execFileSync } from "node:child_process";
 +import { test } from "node:test";
++
++/** Milliseconds. A walk over every place of the list would take far longer. */
++const timeout = 20_000;
 +
 +/** The longest list that JavaScript allows, with no item in it. */
 +const script = [
@@ -1254,11 +1431,12 @@ index 0000000..de44085
 +  "console.log(describeRoute(holes, {})._tag);",
 +].join("\n");
 +
-+await test("a list of holes is refused with little memory", () => {
++await test("a list of holes is refused with little memory and time", () => {
 +  const repository = new URL("../../", import.meta.url);
 +  const options = ["--max-old-space-size=64", "--input-type=module-typescript"];
 +  const printed = execFileSync(process.execPath, [...options, "-e", script], {
 +    cwd: repository,
++    timeout,
 +    encoding: "utf8",
 +    stdio: ["ignore", "pipe", "ignore"],
 +  });
@@ -1554,10 +1732,10 @@ index 0000000..51c16c2
 +});
 diff --git a/tools/gates/route-url-types.test.ts b/tools/gates/route-url-types.test.ts
 new file mode 100644
-index 0000000..ff6ec6f
+index 0000000..c5f63e6
 --- /dev/null
 +++ b/tools/gates/route-url-types.test.ts
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,220 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { compileText } from "./compiler-fixture.ts";
@@ -1606,7 +1784,28 @@ index 0000000..ff6ec6f
 +  ["withTrailingSlash(route([]))", '"/"'],
 +  ['withTrailingSlash(route(["a"], { q: text }))', "`/a/?${string}`"],
 +  // The query. Its `?` is certain only if a value is required.
-+  ['route(["s"], {})', '"/s"'],
++  ['route(["s"])', '"/s"'],
++  ['withoutQuery(route(["s"], { q: text }))', '"/s"'],
++  ['append(route(["s"]), route(["t"]))', '"/s/t"'],
++  // A type can hide what a query has. `{}` is also the type of an empty one.
++  ['route(["s"], {})', '"/s" | `/s?${string}`'],
++  ['route(["s"], {} as object)', '"/s" | `/s?${string}`'],
++  [
++    'append(route(["s"]), route(["t"], {} as object))',
++    '"/s/t" | `/s/t?${string}`',
++  ],
++  [
++    'append(route(["s"], {} as object), route(["t"]))',
++    '"/s/t" | `/s/t?${string}`',
++  ],
++  // A type can also hide the slash at the end.
++  ['{} as Route<readonly ["s"], NoQuery>', '"/s" | "/s/"'],
++  ["{} as Route<readonly [], NoQuery>", '"/"'],
++  [
++    'append(route(["s"]), {} as Route<readonly ["t"], NoQuery>)',
++    '"/s/t" | "/s/t/"',
++  ],
++  ['withTrailingSlash({} as Route<readonly ["s"], NoQuery>)', '"/s/"'],
 +  ['route(["s"], { q: text })', "`/s?${string}`"],
 +  ['route(["s"], { t: list(text) })', "`/s?${string}`"],
 +  ['route(["s"], { q: optional(text) })', '"/s" | `/s?${string}`'],
@@ -1657,7 +1856,7 @@ index 0000000..ff6ec6f
 +    'looseRoute(["a"], {} as Readonly<Record<`x${string}`, typeof text>>)',
 +    '"/a" | `/a?${string}`',
 +  ],
-+  ["{} as AnyRoute", "`/${string}`"],
++  ["{} as AnyRoute", "`/${string}` | `/${string}?${string}`"],
 +  // Joining.
 +  ['withoutQuery(withTrailingSlash(route(["a"], { q: text })))', '"/a/"'],
 +  ['pipe(route(["a"]), append(route(["b"])))', '"/a/b"'],
@@ -1700,6 +1899,10 @@ index 0000000..ff6ec6f
 +    + " RouteValues<typeof user>> = true;",
 +  "const readId: RouteValues<typeof closed>['path']['id'] = 7;",
 +  "const asText: string = get(safeRenderUrl(user, { path: { id: 7 } }));",
++  // A type of the program that loses the slash at the end. The pattern knows.
++  'const lost: Route<readonly ["s"], NoQuery> = withTrailingSlash(',
++  '  route(["s"]));',
++  'const lostPattern: Exact<PatternOf<typeof lost>, "/s" | "/s/"> = true;',
 +];
 +
 +const wrong = [
@@ -1717,6 +1920,11 @@ index 0000000..ff6ec6f
 +  'const s: RouteUrl<typeof search> = "/s";',
 +  'safeRenderUrl(user, { path: { id: "7" } });',
 +  'safeRenderUrl(closed, { path: { id: "7" } });',
++  // A query that may hold something is no query that was left out.
++  'const e1: Route<readonly ["s"], NoQuery> = route(["s"], {} as object);',
++  'const e2: Route<readonly ["s"], NoQuery> = route(["s"], { q: text });',
++  'const e3: Route<readonly ["s"], object> = route(["s"], { q: text });',
++  "const e4: typeof user & Open = withTrailingSlash(user);",
 +];
 +
 +await test("a wrong URL is refused on its own line", () => {
@@ -1750,10 +1958,10 @@ index 0000000..ff6ec6f
 +});
 diff --git a/tools/gates/route-url.fixtures.ts b/tools/gates/route-url.fixtures.ts
 new file mode 100644
-index 0000000..23328e0
+index 0000000..c6e770d
 --- /dev/null
 +++ b/tools/gates/route-url.fixtures.ts
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,26 @@
 +/** Where the compiled texts stand, so that their imports resolve. */
 +export const file = "test/facade/virtual.ts";
 +
@@ -1763,14 +1971,15 @@ index 0000000..23328e0
 +  "  oneOf, optional, pair, param, route, safeRender, safeRenderUrl, text,",
 +  "  transform, withoutQuery, withTrailingSlash }",
 +  '  from "../../src/facade/routes/index.ts";',
-+  "import type { AnyRoute, Conversion, Part, QueryPart, Reading, Route,",
-+  "  RouteUrl, RouteValues, SafeResult }",
++  "import type { AnyRoute, Conversion, NoQuery, Open, Part, QueryPart,",
++  "  Reading, Route, PatternOf, RouteUrl, RouteValues, SafeResult }",
 +  '  from "../../src/facade/routes/index.ts";',
 +  'import { pipe } from "effect";',
 +  'import type { Exact } from "../../tools/gates/exact.ts";',
 +  // The descriptions that a program could give with a type of its own.
 +  "declare const looseRoute: <const P extends ReadonlyArray<Part>,",
-+  "  const Q extends object = object>(path: P, query?: Q) => Route<P, Q>;",
++  "  const Q extends object = NoQuery>(path: P, query?: Q) =>",
++  "  Route<P, Q> & Open;",
 +  "declare const urlOf: <R extends AnyRoute>(route: R) => RouteUrl<R>;",
 +  "declare const get: <A>(result: SafeResult<A, unknown>) => A;",
 +  "declare const name: string;",
@@ -1781,7 +1990,7 @@ index 0000000..23328e0
 +];
 diff --git a/tools/gates/tag-guard.test.ts b/tools/gates/tag-guard.test.ts
 new file mode 100644
-index 0000000..13d1018
+index 0000000..7de22b6
 --- /dev/null
 +++ b/tools/gates/tag-guard.test.ts
 @@ -0,0 +1,32 @@
@@ -1793,14 +2002,14 @@ index 0000000..13d1018
 +import { repository } from "./lint-fixtures.ts";
 +import { slashPath } from "./system-path.ts";
 +
-+/** The layers that may read the tag of a fault themselves. */
-+const isInCore = (path: string) => /^src\/(?:domain|features)\//.test(path);
-+
 +const sources = readdirSync(join(repository, "src"), { recursive: true })
 +  .map(file => "src/" + slashPath(String(file)))
 +  .filter(path => path.endsWith(".ts"));
 +
-+/** Whether a file imports or exports something of `is-tagged.ts`. */
++/**
++ * Whether a file imports or exports something of `is-tagged.ts`. The core may
++ * not either, because one of its files could hand the guard on.
++ */
 +const usesGuard = (path: string): boolean => {
 +  const text = readFileSync(join(repository, path), "utf8");
 +  const { importedFiles } = ts.preProcessFile(text);
@@ -1809,9 +2018,9 @@ index 0000000..13d1018
 +  );
 +};
 +
-+await test("outside the core two files use the guard for tags", () => {
++await test("two files alone use the guard for tags", () => {
 +  assert.ok(sources.length > 100, "too few files");
-+  const users = sources.filter(path => !isInCore(path)).filter(usesGuard);
++  const users = sources.filter(usesGuard);
 +  assert.deepEqual(users.sort(), [
 +    "src/format/public-query-failure.ts",
 +    "src/format/public-route-failure.ts",
