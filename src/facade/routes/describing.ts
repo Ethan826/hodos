@@ -40,6 +40,14 @@ import { describe, isPiped, join, writePattern } from "./typed.ts";
 // `safeRender(append(first, second), values)`.
 
 /**
+ * The query can be omitted only if its type is exactly `NoQuery`. Checking
+ * assignment both ways keeps narrower types such as `never` from omitting it.
+ */
+type QueryArgument<Query> = [Query, NoQuery] extends [NoQuery, Query]
+  ? readonly [query?: Query & CheckQuery<Query>]
+  : readonly [query: Query & CheckQuery<Query>];
+
+/**
  * Describes a URL once, so that a program can write it from values and read the
  * values back. The path is a list that reads like the URL: a text is a fixed
  * name, and `param` is a name that changes. The query, the part after `?`, is
@@ -68,9 +76,7 @@ export const route = <
   const Query extends QueryDescription = NoQuery,
 >(
   path: Path & CheckPath<Path>,
-  ...[query]: [Query] extends [NoQuery]
-    ? readonly [query?: Query & CheckQuery<Query>]
-    : readonly [query: Query & CheckQuery<Query>]
+  ...[query]: QueryArgument<Query>
 ): Route<Path, Query> & Open =>
   pipe(describe<Path, Query>(path, query), toRoute, routeDataOrThrow);
 
@@ -83,9 +89,7 @@ export function safeRoute<
   const Query extends QueryDescription = NoQuery,
 >(
   path: Path & CheckPath<Path>,
-  ...args: [Query] extends [NoQuery]
-    ? readonly [query?: Query & CheckQuery<Query>]
-    : readonly [query: Query & CheckQuery<Query>]
+  ...args: QueryArgument<Query>
 ): SafeResult<Route<Path, Query> & Open, InvalidRoute>;
 /**
  * Describes a URL whose names are only known when the program runs, such as

@@ -56,13 +56,19 @@ export type WithDescription<R> =
 /** Shows a type like `{ a: string } & { b: number }` as one object. */
 export type Flat<T> = { readonly [Key in keyof T]: T[Key] };
 
-/** The type of the value that a conversion reads and writes. */
+/**
+ * The type of the value that a conversion reads and writes. If only its
+ * shape is known, each value has type `unknown`.
+ */
 export type ValueOf<C> =
   C extends Sealed<infer S extends Shape, Presence, infer A>
-    ? S extends "list"
-      ? ReadonlyArray<A>
-      : A
-    : never;
+    ? ShapedValue<S, A>
+    : C extends AnyConversion<infer S>
+      ? ShapedValue<S, unknown>
+      : never;
+
+/** A list conversion reads and writes a list of its item values. */
+type ShapedValue<S extends Shape, A> = S extends "list" ? ReadonlyArray<A> : A;
 
 type OptionalPart = AnyConversion<Shape, "optional">;
 

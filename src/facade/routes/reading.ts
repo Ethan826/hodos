@@ -44,19 +44,24 @@ export const safeRender = <R extends AnyRoute>(
   pipe(renderRoute(described, values), toUrl);
 
 /**
- * Writes the path and query from the route's values and escapes them, so a
- * value such as `"a b"` can be supplied as written. Supply the values in
- * plain objects. A name the route does not declare is refused. Leave out
- * `path` or `query` when it has no required values. An optional value may
- * be omitted or supplied as `undefined`.
+ * Writes the URL of a route from its values, or says why it cannot. The result
+ * is a path and a query, such as `/users/7?page=2`, with no server before it.
+ * Pass each value as it is. For example, Hodos escapes `"a b"` to `"a%20b"`.
  *
- * With `route(["users", param("id", integer)])`, a successful result has the
- * type `/users/${number}`. See `RouteUrl` for cases where the type is wider
- * than the URLs the route writes.
+ * `path` or `query` can be left out if nothing in it is required, and an
+ * optional value can be left out or be `undefined`. A value for a name that the
+ * route does not declare is refused, so a misspelled name cannot disappear.
+ * Values belong in plain objects, as `{}` makes them. An instance of a class is
+ * refused.
  *
  * A refusal gives the same failure as `safeRender`. Whatever this writes,
  * `parse` reads back as the same values when each conversion undoes what
  * it writes. See `conversionFaults` for testing your own conversions.
+ * There is no form that throws.
+ *
+ * With `route(["users", param("id", integer)])`, a successful result has the
+ * type `/users/${number}`. See `RouteUrl` for cases where the type is wider
+ * than the URLs the route writes.
  */
 export const safeRenderUrl = <R extends AnyRoute>(
   described: R,

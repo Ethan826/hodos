@@ -148,6 +148,12 @@ const uses = [
   '  route(["s"]));',
   'const lostPattern: Exact<PatternOf<typeof lost>, "/s" | "/s/"> = true;',
   "const erased: AnyRoute = closed;",
+  'const anyNumber: AnyConversion<"single", "required"> = number;',
+  'const unknownValue = route([param("n", anyNumber)]);',
+  "const unknownRead: Exact<RouteValues<typeof unknownValue>['path']['n'],"
+    + " unknown> = true;",
+  'route<readonly ["s"], NoQuery>(["s"]);',
+  'safeRoute<readonly ["s"], NoQuery>(["s"]);',
 ];
 
 const wrong = [
@@ -172,10 +178,20 @@ const wrong = [
   "const e4: typeof user & Open = withTrailingSlash(user);",
   'const reopened: Route<readonly ["s"], NoQuery> & Open = lost;',
   'const changed: Route<readonly ["teams"], NoQuery> = erased;',
+  // Widening a conversion must not let a caller assign it a new type.
+  "const asInteger: Conversion<number, `${number}`> = anyNumber;",
+  "const asWords: Conversion<string> = anyNumber;",
+  "optional(anyNumber);",
+  "list(anyNumber);",
   'route<readonly ["s"], { q: typeof text }>(["s"]);',
   'route<readonly ["s"], { q: typeof text }>(["s"], undefined);',
   'safeRoute<readonly ["s"], { q: typeof text }>(["s"]);',
   'safeRoute<readonly ["s"], { q: typeof text }>(["s"], undefined);',
+  // Even a type narrower than NoQuery needs its query argument.
+  'route<readonly ["s"], NoQuery & { q: typeof text }>(["s"]);',
+  'safeRoute<readonly ["s"], NoQuery & { q: typeof text }>(["s"]);',
+  'route<readonly ["s"], never>(["s"]);',
+  'safeRoute<readonly ["s"], never>(["s"]);',
 ];
 
 await test("a wrong URL is refused on its own line", () => {

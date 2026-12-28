@@ -59,7 +59,11 @@ declare const valueType: unique symbol;
  */
 declare const textType: unique symbol;
 
-/** A conversion whose value type is not known here. */
+/**
+ * A conversion whose value and text types are unknown here. Assignment to
+ * this type loses those types, so a conversion of numbers cannot become one
+ * of strings by going through it.
+ */
 export interface AnyConversion<
   out S extends Shape = Shape,
   out P extends Presence = Presence,
@@ -78,13 +82,13 @@ export interface Sealed<
   in out A,
   out Text extends string = string,
 > extends AnyConversion<S, P> {
-  readonly [valueType]?: (value: A) => A;
-  readonly [textType]?: Text;
+  readonly [valueType]: (value: A) => A;
+  readonly [textType]: Text;
 }
 
 /** The type of what a conversion puts into a path. */
 export type TextOf<C> = C extends {
-  readonly [textType]?: infer Text extends string;
+  readonly [textType]: infer Text extends string;
 }
   ? Text
   : string;
@@ -177,19 +181,23 @@ export const isRequired = ({
 export const frozen = ({ choices, ...rest }: Codec): Codec =>
   Object.freeze({ ...rest, choices: Object.freeze([...choices]) });
 
-/** Keeps the parts behind the private key. */
-export const seal = <
+/**
+ * Keeps the parts behind the private key. The caller supplies the types of
+ * the value and its text because the codec itself carries neither type.
+ */
+export function seal<
   S extends Shape,
   P extends Presence,
   A,
   Text extends string,
->(
-  parts: ConversionParts<S, P>,
-): Sealed<S, P, A, Text> =>
-  Object.freeze({
+>(parts: ConversionParts<S, P>): Sealed<S, P, A, Text>;
+/** Freezes the conversion and its parts. The type keys exist only in types. */
+export function seal(parts: ConversionParts<Shape, Presence>): AnyConversion {
+  return Object.freeze({
     __proto__: shownConversion,
     [contents]: Object.freeze(parts),
   });
+}
 
 /** What `console.log` prints for a conversion. */
 const describeConversion = (value: unknown): unknown =>

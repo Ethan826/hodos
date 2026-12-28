@@ -112,7 +112,7 @@ const pieces: ReadonlyArray<Piece> = [
 /** A query, its TypeScript, and values for it. */
 interface Query {
   readonly source: string;
-  readonly query: Readonly<Record<string, AnyConversion>>;
+  readonly query: Readonly<Record<string, unknown>>;
   readonly values: ReadonlyArray<object>;
 }
 
@@ -122,17 +122,17 @@ const queryOf = ({ source, as, values }: Kind): ReadonlyArray<Query> => {
     { source: `{ q: ${source} }`, query: { q: as }, values: single },
     {
       source: `{ q: optional(${source}) }`,
-      query: { q: optional(as) },
+      query: { q: untyped(optional, as) },
       values: [...single, {}, { q: undefined }],
     },
     {
       source: `{ "a b": list(${source}) }`,
-      query: { "a b": list(as) },
+      query: { "a b": untyped(list, as) },
       values: [{ "a b": values }, { "a b": [] }],
     },
     {
       source: `{ q: optional(list(${source})), z: optional(text) }`,
-      query: { q: optional(list(as)), z: optional(text) },
+      query: { q: untyped(optional, untyped(list, as)), z: optional(text) },
       values: [{ q: values }, { q: [] }, { z: "" }, {}],
     },
   ];
