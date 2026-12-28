@@ -5,6 +5,7 @@
 export type {
   AppendedAfter,
   Closed,
+  Open,
   WithoutQuery,
   WithTrailingSlash,
 } from "../../domain/route-end-types.ts";
@@ -12,6 +13,7 @@ export type { CheckPath, CheckQuery } from "../../domain/route-name-types.ts";
 export type {
   Flat,
   Joined,
+  NoQuery,
   PathValues,
   RequiredValues,
   ValueOf,

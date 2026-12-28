@@ -17,6 +17,7 @@ import {
 import type {
   Appended,
   LooseRoute,
+  Open,
   WithoutQuery,
   WithTrailingSlash,
 } from "../../domain/route-end-types.ts";
@@ -80,7 +81,7 @@ export function describe<
 >(
   path: Path & CheckPath<Path>,
   query?: Query & CheckQuery<Query>,
-): Result<Route<Path, Query>, InvalidRoute>;
+): Result<Route<Path, Query> & Open, InvalidRoute>;
 /** Checks any description. */
 export function describe(
   path: ReadonlyArray<Part>,

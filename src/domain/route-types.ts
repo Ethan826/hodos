@@ -13,8 +13,20 @@ export type Part = string | Param<string, AnyConversion<"single", "required">>;
 /** What a described query holds for each name. */
 export type QueryPart = AnyConversion;
 
-/** The query of a route that has none. */
-export type NoQuery = object;
+/**
+ * The query of a route that was described without one. No value has this type.
+ * It is not `{}` or `object`, because those can also be the type of a query
+ * whose parameters TypeScript was not told about, as in
+ * `const query: object = { q: text }`.
+ */
+export type NoQuery = (none: never) => never;
+
+/** The query of two routes together. One that was left out adds nothing. */
+type JoinedQuery<First, Second> = First extends NoQuery
+  ? Second
+  : Second extends NoQuery
+    ? First
+    : First & Second;
 
 /**
  * This key exists only in types. It records the description so TypeScript
@@ -107,7 +119,7 @@ export type SharedNames<First, Second> =
 export type Joined<First, Second> = [SharedNames<First, Second>] extends [never]
   ? First extends Route<infer Path, infer Query>
     ? Second extends Route<infer Next, infer NextQuery>
-      ? Route<readonly [...Path, ...Next], Query & NextQuery>
+      ? Route<readonly [...Path, ...Next], JoinedQuery<Query, NextQuery>>
       : never
     : never
   : never;

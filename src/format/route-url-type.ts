@@ -1,6 +1,6 @@
 import type { AnyConversion, Shape, TextOf } from "../domain/conversion.ts";
 import type { DescriptionOf, IsClosed } from "../domain/route-end-types.ts";
-import type { Param, Part } from "../domain/route-types.ts";
+import type { NoQuery, Param, Part } from "../domain/route-types.ts";
 import type { Written } from "./written-text.ts";
 
 /** The type of one name of a path, such as `users` or `${number}`. */
@@ -29,8 +29,11 @@ type AddName<Done extends string, Name extends string> =
       : `${Done}/${Name}`
     : `${Done}/${Name}`;
 
-/** What a path has after its last name. */
-type EndOf<R> = IsClosed<R> extends true ? "/" : "";
+/**
+ * What a path has after its last name. It is both if the type of the route
+ * does not say how it ends, because then `HasSlash` is `boolean`.
+ */
+type EndOf<HasSlash> = HasSlash extends true ? "/" : "";
 
 /** A path of unknown length ends in `string`, whatever its last names are. */
 type PathText<
@@ -67,7 +70,7 @@ type CertainNames<Query> = {
  * The type of a query with its `?`. A type cannot say in which order the
  * names of an object stand, so the parameters are not spelled out.
  */
-type QueryText<Query> = [keyof Query] extends [never]
+type QueryText<Query> = Query extends NoQuery
   ? ""
   : [CertainNames<Query>] extends [never]
     ? "" | `?${string}`
@@ -88,11 +91,13 @@ type QueryText<Query> = [keyof Query] extends [never]
  *   `transform` makes in a pipe keeps the type of the one inside.
  * - The parameters of a query are not spelled out.
  * - If two parameters of a path have a set of texts, only the first set is.
+ * - A query that TypeScript was not told about, as one of the type `{}` or
+ *   `object`, may or may not write a `?`, and the type has both. So leave the
+ *   query out if there is none, and do not pass `{}`.
+ * - The same is true of the slash at the end, if a type of your own hides it.
  *
  * TypeScript gives an error for a fixed name or a choice of about 1,000
- * characters. The type is false in one case: if a program gives both the
- * description of the query and its values the type `{}`, it hides an optional
- * parameter from TypeScript, and then the type lacks the `?`.
+ * characters.
  */
 export type RouteUrl<R> =
   DescriptionOf<R> extends {
@@ -101,5 +106,5 @@ export type RouteUrl<R> =
   }
     ? Path extends readonly []
       ? `/${QueryText<Query>}`
-      : `${PathText<Path, EndOf<R>>}${QueryText<Query>}`
+      : `${PathText<Path, EndOf<IsClosed<R>>>}${QueryText<Query>}`
     : never;

@@ -46,7 +46,28 @@ const types: ReadonlyArray<readonly [route: string, url: string]> = [
   ["withTrailingSlash(route([]))", '"/"'],
   ['withTrailingSlash(route(["a"], { q: text }))', "`/a/?${string}`"],
   // The query. Its `?` is certain only if a value is required.
-  ['route(["s"], {})', '"/s"'],
+  ['route(["s"])', '"/s"'],
+  ['withoutQuery(route(["s"], { q: text }))', '"/s"'],
+  ['append(route(["s"]), route(["t"]))', '"/s/t"'],
+  // A type can hide what a query has. `{}` is also the type of an empty one.
+  ['route(["s"], {})', '"/s" | `/s?${string}`'],
+  ['route(["s"], {} as object)', '"/s" | `/s?${string}`'],
+  [
+    'append(route(["s"]), route(["t"], {} as object))',
+    '"/s/t" | `/s/t?${string}`',
+  ],
+  [
+    'append(route(["s"], {} as object), route(["t"]))',
+    '"/s/t" | `/s/t?${string}`',
+  ],
+  // A type can also hide the slash at the end.
+  ['{} as Route<readonly ["s"], NoQuery>', '"/s" | "/s/"'],
+  ["{} as Route<readonly [], NoQuery>", '"/"'],
+  [
+    'append(route(["s"]), {} as Route<readonly ["t"], NoQuery>)',
+    '"/s/t" | "/s/t/"',
+  ],
+  ['withTrailingSlash({} as Route<readonly ["s"], NoQuery>)', '"/s/"'],
   ['route(["s"], { q: text })', "`/s?${string}`"],
   ['route(["s"], { t: list(text) })', "`/s?${string}`"],
   ['route(["s"], { q: optional(text) })', '"/s" | `/s?${string}`'],
@@ -97,7 +118,7 @@ const types: ReadonlyArray<readonly [route: string, url: string]> = [
     'looseRoute(["a"], {} as Readonly<Record<`x${string}`, typeof text>>)',
     '"/a" | `/a?${string}`',
   ],
-  ["{} as AnyRoute", "`/${string}`"],
+  ["{} as AnyRoute", "`/${string}` | `/${string}?${string}`"],
   // Joining.
   ['withoutQuery(withTrailingSlash(route(["a"], { q: text })))', '"/a/"'],
   ['pipe(route(["a"]), append(route(["b"])))', '"/a/b"'],
@@ -140,6 +161,10 @@ const uses = [
     + " RouteValues<typeof user>> = true;",
   "const readId: RouteValues<typeof closed>['path']['id'] = 7;",
   "const asText: string = get(safeRenderUrl(user, { path: { id: 7 } }));",
+  // A type of the program that loses the slash at the end. The pattern knows.
+  'const lost: Route<readonly ["s"], NoQuery> = withTrailingSlash(',
+  '  route(["s"]));',
+  'const lostPattern: Exact<PatternOf<typeof lost>, "/s" | "/s/"> = true;',
 ];
 
 const wrong = [
@@ -157,6 +182,11 @@ const wrong = [
   'const s: RouteUrl<typeof search> = "/s";',
   'safeRenderUrl(user, { path: { id: "7" } });',
   'safeRenderUrl(closed, { path: { id: "7" } });',
+  // A query that may hold something is no query that was left out.
+  'const e1: Route<readonly ["s"], NoQuery> = route(["s"], {} as object);',
+  'const e2: Route<readonly ["s"], NoQuery> = route(["s"], { q: text });',
+  'const e3: Route<readonly ["s"], object> = route(["s"], { q: text });',
+  "const e4: typeof user & Open = withTrailingSlash(user);",
 ];
 
 await test("a wrong URL is refused on its own line", () => {

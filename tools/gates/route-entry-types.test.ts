@@ -315,8 +315,9 @@ const exported = {
   // A program names these only in its declarations.
   declared:
     "AppendedAfter CheckPath CheckQuery Closed Flat InvalidPath "
-    + "InvalidSegment Joined ListRefusal PathValues QueryDescription "
-    + "RequiredValues ValueOf WithTrailingSlash WithoutQuery",
+    + "InvalidSegment Joined ListRefusal NoQuery Open PathValues "
+    + "QueryDescription RequiredValues ValueOf WithTrailingSlash "
+    + "WithoutQuery",
 };
 
 await test("the entry exports exactly the approved names", () => {

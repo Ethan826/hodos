@@ -5,6 +5,7 @@ import type {
   AppendedAfter,
   Following,
   LooseRoute,
+  Open,
 } from "../../domain/route-end-types.ts";
 import type { CheckPath, CheckQuery } from "../../domain/route-name-types.ts";
 import type {
@@ -68,7 +69,7 @@ export const route = <
 >(
   path: Path & CheckPath<Path>,
   query?: Query & CheckQuery<Query>,
-): Route<Path, Query> =>
+): Route<Path, Query> & Open =>
   pipe(describe<Path, Query>(path, query), toRoute, routeDataOrThrow);
 
 /**
@@ -81,7 +82,7 @@ export function safeRoute<
 >(
   path: Path & CheckPath<Path>,
   query?: Query & CheckQuery<Query>,
-): SafeResult<Route<Path, Query>, InvalidRoute>;
+): SafeResult<Route<Path, Query> & Open, InvalidRoute>;
 /**
  * Describes a URL whose names are only known when the program runs, such as
  * names from a file. TypeScript cannot know its values, so they have the type

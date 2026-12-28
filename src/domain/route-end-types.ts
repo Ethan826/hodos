@@ -2,8 +2,8 @@ import type { QueryPart, Joined, NoQuery, Part, Route } from "./route-types.ts";
 import type { CheckJoin, Refused } from "./route-name-types.ts";
 
 /**
- * This key exists only in types. It marks a route that ends with a slash, so
- * that the type of its pattern can end with one too.
+ * This key exists only in types. It says whether a route ends with a slash,
+ * so that the types of its pattern and its URLs can say it too.
  */
 declare const trailingSlash: unique symbol;
 
@@ -12,8 +12,23 @@ export interface Closed {
   readonly [trailingSlash]?: true;
 }
 
-/** Whether the type of a route says that it ends with a slash. */
-export type IsClosed<R> = typeof trailingSlash extends keyof R ? true : false;
+/** The mark of a route that has no slash at its end, unless it is `/`. */
+export interface Open {
+  readonly [trailingSlash]?: false;
+}
+
+/**
+ * Whether a route ends with a slash, or `boolean` if its type does not say it.
+ * A program can lose the mark with a type of its own, as in
+ * `const users: Route<["users"], NoQuery> = withTrailingSlash(...)`.
+ */
+export type IsClosed<R> = R extends Closed
+  ? R extends Open
+    ? boolean
+    : true
+  : R extends Open
+    ? false
+    : boolean;
 
 /**
  * A route that was described with names of the type `string`. TypeScript does
@@ -30,8 +45,13 @@ export type DescriptionOf<R> =
     ? { readonly path: Path; readonly query: Query }
     : never;
 
-/** Marks the first type as closed if the second one is. */
-type EndingAs<R, End> = IsClosed<End> extends true ? R & Closed : R;
+/** Gives the first type the mark of the second one, if that has one. */
+type EndingAs<R, End> =
+  IsClosed<End> extends true
+    ? R & Closed
+    : IsClosed<End> extends false
+      ? R & Open
+      : R;
 
 /** The route `/` has its slash already, so its type stays as it is. */
 export type WithTrailingSlash<R> =

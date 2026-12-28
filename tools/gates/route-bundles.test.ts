@@ -70,13 +70,17 @@ const alone: ReadonlyArray<readonly [string, ReadonlyArray<Marker>]> = [
   ["integer", ["conversion"]],
   ["instant", ["conversion", "date"]],
   ["param", []],
-  ["describeFailure", ["description", "reader", "writer", "pattern"]],
+  [
+    "describeFailure",
+    ["description", "reader", "writer", "pattern", "sentence"],
+  ],
   ["route", ["description", "conversion", "message"]],
   ["safeRoute", ["description", "conversion"]],
   ["withTrailingSlash", ["message"]],
   ["pattern", ["pattern", "message"]],
   ["parts", ["message"]],
   ["safeRender", ["writer"]],
+  ["safeRenderUrl", ["writer"]],
   ["safeParseLenient", ["reader"]],
   ["safeParse", ["reader", "writer"]],
 ];
@@ -87,7 +91,6 @@ for (const [name, kept] of alone) {
       context,
       `import { ${name} } from ${routesModule}\nconsole.log(${name})`,
     );
-    const expected = name === "describeFailure" ? [...kept, "sentence"] : kept;
-    assert.deepEqual([...markersIn(code)].sort(), [...expected].sort());
+    assert.deepEqual([...markersIn(code)].sort(), [...kept].sort());
   });
 }

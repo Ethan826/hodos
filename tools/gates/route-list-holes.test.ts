@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 
+/** Milliseconds. A walk over every place of the list would take far longer. */
+const timeout = 20_000;
+
 /** The longest list that JavaScript allows, with no item in it. */
 const script = [
   'import { list } from "./src/domain/combined-conversions.ts";',
@@ -15,11 +18,12 @@ const script = [
   "console.log(describeRoute(holes, {})._tag);",
 ].join("\n");
 
-await test("a list of holes is refused with little memory", () => {
+await test("a list of holes is refused with little memory and time", () => {
   const repository = new URL("../../", import.meta.url);
   const options = ["--max-old-space-size=64", "--input-type=module-typescript"];
   const printed = execFileSync(process.execPath, [...options, "-e", script], {
     cwd: repository,
+    timeout,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   });
