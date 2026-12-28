@@ -1487,6 +1487,176 @@
           ]
         }
       ]
+    },
+    {
+      "document": "docs/routes.md",
+      "heading": "Read a URL",
+      "claims": [
+        {
+          "sentence": "`safeParse` accepts only the spelling that `safeRender` writes, so each set of values has one URL.",
+          "tests": [
+            {
+              "file": "test/facade/routes.test.ts",
+              "name": "the exact reader refuses what the lenient one accepts"
+            },
+            {
+              "file": "test/format/route-parse.test.ts",
+              "name": "the lenient reader takes other spellings of the same"
+            },
+            {
+              "file": "test/facade/route-round-trips.test.ts",
+              "name": "what is written reads back as the same values"
+            }
+          ]
+        },
+        {
+          "sentence": "Use `safeParseLenient` for a URL that your program did not write, for example one from a form or from a mail.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "It accepts the parameters of the query in any order, `+` for a space, and escapes that are not needed.",
+          "tests": [
+            {
+              "file": "test/format/route-parse.test.ts",
+              "name": "the lenient reader takes other spellings of the same"
+            }
+          ]
+        },
+        {
+          "sentence": "It also accepts parameters that the route does not have, and returns them in `unknown`.",
+          "tests": [
+            {
+              "file": "test/facade/routes.test.ts",
+              "name": "the exact reader refuses what the lenient one accepts"
+            },
+            {
+              "file": "test/format/route-parse.test.ts",
+              "name": "the lenient reader takes other spellings of the same"
+            }
+          ]
+        },
+        {
+          "sentence": "The mail program added `utm_source` to this link:",
+          "tests": [
+            {
+              "file": "tools/gates/readme-example.test.ts",
+              "name": "examples run in a built copy"
+            }
+          ]
+        },
+        {
+          "sentence": "The last line has the URL of the same page in the exact spelling.",
+          "tests": [
+            {
+              "file": "tools/gates/readme-example.test.ts",
+              "name": "examples run in a built copy"
+            }
+          ]
+        },
+        {
+          "sentence": "Your server can redirect the visitor to it.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "Both readers refuse these URLs:",
+          "untested": "It begins the list below it."
+        },
+        {
+          "sentence": "a parameter of the route that occurs twice and is not a `list`",
+          "tests": [
+            {
+              "file": "test/format/route-parse.test.ts",
+              "name": "both readers refuse a URL for the first fault in it"
+            }
+          ]
+        },
+        {
+          "sentence": "a bad value of an optional parameter, such as `page=two`.",
+          "tests": [
+            {
+              "file": "test/format/route-parse.test.ts",
+              "name": "both readers refuse a URL for the first fault in it"
+            }
+          ]
+        },
+        {
+          "sentence": "A browser sends `page=` for a field of a form that the visitor left empty, and an integer cannot be empty, so both readers refuse that too",
+          "untested": "The first part is what a browser does, from the HTML standard. The test of the refused URLs has the rest."
+        },
+        {
+          "sentence": "a URL with another path, such as `/Search` for a route that has `/search`",
+          "tests": [
+            {
+              "file": "test/format/route-parse.test.ts",
+              "name": "both readers refuse a URL for the first fault in it"
+            }
+          ]
+        },
+        {
+          "sentence": "a URL with a server or a `#` in it",
+          "tests": [
+            {
+              "file": "test/format/route-parse.test.ts",
+              "name": "both readers refuse a URL for the first fault in it"
+            }
+          ]
+        },
+        {
+          "sentence": "`parse` and `parseLenient` do the same work and give the values directly.",
+          "tests": [
+            {
+              "file": "test/facade/routes.test.ts",
+              "name": "the plain readers throw the failure of the safe ones"
+            }
+          ]
+        },
+        {
+          "sentence": "They throw an `Error` for a URL that they refuse, and its `cause` is the failure.",
+          "tests": [
+            {
+              "file": "test/facade/routes.test.ts",
+              "name": "the plain readers throw the failure of the safe ones"
+            }
+          ]
+        },
+        {
+          "sentence": "Give Hodos the path and the query as the visitor sent them.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "In a server made with `node:http` that is `request.url`, and in Express it is `request.originalUrl`.",
+          "untested": "Facts about Node and Express. No test has a server."
+        },
+        {
+          "sentence": "If your framework gives you a standard `Request`, its `url` is a whole address.",
+          "untested": "A fact about the standard class Request. The example below uses one."
+        },
+        {
+          "sentence": "Take the path and the query out of it:",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "If you have the text that the visitor sent, pass it to Hodos directly.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "`URL` turns `/users/../admin` into `/admin`, and Hodos can refuse the `..` only if it sees it.",
+          "untested": "A fact about the standard class URL. The test of the refused URLs has the second part."
+        },
+        {
+          "sentence": "To decide whether a visitor may see a page, use the values that Hodos gives you.",
+          "untested": "Advice to the reader."
+        },
+        {
+          "sentence": "A check of the raw text can miss another spelling of the same URL, such as `/%61dmin` for `/admin`.",
+          "tests": [
+            {
+              "file": "test/format/route-parse.test.ts",
+              "name": "the lenient reader takes other spellings of the same"
+            }
+          ]
+        }
+      ]
     }
   ],
   "oneSystem": [

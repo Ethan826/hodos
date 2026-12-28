@@ -2,6 +2,14 @@
 
 Hodos follows [Semantic Versioning](https://semver.org).
 
+## 1.2.0 (not released yet)
+
+### Added
+
+- `hodos-path/routes`, an entry for typed URL routes. You describe an address such as `/users/7/orders?page=2` once. `safeRender` then writes links to it from typed values, and `safeParse` reads the values out of a request. `safeParse` accepts only the spelling that Hodos writes. `safeParseLenient` also accepts other spellings, such as `+` for a space or the parameters in another order. It returns the parameters that the route does not have in `unknown`.
+- `hodos-path/effect/routes`, `hodos-path/neverthrow/routes` and `hodos-path/fp-ts/routes`. Their functions that read and write URLs return the result type of Effect, neverthrow or fp-ts. The names are the ones in `hodos-path/routes` without `safe`, such as `parse` and `render`. `route`, `append` and `pattern` still throw.
+- The page [Typed URL routes](https://github.com/Ethan826/hodos/blob/main/docs/routes.md), with programs that you can run.
+
 ## 1.1.2 (2026-12-28)
 
 ### Security

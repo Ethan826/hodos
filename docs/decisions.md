@@ -149,6 +149,7 @@ older than some of these decisions. Where the two differ, follow this page.
 | A conversion of the wrong shape, such as `conversion({})`, fails with `InvalidConversion` when the route is described. | | 2026-12-25 |
 | The adapters have the same names as the routes entry, with no extra `checked` names. | The adapters of 1.0 follow the main entry in the same way. | 2026-12-25 |
 | `parts(route)` gives only the path for now. | | 2026-12-27 |
+| A parameter with a key that Hodos does not know, such as `{ name: "id", as: integer, optional: true }`, is refused with `InvalidDescription`. | Hodos would otherwise ignore `optional` without a word. | 2026-12-27 |
 
 ### Reading and writing
 
@@ -161,7 +162,8 @@ older than some of these decisions. Where the two differ, follow this page.
 | A missing optional list writes nothing, and an empty one writes `tag=`. An item of a list cannot be empty text. | A program can then tell the two lists apart. | 2026-12-25 |
 | `parseLenient` reads a missing required list as empty. `parse` refuses it with `OtherSpelling`. | | 2026-12-25 |
 | A list with an empty place, such as `new Array(3)`, is refused. | Paths have the same rule. | 2026-12-25 |
-| A second function, `safeRenderUrl`, writes a URL and gives it an exact type, `RouteUrl`. | | 2026-12-27 |
+| A second function, `safeRenderUrl`, writes a URL and gives it a type of its own, `RouteUrl`. In the adapters it is called `renderUrl`. The type can include URLs that the route never writes. We know of no way, without a cast, to get a URL from the route that does not fit the type. | A type that is sometimes false is worse than a wide one. | 2026-12-28 |
+| A route described with `{}` as its query gets a URL type with and without a query. Only a route described without a query has the type `NoQuery`. | The type `{}` can hide parameters. | 2026-12-28 |
 
 ### Conversions
 
@@ -179,6 +181,7 @@ older than some of these decisions. Where the two differ, follow this page.
 | --- | --- | --- |
 | `NoMatch` says where a URL stopped matching. Its `problem` is `"otherName"`, `"tooShort"`, `"tooLong"` or `"trailingSlash"`, and all but the last have a `position`. The failure never has text from the URL, or the name that the route expected. Answer with a plain 404, and keep the failure for your log. | A program may send the failure to a visitor. | 2026-12-27 |
 | The failure for a name that the route does not declare has its position and not the name. | | 2026-12-27 |
+| `describeFailure` says that this version does not know a failure only for something that is not an object, or has an unknown code. For a known code with wrong fields it promises nothing. | TypeScript refuses such a call. | 2026-12-27 |
 | `position` counts from 0, as elsewhere in Hodos. The sentences that describe a failure to a person count from 1. | | 2026-12-27 |
 
 ### Left out of the first release of routes

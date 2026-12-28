@@ -110,6 +110,7 @@ const pages = [
   "docs/examples.md",
   "docs/adapters.md",
   "docs/laws.md",
+  "docs/routes.md",
 ];
 const examplePattern = /^```ts\n([\s\S]*?)^```$/gm;
 const withOutputPattern =

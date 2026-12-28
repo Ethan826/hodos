@@ -218,6 +218,14 @@ has a `profilePath` with Effect and one with neverthrow.
 neverthrow. It also shows the fp-ts adapter, where the path functions are one part
 of a `Reader`'s environment.
 
+## Describe a URL once
+
+`hodos-path/routes` is for the addresses of your own pages, such as
+`/users/7/orders?page=2`. You describe such an address once. Your program then
+writes links to it from typed values, and reads the user and the page number out of
+each request. [Typed URL routes](https://github.com/Ethan826/hodos/blob/main/docs/routes.md)
+shows how, with programs that you can run. Routes are new in version 1.2.0.
+
 ## You can build the end of a path before you know its start
 
 The code for profiles can build `users/ada.json` without knowing where the

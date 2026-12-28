@@ -101,10 +101,11 @@ The decision-core architecture also describes an application shell and a Native
 layer. Hodos has neither, because it is a library. The Skills repository is to
 be the first other project that uses Hodos.
 
-The optional adapters for Effect, fp-ts and neverthrow are part of 1.0
-and belong in facade modules. An adapter may depend on its library, but Domain
-and Features may not. If a capability has to vary at runtime, write it as an
-ordinary record of functions, as `NativePaths` is.
+The optional adapters for Effect, fp-ts and neverthrow belong in facade modules.
+Those for paths are part of 1.0, and those for routes are not released yet. An
+adapter may depend on its library, but Domain and Features may not. If a
+capability has to vary at runtime, write it as an ordinary record of functions,
+as `NativePaths` is.
 
 In the Effect adapter, `native.PathFromString` is a schema for a native path. The
 spelling depends on the system, so decoding and encoding ask for the service
@@ -140,7 +141,7 @@ The same workflow has two other jobs. `real-windows` runs
 `bun run check:windows` on both Windows runners, and [Windows
 names](windows-names.md) describes that test. `oldest-node` uses Node 22.0.0, the
 lowest version that `package.json` allows. It packs the library, installs it in
-an empty project and compares the answers of its four entry points with the
+an empty project and compares the answers of its eight entry points with the
 expected ones. It also compares the [recorded answers](#recorded-answers) with
 those of Node 22.0.0. A change lands only after all of these jobs pass on its
 pull request.
@@ -215,10 +216,10 @@ are in `tools/gates`.
 A gate test packs the library as npm would, installs the tarball in an empty
 project and uses it there. It fails when the tarball has a file that no entry
 point needs, or lacks one that an entry point does. It also fails when the
-package has an entry point besides the main one and the three adapters, or a
-dependency besides the optional libraries of those adapters. The installed
+package has an entry point besides the four for paths and the four for routes,
+or a dependency besides the optional libraries of the adapters. The installed
 library must run on Node and Bun, type-check, and give the expected answers
-through all four entry points. The test uses only the TypeScript version that
+through all eight entry points. The test uses only the TypeScript version that
 the project pins.
 
 ### Recorded answers
