@@ -21,6 +21,9 @@ export interface Spelling<T extends Target> {
  */
 export const emptyText = "";
 
+/** Whether a text has no characters. */
+export const isEmptyText = (text: string): boolean => text === emptyText;
+
 /**
  * A list that adds no names when joined with another list.
  */
