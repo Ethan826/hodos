@@ -27,7 +27,7 @@ interface RouteParts {
   readonly hasTrailingSlash: boolean;
 }
 
-/** The private key of a route's data, as in `Segment`. */
+/** The symbol that keeps route data out of JSON and string keys. */
 const contents: unique symbol = Symbol("hodos/Route");
 
 /** A checked route whose names and value types are not known here. */
@@ -35,19 +35,34 @@ export interface AnyRoute {
   readonly [contents]: RouteParts;
 }
 
+/** A private field proves origin even when a caller copies symbol keys. */
+class RouteHandle implements AnyRoute {
+  readonly #checked = true;
+  readonly [contents]: RouteParts;
+
+  constructor(parts: RouteParts) {
+    this[contents] = Object.freeze(parts);
+    Object.setPrototypeOf(this, shownRoute);
+    Object.freeze(this);
+  }
+
+  /** Tests the private field without calling a proxy's property traps. */
+  static readonly has = (value: object): value is AnyRoute => #checked in value;
+}
+
 /** The data behind a route. */
 export const routeParts = (route: AnyRoute): RouteParts => route[contents];
 
-/** Whether an unknown value holds the private key of a route. */
+/** Whether an unknown value was made as a route by this module. */
 const isAnyRoute = (input: unknown): input is AnyRoute =>
-  typeof input === "object" && input !== null && contents in input;
+  typeof input === "object" && input !== null && RouteHandle.has(input);
 
 /**
  * Keeps an input that is a route. The functions here that can fail call it
  * themselves. `closeRoute` and `dropQuery` cannot, so their public forms
  * have to check first.
  */
-export const checkRoute = <R>(input: R): Result<R, NotARoute> =>
+export const checkRoute = <R>(input: R): Result<R & AnyRoute, NotARoute> =>
   isAnyRoute(input) ? succeed(input) : fail({ _tag: "NotARoute" });
 
 /** Whether a piece of a path is a parameter. */
@@ -91,20 +106,6 @@ export const joinRoutes = (
   return pipe(checkRoute(first), flatMap(checkSecond), flatMap(join));
 };
 
-const joinChecked = (
-  first: AnyRoute,
-  second: AnyRoute,
-): Result<AnyRoute, InvalidRoute> => {
-  const [before, after] = [routeParts(first), routeParts(second)];
-  return before.hasTrailingSlash
-    ? fail({ _tag: "EndsWithSlash" })
-    : distinctRoute(
-        before.path.concat(after.path),
-        before.query.concat(after.query),
-        after.hasTrailingSlash,
-      );
-};
-
 /** The same route with a slash at its end. `/` has one already. */
 export const closeRoute = (route: AnyRoute): AnyRoute => {
   const parts = routeParts(route);
@@ -116,16 +117,29 @@ export const closeRoute = (route: AnyRoute): AnyRoute => {
 export const dropQuery = (route: AnyRoute): AnyRoute =>
   seal({ ...routeParts(route), query: [] });
 
+/** A route with a trailing slash can only be second in a join. */
+const joinChecked = (
+  first: AnyRoute,
+  second: AnyRoute,
+): Result<AnyRoute, InvalidRoute> => {
+  const before = routeParts(first);
+  const after = routeParts(second);
+  if (before.hasTrailingSlash) return fail({ _tag: "EndsWithSlash" });
+  return distinctRoute(
+    before.path.concat(after.path),
+    before.query.concat(after.query),
+    after.hasTrailingSlash,
+  );
+};
+
 const seal = ({ path, query, hasTrailingSlash }: RouteParts): AnyRoute =>
-  Object.freeze({
-    __proto__: shownRoute,
-    [contents]: Object.freeze({
-      path: Object.freeze([...path]),
-      query: Object.freeze([...query]),
-      hasTrailingSlash,
-    }),
+  new RouteHandle({
+    path: Object.freeze([...path]),
+    query: Object.freeze([...query]),
+    hasTrailingSlash,
   });
 
+/** A name can appear once in each part, since their values are separate. */
 const distinctRoute = (
   path: ReadonlyArray<PathPiece>,
   query: ReadonlyArray<QueryParameter>,

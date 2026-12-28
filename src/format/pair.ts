@@ -1,10 +1,10 @@
 import type { Codec, Conversion } from "../domain/conversion.ts";
 import { joined } from "../domain/combined-conversions.ts";
-import { pipe } from "../domain/flow.ts";
-import { hasOnlyItems } from "../domain/holes.ts";
-import { isList, isPair } from "../domain/list.ts";
+import { flow, pipe } from "../domain/flow.ts";
+import { pairItems } from "../domain/list.ts";
+import { isSome } from "../domain/option.ts";
 import type { Result } from "../domain/result.ts";
-import { fail, flatMap, map, succeed } from "../domain/result.ts";
+import { fail, flatMap, fromOption, map, succeed } from "../domain/result.ts";
 import { emptyText } from "./render.ts";
 
 /** Two texts, before they become one or after they are taken apart. */
@@ -19,14 +19,14 @@ const quote = '"';
 /** A quote inside a quoted text is written twice. */
 const quotedQuote = quote + quote;
 
-/** What a text cannot hold unless it stands between quotes. */
+/** Commas, double quotes, carriage returns and line feeds require quotes. */
 const needsQuotes = /[,"\r\n]/u;
 
 /** The quotes at both ends of a quoted text. */
 const outerQuotes = /^"|"$/gu;
 
-/** The pieces of a text between quote signs are outside, inside and so on. */
-const insideAndOutside = 2;
+/** Splitting at quotes alternates between outside and inside pieces. */
+const piecesPerQuotePair = 2;
 
 const expectedText = "two values with a comma between them";
 const expectedValue = "a pair of values";
@@ -48,29 +48,30 @@ export const pair = <A, B>(
 ): Conversion<readonly [A, B]> => joined(first, second, pairCodec);
 
 const pairCodec = (first: Codec, second: Codec): Codec => {
-  const isSameBoth = ([left, right]: Both, [other, another]: Both) =>
-    first.equals(left, other) && second.equals(right, another);
-  const equals = (self: unknown, that: unknown) =>
-    isPairOfValues(self) && isPairOfValues(that) && isSameBoth(self, that);
+  // Joining adds only commas and quotes. A slash, backslash, ASCII control
+  // or lone surrogate in either half still makes the pair invalid in a path.
+  // An empty text or a dot segment can appear in a pair because of its comma.
+  const withFirst = (choice: string) => joinTexts([choice, emptyText]);
+  const withSecond = (choice: string) => joinTexts([emptyText, choice]);
   const readBoth = ([left, right]: Texts) =>
     both(first.read(left), second.read(right));
   const writeBoth = ([left, right]: Both) =>
     both(first.write(left), second.write(right));
-  // A path refuses the same characters in a pair as in its halves, so each
-  // choice is tried beside an empty text.
-  const withFirst = (choice: string) => joinTexts([choice, emptyText]);
-  const withSecond = (choice: string) => joinTexts([emptyText, choice]);
+  const write = (value: unknown) =>
+    pipe(
+      pairItems(value),
+      fromOption(pairExpected),
+      flatMap(writeBoth),
+      map(joinTexts),
+    );
   return {
-    read: text => pipe(splitText(text), flatMap(readBoth)),
-    write: value =>
-      isPairOfValues(value)
-        ? pipe(writeBoth(value), map(joinTexts))
-        : fail(expectedValue),
+    read: flow(splitText, flatMap(readBoth)),
+    write,
     choices: [
       ...first.choices.map(withFirst),
       ...second.choices.map(withSecond),
     ],
-    equals,
+    equals: comparePairs(first, second),
   };
 };
 
@@ -86,15 +87,22 @@ const both = <A, B>(
   return pipe(first, flatMap(withFirst));
 };
 
-/**
- * Whether a value is an array of two items. One with a hole or a named
- * property is refused, as in a list.
- */
-const isPairOfValues = (value: unknown): value is Both =>
-  isList(value) && isPair(value) && hasOnlyItems(value);
+const pairExpected = (): string => expectedValue;
+
+/** Two pairs are equal when each conversion agrees about its own values. */
+const comparePairs = (first: Codec, second: Codec) => {
+  const isSameBoth = ([left, right]: Both, [other, another]: Both) =>
+    first.equals(left, other) && second.equals(right, another);
+  return (self: unknown, that: unknown): boolean => {
+    const left = pairItems(self);
+    const right = pairItems(that);
+    return isSome(left) && isSome(right) && isSameBoth(left.value, right.value);
+  };
+};
 
 const joinTexts = (texts: Texts): string => texts.map(toField).join(comma);
 
+/** Quotes a CSV field only when needed and doubles the quotes inside it. */
 const toField = (text: string): string =>
   needsQuotes.test(text)
     ? quote + text.replaceAll(quote, quotedQuote) + quote
@@ -128,4 +136,4 @@ const splitText = (text: string): Result<Texts, string> => {
  * `,c`. The pieces at even places are outside the quotes.
  */
 const hasOutsideComma = (piece: string, index: number): boolean =>
-  index % insideAndOutside === 0 && piece.includes(comma);
+  index % piecesPerQuotePair === 0 && piece.includes(comma);

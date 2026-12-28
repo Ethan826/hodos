@@ -1,3 +1,6 @@
+import { hasOnlyItems } from "./holes.ts";
+import type { Option } from "./option.ts";
+import { none, some } from "./option.ts";
 import type { TaggedUnion } from "./tagged.ts";
 
 /**
@@ -45,6 +48,18 @@ const pairLength = 2;
 export const isPair = (
   list: ReadonlyArray<unknown>,
 ): list is readonly [unknown, unknown] => list.length === pairLength;
+
+/**
+ * Copies the two items of a pair by index. A hole or an extra string key
+ * would lose data, and an array's iterator can yield different items.
+ */
+export const pairItems = (
+  value: unknown,
+): Option<readonly [unknown, unknown]> => {
+  if (!isList(value) || !isPair(value) || !hasOnlyItems(value)) return none();
+  const [first, second] = itemsOf(value);
+  return some([first, second]);
+};
 
 /** Whether two lists have as many items as each other. */
 export const haveSameLength = (

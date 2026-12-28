@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { partsOf } from "../../src/domain/conversion.ts";
+import { isConversion, partsOf } from "../../src/domain/conversion.ts";
 import { list, optional } from "../../src/domain/combined-conversions.ts";
 import {
   closeRoute,
@@ -182,6 +182,15 @@ await test("nothing in a route can be changed", () => {
   }
   assert.ok(Object.isFrozen(codec));
   assert.ok(Object.isFrozen(codec.choices));
+});
+
+await test("an invalid conversion has frozen parts and a frozen codec", () => {
+  const invalid = untyped(oneOf);
+  assert.ok(isConversion(invalid));
+  const parts = partsOf(invalid);
+  assert.ok(Object.isFrozen(parts));
+  assert.ok(Object.isFrozen(parts.codec));
+  assert.ok(Object.isFrozen(parts.codec.choices));
 });
 
 await test("a path is read by index, whatever its iterator is", () => {

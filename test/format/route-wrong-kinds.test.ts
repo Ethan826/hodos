@@ -28,6 +28,14 @@ await test("a route passes the check as the same object", () => {
   assert.equal(checked, user);
 });
 
+await test("copying a route's symbol properties does not make a route", () => {
+  const copy = { ...user };
+  assert.deepEqual(checkRoute(copy), {
+    _tag: "Failure",
+    failure: { _tag: "NotARoute" },
+  });
+});
+
 /** What takes a conversion, called with something else. */
 const wraps = (stranger: unknown): ReadonlyArray<unknown> => [
   stranger,
@@ -49,6 +57,22 @@ await test("a value that is no conversion is InvalidConversion", () => {
       assert.deepEqual(failureOf(describeRoute([], { x: as })), refused);
     }
   }
+});
+
+await test("a conversion's symbol properties do not make a conversion", () => {
+  const refused = { _tag: "InvalidConversion", name: "x" };
+  for (const as of wraps({ ...integer })) {
+    assert.deepEqual(failureOf(describeRoute([], { x: as })), refused);
+  }
+});
+
+await test("a proxy's property check cannot identify a conversion", () => {
+  const stranger = new Proxy({}, { has: () => true });
+  const refused = { _tag: "InvalidConversion", name: "x" };
+  assert.deepEqual(describeRoute([], { x: stranger }), {
+    _tag: "Failure",
+    failure: refused,
+  });
 });
 
 await test("choices that are no choices are InvalidConversion", () => {

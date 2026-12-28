@@ -133,11 +133,11 @@ const fromFunctions = <A, B, Text extends string>(
   const { read, write } = functions ?? {};
   if (!isCallable(read) || !isCallable(write)) return invalidConversion;
   const readValue = (value: unknown) =>
-    fromReading(read.call(functions, value));
+    fromReading(Reflect.apply(read, functions, [value]));
   const writeValue = (value: unknown) =>
     value === undefined
       ? fail(anotherValue)
-      : succeed(write.call(functions, value));
+      : succeed(Reflect.apply(write, functions, [value]));
   return wrapped(inner => ({
     read: text => pipe(inner.read(text), flatMap(readValue)),
     write: value => pipe(writeValue(value), flatMap(inner.write)),
@@ -154,14 +154,15 @@ const isLooseReading = (value: unknown): value is LooseReading =>
 /**
  * Takes what a `read` returned. Only `success: true` with `data` other than
  * `undefined` is a success. Everything else is a refusal, such as a `read`
- * that forgot its `return`. `expected` is the program's `error` if that is
- * a text. Each field is read once, because it can come from a getter.
+ * that forgot its `return`. Only `success: false` with a text `error` can
+ * supply the reason. Each field is read once, since it can come from a getter.
  */
 const fromReading = (reading: unknown): Result<unknown, string> => {
   if (!isLooseReading(reading)) return fail(anotherValue);
-  return reading.success === true
-    ? fromData(reading.data)
-    : fromError(reading.error);
+  const success = reading.success;
+  if (success === true) return fromData(reading.data);
+  if (success === false) return fromError(reading.error);
+  return fail(anotherValue);
 };
 
 const fromData = (data: unknown): Result<unknown, string> =>

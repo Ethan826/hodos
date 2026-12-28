@@ -3,7 +3,7 @@ import type { TaggedUnion } from "./tagged.ts";
 
 /**
  * Where a refused name is. `position` is its index in the list of the path,
- * or among the query's own names in the order of `Reflect.ownKeys`, from 0.
+ * or among the query's own names, from 0. String keys precede symbol keys.
  * The refused name itself is left out, because a failure can end up in a
  * log and the name may come from someone else.
  */
@@ -32,8 +32,8 @@ export type InvalidRoute = TaggedUnion<{
 
 /**
  * The input is not a route. TypeScript refuses such a call, but a value of
- * type `any` can still arrive, and so can `structuredClone(route)`, whose
- * copy loses the private key. A route from a second copy of Hodos has another
- * key and is refused too.
+ * type `any` can still arrive. `structuredClone(route)` gives a copy with
+ * no private field. A route from a second copy of Hodos has a different
+ * private field and is refused too.
  */
 export type NotARoute = TaggedUnion<{ NotARoute: object }>;

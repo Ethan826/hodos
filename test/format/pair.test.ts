@@ -5,7 +5,13 @@ import { list, optional } from "../../src/domain/combined-conversions.ts";
 import { describeRoute } from "../../src/domain/route.ts";
 import { integer, oneOf, text } from "../../src/format/conversions.ts";
 import { pair } from "../../src/format/pair.ts";
-import { failureOf, read, successOf, write } from "./route-fixtures.ts";
+import {
+  failureOf,
+  read,
+  successOf,
+  withoutIterator,
+  write,
+} from "./route-fixtures.ts";
 
 const texts = pair(text, text);
 const range = pair(integer, integer);
@@ -66,6 +72,10 @@ await test("a value that is not a pair of the right values is refused", () => {
   ])
     assert.equal(failureOf(write(range, value)), "a whole number");
   assert.equal(typeof failureOf(write(texts, ["\ud800", ""])), "string");
+});
+
+await test("a pair is written by index, whatever its iterator is", () => {
+  assert.equal(successOf(write(range, withoutIterator([1, 5]))), "1,5");
 });
 
 /** Every text of at most `length` of these characters. */

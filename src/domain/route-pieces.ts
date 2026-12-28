@@ -1,5 +1,4 @@
-import type { Codec, ConversionParts } from "./conversion.ts";
-import type { Presence, Shape } from "./conversion.ts";
+import type { Codec, ConversionParts, Presence, Shape } from "./conversion.ts";
 import { isConversion, isPlain, partsOf } from "./conversion.ts";
 import { flow, pipe } from "./flow.ts";
 import type { InvalidRoute } from "./invalid-route.ts";
@@ -37,7 +36,7 @@ export interface QueryParameter {
 /** The name of a parameter. */
 export const nameOf = ({ name }: { readonly name: string }): string => name;
 
-/** The failure of a path or a query that is not of the right kind at all. */
+/** The failure of a path or query with an invalid description shape. */
 export const invalidDescription = (
   part: "path" | "query",
 ): Result<never, InvalidRoute> => fail({ _tag: "InvalidDescription", part });
@@ -62,6 +61,7 @@ export const admitPiece = (
   return pipe(name, admitPathName(position), flatMap(withConversion));
 };
 
+/** Keeps a checked URL name and reports the position of a refused one. */
 const admitFixed = (
   name: string,
   position: number,
