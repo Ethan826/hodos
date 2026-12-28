@@ -11,7 +11,13 @@ import * as effectRoutes from "../../src/facade/effect/routes/index.ts";
 import * as fpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
 import * as neverthrowRoutes from "../../src/facade/neverthrow/routes/index.ts";
 import * as routes from "../../src/facade/routes/index.ts";
-import { addPeer, install, pack, stagePackage } from "./package.fixtures.ts";
+import {
+  addPeer,
+  install,
+  pack,
+  peers,
+  stagePackage,
+} from "./package.fixtures.ts";
 import { repository } from "./lint-fixtures.ts";
 import {
   routeAdapterProgram,
@@ -138,6 +144,12 @@ const messagesOf = (diagnostics: ReadonlyArray<ts.Diagnostic>) => {
   return [...new Set(diagnostics.map(messageOf))];
 };
 
+const routeModules = {
+  effect: effectRoutes,
+  "fp-ts": fpTsRoutes,
+  neverthrow: neverthrowRoutes,
+};
+
 /** What an installed entry needs, and the program that uses it. */
 const programs = [
   ...entries.map(entry => ({
@@ -150,14 +162,10 @@ const programs = [
     peer: undefined,
     lines: routeProgram(Object.keys(routes)),
   },
-  ...Object.entries({
-    effect: effectRoutes,
-    "fp-ts": fpTsRoutes,
-    neverthrow: neverthrowRoutes,
-  }).map(([peer, module]) => ({
+  ...peers.map(peer => ({
     entry: `hodos-path/${peer}/routes`,
     peer,
-    lines: routeAdapterProgram(peer, Object.keys(module)),
+    lines: routeAdapterProgram(peer, Object.keys(routeModules[peer])),
   })),
 ];
 

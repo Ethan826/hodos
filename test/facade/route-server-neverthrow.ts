@@ -1,3 +1,4 @@
+import { pipe } from "../../src/domain/flow.ts";
 import type {
   RouteFailure,
   RouteValues,
@@ -49,6 +50,6 @@ export const handle =
     const showOrder = (values: RouteValues<typeof order>) =>
       linkToNext(values).match(linked, refusedWith(log, broken));
     const refuse = (failure: UnreadableRoute) =>
-      refusedWith(log, answerTo(failure))(failure);
+      pipe(failure, refusedWith(log, answerTo(failure)));
     return parse(order, url).match(showOrder, refuse);
   };

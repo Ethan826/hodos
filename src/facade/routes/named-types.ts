@@ -1,6 +1,5 @@
-// The compiler writes these types into the declarations of a program that
-// exports a route, or what a function here gives. It can name a type there
-// only if the entry exports it. A program has no other use for them.
+// When a program exports a route or an inferred result, TypeScript can use
+// these names in the program's generated declarations.
 
 export type {
   AppendedAfter,

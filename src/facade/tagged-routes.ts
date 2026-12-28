@@ -23,9 +23,9 @@ export type { RouteFailure } from "../format/tagged-route-failure.ts";
 
 /**
  * Says in English why something about a route was refused, for a person who
- * reads a log. A sentence can change in any version, so a program should look
- * at `_tag` instead. A name that the route declares stands in quotes, and one
- * with a new line stays on one line. A refused name has only its place. A
+ * reads a log. A sentence can change in any version. Use `_tag` for a result
+ * failure and `code` for a thrown cause. A declared name stands in quotes, and
+ * one with a new line stays on one line. A refused name has only its place. A
  * sentence can repeat `.` or `..` from a URL, and anything the program's own
  * conversion put in `expected`.
  *
@@ -33,13 +33,12 @@ export type { RouteFailure } from "../format/tagged-route-failure.ts";
  * `position` of the failure. An index of a character counts from 0 in both, as
  * in `text[index]`.
  *
- * It takes the failure of a result, which has a `_tag`, and also the `cause`
- * of an Error that a function of this entry throws, such as `route` or `parts`.
- * That one has a `code`.
- * A program without types can pass anything. For something that is not an
- * object, or has a `_tag` or `code` that this version does not know, the
- * sentence says that. An object with a known one must have the fields of that
- * failure.
+ * Pass a result failure or the `cause` of the `Error` thrown by `route`,
+ * `append`, `pattern`, `withTrailingSlash`, `withoutQuery`, `parts` or
+ * `conversionFaults`.
+ * A value that is not an object or has an unrecognized `_tag` or `code`
+ * gets a sentence saying this version does not know the failure. A recognized
+ * failure must have the fields for its variant.
  */
 export const describeFailure = /* @__PURE__ */ flow(
   codedFailure,

@@ -1,8 +1,6 @@
-// What the entries for Effect, neverthrow and fp-ts export unchanged. A wrong
-// description of a route is a mistake in the program, so the functions that
-// take one throw in every entry, and the cause has a `code`. A program whose
-// names come from a file can use the entry
-// `hodos-path/routes`, which also gives that failure as a value.
+// The adapters export the same route constructors, conversions and helpers.
+// The constructors throw a plain Error with a coded cause for a wrong
+// description. The main entry also offers constructors that return a failure.
 
 export type * from "./named-types.ts";
 export * from "./shared.ts";

@@ -8,7 +8,7 @@ Read `AGENTS.md`, `docs/code-style.md`, `docs/architecture.md`, the design and t
 
 ## Start from the spike
 
-Run `git apply docs/plans/2026-12-28-r15-adapters-spike.patch`. It has all the code and tests of this session, 2,370 added lines in 38 files:
+Run `git apply docs/plans/2026-12-28-r15-adapters-spike.patch`. It has all the code and tests of this session, 2,427 added lines in 38 files:
 
 | File | Content |
 | --- | --- |
@@ -47,12 +47,13 @@ All are settled. The numbers after "Owner" are those of the owner's list of deci
 1. (Owner, 127) `route`, `append` and `pattern` throw in these entries too.
 2. (Owner, 70 and 172) The functions have the names of the main entry without `safe`. The typed writer is `renderUrl`.
 3. (Owner, 135) In Effect and fp-ts, the failures of a result have a `_tag`. A wrong description throws, and its `cause` has a `code`. So `InvalidRoute`, `NoCommonPattern`, `ListRefusal` and `NotAFunction` have a `code` there, `RouteFailure` has both forms, and `describeFailure` takes both. In neverthrow, every failure has a `code`.
-4. (Coordinator) In Effect and fp-ts, the exported `InvalidSegment` and `InvalidPath` are the types with a `_tag`. The reason inside a thrown `InvalidRoute` has a `code`, and a program cannot name that type from these entries. This is no finding.
+4. (Coordinator) In Effect and fp-ts, the exported `InvalidSegment`, `InvalidPath` and `NotARoute` are the types with a `_tag`. The reason inside a thrown `InvalidRoute` has a `code`, and so does the `NotARoute` that `parts` and other functions throw. A program cannot name those two types from these entries. This is no finding.
 5. (Coordinator) fp-ts takes the route first, and then the URL or the values. Effect and neverthrow take both at once.
 6. (Coordinator) No generator writes these entries. The tests compare them with the main entry instead.
 7. (Owner, 173) The types that the declarations of a program need are exported. (Coordinator) `WithDescription` is one of them, because the type of `append(user)` shows it.
-8. (Coordinator) A comment names only functions that its entry exports. The gate `route-comments.test.ts` checks this.
-9. (Coordinator) `docs`, `README.md`, `CHANGELOG.md` and `.github` follow after this session. Sentences there that speak of four entries are no finding.
+8. (Coordinator) A comment names only functions that its entry exports. The gate `route-comments.test.ts` checks a part of this, as the table of tests says.
+9. (Owner, 144) The three test servers answer 404 for another path or a bad value in the path, and 400 for every other fault of the URL, such as a bad query. A link that the server itself cannot write is a 500.
+10. (Coordinator) `docs`, `README.md`, `CHANGELOG.md` and `.github` follow after this session. Sentences there that speak of four entries are no finding.
 
 ## Tests to turn green
 
@@ -62,10 +63,10 @@ The patch has them. If an assertion is too weak, you may make it stricter: name 
 | --- | --- |
 | `route-adapters.test.ts` | A function that gives another value or failure than the main entry, or throws |
 | `route-adapter-exports.test.ts` | A name that is missing or too many, or a cause or sentence that differs |
-| `route-servers.test.ts` | A server that answers a request in another way than the other two |
+| `route-servers.test.ts` | A server that answers one of the listed requests in another way than ruling 9 says, or logs another line |
 | `route-adapter-types.test.ts` | A result, a failure or an inferred value with another type, or a wrong use that compiles |
-| `route-adapter-bundles.test.ts` | An entry that imports another library, or a function that brings what it does not need |
-| `route-comments.test.ts` | A comment with a name that the entry does not export |
+| `route-adapter-bundles.test.ts` | An entry that imports another library. A reader, a writer or `param` that brings the sentences of `describeFailure` or code that throws. A writer or `param` that brings the reader |
+| `route-comments.test.ts` | A comment on an export that names, as code, something that another entry for routes exports and this one does not. Other names and line comments are for the reader of the code |
 | `declarations.test.ts` | A program that exports something of an entry and does not compile |
 | `package.test.ts` | An entry that is missing, or does not load, in the installed package |
 | `untyped-matrix.test.ts` | A function that gives something else than its failure for a value of another kind |
@@ -102,5 +103,19 @@ Open every path under "Changed paths" of your brief and read it in full, the tes
 ## For the coordinator alone
 
 - After each review, run `coverage.py` on its log and compare the result with the reviewer's own list. This session has about 1,300 measured lines.
-- After each launch that changes files: read the whole difference, plant the 29 defects of `defects-r15.py`, all caught in the spike, and a round on GitHub, on the branch `probe/routes-r15`, which the owner's standing approval for probe branches covers.
+- After each launch that changes files: read the whole difference, plant the 37 defects of `defects-r15.py`, all caught in the spike, and a round on GitHub, on the branch `probe/routes-r15`, which the owner's standing approval for probe branches covers.
 - The commit stays local until the pull request for all sessions of the routes.
+
+## Task review
+
+Claude reviewed the first version of this task and its spike on 2026-12-28 (my7giup9-w3b7df), with seven findings. The coordinator checked each.
+
+| Finding | Answer |
+| --- | --- |
+| F1, the servers answer a bad query in different ways | Right, but the answer is 400, as the owner decided, and not 404. Ruling 9, three more requests in the test, and all three servers corrected. In the Effect server, a link that cannot be written no longer reaches the handler of the 404 |
+| F2, `NotARoute` is missing from ruling 4 | Added |
+| F3, the comment on `describeFailure` lists only three functions that throw | Corrected in the spike |
+| F4, no bundle of `render`, `renderUrl` or `parse` alone | Added. The planted defects are caught |
+| F5, the gate for comments checks less than the table says | The table and ruling 8 say what it checks |
+| F6, the number of added lines | Corrected |
+| F7, two gates that the review could not run | Both pass on the spike |

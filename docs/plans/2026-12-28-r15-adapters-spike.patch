@@ -466,10 +466,10 @@ index 47237c3..b8adc82 100644
    InvalidPath,
 diff --git a/src/facade/tagged-routes.ts b/src/facade/tagged-routes.ts
 new file mode 100644
-index 0000000..bf1234e
+index 0000000..53a7ea4
 --- /dev/null
 +++ b/src/facade/tagged-routes.ts
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,47 @@
 +import { flow } from "../domain/flow.ts";
 +import * as sentences from "../format/describe-route-failure.ts";
 +import { codedFailure } from "../format/tagged-route-failure.ts";
@@ -506,7 +506,8 @@ index 0000000..bf1234e
 + * in `text[index]`.
 + *
 + * It takes the failure of a result, which has a `_tag`, and also the `cause`
-+ * of an Error that `route`, `append` or `pattern` throws, which has a `code`.
++ * of an Error that a function of this entry throws, such as `route` or `parts`.
++ * That one has a `code`.
 + * A program without types can pass anything. For something that is not an
 + * object, or has a `_tag` or `code` that this version does not know, the
 + * sentence says that. An object with a known one must have the fields of that
@@ -1008,10 +1009,10 @@ index 0000000..5c54e83
 +});
 diff --git a/test/facade/route-server-effect.ts b/test/facade/route-server-effect.ts
 new file mode 100644
-index 0000000..5770537
+index 0000000..d9dea42
 --- /dev/null
 +++ b/test/facade/route-server-effect.ts
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,65 @@
 +import { Context, Effect, pipe } from "effect";
 +import type {
 +  RouteFailure,
@@ -1027,7 +1028,7 @@ index 0000000..5770537
 +  route,
 +} from "../../src/facade/effect/routes/index.ts";
 +import type { Answer, Incoming } from "./route-server.ts";
-+import { broken, notFound } from "./route-server.ts";
++import { badRequest, broken, notFound } from "./route-server.ts";
 +
 +/** Where the program writes a line for the people who run it. */
 +export class Log extends Context.Service<
@@ -1050,18 +1051,24 @@ index 0000000..5770537
 +    return answer;
 +  });
 +
-+/** Shows an order, with a link to the next page. */
-+const showOrder = Effect.fn("showOrder")(function* (
-+  values: RouteValues<typeof order>,
-+) {
-+  const link = yield* Effect.fromResult(linkToNext(values));
-+  const answer: Answer = { status: 200, body: "Next: " + link };
-+  return answer;
-+});
++/**
++ * Shows an order, with a link to the next page. A link that cannot be written
++ * is a mistake in the program, so its failure ends here, before `handle` looks
++ * for the failures of the request.
++ */
++const showOrder = Effect.fn("showOrder")(
++  function* (values: RouteValues<typeof order>) {
++    const link = yield* Effect.fromResult(linkToNext(values));
++    const answer: Answer = { status: 200, body: "Next: " + link };
++    return answer;
++  },
++  Effect.catch(answerWith(broken)),
++);
 +
 +/**
 + * Answers one request. A URL of another route has the tag `NoMatch`, and a bad
-+ * number in the path has `InvalidPathValue`. Both are a plain 404.
++ * number in the path has `InvalidPathValue`. Both are a plain 404. Every other
++ * fault of a URL is a 400.
 + */
 +export const handle = ({ url }: Incoming): Effect.Effect<Answer, never, Log> =>
 +  pipe(
@@ -1069,20 +1076,21 @@ index 0000000..5770537
 +    Effect.fromResult,
 +    Effect.flatMap(showOrder),
 +    Effect.catchTag(["NoMatch", "InvalidPathValue"], answerWith(notFound)),
-+    Effect.catch(answerWith(broken)),
++    Effect.catch(answerWith(badRequest)),
 +  );
 diff --git a/test/facade/route-server-fp-ts.ts b/test/facade/route-server-fp-ts.ts
 new file mode 100644
-index 0000000..22711da
+index 0000000..485cdfd
 --- /dev/null
 +++ b/test/facade/route-server-fp-ts.ts
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,69 @@
 +import * as E from "fp-ts/lib/Either.js";
 +import { flow, pipe } from "fp-ts/lib/function.js";
 +import * as W from "fp-ts/lib/Writer.js";
 +import type {
 +  RouteFailure,
 +  RouteValues,
++  UnreadableRoute,
 +} from "../../src/facade/fp-ts/routes/index.ts";
 +import {
 +  describeFailure,
@@ -1094,7 +1102,7 @@ index 0000000..22711da
 +  route,
 +} from "../../src/facade/fp-ts/routes/index.ts";
 +import type { Answer, Incoming } from "./route-server.ts";
-+import { broken, notFound } from "./route-server.ts";
++import { badRequest, broken, notFound } from "./route-server.ts";
 +
 +type Log = ReadonlyArray<string>;
 +
@@ -1131,18 +1139,30 @@ index 0000000..22711da
 +  E.match(refusedWith(broken), flow(linked, answered)),
 +);
 +
++/**
++ * Another path, or a bad value in it, is a 404. Every other fault is a 400. Of
++ * the failures of `parse`, only `NoMatch` has a `problem`, and only
++ * `InvalidPathValue` has a `name`.
++ */
++const answerTo = (failure: UnreadableRoute): Answer =>
++  "problem" in failure || "name" in failure ? notFound : badRequest;
++
++const refuse = (failure: UnreadableRoute) =>
++  refusedWith(answerTo(failure))(failure);
++
 +/** Answers one request, and gives the lines for the log beside the answer. */
 +export const handle = ({ url }: Incoming): W.Writer<Log, Answer> =>
-+  pipe(url, parse(order), E.match(refusedWith(notFound), showOrder));
++  pipe(url, parse(order), E.match(refuse, showOrder));
 diff --git a/test/facade/route-server-neverthrow.ts b/test/facade/route-server-neverthrow.ts
 new file mode 100644
-index 0000000..28a1ec9
+index 0000000..b34152f
 --- /dev/null
 +++ b/test/facade/route-server-neverthrow.ts
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,54 @@
 +import type {
 +  RouteFailure,
 +  RouteValues,
++  UnreadableRoute,
 +} from "../../src/facade/neverthrow/routes/index.ts";
 +import {
 +  describeFailure,
@@ -1154,7 +1174,7 @@ index 0000000..28a1ec9
 +  route,
 +} from "../../src/facade/neverthrow/routes/index.ts";
 +import type { Answer, Incoming } from "./route-server.ts";
-+import { broken, notFound } from "./route-server.ts";
++import { badRequest, broken, notFound } from "./route-server.ts";
 +
 +/** Writes a line for the people who run the program. */
 +type Log = (line: string) => void;
@@ -1179,20 +1199,26 @@ index 0000000..28a1ec9
 +    return answer;
 +  };
 +
++/** Another path, or a bad value in it, is a 404. Every other fault is a 400. */
++const answerTo = ({ code }: UnreadableRoute): Answer =>
++  code === "NoMatch" || code === "InvalidPathValue" ? notFound : badRequest;
++
 +/** Answers one request. */
 +export const handle =
 +  (log: Log) =>
 +  ({ url }: Incoming): Answer => {
 +    const showOrder = (values: RouteValues<typeof order>) =>
 +      linkToNext(values).match(linked, refusedWith(log, broken));
-+    return parse(order, url).match(showOrder, refusedWith(log, notFound));
++    const refuse = (failure: UnreadableRoute) =>
++      refusedWith(log, answerTo(failure))(failure);
++    return parse(order, url).match(showOrder, refuse);
 +  };
 diff --git a/test/facade/route-server.ts b/test/facade/route-server.ts
 new file mode 100644
-index 0000000..ffac9e5
+index 0000000..3975472
 --- /dev/null
 +++ b/test/facade/route-server.ts
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,75 @@
 +/**
 + * What a program with routes reads from a request. In Node this `url` is the
 + * path and the query as the client sent them, such as `/orders/7?page=2`. Pass
@@ -1211,6 +1237,9 @@ index 0000000..ffac9e5
 +
 +/** The log keeps the reason. The visitor learns only that nothing is there. */
 +export const notFound: Answer = { status: 404, body: "Not found" };
++
++/** The path is right, and something else in the URL is wrong. */
++export const badRequest: Answer = { status: 400, body: "Bad request" };
 +
 +/** The answer for a mistake in the program itself. */
 +export const broken: Answer = { status: 500, body: "Something went wrong" };
@@ -1243,6 +1272,21 @@ index 0000000..ffac9e5
 +    url: "/orders/x",
 +    answer: notFound,
 +    log: ['The path parameter "id" is wrong. Expected a whole number.'],
++  },
++  {
++    url: "/orders/7?page=two",
++    answer: badRequest,
++    log: ['The query parameter "page" is wrong. Expected a whole number.'],
++  },
++  {
++    url: "/orders/7?utm=1",
++    answer: badRequest,
++    log: ["The URL has a query parameter that the route does not declare."],
++  },
++  {
++    url: "/orders/7#a",
++    answer: badRequest,
++    log: ['The URL has a "#", and a route has no fragment. It is at index 9.'],
 +  },
 +  {
 +    url: "/orders/7?page=9007199254740991",
@@ -1772,10 +1816,10 @@ index 90ddee2..3d96ad0 100644
      assert.ok(files.includes(name), name);
 diff --git a/tools/gates/route-adapter-bundles.test.ts b/tools/gates/route-adapter-bundles.test.ts
 new file mode 100644
-index 0000000..c5bad44
+index 0000000..a2d1b50
 --- /dev/null
 +++ b/tools/gates/route-adapter-bundles.test.ts
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,104 @@
 +import assert from "node:assert/strict";
 +import { join } from "node:path";
 +import { test } from "node:test";
@@ -1817,8 +1861,10 @@ index 0000000..c5bad44
 +    assert.deepEqual(importedIn(whole(context, entry)), []);
 +});
 +
-+/** Texts of the writer, of the sentences, and of what throws. */
-+const markers = ["UndeclaredValue", "is not spelled as", "throw Error("];
++/** Texts of the sentences, and of what throws. */
++const explaining = ["is not spelled as", "throw Error("];
++/** Those, and a text of the writer, which `parse` also needs. */
++const markers = ["UndeclaredValue", ...explaining];
 +/** Text that renames a tag, which only `describeFailure` needs. */
 +const renaming = 'case "_tag"';
 +
@@ -1830,6 +1876,19 @@ index 0000000..c5bad44
 +    const code = bundle(context, using("parseLenient"), ["--external=" + peer]);
 +    assert.ok(code.includes("MissingParameter"));
 +    for (const marker of [...markers, renaming])
++      assert.ok(!code.includes(marker), marker);
++  });
++  for (const writer of ["render", "renderUrl"])
++    await test(`${peer}: ${writer} alone leaves out the rest`, context => {
++      const code = bundle(context, using(writer), ["--external=" + peer]);
++      assert.ok(code.includes("UndeclaredValue"));
++      for (const marker of [...explaining, renaming, "MissingParameter"])
++        assert.ok(!code.includes(marker), marker);
++    });
++  await test(`${peer}: parse alone has no sentences and no throw`, context => {
++    const code = bundle(context, using("parse"), ["--external=" + peer]);
++    assert.ok(code.includes("MissingParameter"));
++    for (const marker of [...explaining, renaming])
 +      assert.ok(!code.includes(marker), marker);
 +  });
 +  await test(`${peer}: param alone has no code of a failure`, context => {

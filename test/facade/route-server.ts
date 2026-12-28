@@ -7,17 +7,16 @@ export interface Incoming {
   readonly url: string;
 }
 
-/** The status, the text and perhaps the new address that a client gets. */
+/** The status and text that a client gets. */
 export interface Answer {
   readonly status: number;
   readonly body: string;
-  readonly location?: string;
 }
 
 /** The log keeps the reason. The visitor learns only that nothing is there. */
 export const notFound: Answer = { status: 404, body: "Not found" };
 
-/** The path is right, and something else in the URL is wrong. */
+/** The request URL is malformed or has a query the route refuses. */
 export const badRequest: Answer = { status: 400, body: "Bad request" };
 
 /** The answer for a mistake in the program itself. */
@@ -29,6 +28,10 @@ export interface Exchange {
   readonly answer: Answer;
   readonly log: ReadonlyArray<string>;
 }
+
+const expectedNotFound = { status: 404, body: "Not found" };
+const expectedBadRequest = { status: 400, body: "Bad request" };
+const expectedServerError = { status: 500, body: "Something went wrong" };
 
 /** What each of the three programs has to answer. */
 export const exchanges: ReadonlyArray<Exchange> = [
@@ -44,32 +47,32 @@ export const exchanges: ReadonlyArray<Exchange> = [
   },
   {
     url: "/orders/7/x",
-    answer: notFound,
+    answer: expectedNotFound,
     log: ["The route ends before name 3 of the URL."],
   },
   {
     url: "/orders/x",
-    answer: notFound,
+    answer: expectedNotFound,
     log: ['The path parameter "id" is wrong. Expected a whole number.'],
   },
   {
     url: "/orders/7?page=two",
-    answer: badRequest,
+    answer: expectedBadRequest,
     log: ['The query parameter "page" is wrong. Expected a whole number.'],
   },
   {
     url: "/orders/7?utm=1",
-    answer: badRequest,
+    answer: expectedBadRequest,
     log: ["The URL has a query parameter that the route does not declare."],
   },
   {
     url: "/orders/7#a",
-    answer: badRequest,
+    answer: expectedBadRequest,
     log: ['The URL has a "#", and a route has no fragment. It is at index 9.'],
   },
   {
     url: "/orders/7?page=9007199254740991",
-    answer: broken,
+    answer: expectedServerError,
     log: ['The query parameter "page" is wrong. Expected a whole number.'],
   },
 ];

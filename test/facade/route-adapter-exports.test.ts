@@ -99,3 +99,37 @@ await test("describeFailure leaves its failure as it was", () => {
     }),
   );
 });
+
+await test("describeFailure reads a failure with non-enumerable fields", () => {
+  const reason = Object.defineProperty({}, "_tag", { value: "InvalidRoot" });
+  const failure = Object.defineProperties(
+    {},
+    {
+      _tag: { value: "InvalidPath" },
+      reason: { value: reason },
+    },
+  );
+  assert.equal(
+    untyped(forEffect.describeFailure, failure),
+    "The path of the URL cannot be read. "
+      + "It does not start with exactly one slash.",
+  );
+});
+
+await test("describeFailure reads a failure with inherited fields", () => {
+  class Failure {
+    readonly #fragment = { tag: "Fragment", index: 3 } as const;
+
+    get _tag(): "Fragment" {
+      return this.#fragment.tag;
+    }
+
+    get index(): number {
+      return this.#fragment.index;
+    }
+  }
+  assert.equal(
+    forFpTs.describeFailure(new Failure()),
+    'The URL has a "#", and a route has no fragment. It is at index 3.',
+  );
+});

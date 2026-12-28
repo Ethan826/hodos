@@ -1,3 +1,5 @@
+import type { Peer } from "./package.fixtures.ts";
+
 /**
  * Expressions with the name `library` for the entry `hodos-path/routes`. They
  * have a value of every kind that the entry gives: each function, a route in
@@ -41,7 +43,6 @@ const routes = [
   "library.withoutQuery(library.withTrailingSlash(user))",
   "library.append(user, library.withTrailingSlash(library.route([])))",
   "library.append(user)",
-  "library.safeAppend(user)",
 ];
 
 /** What every entry gives in the same form. */
@@ -76,6 +77,7 @@ export const routeProgram = (names: ReadonlyArray<string>) => {
   const expressions = [
     ...names.map(member),
     ...routes,
+    "library.safeAppend(user)",
     ...values,
     ...safeCalls,
     ...safeCalls.map(dataOf),
@@ -92,14 +94,14 @@ export const routeProgram = (names: ReadonlyArray<string>) => {
 };
 
 /** The fields of a result of each library: its value, and its failure. */
-const fields = new Map([
-  ["effect", ["success", "failure"]],
-  ["fp-ts", ["right", "left"]],
-  ["neverthrow", ["value", "error"]],
-]);
+const fields = {
+  effect: ["success", "failure"],
+  "fp-ts": ["right", "left"],
+  neverthrow: ["value", "error"],
+} as const satisfies Record<Peer, readonly [value: string, failure: string]>;
 
 /** The calls of an adapter that give a result. For fp-ts the URL comes last. */
-const adapterCalls = (peer: string) => {
+const adapterCalls = (peer: Peer) => {
   const call = (name: string, input: string) =>
     peer === "fp-ts"
       ? `library.${name}(user)(${input})`
@@ -114,11 +116,11 @@ const adapterCalls = (peer: string) => {
 
 /** The body of a program that exports what the entry for a library gives. */
 export const routeAdapterProgram = (
-  peer: string,
+  peer: Peer,
   names: ReadonlyArray<string>,
 ) => {
   const calls = adapterCalls(peer);
-  const [value = "", failure = ""] = fields.get(peer) ?? [];
+  const [value, failure] = fields[peer];
   const reading = (field: string) =>
     calls.map(
       call =>
@@ -128,7 +130,7 @@ export const routeAdapterProgram = (
   const failures = reading(failure);
   const expressions = [
     ...names.map(name => "library." + name),
-    ...routes.filter(route => !route.includes("safe")),
+    ...routes,
     ...sharedValues,
     ...calls,
     ...reading(value),

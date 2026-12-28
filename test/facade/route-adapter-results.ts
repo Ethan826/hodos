@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { pipe } from "effect";
 import * as forEffect from "../../src/facade/effect/routes/index.ts";
 import * as forFpTs from "../../src/facade/fp-ts/routes/index.ts";
 import * as forNeverthrow from "../../src/facade/neverthrow/routes/index.ts";
@@ -61,9 +60,7 @@ export const agreeOn = (
   const inEffect = untyped(forEffect[plain], described, input);
   const inNeverthrow = untyped(forNeverthrow[plain], described, input);
   assert.deepEqual(answerOf(fromEffect, inEffect), tagged, "Effect");
-  const inFpTs = pipe(untyped(waiting, input), value =>
-    answerOf(fromFpTs, value),
-  );
+  const inFpTs = answerOf(fromFpTs, untyped(waiting, input));
   assert.deepEqual(inFpTs, tagged, "fp-ts");
   assert.deepEqual(answerOf(fromNeverthrow, inNeverthrow), expected);
   return expected;

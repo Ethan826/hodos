@@ -14,9 +14,8 @@ import { toEither } from "../either.ts";
 
 /**
  * Writes the URL of a route from its values, or says why it cannot. The result
- * is a path and a query, such as `/users/7?page=2`, with no server before it.
- * Hodos does all the escaping, so pass each value as it is: `"a b"` and not
- * `"a%20b"`.
+ * is a path with any query, such as `/users/7?page=2`, with no server.
+ * Pass each value as it is. For example, Hodos escapes `"a b"` to `"a%20b"`.
  *
  * It takes the route first and waits for the values.
  *
@@ -28,6 +27,7 @@ import { toEither } from "../either.ts";
  *
  * Whatever this writes, `parse` reads back as the same values. A conversion of
  * your own has to undo what it writes for that. See `conversionFaults`.
+ * An exception from your conversion reaches the caller.
  *
  * Reports failures in fp-ts's `Either` with `_tag`.
  */
@@ -38,7 +38,7 @@ export const render =
 
 /**
  * Writes the URL of a route from its values, or says why it cannot. The result
- * is a path and a query, such as `/users/7?page=2`, with no server before it.
+ * is a path with any query, such as `/users/7?page=2`, with no server.
  * Pass each value as it is. For example, Hodos escapes `"a b"` to `"a%20b"`.
  *
  * It takes the route first and waits for the values.
@@ -52,6 +52,7 @@ export const render =
  * A refusal gives the same failure as `render`. Whatever this writes,
  * `parse` reads back as the same values when each conversion undoes what
  * it writes. See `conversionFaults` for testing your own conversions.
+ * An exception from your conversion reaches the caller.
  *
  * With `route(["users", param("id", integer)])`, a successful result has the
  * type `/users/${number}`. See `RouteUrl` for cases where the type is wider
@@ -75,8 +76,9 @@ export const renderUrl =
  *
  * Every other spelling is refused: parameters in another order, a parameter
  * that the route does not declare, such as `utm_source`, a `+` for a space, or
- * `%61` for `a`. So one page has one URL. Use the result for a decision about
- * access. For links from other places use `parseLenient`.
+ * `%61` for `a`. Use the decoded values for access decisions. For links
+ * from other places use `parseLenient`. An exception from your conversion
+ * reaches the caller.
  *
  * Reports failures in fp-ts's `Either` with `_tag`.
  */
@@ -92,13 +94,14 @@ export const parse =
  * empty pieces such as `&&`.
  *
  * Parameters that the route does not declare come back in `unknown`, as pairs
- * in the order of the URL. Some names mean something special as the key of an
- * object, such as `__proto__`, so look before you make an object of them.
+ * in URL order, including repeats. Some names, such as `__proto__`, have
+ * special meaning as object keys. Check the names before using them as keys.
  *
- * It still refuses a parameter that occurs twice and is no list, a bad value of
- * an optional parameter, a broken escape, a `#`, and another path or another
- * end of the path. For a decision about access use the values that this gives,
- * and never the text of the URL.
+ * It refuses repeated declared parameters unless they are lists. It also
+ * refuses a bad optional value, a broken escape, invalid UTF-8, a raw ASCII
+ * control character, a `#`, a different path or a different trailing slash.
+ * Use the decoded values for access decisions. An exception from your
+ * conversion reaches the caller.
  *
  * To send a visitor to the exact URL, pass `path` and `query` of the result to
  * `render`.

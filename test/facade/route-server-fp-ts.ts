@@ -62,7 +62,7 @@ const answerTo = (failure: UnreadableRoute): Answer =>
   "problem" in failure || "name" in failure ? notFound : badRequest;
 
 const refuse = (failure: UnreadableRoute) =>
-  refusedWith(answerTo(failure))(failure);
+  pipe(failure, refusedWith(answerTo(failure)));
 
 /** Answers one request, and gives the lines for the log beside the answer. */
 export const handle = ({ url }: Incoming): W.Writer<Log, Answer> =>

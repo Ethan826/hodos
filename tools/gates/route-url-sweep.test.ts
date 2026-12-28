@@ -20,9 +20,11 @@ import {
   safeRenderUrl,
   text,
   transform,
+  withTrailingSlash,
+  withoutQuery,
 } from "../../src/facade/routes/index.ts";
 import { pipe } from "../../src/domain/flow.ts";
-import { closedRouteOf, routeOf } from "../../test/format/route-fixtures.ts";
+import { routeOf } from "../../test/format/route-fixtures.ts";
 import { untyped } from "../../test/format/returns.ts";
 import { compileText } from "./compiler-fixture.ts";
 import { file, prelude } from "./route-url.fixtures.ts";
@@ -112,7 +114,7 @@ const pieces: ReadonlyArray<Piece> = [
 /** A query, the TypeScript of a route that has it, and values for it. */
 interface Query {
   readonly source: (path: string) => string;
-  readonly query: Readonly<Record<string, unknown>>;
+  readonly makeRoute: (path: ReadonlyArray<unknown>) => AnyRoute;
   readonly values: ReadonlyArray<object>;
 }
 
@@ -120,23 +122,35 @@ interface Query {
 const withQuery = (query: string) => (path: string) =>
   `route(${path}, ${query})`;
 
+const routeWith =
+  (query: Readonly<Record<string, unknown>>) =>
+  (path: ReadonlyArray<unknown>) =>
+    routeOf(path, query);
+
 const queryOf = ({ source, as, values }: Kind): ReadonlyArray<Query> => {
   const single = values.map(q => ({ q }));
   return [
-    { source: withQuery(`{ q: ${source} }`), query: { q: as }, values: single },
+    {
+      source: withQuery(`{ q: ${source} }`),
+      makeRoute: routeWith({ q: as }),
+      values: single,
+    },
     {
       source: withQuery(`{ q: optional(${source}) }`),
-      query: { q: untyped(optional, as) },
+      makeRoute: routeWith({ q: untyped(optional, as) }),
       values: [...single, {}, { q: undefined }],
     },
     {
       source: withQuery(`{ "a b": list(${source}) }`),
-      query: { "a b": untyped(list, as) },
+      makeRoute: routeWith({ "a b": untyped(list, as) }),
       values: [{ "a b": values }, { "a b": [] }],
     },
     {
       source: withQuery(`{ q: optional(list(${source})), z: optional(text) }`),
-      query: { q: untyped(optional, untyped(list, as)), z: optional(text) },
+      makeRoute: routeWith({
+        q: untyped(optional, untyped(list, as)),
+        z: optional(text),
+      }),
       values: [{ q: values }, { q: [] }, { z: "" }, {}],
     },
   ];
@@ -145,15 +159,20 @@ const queryOf = ({ source, as, values }: Kind): ReadonlyArray<Query> => {
 /** A query that was left out, or dropped, has the exact type of no query. */
 const noQuery: Query = {
   source: path => `route(${path})`,
-  query: {},
+  makeRoute: path => routeOf(path),
   values: [{}],
 };
 const droppedQuery: Query = {
   ...noQuery,
   source: path => `withoutQuery(route(${path}, { q: text }))`,
+  makeRoute: path => withoutQuery(routeOf(path, { q: text })),
 };
 /** The type `{}` can hide names, so a URL can have a query for it. */
-const emptyQuery: Query = { ...noQuery, source: withQuery("{}") };
+const emptyQuery: Query = {
+  ...noQuery,
+  source: withQuery("{}"),
+  makeRoute: routeWith({}),
+};
 const queries: ReadonlyArray<Query> = [
   noQuery,
   droppedQuery,
@@ -194,11 +213,12 @@ const written = (result: unknown): string => {
 
 const checksOf = (
   path: ReadonlyArray<Piece>,
-  { source, query, values }: Query,
+  { source, makeRoute, values }: Query,
   isClosed: boolean,
 ): readonly [source: string, urls: ReadonlyArray<string>] => {
   const parts = path.map(({ part }, index) => part(nameAt(index)));
-  const route: AnyRoute = (isClosed ? closedRouteOf : routeOf)(parts, query);
+  const openRoute = makeRoute(parts);
+  const route = isClosed ? withTrailingSlash(openRoute) : openRoute;
   const sources = path.map(piece => piece.source);
   const names = sources.map((sourceOf, index) => sourceOf(nameAt(index)));
   const open = source(`[${names.join(", ")}]`);
