@@ -7,8 +7,22 @@ import * as forEffect from "../../src/facade/effect/index.ts";
 import * as forFpTs from "../../src/facade/fp-ts/index.ts";
 import * as hodos from "../../src/facade/index.ts";
 import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
-import { addPeer, install, pack, stagePackage } from "./package.fixtures.ts";
+import * as effectRoutes from "../../src/facade/effect/routes/index.ts";
+import * as fpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
+import * as neverthrowRoutes from "../../src/facade/neverthrow/routes/index.ts";
+import * as routes from "../../src/facade/routes/index.ts";
+import {
+  addPeer,
+  install,
+  pack,
+  peers,
+  stagePackage,
+} from "./package.fixtures.ts";
 import { repository } from "./lint-fixtures.ts";
+import {
+  routeAdapterProgram,
+  routeProgram,
+} from "./route-expressions.fixtures.ts";
 import { slashPath } from "./system-path.ts";
 
 /** The first characters of the name of a function that reads a path. */
@@ -130,17 +144,41 @@ const messagesOf = (diagnostics: ReadonlyArray<ts.Diagnostic>) => {
   return [...new Set(diagnostics.map(messageOf))];
 };
 
+const routeModules = {
+  effect: effectRoutes,
+  "fp-ts": fpTsRoutes,
+  neverthrow: neverthrowRoutes,
+};
+
+/** What an installed entry needs, and the program that uses it. */
+const programs = [
+  ...entries.map(entry => ({
+    entry: entry.entry,
+    peer: entry.peer,
+    lines: programOf(entry),
+  })),
+  {
+    entry: "hodos-path/routes",
+    peer: undefined,
+    lines: routeProgram(Object.keys(routes)),
+  },
+  ...peers.map(peer => ({
+    entry: `hodos-path/${peer}/routes`,
+    peer,
+    lines: routeAdapterProgram(peer, Object.keys(routeModules[peer])),
+  })),
+];
+
 await test("a program can export every function", async context => {
   const archive = pack(stagePackage(context));
-  for (const entry of entries) {
-    await context.test(entry.entry, () => {
+  for (const { entry, peer, lines } of programs) {
+    await context.test(entry, () => {
       // The compiler cannot name a type from a library that it finds under two
       // different paths. The temporary folder is behind a link on macOS, and
       // Windows can give a short name, such as RUNNER~1, for a part of it.
       // Only the native function expands a short name.
       const consumer = realpathSync.native(install(context, archive));
-      if (entry.peer !== undefined) addPeer(consumer, entry.peer);
-      const lines = programOf(entry);
+      if (peer !== undefined) addPeer(consumer, peer);
       assert.ok(lines.length > 40, "too few exports");
       const file = slashPath(join(consumer, "exports.ts"));
       writeFileSync(file, lines.join("\n") + "\n");

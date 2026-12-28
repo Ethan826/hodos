@@ -7,19 +7,29 @@ import type * as Main from "../../src/facade/index.ts";
 import type * as ForEffect from "../../src/facade/effect/index.ts";
 import type * as ForFpTs from "../../src/facade/fp-ts/index.ts";
 import type * as ForNeverthrow from "../../src/facade/neverthrow/index.ts";
+import type * as EffectRoutes from "../../src/facade/effect/routes/index.ts";
+import type * as FpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
+import type * as Routes from "../../src/facade/routes/index.ts";
 
-// The answers that the installed package has to give, for each of its four
+// The answers that the installed package has to give, for each of its eight
 // entries. Node 22.0.0, the oldest version that package.json allows, cannot
 // run TypeScript, so the types are removed first and
 // `tools/packed-library/answers.mjs` runs the result. An answer that depends
 // on the Unicode version of the runtime does not belong here.
 
-/** The four entries of the installed package. */
+type NeverthrowRoutes =
+  typeof import("../../src/facade/neverthrow/routes/index.ts");
+
+/** The eight entries of the installed package. */
 export interface Entries {
   readonly main: typeof Main;
   readonly forEffect: typeof ForEffect;
   readonly forFpTs: typeof ForFpTs;
   readonly forNeverthrow: typeof ForNeverthrow;
+  readonly routes: typeof Routes;
+  readonly effectRoutes: typeof EffectRoutes;
+  readonly fpTsRoutes: typeof FpTsRoutes;
+  readonly neverthrowRoutes: NeverthrowRoutes;
 }
 
 /** What a call gave, and what it has to give. */
@@ -184,6 +194,97 @@ const neverthrowAnswers = (library: Entries["forNeverthrow"]): Answers => {
   ];
 };
 
+const routesAnswers = (library: Entries["routes"]): Answers => {
+  const { integer, list, optional, param, text } = library;
+  const reports = library.append(
+    library.route(["users", param("user_id", integer)]),
+    library.route(["é"], { tag: optional(list(text)), at: library.instant }),
+  );
+  const values = {
+    path: { user_id: 7 },
+    query: { tag: ["a b", "+&=😀"], at: new Date(0) },
+  };
+  const written =
+    "/users/7/%C3%A9?tag=a%20b&tag=%2B%26%3D%F0%9F%98%80"
+    + "&at=1970-01-01T00%3A00%3A00.000Z";
+  const refused = { code: "UnknownParameter" } as const;
+  return [
+    [library.safeRender(reports, values), { success: true, data: written }],
+    [library.parse(reports, written), values],
+    [
+      library.safeParseLenient(reports, written + "&utm=a+b"),
+      { success: true, data: { ...values, unknown: [["utm", "a b"]] } },
+    ],
+    [
+      library.safeParse(reports, written + "&utm=1"),
+      { success: false, error: refused },
+    ],
+    [
+      library.safePattern(reports),
+      { success: false, error: { code: "NoCommonPattern" } },
+    ],
+    [
+      library.safeParse(reports, "/users/7/x"),
+      {
+        success: false,
+        error: { code: "NoMatch", problem: "otherName", position: 2 },
+      },
+    ],
+    [
+      library.safeRender(
+        library.route([param("p", library.pair(library.oneOf(10, 25), text))]),
+        { path: { p: [25, "a"] } },
+      ),
+      { success: true, data: "/25%2Ca" },
+    ],
+    [
+      library.describeFailure(refused),
+      "The URL has a query parameter that the route does not declare.",
+    ],
+  ];
+};
+
+const mismatch = { problem: "otherName", position: 0 } as const;
+const mismatchSentence = "The URL differs from the route at name 1.";
+
+const effectRoutesAnswers = (library: Entries["effectRoutes"]): Answers => {
+  const user = library.route(["users", library.param("id", library.integer)]);
+  const values = { path: { id: 7 }, query: {} };
+  const failure = { _tag: "NoMatch", ...mismatch } as const;
+  return [
+    [library.parse(user, "/users/7"), Result.succeed(values)],
+    [library.renderUrl(user, values), Result.succeed("/users/7")],
+    [library.parse(user, "/x/7"), Result.fail(failure)],
+    [library.describeFailure(failure), mismatchSentence],
+  ];
+};
+
+const fpTsRoutesAnswers = (library: Entries["fpTsRoutes"]): Answers => {
+  const user = library.route(["users", library.param("id", library.integer)]);
+  const values = { path: { id: 7 }, query: {} };
+  const failure = { _tag: "NoMatch", ...mismatch } as const;
+  return [
+    [pipe("/users/7", library.parse(user)), right(values)],
+    [pipe(values, library.renderUrl(user)), right("/users/7")],
+    [pipe("/x/7", library.parse(user)), left(failure)],
+    [library.describeFailure(failure), mismatchSentence],
+  ];
+};
+
+const neverthrowRoutesAnswers = (
+  library: Entries["neverthrowRoutes"],
+): Answers => {
+  const user = library.route(["users", library.param("id", library.integer)]);
+  const values = { path: { id: 7 }, query: {} };
+  const failure = { code: "NoMatch", ...mismatch } as const;
+  return [
+    [library.parse(user, "/users/7"), ok(values)],
+    [library.renderUrl(user, values), ok("/users/7")],
+    [library.parse(user, "/x/7"), err(failure)],
+    [library.describeFailure(failure), mismatchSentence],
+  ];
+};
+
 /** Compares every answer, and gives a line for each entry with its count. */
 export const checkAnswers = Effect.fn("checkAnswers")(function* (
   entries: Entries,
@@ -193,6 +294,12 @@ export const checkAnswers = Effect.fn("checkAnswers")(function* (
     "hodos-path/effect": yield* effectAnswers(entries.forEffect),
     "hodos-path/fp-ts": fpTsAnswers(entries.forFpTs),
     "hodos-path/neverthrow": neverthrowAnswers(entries.forNeverthrow),
+    "hodos-path/routes": routesAnswers(entries.routes),
+    "hodos-path/effect/routes": effectRoutesAnswers(entries.effectRoutes),
+    "hodos-path/fp-ts/routes": fpTsRoutesAnswers(entries.fpTsRoutes),
+    "hodos-path/neverthrow/routes": neverthrowRoutesAnswers(
+      entries.neverthrowRoutes,
+    ),
   });
   return answers.map(checkEntry);
 });

@@ -316,8 +316,8 @@ const exported = {
   declared:
     "AppendedAfter CheckPath CheckQuery Closed Flat InvalidPath "
     + "InvalidSegment Joined ListRefusal NoQuery Open PathValues "
-    + "QueryDescription RequiredValues ValueOf WithTrailingSlash "
-    + "WithoutQuery",
+    + "QueryDescription RequiredValues ValueOf WithDescription "
+    + "WithTrailingSlash WithoutQuery",
 };
 
 await test("the entry exports exactly the approved names", () => {

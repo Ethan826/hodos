@@ -36,6 +36,22 @@
     "./neverthrow": {
       "types": "./dist/facade/neverthrow/index.d.ts",
       "default": "./dist/facade/neverthrow/index.js"
+    },
+    "./effect/routes": {
+      "types": "./dist/facade/effect/routes/index.d.ts",
+      "default": "./dist/facade/effect/routes/index.js"
+    },
+    "./fp-ts/routes": {
+      "types": "./dist/facade/fp-ts/routes/index.d.ts",
+      "default": "./dist/facade/fp-ts/routes/index.js"
+    },
+    "./neverthrow/routes": {
+      "types": "./dist/facade/neverthrow/routes/index.d.ts",
+      "default": "./dist/facade/neverthrow/routes/index.js"
+    },
+    "./routes": {
+      "types": "./dist/facade/routes/index.d.ts",
+      "default": "./dist/facade/routes/index.js"
     }
   },
   "files": [

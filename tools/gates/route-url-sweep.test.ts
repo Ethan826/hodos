@@ -20,9 +20,11 @@ import {
   safeRenderUrl,
   text,
   transform,
+  withTrailingSlash,
+  withoutQuery,
 } from "../../src/facade/routes/index.ts";
 import { pipe } from "../../src/domain/flow.ts";
-import { closedRouteOf, routeOf } from "../../test/format/route-fixtures.ts";
+import { routeOf } from "../../test/format/route-fixtures.ts";
 import { untyped } from "../../test/format/returns.ts";
 import { compileText } from "./compiler-fixture.ts";
 import { file, prelude } from "./route-url.fixtures.ts";
@@ -109,37 +111,74 @@ const pieces: ReadonlyArray<Piece> = [
   })),
 ];
 
-/** A query, its TypeScript, and values for it. */
+/** A query, the TypeScript of a route that has it, and values for it. */
 interface Query {
-  readonly source: string;
-  readonly query: Readonly<Record<string, unknown>>;
+  readonly source: (path: string) => string;
+  readonly makeRoute: (path: ReadonlyArray<unknown>) => AnyRoute;
   readonly values: ReadonlyArray<object>;
 }
+
+/** The TypeScript of a route with a query. */
+const withQuery = (query: string) => (path: string) =>
+  `route(${path}, ${query})`;
+
+const routeWith =
+  (query: Readonly<Record<string, unknown>>) =>
+  (path: ReadonlyArray<unknown>) =>
+    routeOf(path, query);
 
 const queryOf = ({ source, as, values }: Kind): ReadonlyArray<Query> => {
   const single = values.map(q => ({ q }));
   return [
-    { source: `{ q: ${source} }`, query: { q: as }, values: single },
     {
-      source: `{ q: optional(${source}) }`,
-      query: { q: untyped(optional, as) },
+      source: withQuery(`{ q: ${source} }`),
+      makeRoute: routeWith({ q: as }),
+      values: single,
+    },
+    {
+      source: withQuery(`{ q: optional(${source}) }`),
+      makeRoute: routeWith({ q: untyped(optional, as) }),
       values: [...single, {}, { q: undefined }],
     },
     {
-      source: `{ "a b": list(${source}) }`,
-      query: { "a b": untyped(list, as) },
+      source: withQuery(`{ "a b": list(${source}) }`),
+      makeRoute: routeWith({ "a b": untyped(list, as) }),
       values: [{ "a b": values }, { "a b": [] }],
     },
     {
-      source: `{ q: optional(list(${source})), z: optional(text) }`,
-      query: { q: untyped(optional, untyped(list, as)), z: optional(text) },
+      source: withQuery(`{ q: optional(list(${source})), z: optional(text) }`),
+      makeRoute: routeWith({
+        q: untyped(optional, untyped(list, as)),
+        z: optional(text),
+      }),
       values: [{ q: values }, { q: [] }, { z: "" }, {}],
     },
   ];
 };
 
-const noQuery: Query = { source: "{}", query: {}, values: [{}] };
-const queries: ReadonlyArray<Query> = [noQuery, ...kinds.flatMap(queryOf)];
+/** A query that was left out, or dropped, has the exact type of no query. */
+const noQuery: Query = {
+  source: path => `route(${path})`,
+  makeRoute: path => routeOf(path),
+  values: [{}],
+};
+const droppedQuery: Query = {
+  ...noQuery,
+  source: path => `withoutQuery(route(${path}, { q: text }))`,
+  makeRoute: path => withoutQuery(routeOf(path, { q: text })),
+};
+/** The type `{}` can hide names, so a URL can have a query for it. */
+const emptyQuery: Query = {
+  ...noQuery,
+  source: withQuery("{}"),
+  makeRoute: routeWith({}),
+};
+const queries: ReadonlyArray<Query> = [
+  noQuery,
+  droppedQuery,
+  emptyQuery,
+  ...kinds.flatMap(queryOf),
+];
 
 /** Every path of at most two names. */
 const paths: ReadonlyArray<ReadonlyArray<Piece>> = [
@@ -174,14 +213,15 @@ const written = (result: unknown): string => {
 
 const checksOf = (
   path: ReadonlyArray<Piece>,
-  { source, query, values }: Query,
+  { source, makeRoute, values }: Query,
   isClosed: boolean,
 ): readonly [source: string, urls: ReadonlyArray<string>] => {
   const parts = path.map(({ part }, index) => part(nameAt(index)));
-  const route: AnyRoute = (isClosed ? closedRouteOf : routeOf)(parts, query);
+  const openRoute = makeRoute(parts);
+  const route = isClosed ? withTrailingSlash(openRoute) : openRoute;
   const sources = path.map(piece => piece.source);
   const names = sources.map((sourceOf, index) => sourceOf(nameAt(index)));
-  const open = `route([${names.join(", ")}], ${source})`;
+  const open = source(`[${names.join(", ")}]`);
   const urls = pathValues(path).flatMap(found =>
     values.map(given =>
       written(untyped(safeRender, route, { path: found, query: given })),
@@ -221,8 +261,8 @@ await test("every URL that is written fits the type of its route", () => {
   );
   // A few are enough. The process ends without a message on thousands.
   assert.deepEqual(refused.slice(0, 3), []);
-  assert.equal(checks.length, 4272);
-  assert.equal(checks.flatMap(([, urls]) => urls).length, 37_692);
+  assert.equal(checks.length, 4360);
+  assert.equal(checks.flatMap(([, urls]) => urls).length, 37_762);
 });
 
 await test("the typed writer gives what the other one gives", () => {

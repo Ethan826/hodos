@@ -7,11 +7,13 @@ import {
   addPeer,
   addPeers,
   expectedFiles,
+  folderEntries,
   install,
   pack,
   packedFiles,
   packedManifest,
   peers,
+  routeAdapters,
   run,
   stagePackage,
 } from "./package.fixtures.ts";
@@ -25,11 +27,11 @@ const entryAt = (folder: string) => ({
   types: `./dist/facade/${folder}index.d.ts`,
   default: `./dist/facade/${folder}index.js`,
 });
-const adapterExport = (peer: string) =>
-  ["./" + peer, entryAt(peer + "/")] as const;
+const folderExport = (folder: string) =>
+  ["./" + folder, entryAt(folder + "/")] as const;
 const entryExports = {
   ".": entryAt(""),
-  ...Object.fromEntries(peers.map(adapterExport)),
+  ...Object.fromEntries(folderEntries.map(folderExport)),
 };
 const dependencyFields = [
   "dependencies",
@@ -43,6 +45,16 @@ const programLines = [
   'const file = posix.parse("rel", "file", "report.txt")',
   "console.log(posix.render(append(base, file)))",
 ];
+/** A program that writes, reads and routes a URL, with no other library. */
+const routeLines = [
+  "import { integer, param, parse, pattern, route, safeRender }",
+  '  from "hodos-path/routes"',
+  'const user = route(["users", param("id", integer)])',
+  "const written = safeRender(user, { path: { id: 7 } })",
+  "const id = parse(user, String(written.success && written.data)).path.id",
+  "console.log(pattern(user), id + 1)",
+];
+const badValue = 'safeRender(user, { path: { id: "7" } })';
 const badAppend = 'append(base, win32.parse("rel", "file", "report.txt"))';
 const resolutions = [
   {
@@ -140,9 +152,15 @@ await test("packed npm package", async context => {
     );
   });
 
+  await context.test("Node and Bun run the routes without a library", () => {
+    writeFileSync(join(consumer, "routes.mjs"), routeLines.join("\n") + "\n");
+    for (const runtime of [process.execPath, "bun"])
+      assert.equal(run(runtime, ["routes.mjs"], consumer), "/users/:id 8\n");
+  });
+
   await context.test("an adapter without its library does not load", () => {
-    for (const peer of peers) {
-      const specifier = JSON.stringify(packageName + "/" + peer);
+    for (const entry of [...peers, ...routeAdapters]) {
+      const specifier = JSON.stringify(packageName + "/" + entry);
       const probe =
         'import assert from "node:assert/strict"\n'
         + `await assert.rejects(import(${specifier}), `
@@ -188,17 +206,37 @@ await test("packed npm package", async context => {
     });
   }
 
-  for (const { peer, source, output } of consumers) {
+  for (const resolution of resolutions) {
+    const name = ts.ModuleResolutionKind[resolution.moduleResolution];
+    await context.test(name + " checks the declarations of the routes", () => {
+      const file = slashPath(join(consumer, "routes.mts"));
+      const options = {
+        ...resolution,
+        target: ts.ScriptTarget.ES2022,
+        types: [],
+        strict: true,
+        noEmit: true,
+      };
+      writeFileSync(file, routeLines.join("\n") + "\n");
+      assert.deepEqual(diagnostics(file, options), []);
+      writeFileSync(file, [...routeLines, badValue].join("\n") + "\n");
+      assert.deepEqual(diagnostics(file, options), [
+        { code: 2322, line: routeLines.length + 1 },
+      ]);
+    });
+  }
+
+  for (const { peer, entry, source, output } of consumers) {
     const isolated = install(context, archive);
     addPeer(isolated, peer);
     const file = slashPath(join(isolated, "adapter.mts"));
     writeFileSync(file, source);
-    await context.test(peer + " loads with only its own peer", () => {
+    await context.test(entry + " loads with only its own peer", () => {
       assert.equal(run(process.execPath, [file], isolated), output + "\n");
     });
     for (const resolution of resolutions) {
       const name = ts.ModuleResolutionKind[resolution.moduleResolution];
-      await context.test(`${name} checks packed ${peer} declarations`, () => {
+      await context.test(`${name} checks packed ${entry} declarations`, () => {
         const options = {
           ...resolution,
           target: ts.ScriptTarget.ES2022,
@@ -231,7 +269,7 @@ await test("packed npm package", async context => {
     assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
   });
 
-  await context.test("the four entries give the expected answers", () => {
+  await context.test("the eight entries give the expected answers", () => {
     const program = "answers.mjs";
     cpSync(
       join(repository, "tools/packed-library", program),
@@ -251,7 +289,7 @@ await test("packed npm package", async context => {
     const flags = ["--preserve-symlinks", program];
     assert.match(
       run(process.execPath, flags, consumer),
-      /^(?:hodos-path(?:\/[a-z-]+)?: [1-9]\d* answers\n){4}$/,
+      /^(?:hodos-path(?:\/[a-z-]+)*: [1-9]\d* answers\n){8}$/,
     );
   });
 });
