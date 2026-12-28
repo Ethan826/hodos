@@ -47,7 +47,7 @@ const isAnyRoute = (input: unknown): input is AnyRoute =>
  * themselves. `closeRoute` and `dropQuery` cannot, so their public forms
  * have to check first.
  */
-export const checkRoute = <R>(input: R): Result<R, NotARoute> =>
+export const checkRoute = <R>(input: R): Result<R & AnyRoute, NotARoute> =>
   isAnyRoute(input) ? succeed(input) : fail({ _tag: "NotARoute" });
 
 /** Whether a piece of a path is a parameter. */
@@ -80,15 +80,18 @@ export const describeRoute = (
  * Appends the second path and query to the first in order. The second route
  * determines the trailing slash. Joining refuses a slash at the end of the
  * first route, which would become a separator in the middle, and shared
- * parameter names within either part.
+ * parameter names within either part. Something that is not a route is
+ * refused, a missing one too.
  */
 export const joinRoutes = (
-  first: AnyRoute,
-  second: AnyRoute,
+  first: unknown,
+  second: unknown,
 ): Result<AnyRoute, InvalidRoute | NotARoute> => {
-  const checkSecond = () => checkRoute(second);
-  const join = () => joinChecked(first, second);
-  return pipe(checkRoute(first), flatMap(checkSecond), flatMap(join));
+  const withSecond = (before: AnyRoute) => {
+    const join = (after: AnyRoute) => joinChecked(before, after);
+    return pipe(checkRoute(second), flatMap(join));
+  };
+  return pipe(checkRoute(first), flatMap(withSecond));
 };
 
 /** The same route with a slash at its end. `/` has one already. */

@@ -54,7 +54,7 @@ for (const [family, { attacks }] of Object.entries(routeAttacks)) {
   }
 }
 
-await test("the table has every family with a published advisory", () => {
+await test("the table has 9 families, 18 advisories and 45 attacks", () => {
   const families = Object.values(routeAttacks);
   const cited = new Set(families.flatMap(({ advisories }) => advisories));
   assert.equal(families.length, 9);

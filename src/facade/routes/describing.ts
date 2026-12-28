@@ -5,6 +5,7 @@ import type {
   AppendedAfter,
   Following,
   LooseRoute,
+  Open,
 } from "../../domain/route-end-types.ts";
 import type { CheckPath, CheckQuery } from "../../domain/route-name-types.ts";
 import type {
@@ -39,6 +40,14 @@ import { describe, isPiped, join, writePattern } from "./typed.ts";
 // `safeRender(append(first, second), values)`.
 
 /**
+ * The query can be omitted only if its type is exactly `NoQuery`. Checking
+ * assignment both ways keeps narrower types such as `never` from omitting it.
+ */
+type QueryArgument<Query> = [Query, NoQuery] extends [NoQuery, Query]
+  ? readonly [query?: Query & CheckQuery<Query>]
+  : readonly [query: Query & CheckQuery<Query>];
+
+/**
  * Describes a URL once, so that a program can write it from values and read the
  * values back. The path is a list that reads like the URL: a text is a fixed
  * name, and `param` is a name that changes. The query, the part after `?`, is
@@ -67,8 +76,8 @@ export const route = <
   const Query extends QueryDescription = NoQuery,
 >(
   path: Path & CheckPath<Path>,
-  query?: Query & CheckQuery<Query>,
-): Route<Path, Query> =>
+  ...[query]: QueryArgument<Query>
+): Route<Path, Query> & Open =>
   pipe(describe<Path, Query>(path, query), toRoute, routeDataOrThrow);
 
 /**
@@ -80,8 +89,8 @@ export function safeRoute<
   const Query extends QueryDescription = NoQuery,
 >(
   path: Path & CheckPath<Path>,
-  query?: Query & CheckQuery<Query>,
-): SafeResult<Route<Path, Query>, InvalidRoute>;
+  ...args: QueryArgument<Query>
+): SafeResult<Route<Path, Query> & Open, InvalidRoute>;
 /**
  * Describes a URL whose names are only known when the program runs, such as
  * names from a file. TypeScript cannot know its values, so they have the type

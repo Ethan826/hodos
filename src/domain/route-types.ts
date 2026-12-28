@@ -13,12 +13,24 @@ export type Part = string | Param<string, AnyConversion<"single", "required">>;
 /** What a described query holds for each name. */
 export type QueryPart = AnyConversion;
 
-/** The query of a route that has none. */
-export type NoQuery = object;
+/**
+ * Marks a route described without a query. The marker is a function type
+ * because query descriptions are plain objects. Types such as `{}` and
+ * `object` can hide parameters, as in `const query: object = { q: text }`.
+ */
+export type NoQuery = (none: never) => never;
+
+/** The query of two routes together. One that was left out adds nothing. */
+type JoinedQuery<First, Second> = First extends NoQuery
+  ? Second
+  : Second extends NoQuery
+    ? First
+    : First & Second;
 
 /**
  * This key exists only in types. It records the description so TypeScript
- * can recover the names and their conversions from a checked route.
+ * can recover the names and their conversions from a checked route. A
+ * route whose description has been erased cannot regain it by assignment.
  */
 declare const described: unique symbol;
 
@@ -27,19 +39,36 @@ export interface Route<
   in out Path extends ReadonlyArray<Part>,
   in out Query extends object,
 > extends AnyRoute {
-  readonly [described]?: (path: Path, query: Query) => readonly [Path, Query];
+  readonly [described]: (path: Path, query: Query) => readonly [Path, Query];
 }
+
+/**
+ * Keeps a known description. A route of the type `AnyRoute` can have any
+ * path and query, so a caller who has erased the description gets those types.
+ */
+export type WithDescription<R> =
+  R extends Route<infer Path, infer Query>
+    ? Route<Path, Query>
+    : R extends AnyRoute
+      ? Route<ReadonlyArray<Part>, object>
+      : never;
 
 /** Shows a type like `{ a: string } & { b: number }` as one object. */
 export type Flat<T> = { readonly [Key in keyof T]: T[Key] };
 
-/** The type of the value that a conversion reads and writes. */
+/**
+ * The type of the value that a conversion reads and writes. If only its
+ * shape is known, each value has type `unknown`.
+ */
 export type ValueOf<C> =
   C extends Sealed<infer S extends Shape, Presence, infer A>
-    ? S extends "list"
-      ? ReadonlyArray<A>
-      : A
-    : never;
+    ? ShapedValue<S, A>
+    : C extends AnyConversion<infer S>
+      ? ShapedValue<S, unknown>
+      : never;
+
+/** A list conversion reads and writes a list of its item values. */
+type ShapedValue<S extends Shape, A> = S extends "list" ? ReadonlyArray<A> : A;
 
 type OptionalPart = AnyConversion<Shape, "optional">;
 
@@ -63,7 +92,9 @@ export type PathValues<Path extends ReadonlyArray<Part>> = {
 };
 
 /** The values that a route reads. An absent value has no key. */
-export type RouteValues<R> =
+export type RouteValues<R> = ValuesOfDescription<WithDescription<R>>;
+
+type ValuesOfDescription<R> =
   R extends Route<infer Path, infer Query>
     ? {
         readonly path: Flat<PathValues<Path>>;
@@ -90,7 +121,12 @@ type KnownName<Name> = Name extends string
  * name in the path of one and in the query of the other is not shared,
  * because the two parts of a route's values are apart.
  */
-export type SharedNames<First, Second> =
+export type SharedNames<First, Second> = SharedDescriptionNames<
+  WithDescription<First>,
+  WithDescription<Second>
+>;
+
+type SharedDescriptionNames<First, Second> =
   First extends Route<infer Path, infer Query>
     ? Second extends Route<infer Next, infer NextQuery>
       ? | (KnownName<keyof PathValues<Path>>
@@ -104,10 +140,17 @@ export type SharedNames<First, Second> =
  * parameter name. Without that rule, a query with `page` as a list in one
  * route and as a number in the other would get the type of both at once.
  */
-export type Joined<First, Second> = [SharedNames<First, Second>] extends [never]
+export type Joined<First, Second> = JoinDescriptions<
+  WithDescription<First>,
+  WithDescription<Second>
+>;
+
+type JoinDescriptions<First, Second> = [
+  SharedDescriptionNames<First, Second>,
+] extends [never]
   ? First extends Route<infer Path, infer Query>
     ? Second extends Route<infer Next, infer NextQuery>
-      ? Route<readonly [...Path, ...Next], Query & NextQuery>
+      ? Route<readonly [...Path, ...Next], JoinedQuery<Query, NextQuery>>
       : never
     : never
   : never;

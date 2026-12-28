@@ -11,11 +11,12 @@ import {
 } from "../../format/public-route-failure.ts";
 import type { RouteInput } from "../../format/route-input.ts";
 import { renderRoute } from "../../format/route-render.ts";
+import type { RouteUrl } from "../../format/route-url-type.ts";
 import type { SafeResult } from "../safe-result.ts";
 import { toSafe } from "../safe-result.ts";
 import { routeDataOrThrow } from "./route-or-throw.ts";
 import type { LenientRouteValues } from "./typed.ts";
-import { read, readLenient } from "./typed.ts";
+import { read, readLenient, writeUrl } from "./typed.ts";
 
 // The functions that write and read a URL. The input can be wrong at any time,
 // so each has a form that returns the failure.
@@ -41,6 +42,32 @@ export const safeRender = <R extends AnyRoute>(
   values: RouteInput<NoInfer<R>>,
 ): SafeResult<string, UnwritableRoute> =>
   pipe(renderRoute(described, values), toUrl);
+
+/**
+ * Writes the URL of a route from its values, or says why it cannot. The result
+ * is a path and a query, such as `/users/7?page=2`, with no server before it.
+ * Pass each value as it is. For example, Hodos escapes `"a b"` to `"a%20b"`.
+ *
+ * `path` or `query` can be left out if nothing in it is required, and an
+ * optional value can be left out or be `undefined`. A value for a name that the
+ * route does not declare is refused, so a misspelled name cannot disappear.
+ * Values belong in plain objects, as `{}` makes them. An instance of a class is
+ * refused.
+ *
+ * A refusal gives the same failure as `safeRender`. Whatever this writes,
+ * `parse` reads back as the same values when each conversion undoes what
+ * it writes. See `conversionFaults` for testing your own conversions.
+ * There is no form that throws.
+ *
+ * With `route(["users", param("id", integer)])`, a successful result has the
+ * type `/users/${number}`. See `RouteUrl` for cases where the type is wider
+ * than the URLs the route writes.
+ */
+export const safeRenderUrl = <R extends AnyRoute>(
+  described: R,
+  values: RouteInput<NoInfer<R>>,
+): SafeResult<RouteUrl<R>, UnwritableRoute> =>
+  pipe(writeUrl(described, values), toUrl);
 
 /**
  * Reads exactly the URL that `safeRender` writes for some values, and gives

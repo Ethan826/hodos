@@ -5,6 +5,7 @@ import type {
   RequiredValues,
   Route,
   ValueOf,
+  WithDescription,
 } from "../domain/route-types.ts";
 
 type QueryInput<Query> = Flat<
@@ -14,7 +15,7 @@ type QueryInput<Query> = Flat<
 >;
 
 /** Uses a record with no possible values for a part with no declared keys. */
-type Closed<T> = [keyof T] extends [never]
+type NoValuesIfEmpty<T> = [keyof T] extends [never]
   ? Readonly<Record<string, never>>
   : T;
 
@@ -32,7 +33,7 @@ type CanBeEmpty<T> = string extends keyof T
 /** A half may be left out when nothing in it is required. */
 type Half<Name extends string, T> =
   CanBeEmpty<T> extends true
-    ? Partial<Readonly<Record<Name, Closed<T>>>>
+    ? Partial<Readonly<Record<Name, NoValuesIfEmpty<T>>>>
     : Readonly<Record<Name, T>>;
 
 /**
@@ -40,7 +41,9 @@ type Half<Name extends string, T> =
  * be omitted when it has no required properties. An optional property can
  * be passed as `undefined` in either exactOptionalPropertyTypes mode.
  */
-export type RouteInput<R> =
+export type RouteInput<R> = InputOfDescription<WithDescription<R>>;
+
+type InputOfDescription<R> =
   R extends Route<infer Path, infer Query>
     ? Flat<Half<"path", PathValues<Path>> & Half<"query", QueryInput<Query>>>
     : never;

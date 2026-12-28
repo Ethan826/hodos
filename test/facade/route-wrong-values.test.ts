@@ -36,7 +36,7 @@ const throwing = [
 const total = functions.filter(({ name }) => !throwing.includes(name));
 
 await test("the sweep has every function of the entry", () => {
-  assert.equal(functions.length, 23);
+  assert.equal(functions.length, 24);
   assert.equal(total.length, functions.length - throwing.length);
 });
 
@@ -153,5 +153,22 @@ await test("a function of one route refuses only what is no route", () => {
     const causes = refusalsOf(call).filter(cause => cause !== undefined);
     assert.ok(causes.length > odd.length);
     for (const cause of causes) assert.deepEqual(cause, notARoute);
+  }
+});
+
+await test("both forms of append refuse a non-route in either slot", () => {
+  const { append, route, safeAppend } = routes;
+  const user = route(["u"]);
+  for (const wrong of [null, 7, "u", {}, ["u"]]) {
+    const refused = { success: false, error: notARoute };
+    assert.deepEqual(untyped(safeAppend, user, wrong), refused);
+    assert.deepEqual(untyped(safeAppend, wrong, user), refused);
+    for (const pair of [
+      [user, wrong],
+      [wrong, user],
+    ]) {
+      const { cause } = thrownBy(() => untyped(append, ...pair));
+      assert.deepEqual(cause, notARoute);
+    }
   }
 });

@@ -5,7 +5,7 @@ import type { InvalidRoute, NotARoute } from "../../domain/invalid-route.ts";
 import type { NotAList } from "../../domain/list.ts";
 import { isSingleton } from "../../domain/list.ts";
 import type { Result } from "../../domain/result.ts";
-import { fail, map } from "../../domain/result.ts";
+import { map } from "../../domain/result.ts";
 import type { AnyRoute } from "../../domain/route.ts";
 import {
   checkRoute,
@@ -17,6 +17,7 @@ import {
 import type {
   Appended,
   LooseRoute,
+  Open,
   WithoutQuery,
   WithTrailingSlash,
 } from "../../domain/route-end-types.ts";
@@ -34,12 +35,18 @@ import type {
   NotAFunction,
 } from "../../format/conversion-faults.ts";
 import { findFaults } from "../../format/conversion-faults.ts";
-import type { UnreadableRoute } from "../../format/invalid-route-values.ts";
+import type {
+  UnreadableRoute,
+  UnwritableRoute,
+} from "../../format/invalid-route-values.ts";
 import type { Pair } from "../../format/query-text.ts";
+import type { RouteInput } from "../../format/route-input.ts";
 import { parseRoute, parseRouteLenient } from "../../format/route-parse.ts";
 import type { NoCommonPattern } from "../../format/route-pattern.ts";
 import { patternOf } from "../../format/route-pattern.ts";
 import type { PatternOf } from "../../format/route-pattern-type.ts";
+import { renderRoute } from "../../format/route-render.ts";
+import type { RouteUrl } from "../../format/route-url-type.ts";
 
 // The core checks routes, values and texts at runtime. Its results do not
 // carry the names or value types of a particular description. The overloads
@@ -74,7 +81,7 @@ export function describe<
 >(
   path: Path & CheckPath<Path>,
   query?: Query & CheckQuery<Query>,
-): Result<Route<Path, Query>, InvalidRoute>;
+): Result<Route<Path, Query> & Open, InvalidRoute>;
 /** Checks any description. */
 export function describe(
   path: ReadonlyArray<Part>,
@@ -98,9 +105,7 @@ export function join(
   first: AnyRoute | undefined,
   second: AnyRoute | undefined,
 ): unknown {
-  return first === undefined || second === undefined
-    ? fail<NotARoute>({ _tag: "NotARoute" })
-    : joinRoutes(first, second);
+  return joinRoutes(first, second);
 }
 
 /** Adds the slash to the route and to its type. */
@@ -139,6 +144,16 @@ export function readLenient<R extends AnyRoute>(
 /** Reads any accepted spelling. */
 export function readLenient(route: AnyRoute, text: string): unknown {
   return parseRouteLenient(route, text);
+}
+
+/** Writes the URL, with the type of the route's URLs. */
+export function writeUrl<R extends AnyRoute>(
+  route: R,
+  values: RouteInput<NoInfer<R>>,
+): Result<RouteUrl<R>, UnwritableRoute>;
+/** Writes the URL. */
+export function writeUrl(route: AnyRoute, values: unknown): unknown {
+  return renderRoute(route, values);
 }
 
 /** Writes the pattern, with its text as its type. */

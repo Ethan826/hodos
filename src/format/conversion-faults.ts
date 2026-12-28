@@ -124,6 +124,6 @@ const refusalOf = (fault: UnwritableRoute): Refusal => {
 const reasonOf = (fault: UnwritableParameter): Refusal => {
   if ("expected" in fault) return expectationOf(fault);
   return "position" in fault
-    ? { expected: item, position: fault.position }
+    ? { position: fault.position, expected: item }
     : { expected: "a value" };
 };

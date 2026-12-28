@@ -42,5 +42,5 @@ export const renderWith =
     const names = segmentsOf(path).map(writeName);
     const end = endpointOf(path) === directory ? afterDirectory : emptyNames;
     const text = [...rootWordsOf(path), ...names, ...end].join(separator);
-    return text === emptyText ? emptyDirectory : text;
+    return isEmptyText(text) ? emptyDirectory : text;
   };

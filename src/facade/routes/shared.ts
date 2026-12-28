@@ -52,6 +52,7 @@ export {
 } from "../../format/conversions.ts";
 export type { RouteInput } from "../../format/route-input.ts";
 export type { RoutePart, RouteParts } from "../../format/route-parts.ts";
+export type { RouteUrl } from "../../format/route-url-type.ts";
 export type { PatternOf } from "../../format/route-pattern-type.ts";
 export type { LenientRouteValues } from "./typed.ts";
 

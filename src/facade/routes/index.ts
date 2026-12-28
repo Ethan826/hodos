@@ -14,6 +14,7 @@ export {
   safeParse,
   safeParseLenient,
   safeRender,
+  safeRenderUrl,
 } from "./reading.ts";
 export type {
   InvalidRoute,
