@@ -102,10 +102,10 @@ layer. Hodos has neither, because it is a library. The Skills repository is to
 be the first other project that uses Hodos.
 
 The optional adapters for Effect, fp-ts and neverthrow belong in facade modules.
-Those for paths are part of 1.0, and those for routes are not released yet. An
-adapter may depend on its library, but Domain and Features may not. If a
-capability has to vary at runtime, write it as an ordinary record of functions,
-as `NativePaths` is.
+Those for paths came with 1.0, and those for routes with 1.2.0. An adapter may
+depend on its library, but Domain and Features may not. If a capability has to
+vary at runtime, write it as an ordinary record of functions, as `NativePaths`
+is.
 
 In the Effect adapter, `native.PathFromString` is a schema for a native path. The
 spelling depends on the system, so decoding and encoding ask for the service

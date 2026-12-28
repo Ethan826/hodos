@@ -574,7 +574,8 @@ the URL, and the router can accept other URLs than the route does:
 
 - A router can ignore upper and lower case, or a slash at the end. Then your
   function gets a URL that the route refuses.
-- By default, Effect's router cuts a parameter at a `;`.
+- By default, Effect's router ends the path at a `;`. A parameter there is cut, and
+  a route with more names after it does not match.
 - By default, Fastify and Effect's router refuse a parameter of more than 100
   characters, so your function does not get the request.
 - Express drops every query parameter after the 1,000th and reports nothing.

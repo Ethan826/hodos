@@ -131,11 +131,11 @@ The tests are [`effect-adapter.test.ts`](../test/facade/effect-adapter.test.ts),
 | The package has ES modules only, with no second build for `require`. | | 2026-12-27 |
 | We fix vulnerabilities only in the newest 1.x version. Please [report them privately](../SECURITY.md). | Everyone can read a public issue. | 2026-12-26 |
 
-## Typed routes, which are not released
+## Typed routes
 
-A route will describe a family of URLs, such as `/users/7/reports?page=2`, so that
-a program can write and read them with typed values. No released version has
-routes. The [design](plans/2026-12-25-routes-design.md) explains them, but it is
+A route describes a family of URLs, such as `/users/7/reports?page=2`, so that a
+program can write and read them with typed values. Version 1.2.0 is the first one
+with routes. The [design](plans/2026-12-25-routes-design.md) explains them, but it is
 older than some of these decisions. Where the two differ, follow this page.
 
 ### Describing a route
@@ -143,7 +143,7 @@ older than some of these decisions. Where the two differ, follow this page.
 | Decision | Reason | Date |
 | --- | --- | --- |
 | Routes get an entry of their own, `hodos-path/routes`. | The main entry stays small. | 2026-12-25 |
-| A list describes the path and reads like the URL: `route(["users", param("user_id", integer)], { page: optional(integer) })`. Hodos will have no chain of steps as in the library [trout](https://gitlab.com/simspace-oss/trout), and no pattern in one string. | A chain is longer and does not join two finished routes. With a pattern in one string, you write the name of each parameter twice. | 2026-12-25 |
+| A list describes the path and reads like the URL: `route(["users", param("user_id", integer)], { page: optional(integer) })`. Hodos has no chain of steps as in the library [trout](https://gitlab.com/simspace-oss/trout), and no pattern in one string. | A chain is longer and does not join two finished routes. With a pattern in one string, you write the name of each parameter twice. | 2026-12-25 |
 | `append` joins two routes and keeps the query parameters of both. It has the same name as the `append` for paths, so the documentation uses `import * as Routes from "hodos-path/routes"`. | | 2026-12-25 |
 | `route`, `append` and `pattern` throw if the description is wrong, in the adapters too. For Effect and fp-ts, the `cause` has a `code`, while the results of other functions have `_tag`. | The description is part of the program and not input. | 2026-12-27 |
 | A conversion of the wrong shape, such as `conversion({})`, fails with `InvalidConversion` when the route is described. | | 2026-12-25 |
@@ -190,11 +190,11 @@ older than some of these decisions. Where the two differ, follow this page.
 | --- | --- | --- |
 | Several items of a list in one parameter are left out. | | 2026-12-27 |
 | A parameter for the rest of a path is left out. | | 2026-12-25 |
-| You cannot swap trout for Hodos without changing your code, but you will be able to do everything that you need from trout. Hodos does not use io-ts, a library that trout depends on. | | 2026-12-27 |
+| You cannot swap trout for Hodos without changing your code, but you can do everything with Hodos that you need from trout. Hodos does not use io-ts, a library that trout depends on. | | 2026-12-27 |
 
 ## Left for later
 
 After the routes, four functions will be designed together: `stripPrefix`,
 `relativeTo`, one that tells whether a path is inside another, and one that finds
 the common directory of several paths. They will come with an order for sorting
-paths. This was decided on 2026-12-25, and 1.1.1 has none of them.
+paths. This was decided on 2026-12-25, and 1.2.0 has none of them.
