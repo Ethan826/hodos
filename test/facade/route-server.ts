@@ -17,6 +17,9 @@ export interface Answer {
 /** The log keeps the reason. The visitor learns only that nothing is there. */
 export const notFound: Answer = { status: 404, body: "Not found" };
 
+/** The path is right, and something else in the URL is wrong. */
+export const badRequest: Answer = { status: 400, body: "Bad request" };
+
 /** The answer for a mistake in the program itself. */
 export const broken: Answer = { status: 500, body: "Something went wrong" };
 
@@ -48,6 +51,21 @@ export const exchanges: ReadonlyArray<Exchange> = [
     url: "/orders/x",
     answer: notFound,
     log: ['The path parameter "id" is wrong. Expected a whole number.'],
+  },
+  {
+    url: "/orders/7?page=two",
+    answer: badRequest,
+    log: ['The query parameter "page" is wrong. Expected a whole number.'],
+  },
+  {
+    url: "/orders/7?utm=1",
+    answer: badRequest,
+    log: ["The URL has a query parameter that the route does not declare."],
+  },
+  {
+    url: "/orders/7#a",
+    answer: badRequest,
+    log: ['The URL has a "#", and a route has no fragment. It is at index 9.'],
   },
   {
     url: "/orders/7?page=9007199254740991",

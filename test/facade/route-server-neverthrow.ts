@@ -1,6 +1,7 @@
 import type {
   RouteFailure,
   RouteValues,
+  UnreadableRoute,
 } from "../../src/facade/neverthrow/routes/index.ts";
 import {
   describeFailure,
@@ -12,7 +13,7 @@ import {
   route,
 } from "../../src/facade/neverthrow/routes/index.ts";
 import type { Answer, Incoming } from "./route-server.ts";
-import { broken, notFound } from "./route-server.ts";
+import { badRequest, broken, notFound } from "./route-server.ts";
 
 /** Writes a line for the people who run the program. */
 type Log = (line: string) => void;
@@ -37,11 +38,17 @@ const refusedWith =
     return answer;
   };
 
+/** Another path, or a bad value in it, is a 404. Every other fault is a 400. */
+const answerTo = ({ code }: UnreadableRoute): Answer =>
+  code === "NoMatch" || code === "InvalidPathValue" ? notFound : badRequest;
+
 /** Answers one request. */
 export const handle =
   (log: Log) =>
   ({ url }: Incoming): Answer => {
     const showOrder = (values: RouteValues<typeof order>) =>
       linkToNext(values).match(linked, refusedWith(log, broken));
-    return parse(order, url).match(showOrder, refusedWith(log, notFound));
+    const refuse = (failure: UnreadableRoute) =>
+      refusedWith(log, answerTo(failure))(failure);
+    return parse(order, url).match(showOrder, refuse);
   };

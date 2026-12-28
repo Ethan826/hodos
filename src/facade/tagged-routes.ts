@@ -34,7 +34,8 @@ export type { RouteFailure } from "../format/tagged-route-failure.ts";
  * in `text[index]`.
  *
  * It takes the failure of a result, which has a `_tag`, and also the `cause`
- * of an Error that `route`, `append` or `pattern` throws, which has a `code`.
+ * of an Error that a function of this entry throws, such as `route` or `parts`.
+ * That one has a `code`.
  * A program without types can pass anything. For something that is not an
  * object, or has a `_tag` or `code` that this version does not know, the
  * sentence says that. An object with a known one must have the fields of that

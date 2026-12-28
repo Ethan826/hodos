@@ -39,8 +39,10 @@ await test("the entries without a library import none", context => {
     assert.deepEqual(importedIn(whole(context, entry)), []);
 });
 
-/** Texts of the writer, of the sentences, and of what throws. */
-const markers = ["UndeclaredValue", "is not spelled as", "throw Error("];
+/** Texts of the sentences, and of what throws. */
+const explaining = ["is not spelled as", "throw Error("];
+/** Those, and a text of the writer, which `parse` also needs. */
+const markers = ["UndeclaredValue", ...explaining];
 /** Text that renames a tag, which only `describeFailure` needs. */
 const renaming = 'case "_tag"';
 
@@ -52,6 +54,19 @@ for (const peer of peers) {
     const code = bundle(context, using("parseLenient"), ["--external=" + peer]);
     assert.ok(code.includes("MissingParameter"));
     for (const marker of [...markers, renaming])
+      assert.ok(!code.includes(marker), marker);
+  });
+  for (const writer of ["render", "renderUrl"])
+    await test(`${peer}: ${writer} alone leaves out the rest`, context => {
+      const code = bundle(context, using(writer), ["--external=" + peer]);
+      assert.ok(code.includes("UndeclaredValue"));
+      for (const marker of [...explaining, renaming, "MissingParameter"])
+        assert.ok(!code.includes(marker), marker);
+    });
+  await test(`${peer}: parse alone has no sentences and no throw`, context => {
+    const code = bundle(context, using("parse"), ["--external=" + peer]);
+    assert.ok(code.includes("MissingParameter"));
+    for (const marker of [...explaining, renaming])
       assert.ok(!code.includes(marker), marker);
   });
   await test(`${peer}: param alone has no code of a failure`, context => {

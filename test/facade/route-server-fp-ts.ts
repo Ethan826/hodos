@@ -4,6 +4,7 @@ import * as W from "fp-ts/lib/Writer.js";
 import type {
   RouteFailure,
   RouteValues,
+  UnreadableRoute,
 } from "../../src/facade/fp-ts/routes/index.ts";
 import {
   describeFailure,
@@ -15,7 +16,7 @@ import {
   route,
 } from "../../src/facade/fp-ts/routes/index.ts";
 import type { Answer, Incoming } from "./route-server.ts";
-import { broken, notFound } from "./route-server.ts";
+import { badRequest, broken, notFound } from "./route-server.ts";
 
 type Log = ReadonlyArray<string>;
 
@@ -52,6 +53,17 @@ const showOrder = flow(
   E.match(refusedWith(broken), flow(linked, answered)),
 );
 
+/**
+ * Another path, or a bad value in it, is a 404. Every other fault is a 400. Of
+ * the failures of `parse`, only `NoMatch` has a `problem`, and only
+ * `InvalidPathValue` has a `name`.
+ */
+const answerTo = (failure: UnreadableRoute): Answer =>
+  "problem" in failure || "name" in failure ? notFound : badRequest;
+
+const refuse = (failure: UnreadableRoute) =>
+  refusedWith(answerTo(failure))(failure);
+
 /** Answers one request, and gives the lines for the log beside the answer. */
 export const handle = ({ url }: Incoming): W.Writer<Log, Answer> =>
-  pipe(url, parse(order), E.match(refusedWith(notFound), showOrder));
+  pipe(url, parse(order), E.match(refuse, showOrder));
