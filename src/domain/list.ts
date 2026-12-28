@@ -11,6 +11,9 @@ import type { TaggedUnion } from "./tagged.ts";
  */
 export type NotAList = TaggedUnion<{ NotAList: object }>;
 
+/** How many items a pair has. */
+const pairLength = 2;
+
 /** Reports that an input cannot supply the requested list. */
 export const notAList = (): NotAList => ({ _tag: "NotAList" });
 
@@ -40,9 +43,6 @@ export const isNonEmpty = (list: ReadonlyArray<unknown>): boolean =>
 /** Whether a list has exactly one item. */
 export const isSingleton = (list: ReadonlyArray<unknown>): boolean =>
   list.length === 1;
-
-/** How many items a pair has. */
-const pairLength = 2;
 
 /** Whether a list has exactly two items. */
 export const isPair = (

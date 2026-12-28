@@ -136,10 +136,10 @@ export const validateAll = <A, E>(
 const failuresOf = <A, E>(
   results: ReadonlyArray<Result<A, E>>,
 ): ReadonlyArray<E> =>
-  results
-    .map(getFailure)
-    .filter(Options.isSome)
-    .map(({ value }) => value);
+  results.map(getFailure).filter(Options.isSome).map(valueOf);
+
+/** The value of an option that is known to have one. */
+const valueOf = <A>({ value }: { readonly value: A }): A => value;
 
 /**
  * Whether a result is a success. Effect compares the `_tag`. The lint keeps

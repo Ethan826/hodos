@@ -2,9 +2,10 @@ import type { Codec, Conversion } from "../domain/conversion.ts";
 import { joined } from "../domain/combined-conversions.ts";
 import { flow, pipe } from "../domain/flow.ts";
 import { pairItems } from "../domain/list.ts";
-import { isSome } from "../domain/option.ts";
+import type { Option } from "../domain/option.ts";
+import { isSome, none, some } from "../domain/option.ts";
 import type { Result } from "../domain/result.ts";
-import { fail, flatMap, fromOption, map, succeed } from "../domain/result.ts";
+import { filterOrFail, flatMap, fromOption, map } from "../domain/result.ts";
 import { emptyText } from "./render.ts";
 
 /** Two texts, before they become one or after they are taken apart. */
@@ -47,6 +48,10 @@ export const pair = <A, B>(
   second: Conversion<B>,
 ): Conversion<readonly [A, B]> => joined(first, second, pairCodec);
 
+/**
+ * Reads and writes both halves. Its `choices` try each choice of a half beside
+ * an empty text, for the check of a path.
+ */
 const pairCodec = (first: Codec, second: Codec): Codec => {
   // Joining adds only commas and quotes. A slash, backslash, ASCII control
   // or lone surrogate in either half still makes the pair invalid in a path.
@@ -116,18 +121,31 @@ const fromField = (field: string): string =>
  * Takes the two texts apart at the first comma outside quotes, and joins
  * them again. The result must be the text that came in, so `"a",b` is
  * refused, because its quotes are not needed. The same check refuses a text
- * with no comma outside quotes, and one with a second comma.
+ * with a second comma outside quotes.
  */
 const splitText = (text: string): Result<Texts, string> => {
-  const pieces = text.split(quote);
-  const place = pieces.findIndex(hasOutsideComma);
-  const [before = emptyText, ...after] = (pieces[place] ?? emptyText).split(
-    comma,
+  const isSame = (texts: Texts) => joinTexts(texts) === text;
+  return pipe(
+    divide(text.split(quote)),
+    fromOption(textExpected),
+    filterOrFail(isSame, textExpected),
   );
-  const first = [...pieces.slice(0, place), before].join(quote);
-  const second = [after.join(comma), ...pieces.slice(place + 1)].join(quote);
-  const texts: Texts = [fromField(first), fromField(second)];
-  return joinTexts(texts) === text ? succeed(texts) : fail(expectedText);
+};
+
+const textExpected = (): string => expectedText;
+
+/** The two fields around the first comma outside quotes, if there is one. */
+const divide = (pieces: ReadonlyArray<string>): Option<Texts> => {
+  const around = (place: number): Texts => {
+    const [before = emptyText, ...after] = (pieces[place] ?? emptyText).split(
+      comma,
+    );
+    const first = [...pieces.slice(0, place), before].join(quote);
+    const second = [after.join(comma), ...pieces.slice(place + 1)].join(quote);
+    return [fromField(first), fromField(second)];
+  };
+  const place = pieces.findIndex(hasOutsideComma);
+  return place < 0 ? none() : some(around(place));
 };
 
 /**

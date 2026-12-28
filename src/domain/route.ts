@@ -117,6 +117,7 @@ const joinChecked = (
   );
 };
 
+/** Copies the parts and freezes them, and keeps them behind the private key. */
 const seal = ({ path, query, hasTrailingSlash }: RouteParts): AnyRoute =>
   Object.freeze({
     __proto__: shownRoute,

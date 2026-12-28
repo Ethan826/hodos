@@ -1,4 +1,4 @@
-import { flow, pipe } from "./flow.ts";
+import { pipe } from "./flow.ts";
 import type { InvalidRoute, NamePlace } from "./invalid-route.ts";
 import type { Option } from "./option.ts";
 import { fromNullishOr, map } from "./option.ts";
@@ -25,22 +25,6 @@ const onlyDigits = /^[0-9]*$/u;
 /** Names supplied by Object.prototype, such as `constructor`. */
 const inherited = Object.getOwnPropertyNames(Object.prototype);
 
-/** An absent property such as `toString` would still resolve on `{}`. */
-const isInherited = (name: string): boolean => inherited.includes(name);
-
-/** Whether a path parameter may have this name. */
-const isPathName = (name: string): boolean =>
-  identifier.test(name) && !isInherited(name);
-
-/** Whether a query parameter may have this name. */
-const isQueryName = (name: string): boolean =>
-  !onlyDigits.test(name) && !isInherited(name) && !hasLoneSurrogate(name);
-
-const invalidName = (place: NamePlace) => (): InvalidRoute => ({
-  _tag: "InvalidParameterName",
-  ...place,
-});
-
 /** Checks the common router name rules and excludes Object.prototype names. */
 export const admitPathName = (position: number) =>
   liftPredicate(isPathName, invalidName({ part: "path", position }));
@@ -60,18 +44,32 @@ export const admitQueryName =
       : fail(invalid());
   };
 
-/** Refuses repeated names using a sort followed by one pass. */
+/**
+ * Refuses names that occur twice, and keeps `value` otherwise. Comparing every
+ * pair of names would be slow for a long list, so it sorts them first. If two
+ * names are repeated, the failure has the one that sorts first, which can be
+ * another one than the first repeat in the description.
+ */
 export const refuseRepeats =
   <Value>(value: Value) =>
-  (names: ReadonlyArray<string>): Result<Value, InvalidRoute> =>
-    pipe(
+  (names: ReadonlyArray<string>): Result<Value, InvalidRoute> => {
+    const unchanged = () => value;
+    return pipe(
       firstRepeat(names),
       map(repeatedName),
-      flow(
-        fromOption(() => value),
-        flip,
-      ),
+      fromOption(unchanged),
+      flip,
     );
+  };
+
+/** The failure of a value that is no conversion at all. */
+export const invalidConversionFor = (
+  name: string,
+): Result<never, InvalidRoute> => fail({ _tag: "InvalidConversion", name });
+
+/** The failure of a conversion that its place does not allow. */
+export const misplaced = (name: string): Result<never, InvalidRoute> =>
+  fail({ _tag: "MisplacedConversion", name });
 
 /** A sorted copy has equal names beside each other. */
 const firstRepeat = (names: ReadonlyArray<string>): Option<string> => {
@@ -86,11 +84,18 @@ const repeatedName = (name: string): InvalidRoute => ({
   name,
 });
 
-/** The failure of a value that is no conversion at all. */
-export const invalidConversionFor = (
-  name: string,
-): Result<never, InvalidRoute> => fail({ _tag: "InvalidConversion", name });
+/** An absent property such as `toString` would still resolve on `{}`. */
+const isInherited = (name: string): boolean => inherited.includes(name);
 
-/** The failure of a conversion that its place does not allow. */
-export const misplaced = (name: string): Result<never, InvalidRoute> =>
-  fail({ _tag: "MisplacedConversion", name });
+/** Whether a path parameter may have this name. */
+const isPathName = (name: string): boolean =>
+  identifier.test(name) && !isInherited(name);
+
+/** Whether a query parameter may have this name. */
+const isQueryName = (name: string): boolean =>
+  !onlyDigits.test(name) && !isInherited(name) && !hasLoneSurrogate(name);
+
+const invalidName = (place: NamePlace) => (): InvalidRoute => ({
+  _tag: "InvalidParameterName",
+  ...place,
+});

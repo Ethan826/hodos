@@ -18,8 +18,9 @@ export interface Codec {
   readonly read: (text: string) => Result<unknown, string>;
   readonly write: (value: unknown) => Result<string, string>;
   /**
-   * Texts that `write` gives for the choices of `oneOf`. A path refuses a
-   * description with a choice that is no name, such as `"a/b"`.
+   * Texts for the check of a path, which refuses a description if one of them
+   * is no name, such as `"a/b"`. For `oneOf` they are the texts of its choices.
+   * For a pair they are a choice of one half beside an empty text, as in `a,`.
    */
   readonly choices: ReadonlyArray<string>;
   /**

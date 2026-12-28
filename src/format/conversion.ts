@@ -1,4 +1,4 @@
-import type { Conversion } from "../domain/conversion.ts";
+import type { Codec, Conversion } from "../domain/conversion.ts";
 import {
   anotherValue,
   invalidConversion,
@@ -8,7 +8,7 @@ import { wrapped } from "../domain/combined-conversions.ts";
 import { either, strictEqual } from "../domain/equivalence.ts";
 import { pipe } from "../domain/flow.ts";
 import type { Result } from "../domain/result.ts";
-import { fail, flatMap, succeed } from "../domain/result.ts";
+import { fail, flatMap, liftPredicate, succeed } from "../domain/result.ts";
 import { isText } from "../domain/text.ts";
 import { isSameValue } from "./instant-time.ts";
 
@@ -138,14 +138,15 @@ const fromFunctions = <A, B, Text extends string>(
     value === undefined
       ? fail(anotherValue)
       : succeed(Reflect.apply(write, functions, [value]));
-  return wrapped(inner => ({
+  const throughInner = (inner: Codec): Codec => ({
     read: text => pipe(inner.read(text), flatMap(readValue)),
     write: value => pipe(writeValue(value), flatMap(inner.write)),
     choices: inner.choices,
     // A `UserId` can be the number itself with another type, or an object. The
     // inner comparison accepts only equal data, so asking both is safe.
     equals: either(inner.equals, isSameValue),
-  }));
+  });
+  return wrapped(throughInner);
 };
 
 const isLooseReading = (value: unknown): value is LooseReading =>
@@ -165,8 +166,13 @@ const fromReading = (reading: unknown): Result<unknown, string> => {
   return fail(anotherValue);
 };
 
+const isPresent = (data: unknown): boolean => data !== undefined;
+
+/** The value that a `read` gave. `undefined` means that there is none. */
 const fromData = (data: unknown): Result<unknown, string> =>
-  data === undefined ? fail(anotherValue) : succeed(data);
+  pipe(data, liftPredicate(isPresent, noValue));
+
+const noValue = (): string => anotherValue;
 
 const fromError = (error: unknown): Result<never, string> =>
   fail(isText(error) ? error : anotherValue);

@@ -76,7 +76,8 @@ export const integer: Conversion<number, `${number}`> = /* @__PURE__ */ spelled(
   },
 );
 
-const isNumber = (value: unknown): value is number => Number.isFinite(value);
+const isFiniteNumber = (value: unknown): value is number =>
+  Number.isFinite(value);
 
 /**
  * A finite number in the spelling given by `String`, such as `1.5` or
@@ -86,7 +87,7 @@ const isNumber = (value: unknown): value is number => Number.isFinite(value);
  */
 export const number: Conversion<number> = /* @__PURE__ */ spelled({
   expected: "a number",
-  isValue: isNumber,
+  isValue: isFiniteNumber,
   parse: Number,
   print: String,
 });
@@ -94,6 +95,10 @@ export const number: Conversion<number> = /* @__PURE__ */ spelled({
 const isBoolean = (value: unknown): value is boolean =>
   typeof value === "boolean";
 
+/**
+ * Any text but `true` gives `false`. The caller then writes the value again
+ * and compares, so `yes` is refused.
+ */
 const parseBoolean = (text: string): boolean => text === "true";
 
 /** `true` or `false`. */
@@ -124,7 +129,7 @@ type Choice = string | number | boolean;
 /** How `oneOf` reads each kind of choice. `String` writes them all. */
 const kinds = [
   { isChoice: isText, parse: identity<string> },
-  { isChoice: isNumber, parse: Number },
+  { isChoice: isFiniteNumber, parse: Number },
   { isChoice: isBoolean, parse: parseBoolean },
 ];
 
