@@ -11,6 +11,9 @@ import type { TaggedUnion } from "./tagged.ts";
  */
 export type NotAList = TaggedUnion<{ NotAList: object }>;
 
+/** How many items a pair has. */
+const pairLength = 2;
+
 /** Reports that an input cannot supply the requested list. */
 export const notAList = (): NotAList => ({ _tag: "NotAList" });
 
@@ -41,9 +44,6 @@ export const isNonEmpty = (list: ReadonlyArray<unknown>): boolean =>
 export const isSingleton = (list: ReadonlyArray<unknown>): boolean =>
   list.length === 1;
 
-/** How many items a pair has. */
-const pairLength = 2;
-
 /** Whether a list has exactly two items. */
 export const isPair = (
   list: ReadonlyArray<unknown>,
@@ -69,3 +69,11 @@ export const haveSameLength = (
 
 /** How many items a list has, as Effect's `Array.length` says it. */
 export const length = (list: ReadonlyArray<unknown>): number => list.length;
+
+/** Finds the first matching item's index, or returns `None` when absent. */
+export const findFirstIndex =
+  <Item>(matches: (item: Item, index: number) => boolean) =>
+  (items: ReadonlyArray<Item>): Option<number> => {
+    const index = items.findIndex(matches);
+    return index < 0 ? none() : some(index);
+  };

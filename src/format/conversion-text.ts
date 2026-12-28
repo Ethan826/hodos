@@ -1,7 +1,7 @@
 import type { Codec } from "../domain/conversion.ts";
 import { pipe } from "../domain/flow.ts";
 import type { Result } from "../domain/result.ts";
-import { fail, filterOrFail, flatMap, succeed } from "../domain/result.ts";
+import { filterOrFail, flatMap } from "../domain/result.ts";
 import { hasLoneSurrogate } from "../domain/segment-rules.ts";
 
 /** What was expected of a text that a URL cannot hold. */
@@ -20,6 +20,7 @@ export const writeValue =
   ({ read, write }: Codec) =>
   (value: unknown): Result<string, string> => {
     const notReadable = () => readableValue;
+    const notWhole = () => wholeCharacters;
     const readBack = (text: string) => {
       const isSame = (again: string) => again === text;
       return pipe(
@@ -28,8 +29,12 @@ export const writeValue =
         filterOrFail(isSame, notReadable),
       );
     };
-    return pipe(write(value), flatMap(refuseHalves), flatMap(readBack));
+    return pipe(
+      write(value),
+      filterOrFail(isWhole, notWhole),
+      flatMap(readBack),
+    );
   };
 
-const refuseHalves = (text: string): Result<string, string> =>
-  hasLoneSurrogate(text) ? fail(wholeCharacters) : succeed(text);
+/** Whether a text has no half of a surrogate pair, so a URL can hold it. */
+const isWhole = (text: string): boolean => !hasLoneSurrogate(text);

@@ -74,9 +74,8 @@ const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
 ];
 
 /**
- * JavaScript stores a character such as `😀` in two UTF-16 units, called a
- * surrogate pair. This detects one half without its partner, such as a
- * string containing only `"\uD800"`. That half cannot be encoded in a URL.
+ * Whether a text has half of a surrogate pair without the other half, as
+ * `loneSurrogate` explains. Such a half cannot be encoded in a URL.
  */
 export const hasLoneSurrogate = (text: string): boolean =>
   loneSurrogate.test(text);

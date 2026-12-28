@@ -6,6 +6,7 @@ import {
   closeRoute,
   describeRoute,
   dropQuery,
+  isParameter,
   joinRoutes,
   routeParts,
 } from "../../src/domain/route.ts";
@@ -176,12 +177,14 @@ await test("nothing in a route can be changed", () => {
     routeOf(["u", param("id", text)], { a: list(oneOf("x")) }),
   );
   const conversions = query.map(({ conversion }) => conversion);
-  const { codec } = partsOf(oneOf("x"));
-  for (const part of [...path, ...query, ...conversions]) {
-    assert.ok(Object.isFrozen(part));
-  }
-  assert.ok(Object.isFrozen(codec));
-  assert.ok(Object.isFrozen(codec.choices));
+  const codecs = [
+    ...path.filter(isParameter).map(({ codec }) => codec),
+    ...conversions.map(({ codec }) => codec),
+  ];
+  assert.equal(codecs.length, 2);
+  const choices = codecs.map(codec => codec.choices);
+  const parts = [...path, ...query, ...conversions, ...codecs, ...choices];
+  for (const part of parts) assert.ok(Object.isFrozen(part));
 });
 
 await test("an invalid conversion has frozen parts and a frozen codec", () => {
