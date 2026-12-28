@@ -1,11 +1,11 @@
 import type {
-  InvalidRoute,
   RouteFailure,
   UnreadableParameter,
   UnwritableParameter,
   UnwritableRoute,
 } from "./coded-route-failure.ts";
 import { isObject } from "../domain/plain-object.ts";
+import { isText } from "../domain/text.ts";
 import { emptyText } from "./render.ts";
 import {
   nameAt,
@@ -92,9 +92,9 @@ const valued = {
  * Says in English why something about a route was refused, for a person who
  * reads a log. A sentence can change in any version, so a program should look
  * at `code` instead. A name that the route declares stands in quotes, and one
- * with a new line stays on one line. A refused name has only its place. No
- * sentence has text from a URL, unless the program's own conversion puts it
- * into `expected`.
+ * with a new line stays on one line. A refused name has only its place. A
+ * sentence can repeat `.` or `..` from a URL, and anything the program's own
+ * conversion put in `expected`.
  *
  * Names, items and values are counted from 1 in a sentence, and from 0 in the
  * `position` of the failure. An index of a character counts from 0 in both, as
@@ -104,44 +104,51 @@ const valued = {
  * object, or has a `code` that this version does not know, the sentence says
  * that. An object with a known `code` must have the fields of that failure.
  */
-export const describeFailure = (failure: RouteFailure): string => {
-  if (!isObject(failure)) return unknownFailure;
-  if (isPlain(failure)) return plain[failure.code];
-  if (isIndexed(failure)) return sayIndexed(failure);
-  switch (failure.code) {
+export const describeFailure = (failure: RouteFailure): string =>
+  isObject(failure) ? describeObjectFailure(failure) : unknownFailure;
+
+const describeObjectFailure = (failure: RouteFailure): string => {
+  const { code } = failure;
+  if (isText(code) && isPlain(code)) return plain[code];
+  switch (code) {
+    case "Fragment":
+    case "ControlCharacter":
+    case "InvalidEncoding":
+      return sayIndexed(code, failure.index);
     case "InvalidPath":
-      return "The path of the URL cannot be read. " + sayPath(failure.reason);
+    case "InvalidPathValue":
+      return sayPathFailure(failure);
     case "NoMatch":
       return sayMismatch(failure);
     case "InvalidQuery":
       return failure.failures.map(sayParameter).join(" ");
-    case "InvalidPathValue":
-      return sayPathValue(failure);
     case "InvalidValues":
     case "UndeclaredValue":
       return sayValues(failure);
     case "InvalidDescription":
     case "InvalidFixedName":
     case "InvalidParameterName":
+      return sayDescription(failure);
     case "InvalidConversion":
     case "MisplacedConversion":
     case "RepeatedName":
-      return sayDescription(failure);
+      return sayMisused(failure.name, code);
     default:
       return unknownFailure;
   }
 };
 
-const isPlain = (failure: RouteFailure): failure is Coded<keyof typeof plain> =>
-  Object.hasOwn(plain, failure.code);
+const isPlain = (code: string): code is keyof typeof plain =>
+  Object.hasOwn(plain, code);
 
-const isIndexed = (
-  failure: RouteFailure,
-): failure is Coded<keyof typeof indexed> =>
-  Object.hasOwn(indexed, failure.code);
-
-const sayIndexed = ({ code, index }: Coded<keyof typeof indexed>): string =>
+const sayIndexed = (code: keyof typeof indexed, index: number): string =>
   `${indexed[code]} It is at index ${String(index)}.`;
+
+/** A path can be unreadable before any of its values are checked. */
+const sayPathFailure = (failure: Coded<"InvalidPath" | "InvalidPathValue">) =>
+  "name" in failure
+    ? sayPathValue(failure)
+    : "The path of the URL cannot be read. " + sayPath(failure.reason);
 
 /** Says where a URL stopped matching. */
 const sayMismatch = (failure: Coded<"NoMatch">): string => {
@@ -153,27 +160,25 @@ const sayMismatch = (failure: Coded<"NoMatch">): string => {
 
 /** Says what is wrong with the description of a route. */
 const sayDescription = (
-  failure: Exclude<InvalidRoute, Coded<"EndsWithSlash">>,
+  failure: Coded<
+    "InvalidDescription" | "InvalidFixedName" | "InvalidParameterName"
+  >,
 ): string => {
-  switch (failure.code) {
-    case "InvalidDescription":
-      return described[failure.part];
-    case "InvalidFixedName":
-      return (
-        `${nameAt(failure.position)} of the path of the route cannot be a `
-        + `name in a URL. ${sayName(failure.reason)}`
-      );
-    case "InvalidParameterName":
-      return (
-        `${nameAt(failure.position)} of the ${failure.part} of the route `
-        + "cannot be the name of a parameter."
-      );
-    case "InvalidConversion":
-    case "MisplacedConversion":
-    case "RepeatedName":
-      return `The parameter ${quoted(failure.name)} ${misused[failure.code]}`;
-  }
+  if ("reason" in failure) return sayFixedName(failure);
+  if ("position" in failure) return sayParameterName(failure);
+  return described[failure.part];
 };
+
+const sayFixedName = ({ position, reason }: Coded<"InvalidFixedName">) =>
+  `${nameAt(position)} of the path of the route cannot be a name in a URL. `
+  + sayName(reason);
+
+const sayParameterName = ({ position, part }: Coded<"InvalidParameterName">) =>
+  `${nameAt(position)} of the ${part} of the route `
+  + "cannot be the name of a parameter.";
+
+const sayMisused = (name: string, code: keyof typeof misused) =>
+  `The parameter ${quoted(name)} ${misused[code]}`;
 
 /** Says what is wrong with the values that a program passed. */
 const sayValues = (

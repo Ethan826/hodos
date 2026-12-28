@@ -100,7 +100,7 @@ const plainZero = (value: number) => value + 0;
 const values = fc.record({
   path: fc.record({
     id: fc.maxSafeInteger().map(plainZero),
-    tab: fc.constantFrom("edit" as const, "a b" as const),
+    tab: fc.constantFrom<"edit" | "a b">("edit", "a b"),
   }),
   query: fc.record(
     {

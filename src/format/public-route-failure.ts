@@ -2,6 +2,7 @@ import type {
   InvalidRoute as RouteFault,
   NotARoute as RouteKindFault,
 } from "../domain/invalid-route.ts";
+import type { TaggedAs } from "../domain/is-tagged.ts";
 import { isTagged } from "../domain/is-tagged.ts";
 import type { NotAList } from "../domain/list.ts";
 import type { ListRefusal } from "./coded-failure.ts";
@@ -10,38 +11,27 @@ import type {
   NoCommonPattern,
   NotAFunction,
   NotARoute,
-  UnreadableParameter,
   UnreadableRoute,
-  UnwritableParameter,
   UnwritableRoute,
 } from "./coded-route-failure.ts";
 import type { NotAFunction as ComparisonFault } from "./conversion-faults.ts";
 import type {
-  UnreadableParameter as ReadFault,
   UnreadableRoute as UrlFault,
-  UnwritableParameter as WriteFault,
   UnwritableRoute as ValuesFault,
 } from "./invalid-route-values.ts";
 import { commonSegment, urlPath } from "./public-failure.ts";
+import { readingFailures, writingFailures } from "./public-query-failure.ts";
 import type { NoCommonPattern as PatternFault } from "./route-pattern.ts";
 
 // Each function writes the public code of a fault. Fields tell most faults
 // apart, as in `"index" in fault`. Where several faults have the same fields,
-// a guard for the tag does it. The last line of a private function writes the
-// one fault that is left. A new fault of the core does not compile until then.
-
-/** The faults with some tags. */
-type Only<Fault, Tag extends string> = Extract<Fault, { readonly _tag: Tag }>;
+// a guard for the tag does it. Helpers name the variants they translate.
 
 /** The value of a path parameter that its conversion refused. */
 interface PathValue {
   readonly name: string;
   readonly expected: string;
 }
-
-/** A value of a query parameter that its conversion refused. */
-type RefusedValue =
-  Only<ReadFault, "InvalidValue"> | Only<WriteFault, "UnwritableValue">;
 
 const isNotARoute = /* @__PURE__ */ isTagged("NotARoute");
 const isNotAList = /* @__PURE__ */ isTagged("NotAList");
@@ -50,7 +40,6 @@ const isFragment = /* @__PURE__ */ isTagged("Fragment");
 const isControlCharacter = /* @__PURE__ */ isTagged("ControlCharacter");
 const isNotText = /* @__PURE__ */ isTagged("NotText");
 const isUnknownParameter = /* @__PURE__ */ isTagged("UnknownParameter");
-const isMissingParameter = /* @__PURE__ */ isTagged("MissingParameter");
 const isInvalidConversion = /* @__PURE__ */ isTagged("InvalidConversion");
 const isMisplaced = /* @__PURE__ */ isTagged("MisplacedConversion");
 const isUndeclared = /* @__PURE__ */ isTagged("UndeclaredValue");
@@ -105,7 +94,7 @@ export const patternFailure = (
 
 /** Writes a fault of one half of a description. */
 const placeFailure = (
-  fault: Only<RouteFault, "InvalidDescription" | "InvalidParameterName">,
+  fault: TaggedAs<RouteFault, "InvalidDescription" | "InvalidParameterName">,
 ): InvalidRoute => {
   const { part } = fault;
   return "position" in fault
@@ -116,7 +105,7 @@ const placeFailure = (
 const fixedNameFailure = ({
   position,
   reason,
-}: Only<RouteFault, "InvalidFixedName">): InvalidRoute => ({
+}: TaggedAs<RouteFault, "InvalidFixedName">): InvalidRoute => ({
   code: "InvalidFixedName",
   position,
   reason: commonSegment(reason),
@@ -124,7 +113,7 @@ const fixedNameFailure = ({
 
 /** Writes a fault about a parameter whose name is right. */
 const nameFailure = (
-  fault: Only<
+  fault: TaggedAs<
     RouteFault,
     "InvalidConversion" | "MisplacedConversion" | "RepeatedName"
   >,
@@ -138,7 +127,10 @@ const nameFailure = (
 
 /** Writes a fault at an index of the URL. */
 const indexedFailure = (
-  fault: Only<UrlFault, "Fragment" | "ControlCharacter" | "InvalidEncoding">,
+  fault: TaggedAs<
+    UrlFault,
+    "Fragment" | "ControlCharacter" | "InvalidEncoding"
+  >,
 ): UnreadableRoute => {
   const { index } = fault;
   if (isFragment(fault)) return { code: "Fragment", index };
@@ -148,14 +140,16 @@ const indexedFailure = (
 };
 
 /** Writes where a URL stopped matching. */
-const mismatchFailure = (fault: Only<UrlFault, "NoMatch">): UnreadableRoute =>
+const mismatchFailure = (
+  fault: TaggedAs<UrlFault, "NoMatch">,
+): UnreadableRoute =>
   "position" in fault
     ? { code: "NoMatch", problem: fault.problem, position: fault.position }
     : { code: "NoMatch", problem: fault.problem };
 
 /** Writes a fault of a URL that has no fields. */
 const plainFailure = (
-  fault: Only<
+  fault: TaggedAs<
     UrlFault,
     "NotARoute" | "NotText" | "UnknownParameter" | "OtherSpelling"
   >,
@@ -169,15 +163,19 @@ const plainFailure = (
 
 /** Writes a fault of one half of the values, or of both together. */
 const partFailure = (
-  fault: Only<ValuesFault, "InvalidValues" | "UndeclaredValue">,
+  fault: TaggedAs<ValuesFault, "InvalidValues" | "UndeclaredValue">,
 ): UnwritableRoute =>
   isUndeclared(fault)
     ? { code: "UndeclaredValue", part: fault.part, position: fault.position }
     : { code: "InvalidValues", part: fault.part };
 
 /** Both directions write this one in the same way. */
-const pathValueFailure = ({ name, expected }: PathValue) =>
-  ({ code: "InvalidPathValue", name, expected }) as const;
+const pathValueFailure = ({
+  name,
+  expected,
+}: PathValue): PathValue & {
+  readonly code: "InvalidPathValue";
+} => ({ code: "InvalidPathValue", name, expected });
 
 /** Writes that the text of a value is not a name that a URL can have. */
 const pathNameFailure = ({
@@ -188,63 +186,3 @@ const pathNameFailure = ({
   name,
   reason: commonSegment(reason),
 });
-
-/** Writes the fault of each parameter that was not read. */
-const readingFailures = ({
-  failures: [first, ...others],
-}: Only<UrlFault, "InvalidQuery">): UnreadableRoute => ({
-  code: "InvalidQuery",
-  failures: [readFailure(first), ...others.map(readFailure)],
-});
-
-/** Writes the fault of each parameter that was not written. */
-const writingFailures = ({
-  failures: [first, ...others],
-}: Only<ValuesFault, "InvalidQuery">): UnwritableRoute => ({
-  code: "InvalidQuery",
-  failures: [writeFailure(first), ...others.map(writeFailure)],
-});
-
-const readFailure = (fault: ReadFault): UnreadableParameter => {
-  if ("expected" in fault)
-    return { code: "InvalidValue", ...refusedValue(fault) };
-  if ("position" in fault) return emptyItem(fault);
-  return parameterFailure(fault);
-};
-
-/** Writes a fault about how often a parameter occurs. */
-const parameterFailure = (
-  fault: Only<ReadFault, "MissingParameter" | "RepeatedParameter">,
-): UnreadableParameter => {
-  const { name } = fault;
-  return isMissingParameter(fault)
-    ? { code: "MissingParameter", name }
-    : { code: "RepeatedParameter", name };
-};
-
-const writeFailure = (fault: WriteFault): UnwritableParameter => {
-  if ("expected" in fault)
-    return { code: "UnwritableValue", ...refusedValue(fault) };
-  return "position" in fault ? emptyItem(fault) : missingValue(fault);
-};
-
-const missingValue = ({
-  name,
-}: Only<WriteFault, "MissingValue">): UnwritableParameter => ({
-  code: "MissingValue",
-  name,
-});
-
-/** Only the fault of an item of a list has a position. */
-const refusedValue = (fault: RefusedValue) => {
-  const { name, expected } = fault;
-  return "position" in fault
-    ? { name, position: fault.position, expected }
-    : { name, expected };
-};
-
-const emptyItem = ({
-  name,
-  position,
-}: Only<ReadFault | WriteFault, "EmptyItem">) =>
-  ({ code: "EmptyItem", name, position }) as const;

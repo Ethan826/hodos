@@ -20,9 +20,6 @@ const hexadecimal = 16;
 export const quoted = (name: string): string =>
   `"${name.replaceAll(unsafe, escapeCharacter)}"`;
 
-const escapeCharacter = (character: string): string =>
-  `\\u{${(character.codePointAt(0) ?? 0).toString(hexadecimal)}}`;
-
 /** Says what is wrong with a name of a path. */
 export const sayName = (reason: InvalidSegment<"url">): string => {
   switch (reason.code) {
@@ -76,4 +73,12 @@ export const sayPath = (reason: InvalidPath<"url">): string => {
     case "InvalidName":
       return `${nameAt(reason.position)} is refused. ${sayName(reason.reason)}`;
   }
+};
+
+/** The pattern always supplies one character. Empty text needs no escape. */
+const escapeCharacter = (character: string): string => {
+  const point = character.codePointAt(0);
+  return point === undefined
+    ? character
+    : `\\u{${point.toString(hexadecimal)}}`;
 };

@@ -217,12 +217,12 @@ await test("no conversion runs for a URL of another route", () => {
     write: value => value,
   });
   const route = routeOf(["u", { name: "id", as: counted }, "edit"]);
-  const rows = [
+  const rows: ReadonlyArray<readonly [url: string, failure: object]> = [
     ["/v/7/edit", noMatch("otherName", 0)],
     ["/u/7", noMatch("tooShort", 2)],
     ["/u/7/edit/a", noMatch("tooLong", 3)],
     ["/u/7/edit/", noMatch("trailingSlash")],
-  ] as const;
+  ];
   for (const [url, failure] of rows) {
     for (const read of [parseRoute, parseRouteLenient])
       assert.deepEqual([failureOf(read(route, url)), calls], [failure, 0], url);

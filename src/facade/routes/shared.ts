@@ -7,7 +7,6 @@ import type {
 } from "../../domain/route-end-types.ts";
 import type { Param, ValueOf } from "../../domain/route-types.ts";
 import type { ConversionFault } from "../../format/conversion-faults.ts";
-import { findFaults } from "../../format/conversion-faults.ts";
 import {
   notARouteFailure,
   trialFailure,
@@ -15,10 +14,9 @@ import {
 import type { RouteParts } from "../../format/route-parts.ts";
 import { partsOfRoute } from "../../format/route-parts.ts";
 import { valueOrThrow } from "../throwing.ts";
-import { close, withoutParameters } from "./typed.ts";
+import { close, tryConversion, withoutParameters } from "./typed.ts";
 
-// What every entry for routes exports unchanged, because none of it has a
-// failure to return.
+// These exports have the same result and error types in each routes entry.
 
 export { list, optional } from "../../domain/combined-conversions.ts";
 export type {
@@ -131,7 +129,8 @@ export const parts = (route: AnyRoute): RouteParts =>
  * `InvalidConversion` for something that is not a conversion,
  * `MisplacedConversion` for one that no query can have, `NotAList` for values
  * that are not a list or have a hole, and `NotAFunction` for a comparison that
- * is not a function.
+ * is not a function. Only `undefined` leaves out the comparison. The checks
+ * run in this order (values, comparison, conversion).
  *
  * @example
  * ```ts
@@ -148,7 +147,7 @@ export const conversionFaults = <C extends AnyConversion>(
   values: ReadonlyArray<ValueOf<C>>,
   equals?: (left: ValueOf<C>, right: ValueOf<C>) => boolean,
 ): ReadonlyArray<ConversionFault<ValueOf<C>>> =>
-  faultsOrThrow(findFaults(checked, values, equals));
+  pipe(tryConversion(checked, values, equals), faultsOrThrow);
 
 const routeOrThrow = /* @__PURE__ */ valueOrThrow(notARouteFailure);
 const faultsOrThrow = /* @__PURE__ */ valueOrThrow(trialFailure);

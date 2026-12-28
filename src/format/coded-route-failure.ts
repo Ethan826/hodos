@@ -61,12 +61,13 @@ export type UnreadableParameter = Coded<ReadFault>;
 
 /**
  * Why a URL does not give the values of a route. An `index`
- * counts UTF-16 units of the whole URL from 0, as `url[index]` does. No
- * failure repeats a part of the URL.
+ * counts UTF-16 units of the whole URL from 0, as `url[index]` does. The only
+ * text from the URL a failure can carry is `.` or `..` in `DotSegment`, or
+ * text a program's own conversion puts in `expected`.
  *
- * `NoMatch` means that the URL is a good one of another route. Its `problem`
- * says where it stops matching, and `position` counts names from 0, as the path
- * of `parts` does. For the route `/users/:id/edit`:
+ * `NoMatch` means that the URL has a valid path that differs from this route.
+ * Its `problem` says where it stops matching. `position` counts names from 0,
+ * as the path of `parts` does. For the route `/users/:id/edit`:
  *
  * | URL | `problem` | `position` |
  * | --- | --- | --- |

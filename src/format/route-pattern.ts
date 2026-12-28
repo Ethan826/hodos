@@ -13,9 +13,9 @@ import { emptyText } from "./render.ts";
 export type NoCommonPattern = TaggedUnion<{ NoCommonPattern: object }>;
 
 /**
- * ASCII letters, digits and `._~-` work as literal characters in all six
- * routers tested in the typed routes design.
- * @see docs/plans/2026-12-25-routes-design.md, decision 13
+ * ASCII letters, digits and `._~-` are read literally by Express, Fastify,
+ * Hono, React Router, Effect and `URLPattern`.
+ * @see docs/plans/2026-12-25-routes-design.md
  */
 const common = /^[A-Za-z0-9._~-]*$/u;
 

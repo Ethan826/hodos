@@ -129,13 +129,17 @@ const returnedBy = (call: object): ReadonlyArray<unknown> => {
   return odd.flatMap(argumentsOf).map(errorOf);
 };
 
-const twins = [
+interface NamedFunction {
+  readonly name: string;
+}
+
+const twins: ReadonlyArray<readonly [NamedFunction, NamedFunction]> = [
   [routes.append, routes.safeAppend],
   [routes.parse, routes.safeParse],
   [routes.parseLenient, routes.safeParseLenient],
   [routes.pattern, routes.safePattern],
   [routes.route, routes.safeRoute],
-] as const;
+];
 
 for (const [thrower, safe] of twins) {
   await test(`${thrower.name} throws what ${safe.name} returns`, () => {

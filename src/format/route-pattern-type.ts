@@ -26,20 +26,17 @@ type PathText<
  */
 type PatternText<
   Path extends ReadonlyArray<Part>,
-  IsOpen,
+  HasTrailingSlash extends boolean,
 > = number extends Path["length"]
   ? string
   : Path extends readonly []
     ? "/"
-    : IsOpen extends true
-      ? PathText<Path>
-      : `${PathText<Path>}/`;
+    : HasTrailingSlash extends true
+      ? `${PathText<Path>}/`
+      : PathText<Path>;
 
 /**
  * The type of a route's pattern, such as `"/users/:user_id"`. It is `string`
  * for a route described with names of the type `string`.
  */
-export type PatternOf<R> = PatternText<
-  DescriptionOf<R>["path"],
-  IsClosed<R> extends true ? false : true
->;
+export type PatternOf<R> = PatternText<DescriptionOf<R>["path"], IsClosed<R>>;

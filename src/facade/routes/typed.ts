@@ -1,5 +1,8 @@
+import type { AnyConversion } from "../../domain/conversion.ts";
+import type { Equivalence } from "../../domain/equivalence.ts";
 import { pipe } from "../../domain/flow.ts";
 import type { InvalidRoute, NotARoute } from "../../domain/invalid-route.ts";
+import type { NotAList } from "../../domain/list.ts";
 import { isSingleton } from "../../domain/list.ts";
 import type { Result } from "../../domain/result.ts";
 import { map } from "../../domain/result.ts";
@@ -24,7 +27,13 @@ import type {
   QueryPart,
   Route,
   RouteValues,
+  ValueOf,
 } from "../../domain/route-types.ts";
+import type {
+  ConversionFault,
+  NotAFunction,
+} from "../../format/conversion-faults.ts";
+import { findFaults } from "../../format/conversion-faults.ts";
 import type { UnreadableRoute } from "../../format/invalid-route-values.ts";
 import type { Pair } from "../../format/query-text.ts";
 import { parseRoute, parseRouteLenient } from "../../format/route-parse.ts";
@@ -32,14 +41,11 @@ import type { NoCommonPattern } from "../../format/route-pattern.ts";
 import { patternOf } from "../../format/route-pattern.ts";
 import type { PatternOf } from "../../format/route-pattern-type.ts";
 
-// The core checks routes, values and texts when the program runs, and gives
-// them types that say little. The functions here only call it, and check the
-// route for the two functions of the core that cannot fail. Each
-// has one more signature, with the types that follow from the description of
-// the route. TypeScript compares the two signatures only loosely, so it takes
-// our word for those types. The type tests and the tests of round trips check
-// them. Every entry for routes starts from these functions, so that our word
-// is taken in this file and in no other.
+// The core checks routes, values and texts at runtime. Its results do not
+// carry the names or value types of a particular description. The overloads
+// here supply those types for each routes entry. TypeScript checks only that
+// the signatures are compatible. Type tests check the promised types, and
+// round-trip tests exercise the values the core actually returns.
 
 /** The query of a description, by name. */
 export type QueryDescription = Readonly<Record<string, QueryPart>> | object;
@@ -56,7 +62,10 @@ type BothRoutes = readonly [first: AnyRoute, second: AnyRoute];
  * The arguments of `append` in both call styles. `append(second)` has one, and
  * waits for the route before it.
  */
-export type AppendedRoutes = readonly [route: AnyRoute, second?: AnyRoute];
+export type AppendedRoutes = readonly [
+  route: AnyRoute,
+  second?: AnyRoute | undefined,
+];
 
 /** Whether `append` got both routes, and does not have to wait for one. */
 export const hasBothRoutes = (routes: AppendedRoutes): routes is BothRoutes =>
@@ -135,4 +144,22 @@ export function writePattern<R extends AnyRoute>(
 /** Writes the pattern. */
 export function writePattern(route: AnyRoute): unknown {
   return patternOf(route);
+}
+
+/** Tries a conversion and reports faults with the conversion's value type. */
+export function tryConversion<C extends AnyConversion>(
+  conversion: C,
+  values: ReadonlyArray<ValueOf<C>>,
+  equals?: (left: ValueOf<C>, right: ValueOf<C>) => boolean,
+): Result<
+  ReadonlyArray<ConversionFault<ValueOf<C>>>,
+  InvalidRoute | NotAList | NotAFunction
+>;
+/** Checks the inputs and tries each value using the route writer and reader. */
+export function tryConversion(
+  conversion: AnyConversion,
+  values: unknown,
+  equals?: Equivalence,
+): unknown {
+  return findFaults(conversion, values, equals);
 }

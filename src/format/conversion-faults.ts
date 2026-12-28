@@ -11,7 +11,6 @@ import type { Result } from "../domain/result.ts";
 import { fail, flatMap, map, mapError, match } from "../domain/result.ts";
 import type { AnyRoute } from "../domain/route.ts";
 import { describeRoute } from "../domain/route.ts";
-import type { ValueOf } from "../domain/route-types.ts";
 import type { TaggedUnion } from "../domain/tagged.ts";
 import { readableValue } from "./conversion-text.ts";
 import type {
@@ -54,20 +53,14 @@ const item = "a text that is not empty";
  * an empty answer would say that they all passed. A comparison that is no
  * function is refused before any value is tried.
  */
-export function findFaults<C extends AnyConversion>(
-  conversion: C,
-  values: ReadonlyArray<ValueOf<C>>,
-  equals?: (left: ValueOf<C>, right: ValueOf<C>) => boolean,
-): Result<
-  ReadonlyArray<ConversionFault<ValueOf<C>>>,
-  InvalidRoute | NotAList | NotAFunction
->;
-/** Gives the values that did not come through. */
-export function findFaults(
+export const findFaults = (
   conversion: AnyConversion,
   values: unknown,
   equals?: Equivalence,
-): unknown {
+): Result<
+  ReadonlyArray<ConversionFault<unknown>>,
+  InvalidRoute | NotAList | NotAFunction
+> => {
   if (!isList(values) || hasHole(values)) return fail(notAList());
   if (!isComparison(equals)) return fail(notAFunction());
   const faultsIn = (route: AnyRoute) =>
@@ -75,7 +68,7 @@ export function findFaults(
       faultOf(route, equals ?? equivalenceOf(conversion)),
     );
   return pipe(describeRoute([], { [name]: conversion }), map(faultsIn));
-}
+};
 
 const notAFunction = (): NotAFunction => ({ _tag: "NotAFunction" });
 
@@ -95,12 +88,16 @@ const faultOf =
   (value: unknown): ReadonlyArray<ConversionFault<unknown>> => {
     const readBack = (url: string) =>
       pipe(parseRouteLenient(route, url), mapError(notReadable));
-    const compare = ({ query }: LenientReading) =>
+    const compare = ({
+      query,
+    }: LenientReading): ReadonlyArray<ConversionFault<unknown>> =>
       value === undefined || equals(value, query[name])
         ? []
-        : [{ problem: "changed", value, read: query[name] } as const];
-    const refuse = (reason: Refusal) => [
-      { problem: "unwritable", value, ...reason } as const,
+        : [{ problem: "changed", value, read: query[name] }];
+    const refuse = (
+      reason: Refusal,
+    ): ReadonlyArray<ConversionFault<unknown>> => [
+      { problem: "unwritable", value, ...reason },
     ];
     return pipe(
       renderRoute(route, { query: { [name]: value } }),

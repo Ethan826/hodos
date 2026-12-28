@@ -57,3 +57,34 @@ await test("what is no failure of this version gets a sentence too", () => {
     untyped(describeFailure, {}),
   );
 });
+
+await test("a failure code must be text", () => {
+  const codes: ReadonlyArray<unknown> = [
+    ["NotText"],
+    ["Fragment"],
+    Object.create(null),
+    Symbol("NotText"),
+  ];
+  for (const code of codes) {
+    assert.equal(
+      untyped(describeFailure, { code }),
+      "This is not a failure that this version of Hodos knows.",
+    );
+  }
+});
+
+await test("the sentence uses the first reading of the failure code", () => {
+  let reads = 0;
+  const failure = {
+    get code() {
+      reads += 1;
+      return reads === 1 ? "InvalidDescription" : "Later";
+    },
+    part: "path",
+  };
+  assert.equal(
+    untyped(describeFailure, failure),
+    "The path of the route is not a list of names and parameters.",
+  );
+  assert.equal(reads, 1);
+});

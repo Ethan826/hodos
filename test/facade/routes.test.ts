@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pipe } from "effect";
+import type {
+  RouteInput,
+  SafeResult,
+  UnreadableRoute,
+} from "../../src/facade/routes/index.ts";
 import {
   append,
   boolean,
@@ -77,7 +82,7 @@ await test("every conversion passes through the entry", () => {
   const values = {
     path: { tab: "edit" },
     query: { ratio: 1.5, on: true, at: new Date(0), point: { x: 3 } },
-  } as const;
+  } satisfies RouteInput<typeof all>;
   const written =
     "/edit?ratio=1.5&on=true&at=1970-01-01T00%3A00%3A00.000Z&point=3";
   assert.deepEqual(safeRender(all, values), success(written));
@@ -220,10 +225,12 @@ await test("a pattern that routers do not share is refused", () => {
 });
 
 await test("the plain readers throw the failure of the safe ones", () => {
-  const calls = [
+  const calls: ReadonlyArray<
+    readonly [() => unknown, SafeResult<unknown, UnreadableRoute>]
+  > = [
     [() => parse(user, "/users/x"), safeParse(user, "/users/x")],
     [() => parseLenient(user, "/users/x"), safeParseLenient(user, "/users/x")],
-  ] as const;
+  ];
   for (const [call, safe] of calls) {
     assert.ok(!safe.success);
     assert.deepEqual(thrownBy(call), {
