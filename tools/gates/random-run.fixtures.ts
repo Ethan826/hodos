@@ -26,7 +26,7 @@ export const generatedTests = (): ReadonlyArray<string> => {
     && generates.test(readFileSync(join(repository, "test", file), "utf8"));
   const inFolder = (file: string) => join("test", file);
   const found = inTests.map(String).filter(isGenerated).map(inFolder);
-  assert.ok(found.length >= 14, `only ${String(found.length)} files`);
+  assert.ok(found.length >= 21, `only ${String(found.length)} files`);
   return [...found.sort(), diskTest];
 };
 

@@ -23,12 +23,12 @@ const noMatch = { _tag: "NoMatch" } as const;
  * route, because a program can send it to a visitor.
  */
 export const refuseMismatch =
-  (path: Pieces, hasExpectedSlash: boolean) =>
+  (path: Pieces, isSameEnd: boolean) =>
   (names: Names): Result<Names, UnreadableRoute> => {
     const problems = [
       otherName(path, names),
       otherLength(path, names),
-      otherEnd(names, hasExpectedSlash),
+      otherEnd(names, isSameEnd),
     ];
     return pipe(
       Options.firstSomeOf(problems),
@@ -69,10 +69,7 @@ const otherLength = (path: Pieces, names: Names): Option<UnreadableRoute> => {
  * Whether only one of the two ends with a slash. The root `/` ends with one in
  * every URL, so for a path with no names the slash says nothing.
  */
-const otherEnd = (
-  names: Names,
-  hasExpectedSlash: boolean,
-): Option<UnreadableRoute> =>
-  hasExpectedSlash || !isNonEmpty(names)
+const otherEnd = (names: Names, isSameEnd: boolean): Option<UnreadableRoute> =>
+  isSameEnd || !isNonEmpty(names)
     ? Options.none()
     : Options.some({ ...noMatch, problem: "trailingSlash" });

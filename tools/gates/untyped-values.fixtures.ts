@@ -1,5 +1,6 @@
 import { inspect } from "node:util";
 import { posix } from "../../src/facade/index.ts";
+import { routeValues } from "../../test/facade/route-odd-values.ts";
 import type { Sample } from "../../test/facade/wrong-kinds.ts";
 import { names, samples, strangers } from "../../test/facade/wrong-kinds.ts";
 
@@ -46,3 +47,6 @@ export const wrongValues: Values = {
   "list with a hole": holed,
   "list of a number": [7],
 };
+
+/** The same values and those of the routes, for the entries for routes. */
+export const wrongRouteValues: Values = { ...wrongValues, ...routeValues };

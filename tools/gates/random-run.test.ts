@@ -99,12 +99,19 @@ await test("a run without tests is refused", context => {
   assert.throws(() => observe(context, { files: [] }), /nothing to run/u);
 });
 
-await test("the run has the laws, the readers and the disk", () => {
+await test("the run has the laws, the readers, the routes and the disk", () => {
   const files = generatedTests().map(file => file.replaceAll("\\", "/"));
   for (const name of [
     "test/domain/compose.test.ts",
     "test/format/url-grammar.test.ts",
     "test/facade/adapters.test.ts",
+    "test/facade/route-adapters.test.ts",
+    "test/facade/route-mismatch.test.ts",
+    "test/facade/route-round-trips.test.ts",
+    "test/format/conversion-reading.test.ts",
+    "test/format/conversions.test.ts",
+    "test/format/pair.test.ts",
+    "test/format/transform.test.ts",
     "tools/gates/disk-names.test.ts",
   ]) {
     assert.ok(files.includes(name), name);
