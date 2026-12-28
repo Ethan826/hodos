@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AnyConversion } from "../../src/domain/conversion.ts";
-import { partsOf } from "../../src/domain/conversion.ts";
-import { describeRoute } from "../../src/domain/route.ts";
-import { conversion } from "../../src/format/conversion.ts";
-import { instant, integer, oneOf, text } from "../../src/format/conversions.ts";
+import { isConversion, partsOf } from "../../src/domain/conversion.ts";
+import { listOf, strictEqual } from "../../src/domain/equivalence.ts";
+import { conversion, transform } from "../../src/format/conversion.ts";
+import { instant, integer, text } from "../../src/format/conversions.ts";
 import { pair } from "../../src/format/pair.ts";
 import { untyped } from "./returns.ts";
 import { failureOf, read, successOf, write } from "./route-fixtures.ts";
@@ -38,13 +38,24 @@ await test("an absent value never reaches a program's write", () => {
   assert.deepEqual(given, []);
 });
 
-await test("choices of two kinds are refused when described", () => {
-  const lists = [["a", 1], [1, "a"], [true, "a"], [1, true], [1, NaN], []];
-  for (const choices of lists) {
-    const described = describeRoute([], { x: untyped(oneOf, ...choices) });
-    const expected = { _tag: "InvalidConversion", name: "x" };
-    assert.deepEqual(failureOf(described), expected, String(choices));
-  }
+/** What reading `x` gives with a `read` that returns this value. */
+const readingOf = (returned: unknown) => {
+  const as = untyped(conversion, { read: () => returned, write: () => "x" });
+  assert.ok(isConversion(as));
+  return read(as, "x");
+};
+
+await test("a program's read that returns no result is a refusal", () => {
+  const wrong = [
+    ...[undefined, null, 7, "text", {}, { success: "yes", data: 1 }],
+    ...[{ success: false }, { success: false, error: { secret: 1 } }],
+    { success: true, data: undefined },
+  ];
+  for (const returned of wrong)
+    assert.equal(failureOf(readingOf(returned)), "another value");
+  const refused = { success: false, error: "a word" };
+  assert.equal(failureOf(readingOf(refused)), "a word");
+  assert.equal(successOf(readingOf({ success: true, data: null })), null);
 });
 
 const isSame = (as: AnyConversion, left: unknown, right: unknown) =>
@@ -61,4 +72,35 @@ await test("two pairs are the same if both of their halves are", () => {
   assert.ok(!isSame(as, value(0, 1, "a"), value(0, 2, "a")));
   assert.ok(!isSame(as, value(0, 1, "a"), value(0, 1, "b")));
   assert.ok(!isSame(as, value(0, 1, "a"), [new Date(0)]));
+});
+
+type Nested = readonly [readonly [Date, Date], string];
+
+await test("a wrapped value is compared by its data, or as inside", () => {
+  const boxed = conversion({
+    read: (written: string) => ({ success: true, data: [written] }),
+    write: ([written = ""]: ReadonlyArray<string>) => written,
+  });
+  assert.ok(isSame(boxed, ["a", new Date(1)], ["a", new Date(1)]));
+  assert.ok(!isSame(boxed, ["a", new Date(1)], ["a", new Date(2)]));
+  assert.ok(!isSame(boxed, ["a"], ["a", "b"]));
+  assert.ok(!isSame(boxed, ["a"], "a"));
+  // Hodos compares unknown data one level deep, and a pair compares its own.
+  const same = transform({
+    read: (data: Nested) => ({ success: true, data }),
+    write: (value: Nested) => value,
+  });
+  const inside = same(pair(pair(instant, instant), text));
+  const value = (time: number): Nested => [[new Date(1), new Date(time)], "a"];
+  assert.ok(isSame(inside, value(2), value(2)));
+  assert.ok(!isSame(inside, value(2), value(3)));
+});
+
+await test("two lists are compared item by item", () => {
+  const isSameList = listOf(strictEqual);
+  assert.ok(isSameList([], []));
+  assert.ok(isSameList([1, "a"], [1, "a"]));
+  assert.ok(!isSameList([1, 2], [2, 1]));
+  assert.ok(!isSameList([1], [1, 2]));
+  assert.ok(!isSameList("a", "a"));
 });
