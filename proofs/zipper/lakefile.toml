@@ -1,5 +1,5 @@
 name = "zipper"
-defaultTargets = ["Zipper", "compare", "compare2"]
+defaultTargets = ["Zipper", "compare", "compare2", "compareRoutes"]
 
 [[lean_lib]]
 name = "Zipper"
@@ -11,3 +11,7 @@ root = "Compare"
 [[lean_exe]]
 name = "compare2"
 root = "Compare2"
+
+[[lean_exe]]
+name = "compareRoutes"
+root = "CompareRoutes"

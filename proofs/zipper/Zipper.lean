@@ -26,3 +26,16 @@ import Zipper.Keys
 import Zipper.CodeExamples
 import Zipper.EditExact
 import Zipper.EditsLocal
+import Zipper.ListCode
+import Zipper.ListCodeStatements
+import Zipper.ListCodeTrials
+import Zipper.ListCodeUnfold
+import Zipper.ListCodeRebuild
+import Zipper.ListCodeExamples
+import Zipper.Structure
+import Zipper.StructureStatements
+import Zipper.StructureTrials
+import Zipper.StructureIndex
+import Zipper.StructureZipper
+import Zipper.StructureRebuild
+import Zipper.StructureExamples

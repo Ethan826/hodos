@@ -32,3 +32,4 @@ jobs:
         run: |
           .lake/build/bin/compare 4 | cmp - comparison.json
           .lake/build/bin/compare2 4 | cmp - comparison-2.json
+          .lake/build/bin/compareRoutes | cmp - comparison-routes.json
