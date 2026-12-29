@@ -5,17 +5,17 @@ import { fail, succeed } from "./result.ts";
 import type { TaggedUnion } from "./tagged.ts";
 import { isText } from "./text.ts";
 import { isAnyTree, isTree } from "./tree.ts";
-import type { NameKind } from "./tree-name.ts";
+import type { NameKind, NameWord } from "./tree-name.ts";
 import { segmentKinds } from "./tree-name.ts";
-import { isAnyZipper } from "./zipper.ts";
+import { isAnyZipper, zipperKind } from "./zipper.ts";
 
 // TypeScript refuses calls with the wrong argument types, but a value of
 // type `any` can still reach these checks. A copy made by `structuredClone`
 // keeps its TypeScript type, but loses the private key of a zipper or tree.
 
 /**
- * The input lacks this copy of Hodos's private zipper key.
- * `structuredClone(zipper)` loses that key.
+ * The input lacks this copy of Hodos's private zipper key or has names of
+ * the wrong kind. `structuredClone(zipper)` loses that key.
  */
 export type NotAZipper = TaggedUnion<{ NotAZipper: object }>;
 
@@ -69,7 +69,15 @@ export const checkApplicative = <F>(input: F): Result<F, NotAnApplicative> =>
 
 /** Keeps an input that is a zipper. */
 export const checkZipper = <Z>(input: Z): Result<Z, NotAZipper> =>
-  isAnyZipper(input) ? succeed(input) : fail({ _tag: "NotAZipper" });
+  isAnyZipper(input) ? succeed(input) : fail(notAZipper());
+
+/** Keeps a zipper whose names belong to the requested kind. */
+export const checkZipperOf =
+  (word: NameWord) =>
+  <Input>(input: Input): Result<Input, NotAZipper> =>
+    isAnyZipper(input) && zipperKind(input).word === word
+      ? succeed(input)
+      : fail(notAZipper());
 
 /** Keeps an input that is a tree with one kind of names. */
 export const checkTree =
@@ -94,6 +102,8 @@ export const notAnEntry = (position: number): NotAnEntry => ({
   _tag: "NotAnEntry",
   position,
 });
+
+const notAZipper = (): NotAZipper => ({ _tag: "NotAZipper" });
 
 /** The failure of an input that is not a tree of the target. */
 const notATree = (): NotATree => ({ _tag: "NotATree" });
