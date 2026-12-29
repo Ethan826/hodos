@@ -61,12 +61,6 @@ await test("concat joins two lists and does not open the lists in them", () => {
   assert.deepEqual([[1, [2]]].flat(2), [1, 2]);
 });
 
-await test("reduceRight starts from the last item", () => {
-  const add = (text: string, item: string) => text + item;
-  assert.equal(["a", "b", "c"].reduceRight(add, ""), "cba");
-  assert.equal(["a", "b", "c"].reduce(add, ""), "abc");
-});
-
 await test("a frozen list and a frozen object refuse a change", () => {
   const list: ReadonlyArray<number> = Object.freeze([1]);
   assert.equal(Reflect.set(list, 0, 2), false);
@@ -84,11 +78,4 @@ await test("a call inside a call fills the stack at 100,000 levels", () => {
   assert.throws(() => deep(size), RangeError);
   const count = Array.from({ length: size }).reduce<number>(sum => sum + 1, 0);
   assert.equal(count, size);
-});
-
-await test("structuredClone loses a property behind a symbol", () => {
-  const key = Symbol("key");
-  const copy: object = structuredClone({ [key]: 1, a: 2 });
-  assert.equal(key in copy, false);
-  assert.deepEqual(copy, { a: 2 });
 });

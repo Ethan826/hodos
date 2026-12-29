@@ -6,6 +6,8 @@ import {
   entryOf,
   makeTree,
   positionOf,
+  setValue,
+  valueOf,
 } from "../../src/domain/tree.ts";
 import { unfold } from "../../src/domain/unfold.ts";
 import type { Name } from "../../test/domain/small-trees.ts";
@@ -42,6 +44,11 @@ const steady = {
     const find = positionOf(nameAt(size - 1));
     const same = (position: number) => position;
     return giving(() => present(find(folder)), same, size - 1);
+  },
+  setValue: () => {
+    const folder = treeWith(entries);
+    const change = setValue(2);
+    return giving(() => change(folder), valueOf, 2);
   },
 };
 

@@ -35,12 +35,19 @@ import {
   treeWith,
 } from "./small-trees.ts";
 
+/** Whether no part of a value, however deep, can be changed. */
+const assertFrozen = (value: unknown) => {
+  const open = objectsIn(value).filter(object => !Object.isFrozen(object));
+  assert.deepEqual(open, []);
+};
+
 const kind = segmentKinds.posix;
 const leaf = treeWith(0, []);
 
 await test("the index of names and the size are right in every tree", () => {
-  assert.equal(everyRows.length, 655);
-  for (const rows of everyRows) {
+  const searched = everyRows();
+  assert.equal(searched.length, 655);
+  for (const rows of searched) {
     const tree = treeOf(rows);
     assert.deepEqual(rowsOf(tree), rows);
     checkDerived(tree);
@@ -53,10 +60,17 @@ await test("each change of a list of entries changes only what it says", () => {
   );
   const folder = treeWith(9, entries);
   const added = treeOf(graft);
-  const check = (tree: typeof folder, value: number, expected: unknown) => {
+  const check = (
+    tree: typeof folder,
+    value: number,
+    expected: typeof entries,
+  ) => {
     checkDerived(tree);
     assert.equal(valueOf(tree), value);
     assert.deepEqual(entriesOf(tree), expected);
+    // The same tree, made at once, has the same index and size.
+    assert.deepEqual(tree, treeWith(value, [...expected]));
+    assertFrozen(tree);
   };
   entries.forEach(({ name: old }, position) => {
     for (const text of ["new", absent, textOf(old)]) {
@@ -90,6 +104,25 @@ await test("a tree in which a name comes twice cannot be made", () => {
       }
 });
 
+await test("names that differ in letter case or Unicode form are apart", () => {
+  const texts = ["\u00e9", "e\u0301", "\u00c9", "a", "A"];
+  const entries = texts.map(text => entryOf(segment(text), leaf));
+  const tree = treeWith(0, entries);
+  checkDerived(tree);
+  assert.deepEqual(positionOf(segment("A"))(tree), some(4));
+  assert.deepEqual(positionOf(segment("e\u0301"))(tree), some(1));
+});
+
+await test("any value is kept as it is", () => {
+  const list = [[1]];
+  for (const value of [undefined, null, list, Number.NaN]) {
+    const made = dataOf(makeTree({ kind, value, entries: [] }));
+    assert.ok(Object.is(valueOf(made), value));
+    assert.ok(Object.is(valueOf(setValue(value)(made)), value));
+  }
+  assert.equal(Object.isFrozen(list), false);
+});
+
 await test("a tree is known by the kind of its names", () => {
   assert.ok(isTree(kind)(leaf));
   assert.equal(isTree(segmentKinds.win32)(leaf), false);
@@ -117,10 +150,7 @@ await test("nothing in a tree can be changed", () => {
   const objects = objectsIn(treeOf(graft));
   // Each of the 4 trees has 5 objects, and each of the 3 names below has 3.
   assert.equal(objects.length, 4 * 5 + 3 * 3);
-  assert.deepEqual(
-    objects.filter(object => !Object.isFrozen(object)),
-    [],
-  );
+  assertFrozen(treeOf(graft));
 });
 
 await test("a tree can be 100,000 levels deep or wide", () => {

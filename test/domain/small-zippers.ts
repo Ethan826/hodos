@@ -72,7 +72,7 @@ const subjectAt =
   };
 
 /** Each searched tree, with the focus at each of its entries. */
-export const plainSubjects: ReadonlyArray<Subject> = everyRows.flatMap(rows =>
+export const plainSubjects: ReadonlyArray<Subject> = everyRows().flatMap(rows =>
   rows.map(subjectAt(rows)),
 );
 

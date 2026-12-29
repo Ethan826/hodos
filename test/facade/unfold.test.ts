@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Array as EffectArray, Option as EffectOption } from "effect";
 import { none, some } from "../../src/domain/option.ts";
-import { unfold } from "../../src/domain/unfold.ts";
+import { doublings, unfold } from "../../src/domain/unfold.ts";
 import { attempt } from "../format/returns.ts";
 
 const below = (end: number) => (count: number) =>
@@ -40,6 +40,13 @@ await test("an item that is a list stays one item", () => {
     [1, [1]],
     [2, [2]],
   ]);
+});
+
+await test("the doublings are enough for the longest list there can be", () => {
+  const longest = 2 ** 32 - 1;
+  assert.equal(new Array<unknown>(longest).length, longest);
+  assert.throws(() => new Array<unknown>(longest + 1), RangeError);
+  assert.ok(2 ** doublings >= longest);
 });
 
 /** The same list by recursion, as a control for the depth of the stack. */

@@ -1,8 +1,9 @@
 import type { TaggedUnion } from "./tagged.ts";
 
 /**
- * Two entries of one folder have the same name. `position` is the index of
- * the first entry whose name comes again. The name is left out, because a
+ * Two entries of one folder have the same name, or names that share a key and
+ * so cannot be there together. `position` is the index of the first entry
+ * whose key comes again. The name is left out, because a
  * failure can end up in a log and the name may come from someone else.
  */
 export type RepeatedName = TaggedUnion<{ RepeatedName: { position: number } }>;
