@@ -32,4 +32,4 @@ export const checkAnyName = <Name>(input: Name): Result<Name, NotAName> =>
   isAnySegment(input) ? succeed(input) : fail(notAName());
 
 /** The failure of an input that is not a name. */
-const notAName = (): NotAName => ({ _tag: "NotAName" });
+export const notAName = (): NotAName => ({ _tag: "NotAName" });
