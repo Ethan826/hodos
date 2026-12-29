@@ -1,5 +1,4 @@
-import { hasOnlyItems } from "./holes.ts";
-import { itemAt } from "./holes.ts";
+import { hasOnlyItems, itemAt } from "./holes.ts";
 import type { Option } from "./option.ts";
 import { none, some } from "./option.ts";
 import type { TaggedUnion } from "./tagged.ts";
@@ -71,7 +70,10 @@ export const haveSameLength = (
 /** How many items a list has, as Effect's `Array.length` says it. */
 export const length = (list: ReadonlyArray<unknown>): number => list.length;
 
-/** The last item, or `None` for an empty list, as Effect's `Array.last`. */
+/**
+ * The last item of a dense list, or `None` for an empty list. Like Effect's
+ * `Array.last`, it keeps `null` and `undefined` when they occupy that index.
+ */
 export const last = <Item>(list: ReadonlyArray<Item>): Option<Item> =>
   isNonEmpty(list) ? some(itemAt(list, list.length - 1)) : none();
 

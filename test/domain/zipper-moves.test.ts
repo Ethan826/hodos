@@ -31,6 +31,7 @@ import {
   segment,
   size,
   treeOf,
+  treeWith,
   tried,
 } from "./small-trees.ts";
 import {
@@ -79,6 +80,16 @@ await test("children and enter go to each entry below, in order", () => {
     for (const outside of [below.length, -1, 0.5, Number.NaN])
       assert.deepEqual(enter(outside)(focused), none());
   }
+});
+
+await test("enter ignores numeric properties outside the list", () => {
+  const [entry] = children(atTop(treeOf(graft)));
+  assert.ok(entry !== undefined);
+  const outside = { name: segment("outside"), tree: focusOf(entry) };
+  const entries = Object.assign([], { [-1]: outside, [0.5]: outside });
+  const zipper = atTop(treeWith(0, entries));
+  assert.deepEqual(enter(-1)(zipper), none());
+  assert.deepEqual(enter(0.5)(zipper), none());
 });
 
 await test("down goes to a name, and up comes back", () => {

@@ -37,16 +37,14 @@ interface Parts<N, A> {
  * a shell that stands in a folder. It can go into a folder or back up, and it
  * can change what is there. The place where it stands is called the focus.
  *
- * A zipper is immutable. A move or an edit gives a new one and leaves the old
- * one as it was. The new one shares every part of the tree that did not
- * change. An edit changes only the focus, and `up` puts the change into the
- * folder above, so several edits in one place cost one copy of that folder.
+ * A zipper is immutable. Moves and edits preserve the original zipper and
+ * share the unchanged subtrees. `edit` changes only the focus. Several calls
+ * to `edit` at the same focus cost one copy of the folder above when `up`
+ * puts the change there.
  *
- * Two zippers at the same place in equal trees give the same answers to every
- * function. Do not compare them with a deep comparison, such as `deepEqual` of
- * Node. After an edit, a zipper still holds the old folder above it until it
- * goes up, so two of them can answer alike and differ inside. Compare what
- * `root` and `segments` give. Trees can be compared deeply.
+ * Compare `root` and `segments` for the tree and the current path. A deep
+ * comparison of the zippers can distinguish two equivalent places because an
+ * edited zipper still holds the old folder above it until `up`.
  *
  * The name comes from the fastener: the tree opens at the focus and closes
  * again on the way up.
@@ -101,9 +99,9 @@ export const setName =
   <N>(name: N) =>
   <A>(zipper: Zipper<N, A>): Zipper<N, A> => {
     const stay = () => zipper;
-    const give = (place: Place<N, A>) =>
+    const renamePlace = (place: Place<N, A>) =>
       seal({ focus: focusOf(zipper), place: placeAt({ ...place, name }) });
-    return pipe(placeOf(zipper), map(give), getOrElse(stay));
+    return pipe(placeOf(zipper), map(renamePlace), getOrElse(stay));
   };
 
 /** Goes to the entry at an index of the focus, if there is one. */
@@ -141,8 +139,7 @@ export const up = <N, A>(zipper: Zipper<N, A>): Option<Zipper<N, A>> =>
 /**
  * Goes down through the names in order. An empty list stays at the focus. A
  * name that is missing gives `None`, and the names after it are not looked
- * up. This is one `down` after another, written as a fold, because 100,000
- * calls inside each other would fill the stack.
+ * up. The fold runs each `down` in turn so the call stack stays bounded.
  */
 export const follow =
   <N>(names: ReadonlyArray<N>) =>
@@ -165,8 +162,8 @@ export const segments = <N>(zipper: Zipper<N, unknown>): ReadonlyArray<N> =>
 /** Goes to the top of the tree, with every change that was made. */
 export const top = <N, A>(zipper: Zipper<N, A>): Zipper<N, A> => {
   const stay = () => zipper;
-  const passed = pipe(zipper, unfold(flow(up<N, A>, map(twice))));
-  return pipe(last(passed), getOrElse(stay));
+  const ancestors = pipe(zipper, unfold(flow(up<N, A>, map(keepClimbing))));
+  return pipe(last(ancestors), getOrElse(stay));
 };
 
 /** The whole tree, with every change that was made. */
@@ -185,7 +182,7 @@ const within =
   ({ name, tree }: Entry<N, A>, position: number): Zipper<N, A> =>
     seal({ focus: tree, place: placeAt({ above, position, name }) });
 
-/** Puts the focus back into the folder above it. */
+/** Reuses the saved folder when the focus and name are the same objects. */
 const closeOver =
   <N, A>(tree: Tree<N, A>) =>
   ({ above, position, name }: Place<N, A>): Zipper<N, A> => {
@@ -196,11 +193,13 @@ const closeOver =
         above,
         replace(pipe(focusOf(above), setEntry(position, entryOf(name, tree)))),
       );
-    const keep = (entry: Entry<N, A>) => (isUnchanged(entry) ? above : close());
+    const restore = (entry: Entry<N, A>) =>
+      isUnchanged(entry) ? above : close();
+    // `within` records the index in the saved, immutable folder.
     return pipe(
       focusOf(above),
       entryAt(position),
-      match({ onNone: close, onSome: keep }),
+      match({ onNone: close, onSome: restore }),
     );
   };
 
@@ -213,7 +212,7 @@ const climb = <N, A>(
 ): readonly [Place<N, A>, Zipper<N, A>] => [place, place.above];
 
 /** A zipper as an item of a list and as the state for the next step. */
-const twice = <N, A>(
+const keepClimbing = <N, A>(
   zipper: Zipper<N, A>,
 ): readonly [Zipper<N, A>, Zipper<N, A>] => [zipper, zipper];
 

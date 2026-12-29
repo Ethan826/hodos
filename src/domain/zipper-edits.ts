@@ -26,8 +26,9 @@ import { focusOf, placeOf, replace, setName } from "./zipper.ts";
 
 /**
  * Changes the value of the entry at the focus. The entries below it and its
- * name stay, so the shape of the whole tree does too. It takes the same time
- * however many entries there are.
+ * name stay, so the shape of the whole tree does too. Apart from the supplied
+ * callback, this takes the same time however many entries there are. An
+ * exception from the callback reaches the caller.
  */
 export const edit =
   <A>(change: (value: A) => A) =>
@@ -39,7 +40,8 @@ export const edit =
 
 /**
  * Adds a tree as the last entry below the focus, and stays at the focus. A
- * name that an entry there has is refused, and so is a second parameter.
+ * name whose key is already there is refused. For a second parameter, the
+ * failure gives both names.
  */
 export const insert =
   <N, A>(name: N, tree: Tree<N, A>) =>
@@ -64,8 +66,9 @@ export const remove = <N, A>(
 
 /**
  * Gives the entry at the focus another name, in the same place among the
- * others. The top has no name to change, and a name that another entry of the
- * folder has is refused. The name that the entry has already is accepted.
+ * others. The top has no name to change. A key held by another entry is
+ * refused. For a second parameter, the failure gives both names. The focus
+ * can keep its key, including when it keeps its name.
  */
 export const rename =
   <N>(name: N) =>
@@ -83,7 +86,7 @@ export const rename =
 
 const isAny = (): boolean => true;
 
-/** Says why a name cannot stand beside the entries that `counts` accepts. */
+/** Reports a collision with an entry whose position `counts` accepts. */
 const faultOf =
   <N>(name: N, counts: (position: number) => boolean) =>
   (tree: Tree<N, unknown>): Option<NameTaken | ClashOf<N>> => {

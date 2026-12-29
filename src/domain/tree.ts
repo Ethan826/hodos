@@ -153,11 +153,15 @@ export const positionOf =
     return pipe(tree, positionOfKey(name), flatMap(keepSame));
   };
 
-/** The entry at an index, if there is one. */
+/** The entry at a whole-number index within the list of child entries. */
 export const entryAt =
   (position: number) =>
-  <N, A>(tree: Tree<N, A>): Option<Entry<N, A>> =>
-    fromNullishOr(entriesOf(tree)[position]);
+  <N, A>(tree: Tree<N, A>): Option<Entry<N, A>> => {
+    const entries = entriesOf(tree);
+    return isEntryIndex(position, entries.length)
+      ? fromNullishOr(entries[position])
+      : none();
+  };
 
 /** Whether an unknown value holds the private key of a tree. */
 export const isAnyTree = (input: unknown): input is Tree<unknown, unknown> =>
@@ -168,6 +172,10 @@ export const isTree =
   <N>(kind: NameKind<N>) =>
   (input: unknown): input is Tree<N, unknown> =>
     isAnyTree(input) && kindOf(input).word === kind.word;
+
+/** An array property counts as an entry only at an index within its length. */
+const isEntryIndex = (position: number, length: number): boolean =>
+  Number.isInteger(position) && position >= 0 && position < length;
 
 /**
  * The index of each key. `Object.fromEntries` makes a property of its own

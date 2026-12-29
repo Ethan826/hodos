@@ -16,7 +16,10 @@ interface Names<N> {
   readonly entries: ReadonlyArray<Named<N>>;
 }
 
-/** Says what is wrong with an entry and the next one that has its key. */
+/**
+ * Reports a clash with the next entry that shares this entry's key. The
+ * caller passes an index where the key is known to occur again.
+ */
 export const faultAt =
   <N>({ kind, entries }: Names<N>) =>
   (position: number): RepeatedName | ClashOf<N> => {
