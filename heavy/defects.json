@@ -68,7 +68,9 @@
   "R2-below": "A zipper over a tree of files below the top, for `safeRouteTo`, gives `NotAZipper`",
   "R2-top": "A zipper at the top of a tree of files, for `safeRouteTo`, gives `NotAZipper`",
   "F2-zipper": "`edit(change)` in a pipe throws `NotAZipper` for a value that is no zipper",
-  "F2-change": "`edit(change)` in a pipe throws `NotAFunction` for a change that is no function"
+  "F2-change": "`edit(change)` in a pipe throws `NotAFunction` for a change that is no function",
+  "R2-url": "A zipper over a tree of the target `url`, for `safeRouteTo`, gives `NotAZipper`",
+  "R2-native": "A zipper over a tree of the target `native`, for `safeRouteTo`, gives `NotAZipper`"
  },
  "unplanted": {
   "H20": "the check is in the writer of the routes, which is released code with its own tests",
@@ -417,6 +419,18 @@
    "old": "    editAt(focused, change);",
    "new": "    typeof change === \"function\" ? editAt(focused, change) : focused;",
    "row": "F2-change"
+  },
+  {
+   "file": "src/domain/zipper-kind.ts",
+   "old": "zipperKind(input).word === word\n",
+   "new": "[word, \"url\"].includes(zipperKind(input).word)\n",
+   "row": "R2-url"
+  },
+  {
+   "file": "src/domain/zipper-kind.ts",
+   "old": "zipperKind(input).word === word\n",
+   "new": "[word, \"native\"].includes(zipperKind(input).word)\n",
+   "row": "R2-native"
   }
  ]
 }
