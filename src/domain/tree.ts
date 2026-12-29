@@ -1,13 +1,12 @@
-import { flatMap, fromNullishOr, map, match, none, some } from "./option.ts";
+import { flatMap, fromNullishOr, map, none, some } from "./option.ts";
 import type { Option } from "./option.ts";
-import { identity, pipe } from "./flow.ts";
-import { itemAt } from "./holes.ts";
+import { pipe } from "./flow.ts";
 import type { RepeatedName } from "./invalid-zipper.ts";
-import { repeatedName } from "./invalid-zipper.ts";
 import { findFirstIndex } from "./list.ts";
 import type { Result } from "./result.ts";
 import { refuseFault } from "./result.ts";
 import { shownBy } from "./shown.ts";
+import { faultAt } from "./tree-fault.ts";
 import type { ClashOf, NameKind } from "./tree-name.ts";
 
 /** One entry of a folder: a name, and the tree below it. */
@@ -154,11 +153,15 @@ export const positionOf =
     return pipe(tree, positionOfKey(name), flatMap(keepSame));
   };
 
-/** The entry at an index, if there is one. */
+/** The entry at a whole-number index within the list of child entries. */
 export const entryAt =
   (position: number) =>
-  <N, A>(tree: Tree<N, A>): Option<Entry<N, A>> =>
-    fromNullishOr(entriesOf(tree)[position]);
+  <N, A>(tree: Tree<N, A>): Option<Entry<N, A>> => {
+    const entries = entriesOf(tree);
+    return isEntryIndex(position, entries.length)
+      ? fromNullishOr(entries[position])
+      : none();
+  };
 
 /** Whether an unknown value holds the private key of a tree. */
 export const isAnyTree = (input: unknown): input is Tree<unknown, unknown> =>
@@ -170,24 +173,9 @@ export const isTree =
   (input: unknown): input is Tree<N, unknown> =>
     isAnyTree(input) && kindOf(input).word === kind.word;
 
-/** Says what is wrong with an entry and the next one that has its key. */
-const faultAt =
-  <N>({ kind, entries }: Content<N, unknown>) =>
-  (position: number): RepeatedName | ClashOf<N> => {
-    const { name } = itemAt(entries, position);
-    const key = kind.keyOf(name);
-    const isNext = (other: Entry<N, unknown>, index: number) =>
-      index > position && kind.keyOf(other.name) === key;
-    const clashWith = (other: Entry<N, unknown>) =>
-      kind.clash(name, other.name);
-    const repeat = () => repeatedName(position);
-    return pipe(
-      entries.find(isNext),
-      fromNullishOr,
-      flatMap(clashWith),
-      match({ onNone: repeat, onSome: identity<ClashOf<N>> }),
-    );
-  };
+/** An array property counts as an entry only at an index within its length. */
+const isEntryIndex = (position: number, length: number): boolean =>
+  Number.isInteger(position) && position >= 0 && position < length;
 
 /**
  * The index of each key. `Object.fromEntries` makes a property of its own

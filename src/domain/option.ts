@@ -44,6 +44,15 @@ export const match =
     }
   };
 
+/**
+ * Gives the value of a `Some`, and calls the fallback only for `None`, as
+ * Effect's `Option.getOrElse` does.
+ */
+export const getOrElse =
+  <B>(onNone: () => B) =>
+  <A>(option: Option<A>): A | B =>
+    isSome(option) ? option.value : onNone();
+
 /** Keeps a present option and calls the fallback only for `None`. */
 export const orElse =
   <B>(fallback: () => Option<B>) =>

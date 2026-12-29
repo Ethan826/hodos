@@ -25,6 +25,7 @@ import type { Name } from "./small-trees.ts";
 import {
   absent,
   alphabet,
+  assertFrozen,
   checkDerived,
   dataOf,
   everyRows,
@@ -35,12 +36,6 @@ import {
   treeOf,
   treeWith,
 } from "./small-trees.ts";
-
-/** Whether no part of a value, however deep, can be changed. */
-const assertFrozen = (value: unknown) => {
-  const open = objectsIn(value).filter(object => !Object.isFrozen(object));
-  assert.deepEqual(open, []);
-};
 
 const kind = segmentKinds.posix;
 const leaf = treeWith(0, []);
