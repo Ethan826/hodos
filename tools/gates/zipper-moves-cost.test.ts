@@ -23,7 +23,7 @@ for (const workload of [
   "upAfterEdit",
   "insert",
 ]) {
-  await test("a move does not grow like a square for " + workload, () => {
+  await test("this does not grow like a square: " + workload, () => {
     checkGrowth("move " + workload, size, measure(workload));
   });
 }
