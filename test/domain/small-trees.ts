@@ -81,8 +81,8 @@ export const rowsOf = (
   ),
 ];
 
-/** Every searched tree, as rows. */
-export const everyRows = oracle.everyTree(alphabet, size);
+/** Makes every searched tree, as rows. Only a search needs them. */
+export const everyRows = () => oracle.everyTree(alphabet, size);
 
 /** A small tree that the edits put in. No searched tree has its values. */
 export const graft: ReadonlyArray<Row> = [

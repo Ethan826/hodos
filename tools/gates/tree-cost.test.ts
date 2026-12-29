@@ -28,9 +28,11 @@ for (const workload of ["makeTree", "unfold"]) {
  */
 const steadyLimit = 4;
 
-await test("a name is found in the same time in a folder of any size", () => {
-  const { small, large } = growthSamples(size, measure("positionOf"));
-  const observations = JSON.stringify({ size, small, large });
-  console.log(observations);
-  assert.ok(large.cpu <= small.cpu * steadyLimit, observations);
-});
+for (const workload of ["positionOf", "setValue"]) {
+  await test("a folder of any size takes the same time for " + workload, () => {
+    const { small, large } = growthSamples(size, measure(workload));
+    const observations = JSON.stringify({ workload, size, small, large });
+    console.log(observations);
+    assert.ok(large.cpu <= small.cpu * steadyLimit, observations);
+  });
+}
