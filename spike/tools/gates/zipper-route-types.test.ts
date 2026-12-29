@@ -40,6 +40,7 @@ const prelude = [
   'declare const either: "users" | "me";',
   'declare const mixed: "me" | User;',
   "declare const anything: any;",
+  "declare const nothing: never;",
   "declare const page: `page-${string}`;",
 ];
 
@@ -182,6 +183,8 @@ await test("a name that is not one literal gives no way", () => {
     "const noWay: Exact<typeof below, ReadonlyArray<Loose>> = true;",
     "const byAny = data(Z.safeDown(site, anything));",
     "const alsoLoose: Exact<typeof byAny, Loose> = true;",
+    "const byNever = data(Z.safeDown(site, nothing));",
+    "const stillLoose: Exact<typeof byNever, Loose> = true;",
     "const fromFpTs = F.rename(either)(one);",
     "const third: Exact<typeof fromFpTs extends E.Either<unknown, infer Zip>",
     "  ? Zip : never, Loose> = true;",

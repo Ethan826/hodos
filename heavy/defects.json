@@ -64,7 +64,11 @@
   "T3": "`test/facade/zipper-edits-search.test.ts` | An edit that differs from the oracle",
   "T4": "`test/facade/zipper-routes.test.ts`       | A tree of routes that breaks H18 to H20, or I14 to I18",
   "T5": "`test/facade/zipper-wrong-values.test.ts` | A function that breaks H11, H12, H23, or I20 to I29",
-  "T6": "`tools/gates/zipper-moves-cost.test.ts`   | A call whose time grows too fast. GitHub runs it"
+  "T6": "`tools/gates/zipper-moves-cost.test.ts`   | A call whose time grows too fast. GitHub runs it",
+  "R2-below": "A zipper over a tree of files below the top, for `safeRouteTo`, gives `NotAZipper`",
+  "R2-top": "A zipper at the top of a tree of files, for `safeRouteTo`, gives `NotAZipper`",
+  "F2-zipper": "`edit(change)` in a pipe throws `NotAZipper` for a value that is no zipper",
+  "F2-change": "`edit(change)` in a pipe throws `NotAFunction` for a change that is no function"
  },
  "unplanted": {
   "H20": "the check is in the writer of the routes, which is released code with its own tests",
@@ -387,6 +391,32 @@
    "old": "pipe(editFocus(focused, change), changedOrThrow)",
    "new": "{ try { return pipe(editFocus(focused, change), changedOrThrow); } catch { return focused; } }",
    "row": "H23"
+  },
+  {
+   "file": "src/domain/zipper-kind.ts",
+   "old": "zipperKind(input).word === word\n",
+   "new": "(zipperKind(input).word === word || placeOf(input)._tag === \"Some\")\n",
+   "row": "R2-below",
+   "append": "\nimport { placeOf } from \"./zipper.ts\";\n"
+  },
+  {
+   "file": "src/domain/zipper-kind.ts",
+   "old": "zipperKind(input).word === word\n",
+   "new": "(zipperKind(input).word === word || placeOf(input)._tag === \"None\")\n",
+   "row": "R2-top",
+   "append": "\nimport { placeOf } from \"./zipper.ts\";\n"
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "    editAt(focused, change);",
+   "new": "    (focused as any)?.x === undefined && !Object.getOwnPropertySymbols(Object(focused)).length ? focused : editAt(focused, change);",
+   "row": "F2-zipper"
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "    editAt(focused, change);",
+   "new": "    typeof change === \"function\" ? editAt(focused, change) : focused;",
+   "row": "F2-change"
   }
  ]
 }

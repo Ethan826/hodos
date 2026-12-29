@@ -48,10 +48,18 @@ await test("zipper throws for a value that is no tree", () => {
 });
 
 await test("edit throws for a wrong zipper or change", () => {
-  for (const other of noZippers)
+  const add = (value: number) => value + 1;
+  for (const other of noZippers) {
     assert.throws(() => untyped(edit, other, Number), refused("NotAZipper"));
-  for (const other of [undefined, null, 1, {}])
+    assert.throws(() => untyped(edit(add), other), refused("NotAZipper"));
+  }
+  for (const other of [undefined, null, 1, {}]) {
     assert.throws(() => untyped(edit, top, other), refused("NotAFunction"));
+    assert.throws(
+      () => untyped(pipe, top, untyped(edit, other)),
+      refused("NotAFunction"),
+    );
+  }
 });
 
 await test("replace throws for a wrong zipper or tree", () => {

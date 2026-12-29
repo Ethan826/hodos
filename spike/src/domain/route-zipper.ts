@@ -30,12 +30,15 @@ export interface RouteZipper<in out W extends Way, out A> extends Zipper<
 }
 
 /**
- * The zipper below `W` after a move to `Name`. If the type of the name fits
- * several names, such as `string` or `"a" | "b"`, the way is no longer known.
+ * The zipper below `W` after a move to `Name`. The way is kept only for a type
+ * that stands for one name. For `string`, `"a" | "b"`, or `never`, the result
+ * is a plain zipper.
  */
-export type Entered<W extends Way, A, Name> = [Name] extends [OneName<Name>]
-  ? RouteZipper<readonly [...W, Name], A>
-  : Zipper<PathPiece, A>;
+export type Entered<W extends Way, A, Name> = [Name] extends [never]
+  ? Zipper<PathPiece, A>
+  : [Name] extends [OneName<Name>]
+    ? RouteZipper<readonly [...W, Name], A>
+    : Zipper<PathPiece, A>;
 
 /** The zipper above the end of `W`. There is none above the top. */
 export type Raised<W extends Way, A> = W extends readonly [
@@ -140,12 +143,15 @@ type IsParameterEntry<Entry> = Entry extends readonly [infer Name, unknown]
     : false
   : false;
 
-/** Keeps a type that stands for one name, and gives `never` for others. */
+/**
+ * Keeps a type that stands for one name and gives `never` for others.
+ * `Entered` checks `never` separately because it is assignable to every type.
+ */
 type OneName<Name> = IsOneName<Name> extends true ? Name & Part : never;
 
 /**
  * Whether a type stands for exactly one name: a literal text, or a parameter
- * whose name is a literal. `any` and `never` do not.
+ * whose name is a literal. For `never`, the result is `never`.
  */
 type IsOneName<Name> =
   IsUnion<Name> extends false
@@ -161,8 +167,8 @@ type IsOneText<Text extends string> =
   IsUnion<Text> extends false ? IsLiteral<Text> : false;
 
 /**
- * Whether a type is a union. `any` gives `boolean` and `never` gives `never`,
- * so neither passes a test for `false`.
+ * Compares each member with the whole type. For `never` there are no members
+ * to check, so the result is `never`.
  */
 type IsUnion<Type, Whole = Type> = Type extends unknown
   ? [Whole] extends [Type]
