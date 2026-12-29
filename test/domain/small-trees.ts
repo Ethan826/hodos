@@ -102,6 +102,12 @@ export const objectsIn = (value: unknown): ReadonlyArray<object> => {
   return [value, ...inside.flatMap(objectsIn)];
 };
 
+/** Checks that no part of a value, however deep, can be changed. */
+export const assertFrozen = (value: unknown): void => {
+  const open = objectsIn(value).filter(object => !Object.isFrozen(object));
+  assert.deepEqual(open, []);
+};
+
 /** Checks what a tree works out once: each index, and the size. */
 export const checkDerived = (tree: Tree<Name, number>): void => {
   const entries = entriesOf(tree);

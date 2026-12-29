@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { none } from "../../src/domain/option.ts";
+import { isSome, none } from "../../src/domain/option.ts";
 import * as posix from "../../src/domain/posix.ts";
 import { textOf } from "../../src/domain/segment.ts";
 import { isAnyTree, valueOf } from "../../src/domain/tree.ts";
+import { edit, remove } from "../../src/domain/zipper-edits.ts";
 import {
   atTop,
   children,
@@ -21,6 +22,8 @@ import {
 import { names } from "./fixtures.ts";
 import {
   alphabet,
+  assertFrozen,
+  dataOf,
   graft,
   objectsIn,
   present,
@@ -40,6 +43,9 @@ import * as oracle from "./zipper-oracle.ts";
 
 // Each test looks at every tree with at most `size` entries, with the focus
 // at each entry. `subjects` also has these zippers with an edit at the focus.
+
+/** The subjects with few entries, for a test that looks at every part. */
+const small = subjects.filter(({ state }) => state.rows.length <= 7);
 
 await test("the search covers every tree up to its bound", () => {
   // Counted by hand: with three names there are 1, 3, 15, 87, and 549 trees
@@ -70,7 +76,8 @@ await test("children and enter go to each entry below, in order", () => {
     assert.deepEqual(below.map(stateOf), expected);
     const entered = below.map((_, index) => present(enter(index)(focused)));
     assert.deepEqual(entered.map(stateOf), expected);
-    assert.deepEqual(enter(below.length)(focused), none());
+    for (const outside of [below.length, -1, 0.5, Number.NaN])
+      assert.deepEqual(enter(outside)(focused), none());
   }
 });
 
@@ -167,12 +174,16 @@ await test("a zipper and a tree are not taken for each other", () => {
     assert.equal(isAnyZipper(other), false);
 });
 
-await test("nothing in a zipper can be changed", () => {
-  const start = atTop(treeOf(graft));
-  const objects = objectsIn(present(down(segment("b"))(start)));
-  assert.ok(objects.length > 30);
-  assert.deepEqual(
-    objects.filter(object => !Object.isFrozen(object)),
-    [],
-  );
+await test("nothing in a zipper can be changed, also after an edit", () => {
+  const start = present(down(segment("b"))(atTop(treeOf(graft))));
+  assert.ok(objectsIn(start).length > 30);
+  for (const { focused } of small) {
+    assertFrozen(focused);
+    assertFrozen(edit(() => 1)(focused));
+    const above = up(focused);
+    if (isSome(above)) {
+      assertFrozen(above.value);
+      assertFrozen(dataOf(remove(focused)));
+    }
+  }
 });

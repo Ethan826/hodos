@@ -1,15 +1,15 @@
-import { flow, identity, pipe } from "./flow.ts";
+import { pipe } from "./flow.ts";
 import type { NameTaken, NoParent } from "./invalid-zipper.ts";
 import { nameTaken, noParent } from "./invalid-zipper.ts";
 import type { Option } from "./option.ts";
 import {
   flatMap as flatMapOption,
+  getOrElse,
   map as mapOption,
-  match,
   none,
 } from "./option.ts";
 import type { Result } from "./result.ts";
-import { flatMap, fromOption, map, refuseFault } from "./result.ts";
+import { flatMap, fromOption, refuseFault } from "./result.ts";
 import type { Entry, Tree } from "./tree.ts";
 import {
   entryAt,
@@ -22,7 +22,7 @@ import {
 import { addEntry, dropEntry } from "./tree-edits.ts";
 import type { ClashOf } from "./tree-name.ts";
 import type { Place, Zipper } from "./zipper.ts";
-import { focusOf, moveTo, placeOf, replace } from "./zipper.ts";
+import { focusOf, placeOf, replace, setName } from "./zipper.ts";
 
 /**
  * Changes the value of the entry at the focus. The entries below it and its
@@ -72,25 +72,13 @@ export const rename =
   <A>(
     zipper: Zipper<N, A>,
   ): Result<Zipper<N, A>, NoParent | NameTaken | ClashOf<N>> => {
-    const giveName = (place: Place<N, A>) => pipe(zipper, moveTo(place));
-    return pipe(
-      placeOf(zipper),
-      fromOption(noParent),
-      flatMap(flow(renamed(name), map(giveName))),
-    );
-  };
-
-/** Gives a place another name, unless an entry beside it is in the way. */
-const renamed =
-  <N>(name: N) =>
-  <A>(place: Place<N, A>): Result<Place<N, A>, NameTaken | ClashOf<N>> => {
-    const isAnother = (position: number) => position !== place.position;
-    const give = () => ({ ...place, name });
-    return pipe(
-      focusOf(place.above),
-      faultOf(name, isAnother),
-      refuseFault(give),
-    );
+    const give = () => pipe(zipper, setName(name));
+    const check = ({ above, position }: Place<N, A>) => {
+      const isAnother = (other: number) => other !== position;
+      const fault = pipe(focusOf(above), faultOf(name, isAnother));
+      return pipe(fault, refuseFault(give));
+    };
+    return pipe(placeOf(zipper), fromOption(noParent), flatMap(check));
   };
 
 const isAny = (): boolean => true;
@@ -103,7 +91,7 @@ const faultOf =
     const describe = (entry: Entry<N, unknown>): NameTaken | ClashOf<N> =>
       pipe(
         clash(entry.name, name),
-        match({ onNone: nameTaken, onSome: identity<ClashOf<N>> }),
+        getOrElse<NameTaken | ClashOf<N>>(nameTaken),
       );
     const describeAt = (position: number) =>
       counts(position)

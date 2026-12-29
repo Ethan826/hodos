@@ -17,6 +17,7 @@ import {
 import { names } from "./fixtures.ts";
 import type { Name } from "./small-trees.ts";
 import {
+  checkDerived,
   dataOf,
   everyRows,
   graft,
@@ -47,14 +48,22 @@ export const agreeMove = (
   else assert.deepEqual(stateOf(present(moved)), expected);
 };
 
-/** Compares an edit with the state of the oracle, or with its refusal. */
+/**
+ * Compares an edit with the state of the oracle, or with its refusal. After an
+ * edit, the index of names and the size have to be right in the whole tree.
+ */
 export const agreeEdit = (
   edited: Result<Focused, unknown>,
   expected: State | undefined,
   refusal: unknown,
 ) => {
-  if (expected === undefined) assert.deepEqual(edited, fail(refusal));
-  else assert.deepEqual(stateOf(dataOf(edited)), expected);
+  if (expected === undefined) {
+    assert.deepEqual(edited, fail(refusal));
+    return;
+  }
+  const after = dataOf(edited);
+  assert.deepEqual(stateOf(after), expected);
+  checkDerived(root(after));
 };
 
 /** A zipper of Hodos with what the oracle says that it is. */

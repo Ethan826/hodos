@@ -69,6 +69,11 @@ const steady = {
     const widthOf = (folder: typeof last) => entriesOf(focusOf(folder)).length;
     return giving(() => present(up(last)), widthOf, size);
   },
+  editBelow: () => {
+    const last = present(down(nameAt(size - 1))(wide()));
+    const change = edit(add);
+    return giving(() => change(change(last)), extract, 3);
+  },
   edit: () => {
     const folder = wide();
     const change = edit(add);

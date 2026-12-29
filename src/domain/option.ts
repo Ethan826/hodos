@@ -44,6 +44,12 @@ export const match =
     }
   };
 
+/** The present value. Only for `None`, the fallback runs and gives one. */
+export const getOrElse =
+  <B>(onNone: () => B) =>
+  <A>(option: Option<A>): A | B =>
+    isSome(option) ? option.value : onNone();
+
 /** Keeps a present option and calls the fallback only for `None`. */
 export const orElse =
   <B>(fallback: () => Option<B>) =>

@@ -8,9 +8,11 @@ import {
   atTop,
   children,
   down,
+  enter,
   extract,
   follow,
   placesOf,
+  replace,
   root,
   segments,
   top,
@@ -64,6 +66,13 @@ await test("an edit 200,000 levels down reaches the root", () => {
   const removed = dataOf(remove(edited));
   assert.equal(segments(removed).length, size - 1);
   assert.equal(sizeOf(root(removed)), size);
+  const leaf = treeWith(3, []);
+  const inserted = dataOf(insert(name, leaf)(bottom));
+  assert.equal(sizeOf(root(inserted)), size + 2);
+  assert.equal(extract(present(enter(0)(inserted))), 3);
+  assert.deepEqual(children(inserted).map(extract), [3]);
+  assert.equal(extract(replace(leaf)(bottom)), 3);
+  assert.equal(sizeOf(root(replace(deep)(bottom))), size * 2 + 1);
 });
 
 await test("a folder with 200,000 entries works", () => {
@@ -76,6 +85,9 @@ await test("a folder with 200,000 entries works", () => {
   assert.ok(lastTree !== undefined);
   assert.equal(valueOf(lastTree), 7);
   assert.equal(sizeOf(root(dataOf(remove(last)))), size);
+  const renamed = present(up(dataOf(rename(name)(last))));
+  assert.equal(extract(present(down(name)(renamed))), size - 1);
+  assert.equal(extract(present(enter(size - 1)(whole))), size - 1);
   const added = root(dataOf(insert(name, treeWith(8, []))(whole)));
   assert.equal(sizeOf(added), size + 2);
 });

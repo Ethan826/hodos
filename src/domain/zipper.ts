@@ -1,6 +1,6 @@
-import { flow, identity, pipe } from "./flow.ts";
+import { flow, pipe } from "./flow.ts";
 import { last } from "./list.ts";
-import { flatMap, map, match, none, some } from "./option.ts";
+import { flatMap, getOrElse, map, match, none, some } from "./option.ts";
 import type { Option } from "./option.ts";
 import { shownBy } from "./shown.ts";
 import type { NameKind } from "./tree-name.ts";
@@ -93,11 +93,18 @@ export const replace =
   (zipper: Zipper<N, A>): Zipper<N, A> =>
     seal({ focus, place: placeOf(zipper) });
 
-/** Gives the focus another place, for a new name. */
-export const moveTo =
-  <N, A>(place: Place<N, A>) =>
-  (zipper: Zipper<N, A>): Zipper<N, A> =>
-    seal({ focus: focusOf(zipper), place: placeAt(place) });
+/**
+ * Gives the entry at the focus another name. The top has none, and stays as
+ * it is. The caller has checked that no other entry beside it has the key.
+ */
+export const setName =
+  <N>(name: N) =>
+  <A>(zipper: Zipper<N, A>): Zipper<N, A> => {
+    const stay = () => zipper;
+    const give = (place: Place<N, A>) =>
+      seal({ focus: focusOf(zipper), place: placeAt({ ...place, name }) });
+    return pipe(placeOf(zipper), map(give), getOrElse(stay));
+  };
 
 /** Goes to the entry at an index of the focus, if there is one. */
 export const enter =
@@ -123,9 +130,10 @@ export const down =
 
 /**
  * Goes to the folder above, with the changes that were made below it. Right
- * after `down`, this is the very zipper that `down` started from. After any
- * edit it is a new one, even if the edit left the value or the name as it
- * was. At the top there is no folder above.
+ * after `down`, this is the very zipper that `down` started from. After an
+ * edit that made another tree or got another name, it is a new one, even if
+ * the values and texts in them are the same. At the top there is no folder
+ * above.
  */
 export const up = <N, A>(zipper: Zipper<N, A>): Option<Zipper<N, A>> =>
   pipe(placeOf(zipper), map(closeOver(focusOf(zipper))));
@@ -158,7 +166,7 @@ export const segments = <N>(zipper: Zipper<N, unknown>): ReadonlyArray<N> =>
 export const top = <N, A>(zipper: Zipper<N, A>): Zipper<N, A> => {
   const stay = () => zipper;
   const passed = pipe(zipper, unfold(flow(up<N, A>, map(twice))));
-  return pipe(last(passed), match({ onNone: stay, onSome: identity }));
+  return pipe(last(passed), getOrElse(stay));
 };
 
 /** The whole tree, with every change that was made. */
@@ -172,7 +180,7 @@ export const isAnyZipper = (
   typeof input === "object" && input !== null && contents in input;
 
 /** Makes the zipper at an entry of the folder where `above` is. */
-export const within =
+const within =
   <N, A>(above: Zipper<N, A>) =>
   ({ name, tree }: Entry<N, A>, position: number): Zipper<N, A> =>
     seal({ focus: tree, place: placeAt({ above, position, name }) });

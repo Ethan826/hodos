@@ -45,7 +45,9 @@ await test("edit changes the value at the focus and nothing else", () => {
       path,
       path === state.at ? add(value) : value,
     ]);
-    assert.deepEqual(stateOf(edit(add)(focused)), { ...state, rows });
+    const edited = edit(add)(focused);
+    assert.deepEqual(stateOf(edited), { ...state, rows });
+    checkDerived(root(edited));
   }
 });
 

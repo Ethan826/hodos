@@ -28,7 +28,7 @@ for (const workload of ["follow", "segments", "root"]) {
  */
 const steadyLimit = 4;
 
-for (const workload of ["down", "upUnchanged", "edit"]) {
+for (const workload of ["down", "upUnchanged", "edit", "editBelow"]) {
   await test("a folder of any size takes the same time for " + workload, () => {
     const { small, large } = growthSamples(size, measure(workload));
     const observations = JSON.stringify({ workload, size, small, large });
