@@ -38,9 +38,10 @@ export type NameClash<N> = Coded<ClashOf<N>>;
 export type InvalidRouteEntries = InvalidEntries | SecondParameter;
 
 /**
- * The value is not a zipper. TypeScript refuses such a call, but a value of
- * type `any` can still arrive, and so can `structuredClone(zipper)`, which is
- * an empty object. A zipper from a second copy of Hodos is refused too.
+ * The value is not a zipper, or its names are of the wrong kind. For example,
+ * `safeRouteTo` refuses a zipper over a tree of files. A value of type `any`
+ * can bypass TypeScript's check. A zipper from another copy of Hodos or an
+ * empty object made by `structuredClone(zipper)` also gives this failure.
  */
 export type NotAZipper = Coded<kind.NotAZipper>;
 

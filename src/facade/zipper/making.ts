@@ -30,14 +30,13 @@ const toRouteTree = /* @__PURE__ */ toSafe(routeEntriesFailure);
  *
  * Two names in one list must differ. They are compared exactly, letter case
  * and Unicode form included, as `equals` compares paths. The names `A` and
- * `a` can be together for every target, including `"win32"`.
+ * `a` can be together for every target, including `"win32"`. Most Windows
+ * folders cannot store both names side by side.
  *
  * An invalid list throws a plain `Error` with the failure in `cause`.
  * `RepeatedName` gives the index of the first occurrence in `position`.
  * `NotAnEntry` gives the index of a pair that lacks a name and tree of the
  * requested target. `safeTree` returns these failures as values.
- *
- * The caller supplies the whole tree in memory.
  *
  * @example
  * ```ts

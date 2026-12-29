@@ -11,8 +11,9 @@ import { flatMap, mapError } from "../../domain/result.ts";
 import type { PathPiece } from "../../domain/route-pieces.ts";
 import type { Segment } from "../../domain/segment.ts";
 import type { Endpoint, Target } from "../../domain/target.ts";
+import { routeWord } from "../../domain/tree-name.ts";
 import type { Zipper } from "../../domain/zipper.ts";
-import { checkZipper } from "../../domain/zipper-kind.ts";
+import { checkZipperOf } from "../../domain/zipper-kind.ts";
 import type { NameInput } from "../../features/checked-trees.ts";
 import * as core from "../../features/checked-zippers.ts";
 import type { NameRefusal, PathRefusal } from "../../format/coded-failure.ts";
@@ -42,6 +43,7 @@ const toUp = /* @__PURE__ */ toSafe(parentFailure);
 const toZipper = /* @__PURE__ */ mapError(zipperFailure);
 const toRoute = /* @__PURE__ */ mapError(routeFailure);
 const toResult = /* @__PURE__ */ toSafe(identity<InvalidRoute | NotAZipper>);
+const checkRouteZipper = /* @__PURE__ */ checkZipperOf(routeWord);
 
 /**
  * Goes to the entry with the given name just below the focus. If there is
@@ -120,10 +122,11 @@ export const safeFollow = <T extends Target, A>(
  * A route cannot have a parameter name twice, as after two moves by
  * `param("userId", integer)`. TypeScript refuses that if it knows the way.
  * Otherwise the failure has the code `RepeatedName` with that name.
+ * A zipper over a tree of files gives `NotAZipper`, even at the top.
  */
 export const safeRouteTo = <Z extends Zipper<PathPiece, unknown>>(
   focused: Z & CheckWay<Z>,
 ): SafeResult<RouteOf<Z>, InvalidRoute | NotAZipper> => {
   const find = (checked: Z) => pipe(findRoute(checked), toRoute);
-  return pipe(focused, checkZipper<Z>, toZipper, flatMap(find), toResult);
+  return pipe(focused, checkRouteZipper<Z>, toZipper, flatMap(find), toResult);
 };

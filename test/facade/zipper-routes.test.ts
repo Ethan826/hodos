@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { posix } from "../../src/facade/index.ts";
+import { posix, win32 } from "../../src/facade/index.ts";
 import {
   append,
   integer,
@@ -101,6 +101,27 @@ await test("the route of an entry writes a URL", () => {
   );
   const paged = append(found, route([], { page: optional(integer) }));
   assert.equal(pattern(paged), "/users/:userId/settings");
+});
+
+await test("the route of a tree of routes at the top is /", () => {
+  assert.equal(patternTo(site), "/");
+});
+
+await test("a zipper over files has no route at the top or below it", () => {
+  const posixName = posix.segment("a");
+  const posixTop = zipper(tree("posix", 0, [[posixName, tree("posix", 1)]]));
+  const windowsName = win32.segment("a");
+  const windowsTop = zipper(
+    tree("win32", 0, [[windowsName, tree("win32", 1)]]),
+  );
+  const files = [
+    posixTop,
+    dataOf(safeDown(posixTop, posixName)),
+    windowsTop,
+    dataOf(safeDown(windowsTop, windowsName)),
+  ];
+  for (const focused of files)
+    assert.deepEqual(untyped(safeRouteTo, focused), failure("NotAZipper"));
 });
 
 const second = (...names: ReadonlyArray<string>) => ({
