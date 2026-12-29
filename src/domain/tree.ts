@@ -53,8 +53,10 @@ interface Derived {
 const contents: unique symbol = Symbol("hodos/Tree");
 
 /**
- * Makes a tree, or says which name cannot be there because of an earlier one:
- * the same name again, or a second parameter.
+ * Makes a tree, or says which names cannot be there together. `RepeatedName`
+ * has the index of the first entry whose key comes again. `SecondParameter`
+ * has the name of that entry, and that of the next one with its key.
+ *
  * On success, freezes the supplied list and each of its entry objects in place.
  */
 export const makeTree = <N, A>(
@@ -92,8 +94,9 @@ export const refill = <N, A, B>(
 ): Tree<N, B> => seal({ kind, value, entries }, positions);
 
 /**
- * Returns a new tree with the given top value. It reuses the entries, index
- * and size, so it takes the same time however many entries there are.
+ * Returns a new tree with the given top value. It reuses the entries, the
+ * index, and the size, so it takes the same time however many entries there
+ * are.
  */
 export const setValue =
   <A>(value: A) =>
