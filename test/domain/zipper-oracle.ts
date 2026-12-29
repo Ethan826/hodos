@@ -100,7 +100,7 @@ export const remove = <A>(state: State<A>): State<A> | undefined =>
     ? undefined
     : { rows: swap(state.rows, state.at, []), at: parentOf(state.at) };
 
-/** Renames a child if it can keep its position with that name. */
+/** Renames an entry below the top if no sibling already has that name. */
 export const rename = <A>(
   state: State<A>,
   name: string,

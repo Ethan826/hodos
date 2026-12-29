@@ -17,16 +17,20 @@ type Runner<A, B> = (state: B) => Run<A, B>;
 export const doublings = 32;
 
 /**
- * Builds a list by steps from a state. Each step gives an item and the next
- * state, or `None` to stop. Starting at 0, a step that yields `[n, n + 1]`
- * until `n` reaches 3 makes `[0, 1, 2]`. The list and step calls match
- * Effect's `Array.unfold` for lists of fewer than 2 ** 32 items. A thrown
- * error reaches the caller.
+ * `unfold((n: number) => n < 3 ? some([n, n + 1]) : none())` gives
+ * `[0, 1, 2]` when called with 0. Each step gives an item and the next state,
+ * or `None` to stop. The list and step calls match Effect's `Array.unfold`
+ * for lists of fewer than 2 ** 32 items. A thrown error reaches the caller.
  *
- * Each doubling runs the previous step sequence twice, starting its second
- * half only if the first can continue. The fixed number of doublings bounds
- * stack depth independently of the list length. Joining the halves at each
- * level gives an O(n log n) time bound for n items, excluding work in `step`.
+ * Effect uses a loop, which this project avoids. One recursive call per
+ * item would need as many nested calls as the list has items. Here one step
+ * is doubled to two, those to four, and so on. The second half starts only
+ * if the first can go on. The fixed number of doublings limits how many
+ * calls can be nested, whatever the list length.
+ *
+ * Joining halves copies up to the length of the list at each level.
+ * Doubling the list length adds one level of copying. The time grows as
+ * n log n for n items, excluding work in `step`.
  */
 export const unfold = <A, B>(
   step: (state: B) => Option<readonly [A, B]>,

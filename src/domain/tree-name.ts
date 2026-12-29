@@ -45,7 +45,11 @@ export interface NameKind<in out N> {
   readonly show: (name: N) => unknown;
 }
 
-/** Keeps a name of the target, and refuses a text and any other value. */
+/**
+ * Returns a `Segment<T>` from an unknown input that is a name of the target.
+ * Text and other values fail with `NotAName`. `checkName` keeps the type of
+ * its input, so its success type for an unknown input is still `unknown`.
+ */
 const admitSegment = <T extends Target>(target: T) => {
   const isName = isSegment(target);
   return (input: unknown): Result<Segment<T>, NotAName> =>
@@ -56,8 +60,9 @@ const admitSegment = <T extends Target>(target: T) => {
 type SegmentKinds = { readonly [T in Target]: NameKind<Segment<T>> };
 
 /**
- * Compares segment text as written. Case and Unicode form remain distinct
- * for every target, including Windows.
+ * Makes the name policy for a target. It admits segments of that target
+ * and uses their text for keys, comparison and display. Texts that differ in
+ * case or Unicode form are distinct names, including on Windows.
  */
 const segmentKind = <T extends Target>(target: T): NameKind<Segment<T>> => {
   const isSame = (left: Segment<T>, right: Segment<T>) =>

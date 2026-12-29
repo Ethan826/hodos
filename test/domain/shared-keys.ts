@@ -13,7 +13,7 @@ import { dataOf } from "./small-trees.ts";
 // do. The kind here does so for names that begin with the same letter. A name
 // that begins with "q" clashes, and any other counts as taken.
 
-/** Builds a test name with the text used by the shared-key fixture. */
+/** Makes a route parameter with a codec that accepts any text. */
 export const parameter = (name: string): PathParameter => ({
   name,
   codec: {

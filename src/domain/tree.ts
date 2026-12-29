@@ -55,6 +55,7 @@ const contents: unique symbol = Symbol("hodos/Tree");
 /**
  * Makes a tree, or says which name cannot be there because of an earlier one:
  * the same name again, or a second parameter.
+ * On success, freezes the supplied list and each of its entry objects in place.
  */
 export const makeTree = <N, A>(
   content: Content<N, A>,
@@ -74,7 +75,8 @@ export const makeTree = <N, A>(
 
 /**
  * Makes a tree from entries whose keys are known to differ. The caller has
- * checked that the entries can share a folder.
+ * checked that the entries can share a folder. Freezes the supplied list and
+ * each of its entry objects in place.
  */
 export const makeChecked = <N, A>(content: Content<N, A>): Tree<N, A> =>
   seal(content, positionsOf(content));
@@ -89,15 +91,20 @@ export const refill = <N, A, B>(
   entries: ReadonlyArray<Entry<N, B>>,
 ): Tree<N, B> => seal({ kind, value, entries }, positions);
 
-/** Changes the top value in constant time by reusing the entries and index. */
+/**
+ * Returns a new tree with the given top value. It reuses the entries, index
+ * and size, so it takes the same time however many entries there are.
+ */
 export const setValue =
   <A>(value: A) =>
   <N>(tree: Tree<N, A>): Tree<N, A> =>
     hold({ ...tree[contents], value });
 
-/** Puts a name and the tree below it together, so that neither changes. */
-export const entryOf = <N, A>(name: N, tree: Tree<N, A>): Entry<N, A> =>
-  Object.freeze({ name, tree });
+/** Puts a name and the tree below it together in an entry. */
+export const entryOf = <N, A>(name: N, tree: Tree<N, A>): Entry<N, A> => ({
+  name,
+  tree,
+});
 
 /** The value of the entry at the top of a tree. */
 export const valueOf = <N, A>(tree: Tree<N, A>): A => tree[contents].value;
@@ -194,8 +201,9 @@ const positionsOf = <N>({ kind, entries }: Content<N, unknown>): Positions => {
 };
 
 /**
- * Freezes the list and each entry so an alias cannot change a name or
- * subtree after the index and size have been computed.
+ * Freezes the list and each entry so a caller holding either cannot replace
+ * a name or subtree after the tree is built. Segment and route-piece
+ * constructors freeze the names themselves.
  */
 const seal = <N, A>(
   { kind, value, entries }: Content<N, A>,
