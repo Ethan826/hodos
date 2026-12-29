@@ -32,14 +32,19 @@ export const withoutHoles = <Item>(
   items: ReadonlyArray<Item>,
 ): ReadonlyArray<Item> => {
   // Each index comes from an own property, so the read always has an item.
-  // TypeScript cannot see that and would add `undefined` to the type. The
-  // generic index only gets past the type checker, and checks nothing.
-  const itemAt = <Index extends number>(
-    index: Index,
-  ): ReadonlyArray<Item>[Index] => items[index];
-  const readItem = (property: string) => itemAt(Number(property));
+  const readItem = (property: string) => itemAt(items, Number(property));
   return indicesOf(items).map(readItem);
 };
+
+/**
+ * Reads the item at an index that the caller knows to be in the list.
+ * TypeScript cannot see that and would add `undefined` to the type. The
+ * generic index only gets past the type checker, and checks nothing.
+ */
+export const itemAt = <Item, Index extends number>(
+  items: ReadonlyArray<Item>,
+  index: Index,
+): ReadonlyArray<Item>[Index] => items[index];
 
 /**
  * The indices of the array's own items, in order. `["a", , "b"]` has
