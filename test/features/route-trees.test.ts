@@ -12,17 +12,19 @@ import { none, some } from "../../src/domain/option.ts";
 import { fail, succeed } from "../../src/domain/result.ts";
 import { describeRoute, routeParts } from "../../src/domain/route.ts";
 import { routeKind } from "../../src/domain/route-tree-name.ts";
-import { atTop, extract } from "../../src/domain/zipper.ts";
+import { entriesOf } from "../../src/domain/tree.ts";
+import { atTop, extract, focusOf } from "../../src/domain/zipper.ts";
 import type { NamedTree } from "../../src/features/checked-trees.ts";
 import { routeTreeOf } from "../../src/features/checked-trees.ts";
 import {
   goDown,
   insertEntry,
   renameFocus,
+  replaceFocus,
 } from "../../src/features/checked-zippers.ts";
 import { routeAt } from "../../src/features/route-of-zipper.ts";
 import type { PathPiece } from "../../src/domain/route-pieces.ts";
-import { dataOf } from "../domain/small-trees.ts";
+import { dataOf, segment, treeWith } from "../domain/small-trees.ts";
 import { untyped } from "../domain/untyped.ts";
 
 const conversion = () =>
@@ -137,6 +139,32 @@ await test("a name that no route can have is refused", () => {
       fail({ _tag: "NotAnEntry", position: 0 }),
     );
   }
+});
+
+await test('a text such as ":id" is a fixed name, and no parameter', () => {
+  const text = dataOf(routeKind.admit(":id"));
+  assert.equal(routeKind.show(text), ":id");
+  const both = dataOf(
+    make(0, [
+      [":id", leaf],
+      [id, leaf],
+    ]),
+  );
+  assert.equal(entriesOf(both).length, 2);
+  assert.deepEqual(goDown(atTop(site), ":id"), fail(missingEntry()));
+});
+
+await test("trees of files and of routes take no names of each other", () => {
+  const files = atTop(treeWith(0, []));
+  const routes = atTop(site);
+  assert.deepEqual(goDown(routes, segment("users")), fail(notAName()));
+  assert.deepEqual(goDown(files, id), fail(notAName()));
+  assert.deepEqual(goDown(files, "users"), fail(notAName()));
+  const notATree = fail({ _tag: "NotATree" });
+  assert.deepEqual(untyped(replaceFocus, routes, focusOf(files)), notATree);
+  assert.deepEqual(untyped(replaceFocus, files, site), notATree);
+  assert.deepEqual(untyped(insertEntry, routes, "x", focusOf(files)), notATree);
+  assert.deepEqual(untyped(insertEntry, files, segment("x"), site), notATree);
 });
 
 await test("only two parameters clash", () => {

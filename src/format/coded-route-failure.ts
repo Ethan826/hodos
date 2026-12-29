@@ -14,7 +14,7 @@ import type {
   UnwritableParameter as WriteFault,
   UnwritableRoute as ValuesFault,
 } from "./invalid-route-values.ts";
-import type { NotAFunction as ComparisonFault } from "./conversion-faults.ts";
+import type * as callable from "../domain/function-kind.ts";
 import type { NoCommonPattern as PatternFault } from "./route-pattern.ts";
 
 /**
@@ -110,7 +110,7 @@ export type UnwritableRoute = Coded<
 export type NoCommonPattern = Coded<PatternFault>;
 
 /** The comparison that `conversionFaults` was given is not a function. */
-export type NotAFunction = Coded<ComparisonFault>;
+export type NotAFunction = Coded<callable.NotAFunction>;
 
 /** Every failure of a route, and that of a call of `conversionFaults`. */
 export type RouteFailure =

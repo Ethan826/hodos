@@ -1,3 +1,4 @@
+import type * as callable from "../domain/function-kind.ts";
 import type * as fault from "../domain/invalid-zipper.ts";
 import type { ClashOf } from "../domain/tree-name.ts";
 import type * as kind from "../domain/zipper-kind.ts";
@@ -47,7 +48,7 @@ export type NotAZipper = Coded<kind.NotAZipper>;
 export type NotATree = Coded<kind.NotATree>;
 
 /** The value that should work out new values is not a function. */
-export type NotAFunction = Coded<kind.NotAChange>;
+export type NotAFunction = Coded<callable.NotAFunction>;
 
 /** The limit of calls at once is not a whole number from 1 or `Infinity`. */
 export type InvalidConcurrency = Coded<kind.InvalidConcurrency>;

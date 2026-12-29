@@ -50,13 +50,22 @@ export const isPair = (
 ): list is readonly [unknown, unknown] => list.length === pairLength;
 
 /**
- * Copies the two items of a pair by index. A hole or an extra string key
- * would lose data, and an array's iterator can yield different items.
+ * Whether an input is an array of two items and nothing more. A hole or an
+ * extra string key would lose data.
+ */
+export const isPlainPair = (
+  value: unknown,
+): value is readonly [unknown, unknown] =>
+  isList(value) && isPair(value) && hasOnlyItems(value);
+
+/**
+ * Copies the two items of a pair by index, because an array's iterator can
+ * yield different items.
  */
 export const pairItems = (
   value: unknown,
 ): Option<readonly [unknown, unknown]> => {
-  if (!isList(value) || !isPair(value) || !hasOnlyItems(value)) return none();
+  if (!isPlainPair(value)) return none();
   const [first, second] = itemsOf(value);
   return some([first, second]);
 };

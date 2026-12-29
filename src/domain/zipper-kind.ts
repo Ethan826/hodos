@@ -1,3 +1,4 @@
+import { isFunction } from "./function-kind.ts";
 import { isObject } from "./plain-object.ts";
 import type { Result } from "./result.ts";
 import { fail, succeed } from "./result.ts";
@@ -18,11 +19,11 @@ export type NotAZipper = TaggedUnion<{ NotAZipper: object }>;
 /** The input is not a tree, or its names are of another kind. */
 export type NotATree = TaggedUnion<{ NotATree: object }>;
 
-/** The input is not one of the words of `Target`, such as `"posix"`. */
+/**
+ * The input is not the word for a target. The four words are `"posix"`,
+ * `"win32"`, `"url"`, and `"native"`.
+ */
 export type NotATarget = TaggedUnion<{ NotATarget: object }>;
-
-/** The input that should work out new values cannot be called. */
-export type NotAChange = TaggedUnion<{ NotAFunction: object }>;
 
 /**
  * An item of a list is not a pair of a name and a tree, both of the right kind.
@@ -30,13 +31,22 @@ export type NotAChange = TaggedUnion<{ NotAFunction: object }>;
  */
 export type NotAnEntry = TaggedUnion<{ NotAnEntry: { position: number } }>;
 
-/** The input does not say how the steps of a traversal are put together. */
+/**
+ * The input does not say how the steps of a traversal are put together. That
+ * takes an applicative, as fp-ts has them: an object with the functions `of`,
+ * `map`, and `ap` for one kind of result. For example, that of `Option` gives
+ * `None` as soon as one step gives `None`.
+ */
 export type NotAnApplicative = TaggedUnion<{ NotAnApplicative: object }>;
 
 /** The limit of calls at once is not a whole number from 1 or `Infinity`. */
 export type InvalidConcurrency = TaggedUnion<{ InvalidConcurrency: object }>;
 
-/** Keeps a number of calls that may run at once. */
+/**
+ * Keeps a limit of calls that may run at once: a whole number from 1, or
+ * `Infinity` for no limit. It refuses 0, `1.5`, and `NaN`, and a number above
+ * `Number.MAX_SAFE_INTEGER`, which JavaScript cannot count one by one.
+ */
 export const checkConcurrency = (
   limit: number,
 ): Result<number, InvalidConcurrency> =>
@@ -76,10 +86,6 @@ export const checkTarget = <T>(input: T): Result<T, NotATarget> =>
     ? succeed(input)
     : fail({ _tag: "NotATarget" });
 
-/** Keeps an input that can be called. */
-export const checkChange = <F>(input: F): Result<F, NotAChange> =>
-  typeof input === "function" ? succeed(input) : fail({ _tag: "NotAFunction" });
-
 /** The failure of an input that is not a tree of the target. */
 const notATree = (): NotATree => ({ _tag: "NotATree" });
 
@@ -88,5 +94,3 @@ export const notAnEntry = (position: number): NotAnEntry => ({
   _tag: "NotAnEntry",
   position,
 });
-
-const isFunction = (input: unknown): boolean => typeof input === "function";

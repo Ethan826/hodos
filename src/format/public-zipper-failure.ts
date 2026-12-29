@@ -1,14 +1,14 @@
+import type { NotAFunction } from "../domain/function-kind.ts";
 import type * as fault from "../domain/invalid-zipper.ts";
-import type { NotAList } from "../domain/list.ts";
 import type { NotAName } from "../domain/name-kind.ts";
 import type { NotAPath } from "../domain/path-kind.ts";
 import type * as kind from "../domain/zipper-kind.ts";
+import type { InvalidEntries } from "../features/checked-trees.ts";
 import { coded } from "./coded-zipper-failure.ts";
 
 // Each name below is for what one public function can report.
 
 type NotAZipper = kind.NotAZipper;
-type InvalidEntries = NotAList | kind.NotAnEntry | fault.RepeatedName;
 
 /** Writes that a value is not a zipper. */
 export const zipperFailure = coded<NotAZipper>;
@@ -49,6 +49,6 @@ export const renameFailure = coded<
   | fault.SecondParameter
 >;
 /** Writes why no new values were worked out. */
-export const changeFailure = coded<NotAZipper | kind.NotAChange>;
+export const changeFailure = coded<NotAZipper | NotAFunction>;
 /** Writes that a limit of calls at once cannot be one. */
 export const concurrencyFailure = coded<kind.InvalidConcurrency>;

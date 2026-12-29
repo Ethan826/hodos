@@ -160,12 +160,14 @@ const describeForLog = (value: unknown): unknown =>
   isAnyRoute(value) ? shownParts(routeParts(value)) : value;
 
 /**
- * The parts of a route that inspection prints. A parameter is shown as an
- * object, because a fixed name can be `":id"` as well.
+ * What inspection prints of a piece. A parameter is shown as an object,
+ * because a fixed name can be `":id"` as well.
  */
+export const shownPiece = (piece: PathPiece): unknown =>
+  isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
+
+/** The parts of a route that inspection prints. */
 const shownParts = ({ path, query, hasTrailingSlash }: RouteParts) => {
-  const shownPiece = (piece: PathPiece) =>
-    isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
   return {
     path: path.map(shownPiece),
     query: query.map(nameOf),

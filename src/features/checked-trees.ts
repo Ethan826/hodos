@@ -1,11 +1,11 @@
 import { pipe } from "../domain/flow.ts";
-import { hasHole, withoutHoles } from "../domain/holes.ts";
+import { hasOnlyItems, withoutHoles } from "../domain/holes.ts";
 import type {
   RepeatedName,
   SecondParameter,
 } from "../domain/invalid-zipper.ts";
 import type { NotAList } from "../domain/list.ts";
-import { isList, isPair, notAList } from "../domain/list.ts";
+import { isList, isPlainPair, notAList } from "../domain/list.ts";
 import type { Result } from "../domain/result.ts";
 import { all, fail, flatMap, map, mapError } from "../domain/result.ts";
 import type { PathPiece } from "../domain/route-pieces.ts";
@@ -85,16 +85,23 @@ const makeNamed = <N, A>(
   return pipe(readEntries(kind, children), flatMap(make));
 };
 
-/** Reads the pairs of a list that has no hole. */
+/**
+ * Reads the pairs of a list. A list with a hole is refused, and so is one
+ * with a named key, which would be lost: a program that writes such a key may
+ * believe that it has an effect.
+ */
 const readEntries = <N, A>(
   kind: NameKind<N>,
   children: Children<N, A>,
 ): Result<ReadonlyArray<Entry<N, A>>, NotAList | NotAnEntry> =>
-  isList(children) && !hasHole(children)
+  isList(children) && hasOnlyItems(children)
     ? all(withoutHoles(children).map(readEntry<N, A>(kind)))
     : fail(notAList());
 
-/** Reads one pair by index, because a program can replace its iterator. */
+/**
+ * Reads one pair by index, because a program can replace its iterator. One
+ * with a named key is refused, as the list is.
+ */
 const readEntry =
   <N, A>(kind: NameKind<N>) =>
   (
@@ -102,7 +109,7 @@ const readEntry =
     position: number,
   ): Result<Entry<N, A>, NotAnEntry> => {
     const refuse = () => notAnEntry(position);
-    if (!isList(pair) || !isPair(pair)) return fail(refuse());
+    if (!isPlainPair(pair)) return fail(refuse());
     const { 0: input, 1: below } = pair;
     const withTree = (name: N) => {
       const join = (tree: Tree<N, A>) => entryOf(name, tree);

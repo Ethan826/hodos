@@ -5,7 +5,7 @@ import { notAName } from "./name-kind.ts";
 import type { Option } from "./option.ts";
 import { none, some } from "./option.ts";
 import { mapError } from "./result.ts";
-import { isParameter } from "./route.ts";
+import { isParameter, shownPiece } from "./route.ts";
 import type { PathPiece } from "./route-pieces.ts";
 import { admitPiece } from "./route-pieces.ts";
 import { textOf } from "./segment.ts";
@@ -17,9 +17,9 @@ import type { NameKind } from "./tree-name.ts";
  * `userId` are apart.
  *
  * All parameters share the key, so one folder has at most one of them. A
- * router gets the pattern of a route without its conversions. So it cannot
- * tell two parameters apart in one place, whatever they accept, and not even
- * `param("a", oneOf("new"))` from `param("b", oneOf("old"))`.
+ * router gets the pattern of a route, such as `/users/:userId`, which does not
+ * say what a parameter accepts. So two routes that differ only in a parameter
+ * give the router patterns that match the same URLs.
  */
 const parameterKey = "/";
 
@@ -43,11 +43,11 @@ const clash = (first: PathPiece, second: PathPiece): Option<SecondParameter> =>
     ? some(secondParameter(first.name, second.name))
     : none();
 
-/** Reads a text as a fixed name, and what `param` makes as a parameter. */
+/**
+ * Reads a text as a fixed name, `":id"` included, and an object with a `name`
+ * and a conversion as a parameter. `param` makes such an object.
+ */
 const admit = (input: unknown) => admitPiece(input, 0);
-
-const show = (piece: PathPiece): unknown =>
-  isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
 
 /** The pieces of a route as the names of a tree. */
 export const routeKind: NameKind<PathPiece> = /* @__PURE__ */ Object.freeze({
@@ -56,5 +56,5 @@ export const routeKind: NameKind<PathPiece> = /* @__PURE__ */ Object.freeze({
   isSame,
   clash,
   admit: /* @__PURE__ */ flow(admit, /* @__PURE__ */ mapError(notAName)),
-  show,
+  show: shownPiece,
 });

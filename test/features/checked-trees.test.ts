@@ -69,6 +69,16 @@ await test("the first item that is no name with a tree is reported", () => {
     );
 });
 
+await test("a named key of a list or of a pair is refused", () => {
+  const list = Object.assign([good], { note: "x" });
+  assert.deepEqual(make(list), fail(notAList()));
+  const pair = Object.assign([segment("b"), leaf], { note: "x" });
+  assert.deepEqual(
+    make([good, pair]),
+    fail({ _tag: "NotAnEntry", position: 1 }),
+  );
+});
+
 await test("a wrong item is reported before a name that comes again", () => {
   assert.deepEqual(make([good, good]), fail(repeatedName(0)));
   assert.deepEqual(
@@ -84,10 +94,19 @@ await test("a pair is read by index, so its iterator has no effect", () => {
   assert.deepEqual(make([pair]), { _tag: "Success", success: made });
 });
 
-await test("a list that changes later does not change the tree", () => {
+await test("the list is read by index, so its iterator has no effect", () => {
   const list = [good];
+  Reflect.set(list, Symbol.iterator, () => [][Symbol.iterator]());
+  const made = dataOf(treeOf("posix", 0, [good]));
+  assert.deepEqual(make(list), { _tag: "Success", success: made });
+});
+
+await test("a list that changes later does not change the tree", () => {
+  const pair = [segment("a"), leaf] as const;
+  const list = [pair];
   const made = dataOf(treeOf("posix", 0, list));
   assert.equal(Object.isFrozen(list), false);
+  assert.equal(Object.isFrozen(pair), false);
   list.length = 0;
   assert.equal(entriesOf(made).length, 1);
 });

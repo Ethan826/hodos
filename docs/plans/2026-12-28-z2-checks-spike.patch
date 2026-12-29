@@ -1,0 +1,1199 @@
+diff --git a/src/domain/path-kind.ts b/src/domain/path-kind.ts
+index 4d6d3c5..3742cd1 100644
+--- a/src/domain/path-kind.ts
++++ b/src/domain/path-kind.ts
+@@ -80,7 +80,7 @@ export const checkAnyPath = <P>(input: P): Result<P, NotAPath> =>
+   isAnyPath(input) ? succeed(input) : fail(notAPath());
+ 
+ /** The failure of an input that is no path. */
+-const notAPath = (): NotAPath => ({ _tag: "NotAPath" });
++export const notAPath = (): NotAPath => ({ _tag: "NotAPath" });
+ 
+ /**
+  * Reports the required kind of path. Each failure gets a copy so its caller
+diff --git a/src/domain/route-tree-name.ts b/src/domain/route-tree-name.ts
+new file mode 100644
+index 0000000..60cd04a
+--- /dev/null
++++ b/src/domain/route-tree-name.ts
+@@ -0,0 +1,60 @@
++import { flow } from "./flow.ts";
++import type { SecondParameter } from "./invalid-zipper.ts";
++import { secondParameter } from "./invalid-zipper.ts";
++import { notAName } from "./name-kind.ts";
++import type { Option } from "./option.ts";
++import { none, some } from "./option.ts";
++import { mapError } from "./result.ts";
++import { isParameter } from "./route.ts";
++import type { PathPiece } from "./route-pieces.ts";
++import { admitPiece } from "./route-pieces.ts";
++import { textOf } from "./segment.ts";
++import type { NameKind } from "./tree-name.ts";
++
++/**
++ * The key of every parameter. No fixed name has it, because a fixed name of a
++ * URL never contains a slash. So the fixed name `userId` and the parameter
++ * `userId` are apart.
++ *
++ * All parameters share the key, so one folder has at most one of them. A
++ * router gets the pattern of a route without its conversions. So it cannot
++ * tell two parameters apart in one place, whatever they accept, and not even
++ * `param("a", oneOf("new"))` from `param("b", oneOf("old"))`.
++ */
++const parameterKey = "/";
++
++const keyOf = (piece: PathPiece): string =>
++  isParameter(piece) ? parameterKey : textOf(piece.fixed);
++
++/**
++ * Two parameters are the same if they have one name and one conversion. A
++ * conversion holds functions, which cannot be compared, so it has to be the
++ * very same one: `integer` is `integer`, but two calls of `oneOf("a")` give
++ * two conversions.
++ */
++const isSame = (left: PathPiece, right: PathPiece): boolean =>
++  isParameter(left) && isParameter(right)
++    ? left.name === right.name && left.codec === right.codec
++    : keyOf(left) === keyOf(right);
++
++/** Names both of two parameters. Two fixed names are only a repeated name. */
++const clash = (first: PathPiece, second: PathPiece): Option<SecondParameter> =>
++  isParameter(first) && isParameter(second)
++    ? some(secondParameter(first.name, second.name))
++    : none();
++
++/** Reads a text as a fixed name, and what `param` makes as a parameter. */
++const admit = (input: unknown) => admitPiece(input, 0);
++
++const show = (piece: PathPiece): unknown =>
++  isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
++
++/** The pieces of a route as the names of a tree. */
++export const routeKind: NameKind<PathPiece> = /* @__PURE__ */ Object.freeze({
++  word: "route",
++  keyOf,
++  isSame,
++  clash,
++  admit: /* @__PURE__ */ flow(admit, /* @__PURE__ */ mapError(notAName)),
++  show,
++});
+diff --git a/src/domain/route.ts b/src/domain/route.ts
+index 3bd959d..5de610b 100644
+--- a/src/domain/route.ts
++++ b/src/domain/route.ts
+@@ -76,6 +76,15 @@ export const describeRoute = (
+   return pipe(all(itemsOf(path).map(admitPiece)), flatMap(withQuery));
+ };
+ 
++/**
++ * Makes a route without a query from pieces that were checked before, such as
++ * the names on the way to an entry of a tree. A parameter name that occurs
++ * twice is refused.
++ */
++export const routeOfPieces = (
++  path: ReadonlyArray<PathPiece>,
++): Result<AnyRoute, InvalidRoute> => distinctRoute(path, [], false);
++
+ /**
+  * Appends the second path and query to the first in order. The second route
+  * determines the trailing slash. Joining refuses a slash at the end of the
+diff --git a/src/domain/zipper-kind.ts b/src/domain/zipper-kind.ts
+new file mode 100644
+index 0000000..4a1cda9
+--- /dev/null
++++ b/src/domain/zipper-kind.ts
+@@ -0,0 +1,92 @@
++import { isObject } from "./plain-object.ts";
++import type { Result } from "./result.ts";
++import { fail, succeed } from "./result.ts";
++import type { TaggedUnion } from "./tagged.ts";
++import { isText } from "./text.ts";
++import { isAnyTree, isTree } from "./tree.ts";
++import type { NameKind } from "./tree-name.ts";
++import { segmentKinds } from "./tree-name.ts";
++import { isAnyZipper } from "./zipper.ts";
++
++// TypeScript refuses the values that these checks refuse. A value of type
++// `any` can still arrive, and so can `structuredClone(zipper)`, whose copy
++// loses the private key.
++
++/** The input is not a zipper that this copy of Hodos made. */
++export type NotAZipper = TaggedUnion<{ NotAZipper: object }>;
++
++/** The input is not a tree, or its names are of another kind. */
++export type NotATree = TaggedUnion<{ NotATree: object }>;
++
++/** The input is not one of the words of `Target`, such as `"posix"`. */
++export type NotATarget = TaggedUnion<{ NotATarget: object }>;
++
++/** The input that should work out new values cannot be called. */
++export type NotAChange = TaggedUnion<{ NotAFunction: object }>;
++
++/**
++ * An item of a list is not a pair of a name and a tree, both of the right kind.
++ * `position` is the index of the first such item.
++ */
++export type NotAnEntry = TaggedUnion<{ NotAnEntry: { position: number } }>;
++
++/** The input does not say how the steps of a traversal are put together. */
++export type NotAnApplicative = TaggedUnion<{ NotAnApplicative: object }>;
++
++/** The limit of calls at once is not a whole number from 1 or `Infinity`. */
++export type InvalidConcurrency = TaggedUnion<{ InvalidConcurrency: object }>;
++
++/** Keeps a number of calls that may run at once. */
++export const checkConcurrency = (
++  limit: number,
++): Result<number, InvalidConcurrency> =>
++  limit === Infinity || (Number.isSafeInteger(limit) && limit > 0)
++    ? succeed(limit)
++    : fail({ _tag: "InvalidConcurrency" });
++
++/** Keeps an input that has the three functions of an applicative. */
++export const checkApplicative = <F>(input: F): Result<F, NotAnApplicative> =>
++  isObject(input)
++  && "map" in input
++  && "ap" in input
++  && "of" in input
++  && [input.map, input.ap, input.of].every(isFunction)
++    ? succeed(input)
++    : fail({ _tag: "NotAnApplicative" });
++
++/** Keeps an input that is a zipper. */
++export const checkZipper = <Z>(input: Z): Result<Z, NotAZipper> =>
++  isAnyZipper(input) ? succeed(input) : fail({ _tag: "NotAZipper" });
++
++/** Keeps an input that is a tree with one kind of names. */
++export const checkTree =
++  <N>(kind: NameKind<N>) =>
++  <Input>(input: Input): Result<Input, NotATree> => {
++    const isOwnTree = isTree(kind);
++    return isOwnTree(input) ? succeed(input) : fail(notATree());
++  };
++
++/** Keeps an input that is a tree of any target. */
++export const checkAnyTree = <Input>(input: Input): Result<Input, NotATree> =>
++  isAnyTree(input) ? succeed(input) : fail(notATree());
++
++/** Keeps an input that is the word for a target. */
++export const checkTarget = <T>(input: T): Result<T, NotATarget> =>
++  isText(input) && Object.hasOwn(segmentKinds, input)
++    ? succeed(input)
++    : fail({ _tag: "NotATarget" });
++
++/** Keeps an input that can be called. */
++export const checkChange = <F>(input: F): Result<F, NotAChange> =>
++  typeof input === "function" ? succeed(input) : fail({ _tag: "NotAFunction" });
++
++/** The failure of an input that is not a tree of the target. */
++const notATree = (): NotATree => ({ _tag: "NotATree" });
++
++/** The failure of an item that is not a name with its tree. */
++export const notAnEntry = (position: number): NotAnEntry => ({
++  _tag: "NotAnEntry",
++  position,
++});
++
++const isFunction = (input: unknown): boolean => typeof input === "function";
+diff --git a/src/features/checked-trees.ts b/src/features/checked-trees.ts
+new file mode 100644
+index 0000000..08d919e
+--- /dev/null
++++ b/src/features/checked-trees.ts
+@@ -0,0 +1,112 @@
++import { pipe } from "../domain/flow.ts";
++import { hasHole, withoutHoles } from "../domain/holes.ts";
++import type {
++  RepeatedName,
++  SecondParameter,
++} from "../domain/invalid-zipper.ts";
++import type { NotAList } from "../domain/list.ts";
++import { isList, isPair, notAList } from "../domain/list.ts";
++import type { Result } from "../domain/result.ts";
++import { all, fail, flatMap, map, mapError } from "../domain/result.ts";
++import type { PathPiece } from "../domain/route-pieces.ts";
++import type { Part } from "../domain/route-types.ts";
++import { routeKind } from "../domain/route-tree-name.ts";
++import type { Segment } from "../domain/segment.ts";
++import type { Target } from "../domain/target.ts";
++import type { ClashOf, NameKind } from "../domain/tree-name.ts";
++import { segmentKinds } from "../domain/tree-name.ts";
++import type { Entry, Tree } from "../domain/tree.ts";
++import { entryOf, makeTree } from "../domain/tree.ts";
++import type { Zipper } from "../domain/zipper.ts";
++import { atTop } from "../domain/zipper.ts";
++import type {
++  NotAnEntry,
++  NotATarget,
++  NotATree,
++} from "../domain/zipper-kind.ts";
++import {
++  checkAnyTree,
++  checkTarget,
++  checkTree,
++  notAnEntry,
++} from "../domain/zipper-kind.ts";
++
++/**
++ * The name of an entry as a caller writes it. In a tree of routes that is a
++ * text for a fixed name, or a parameter that `param` made.
++ */
++export type NameInput<N> = N extends PathPiece ? Part : N;
++
++/**
++ * The other direction: the type of names that a tree has if a caller can write
++ * this for one. A function that gets the name before the tree needs it.
++ */
++export type NameFor<Input> = Input extends Part ? PathPiece : Input;
++
++/** A name and the tree below it, as a caller writes them. */
++export type NamedTree<N, A> = readonly [name: NameInput<N>, tree: Tree<N, A>];
++
++/** What a caller writes for the entries below another one. */
++type Children<N, A> = ReadonlyArray<readonly [name: unknown, tree: Tree<N, A>]>;
++
++/** Why a list of entries does not make a tree. */
++export type InvalidEntries = NotAList | NotAnEntry | RepeatedName;
++
++/** Makes a tree whose names are those of a target. */
++export const treeOf = <T extends Target, A>(
++  target: T,
++  value: A,
++  children: Children<Segment<T>, A>,
++): Result<Tree<Segment<T>, A>, NotATarget | InvalidEntries> => {
++  const make = (checked: T) =>
++    makeNamed(segmentKinds[checked], value, children);
++  return pipe(target, checkTarget, flatMap(make));
++};
++
++/** Makes a tree whose names are the pieces of routes. */
++export const routeTreeOf = <A>(
++  value: A,
++  children: Children<PathPiece, A>,
++): Result<Tree<PathPiece, A>, InvalidEntries | SecondParameter> =>
++  makeNamed(routeKind, value, children);
++
++/** Stands at the top of a tree with names of any kind. */
++export const zipperOf = <N, A>(
++  tree: Tree<N, A>,
++): Result<Zipper<N, A>, NotATree> => pipe(tree, checkAnyTree, map(atTop<N, A>));
++
++const makeNamed = <N, A>(
++  kind: NameKind<N>,
++  value: A,
++  children: Children<N, A>,
++): Result<Tree<N, A>, InvalidEntries | ClashOf<N>> => {
++  const make = (entries: ReadonlyArray<Entry<N, A>>) =>
++    makeTree({ kind, value, entries });
++  return pipe(readEntries(kind, children), flatMap(make));
++};
++
++/** Reads the pairs of a list that has no hole. */
++const readEntries = <N, A>(
++  kind: NameKind<N>,
++  children: Children<N, A>,
++): Result<ReadonlyArray<Entry<N, A>>, NotAList | NotAnEntry> =>
++  isList(children) && !hasHole(children)
++    ? all(withoutHoles(children).map(readEntry<N, A>(kind)))
++    : fail(notAList());
++
++/** Reads one pair by index, because a program can replace its iterator. */
++const readEntry =
++  <N, A>(kind: NameKind<N>) =>
++  (
++    pair: Children<N, A>[number],
++    position: number,
++  ): Result<Entry<N, A>, NotAnEntry> => {
++    const refuse = () => notAnEntry(position);
++    if (!isList(pair) || !isPair(pair)) return fail(refuse());
++    const { 0: input, 1: below } = pair;
++    const withTree = (name: N) => {
++      const join = (tree: Tree<N, A>) => entryOf(name, tree);
++      return pipe(below, checkTree(kind), map(join));
++    };
++    return pipe(kind.admit(input), flatMap(withTree), mapError(refuse));
++  };
+diff --git a/src/features/checked-zippers.ts b/src/features/checked-zippers.ts
+new file mode 100644
+index 0000000..28da5c4
+--- /dev/null
++++ b/src/features/checked-zippers.ts
+@@ -0,0 +1,118 @@
++import { pipe } from "../domain/flow.ts";
++import type { MissingEntry } from "../domain/invalid-zipper.ts";
++import { missingEntry, noParent } from "../domain/invalid-zipper.ts";
++import { checkPath, notAPath, relativePathOf } from "../domain/path-kind.ts";
++import type { NotAPath } from "../domain/path-kind.ts";
++import type { Path } from "../domain/path.ts";
++import { segmentsOf } from "../domain/path.ts";
++import type { Result } from "../domain/result.ts";
++import { fail, flatMap, fromOption, map } from "../domain/result.ts";
++import type { Segment } from "../domain/segment.ts";
++import type { Endpoint, Target } from "../domain/target.ts";
++import type { Tree } from "../domain/tree.ts";
++import type { Zipper } from "../domain/zipper.ts";
++import * as core from "../domain/zipper.ts";
++import * as edits from "../domain/zipper-edits.ts";
++import { checkChange, checkTree, checkZipper } from "../domain/zipper-kind.ts";
++
++// Each function checks what kind of values it got, and then calls Domain. The
++// zipper is checked first, because it says which names the others must have.
++
++/** Goes to the entry with a name just below the focus. */
++export const goDown = <N, A>(zipper: Zipper<N, A>, name: unknown) => {
++  const go = (checked: N) =>
++    pipe(zipper, core.down(checked), fromOption(missingEntry));
++  return pipe(zipper, checkNameFor(name), flatMap(go));
++};
++
++/** Goes to the folder above the focus. */
++export const goUp = <N, A>(zipper: Zipper<N, A>) => {
++  const go = (checked: Zipper<N, A>) =>
++    pipe(core.up(checked), fromOption(noParent));
++  return pipe(zipper, checkZipper, flatMap(go));
++};
++
++/** Goes down along a relative path of the target. */
++export const goAlong = <T extends Target, A>(
++  zipper: Zipper<Segment<T>, A>,
++  path: Path<T, "rel", Endpoint<T>>,
++) => {
++  type Way = typeof path;
++  const checkWay = (): Result<Way, NotAPath> => checkOwnPath(zipper, path);
++  const go = (way: Way): Result<Zipper<Segment<T>, A>, MissingEntry> =>
++    pipe(zipper, core.follow(segmentsOf(way)), fromOption(missingEntry));
++  return pipe(zipper, checkZipper, flatMap(checkWay), flatMap(go));
++};
++
++/** Puts another tree at the focus. */
++export const replaceFocus = <N, A>(zipper: Zipper<N, A>, tree: Tree<N, A>) => {
++  const put = (checked: Tree<N, A>) => pipe(zipper, core.replace(checked));
++  return pipe(zipper, checkTreeFor(tree), map(put));
++};
++
++/** Gives the entry at the focus a value worked out from its old one. */
++export const editFocus = <N, A>(
++  zipper: Zipper<N, A>,
++  change: (value: A) => A,
++) => {
++  const checkGiven = () => checkChange(change);
++  const run = (checked: typeof change) => pipe(zipper, edits.edit(checked));
++  return pipe(zipper, checkZipper, flatMap(checkGiven), map(run));
++};
++
++/** Adds a named tree as the last entry below the focus. */
++export const insertEntry = <N, A>(
++  zipper: Zipper<N, A>,
++  input: unknown,
++  tree: Tree<N, A>,
++) => {
++  const checkTreeHere = (name: N) => {
++    const add = (checked: Tree<N, A>) =>
++      pipe(zipper, edits.insert(name, checked));
++    return pipe(zipper, checkTreeFor(tree), flatMap(add));
++  };
++  return pipe(zipper, checkNameFor(input), flatMap(checkTreeHere));
++};
++
++/** Takes the focus out and goes to the folder above it. */
++export const removeFocus = <N, A>(zipper: Zipper<N, A>) =>
++  pipe(zipper, checkZipper, flatMap(edits.remove<N, A>));
++
++/** Gives the focus another name. */
++export const renameFocus = <N, A>(zipper: Zipper<N, A>, input: unknown) => {
++  const give = (checked: N) => pipe(zipper, edits.rename(checked));
++  return pipe(zipper, checkNameFor(input), flatMap(give));
++};
++
++/**
++ * Checks that a path is a relative one of the target that the names have. A
++ * tree of routes has no target, so it takes no path.
++ */
++const checkOwnPath = <N, P>(
++  zipper: Zipper<N, unknown>,
++  path: P,
++): Result<P, NotAPath> => {
++  const { word } = core.zipperKind(zipper);
++  if (word === "route") return fail(notAPath());
++  const check = checkPath(relativePathOf(word));
++  return check(path);
++};
++
++/** Checks a zipper, and then reads a name of the kind that it has. */
++const checkNameFor =
++  (input: unknown) =>
++  <N>(zipper: Zipper<N, unknown>) => {
++    const read = () => core.zipperKind(zipper).admit(input);
++    return pipe(zipper, checkZipper, flatMap(read));
++  };
++
++/** Checks a zipper, and then that a tree has the same kind of names. */
++const checkTreeFor =
++  <N, A>(tree: Tree<N, A>) =>
++  (zipper: Zipper<N, unknown>) => {
++    const check = () => {
++      const checkOwn = checkTree(core.zipperKind(zipper));
++      return checkOwn(tree);
++    };
++    return pipe(zipper, checkZipper, flatMap(check));
++  };
+diff --git a/src/features/route-of-zipper.ts b/src/features/route-of-zipper.ts
+new file mode 100644
+index 0000000..2ba9fde
+--- /dev/null
++++ b/src/features/route-of-zipper.ts
+@@ -0,0 +1,16 @@
++import { flow } from "../domain/flow.ts";
++import type { InvalidRoute } from "../domain/invalid-route.ts";
++import type { Result } from "../domain/result.ts";
++import type { PathPiece } from "../domain/route-pieces.ts";
++import type { AnyRoute } from "../domain/route.ts";
++import { routeOfPieces } from "../domain/route.ts";
++import type { Zipper } from "../domain/zipper.ts";
++import { segments } from "../domain/zipper.ts";
++
++/** Makes the route from the top of a tree of routes to the focus. */
++export const routeAt: (
++  zipper: Zipper<PathPiece, unknown>,
++) => Result<AnyRoute, InvalidRoute> = /* @__PURE__ */ flow(
++  segments<PathPiece>,
++  routeOfPieces,
++);
+diff --git a/src/format/coded-zipper-failure.ts b/src/format/coded-zipper-failure.ts
+new file mode 100644
+index 0000000..d89a1ff
+--- /dev/null
++++ b/src/format/coded-zipper-failure.ts
+@@ -0,0 +1,96 @@
++import type * as fault from "../domain/invalid-zipper.ts";
++import type { ClashOf } from "../domain/tree-name.ts";
++import type * as kind from "../domain/zipper-kind.ts";
++import type { ListRefusal } from "./coded-failure.ts";
++
++/**
++ * Replaces a fault's `_tag` with a public `code`, and keeps its fields. It is
++ * private for the reason that `coded-failure.ts` gives for its own: the
++ * declarations of a program then spell the type out and do not try to name it.
++ */
++type Coded<Fault> = {
++  readonly [
++    Key in keyof Fault as Key extends "_tag" ? "code" : Key
++  ]: Fault[Key];
++};
++
++/** There is no entry with that name, or a path leads to none. */
++export type MissingEntry = Coded<fault.MissingEntry>;
++
++/** The zipper is at the top of its tree, and the call needs a folder above. */
++export type NoParent = Coded<fault.NoParent>;
++
++/** Another entry of the same folder has the name already. */
++export type NameTaken = Coded<fault.NameTaken>;
++
++/**
++ * An entry of a tree of routes would have two parameters just below it.
++ * `names` has the name of the one that is there, or comes first, and that of
++ * the second one.
++ */
++export type SecondParameter = Coded<fault.SecondParameter>;
++
++/** What else can refuse a name. For a tree of files it is `never`. */
++export type NameClash<N> = Coded<ClashOf<N>>;
++
++/** Why a list of entries does not make a tree of routes. */
++export type InvalidRouteEntries = InvalidEntries | SecondParameter;
++
++/**
++ * The value is not a zipper. TypeScript refuses such a call, but a value of
++ * type `any` can still arrive, and so can `structuredClone(zipper)`, which is
++ * an empty object. A zipper from a second copy of Hodos is refused too.
++ */
++export type NotAZipper = Coded<kind.NotAZipper>;
++
++/** The value is not a tree, or its names are for another target. */
++export type NotATree = Coded<kind.NotATree>;
++
++/** The value that should work out new values is not a function. */
++export type NotAFunction = Coded<kind.NotAChange>;
++
++/** The limit of calls at once is not a whole number from 1 or `Infinity`. */
++export type InvalidConcurrency = Coded<kind.InvalidConcurrency>;
++
++/**
++ * The first argument of `traverse` or `sequence` in the entry for fp-ts is not
++ * an applicative, such as `TE.ApplicativePar`.
++ */
++export type NotAnApplicative = Coded<kind.NotAnApplicative>;
++
++/**
++ * Why a list of entries does not make a tree. A `position` counts the entries
++ * from 0. `NotAnEntry` has that of the first item that is not a pair of a
++ * right name and a tree with names of the same kind. `RepeatedName` has that
++ * of the first entry whose name comes again. The name itself is left out,
++ * because a failure can end up in a log
++ * and the name may come from someone else.
++ */
++export type InvalidEntries =
++  Coded<fault.RepeatedName> | Coded<kind.NotAnEntry> | ListRefusal;
++
++/** The same, or the word for the target is not one that Hodos has. */
++export type InvalidTree = InvalidEntries | Coded<kind.NotATarget>;
++
++/** A property of a fault, with its name. */
++type Field = readonly [name: string, value: unknown];
++
++/**
++ * Writes the public form of a fault of a zipper: its `_tag` becomes the
++ * `code`, and its other fields stay as they are. No such fault has another
++ * one inside.
++ */
++export function coded<Fault extends object>(problem: Fault): Coded<Fault>;
++/** Renames the tag, and copies the fields. */
++export function coded(problem: object): unknown {
++  return Object.fromEntries(Object.entries(problem).map(codedField));
++}
++
++const codedField = ([name, value]: Field): Field => {
++  switch (name) {
++    case "_tag":
++      return ["code", value];
++    default:
++      return [name, value];
++  }
++};
+diff --git a/src/format/public-zipper-failure.ts b/src/format/public-zipper-failure.ts
+new file mode 100644
+index 0000000..0bdd1d3
+--- /dev/null
++++ b/src/format/public-zipper-failure.ts
+@@ -0,0 +1,54 @@
++import type * as fault from "../domain/invalid-zipper.ts";
++import type { NotAList } from "../domain/list.ts";
++import type { NotAName } from "../domain/name-kind.ts";
++import type { NotAPath } from "../domain/path-kind.ts";
++import type * as kind from "../domain/zipper-kind.ts";
++import { coded } from "./coded-zipper-failure.ts";
++
++// Each name below is for what one public function can report.
++
++type NotAZipper = kind.NotAZipper;
++type InvalidEntries = NotAList | kind.NotAnEntry | fault.RepeatedName;
++
++/** Writes that a value is not a zipper. */
++export const zipperFailure = coded<NotAZipper>;
++/** Writes that a value is not a tree. */
++export const treeKindFailure = coded<kind.NotATree>;
++/** Writes that a value is not an applicative. */
++export const applicativeFailure = coded<kind.NotAnApplicative>;
++/** Writes why entries do not make a tree. */
++export const entriesFailure = coded<InvalidEntries>;
++/** Writes the same for a tree of routes. */
++export const routeEntriesFailure = coded<
++  InvalidEntries | fault.SecondParameter
++>;
++/** Writes the same for a tree whose names are those of a target. */
++export const treeFailure = coded<InvalidEntries | kind.NotATarget>;
++/** Writes why a zipper did not go down to a name. */
++export const downFailure = coded<NotAZipper | NotAName | fault.MissingEntry>;
++/** Writes why a zipper did not go along a path. */
++export const followFailure = coded<NotAZipper | NotAPath | fault.MissingEntry>;
++/** Writes why a zipper did not go up, or its focus was not taken out. */
++export const parentFailure = coded<NotAZipper | fault.NoParent>;
++/** Writes why a tree was not put at the focus. */
++export const replaceFailure = coded<NotAZipper | kind.NotATree>;
++/** Writes why an entry was not added. */
++export const insertFailure = coded<
++  | NotAZipper
++  | NotAName
++  | kind.NotATree
++  | fault.NameTaken
++  | fault.SecondParameter
++>;
++/** Writes why an entry did not get another name. */
++export const renameFailure = coded<
++  | NotAZipper
++  | NotAName
++  | fault.NoParent
++  | fault.NameTaken
++  | fault.SecondParameter
++>;
++/** Writes why no new values were worked out. */
++export const changeFailure = coded<NotAZipper | kind.NotAChange>;
++/** Writes that a limit of calls at once cannot be one. */
++export const concurrencyFailure = coded<kind.InvalidConcurrency>;
+diff --git a/test/domain/untyped.ts b/test/domain/untyped.ts
+new file mode 100644
+index 0000000..0a64bf0
+--- /dev/null
++++ b/test/domain/untyped.ts
+@@ -0,0 +1,10 @@
++import assert from "node:assert/strict";
++
++/** Calls a function with arguments that its types refuse. */
++export const untyped = (
++  call: object,
++  ...input: ReadonlyArray<unknown>
++): unknown => {
++  assert.ok(typeof call === "function");
++  return Reflect.apply(call, undefined, input);
++};
+diff --git a/test/domain/zipper-kind.test.ts b/test/domain/zipper-kind.test.ts
+new file mode 100644
+index 0000000..2376266
+--- /dev/null
++++ b/test/domain/zipper-kind.test.ts
+@@ -0,0 +1,33 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { fail, succeed } from "../../src/domain/result.ts";
++import {
++  checkApplicative,
++  checkConcurrency,
++} from "../../src/domain/zipper-kind.ts";
++
++await test("a limit of calls is a whole number from 1, or Infinity", () => {
++  for (const limit of [1, 2, 1000, Number.MAX_SAFE_INTEGER, Infinity])
++    assert.deepEqual(checkConcurrency(limit), succeed(limit));
++  for (const limit of [0, -1, 1.5, Number.NaN, -Infinity, 2 ** 53])
++    assert.deepEqual(
++      checkConcurrency(limit),
++      fail({ _tag: "InvalidConcurrency" }),
++    );
++});
++
++await test("an applicative has the functions map, ap, and of", () => {
++  const call = () => 1;
++  const whole = { map: call, ap: call, of: call };
++  assert.deepEqual(checkApplicative(whole), succeed(whole));
++  for (const key of ["map", "ap", "of"])
++    assert.deepEqual(
++      checkApplicative({ ...whole, [key]: 1 }),
++      fail({ _tag: "NotAnApplicative" }),
++    );
++  for (const other of [undefined, null, 1, {}, call, { map: call, ap: call }])
++    assert.deepEqual(
++      checkApplicative(other),
++      fail({ _tag: "NotAnApplicative" }),
++    );
++});
+diff --git a/test/features/checked-trees.test.ts b/test/features/checked-trees.test.ts
+new file mode 100644
+index 0000000..a5080f4
+--- /dev/null
++++ b/test/features/checked-trees.test.ts
+@@ -0,0 +1,123 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { repeatedName } from "../../src/domain/invalid-zipper.ts";
++import { notAList } from "../../src/domain/list.ts";
++import { fail } from "../../src/domain/result.ts";
++import { textOf } from "../../src/domain/segment.ts";
++import type { Target } from "../../src/domain/target.ts";
++import { entriesOf, entryOf, kindOf } from "../../src/domain/tree.ts";
++import * as win32 from "../../src/domain/win32-names.ts";
++import { focusOf } from "../../src/domain/zipper.ts";
++import {
++  routeTreeOf,
++  treeOf,
++  zipperOf,
++} from "../../src/features/checked-trees.ts";
++import { dataOf, segment, treeWith } from "../domain/small-trees.ts";
++import { untyped } from "../domain/untyped.ts";
++
++const leaf = treeWith(1, []);
++const good = [segment("a"), leaf] as const;
++const make = (children: unknown) => untyped(treeOf, "posix", 0, children);
++
++await test("a tree has the names and trees of its list, in order", () => {
++  const made = dataOf(treeOf("posix", 0, [[segment("b"), leaf], good]));
++  assert.deepEqual(entriesOf(made), [
++    entryOf(segment("b"), leaf),
++    entryOf(segment("a"), leaf),
++  ]);
++});
++
++await test("each target makes a tree with names of its own", () => {
++  const targets: ReadonlyArray<Target> = ["posix", "win32", "url", "native"];
++  for (const target of targets)
++    assert.equal(kindOf(dataOf(treeOf(target, 0, []))).word, target);
++});
++
++await test("a word that is no target is refused before the list", () => {
++  for (const word of ["Posix", "", "route", "constructor", 1, null, undefined])
++    assert.deepEqual(
++      untyped(treeOf, word, 0, null),
++      fail({ _tag: "NotATarget" }),
++    );
++});
++
++await test("children that are no list, or have a hole, are refused", () => {
++  const holed = [good, good];
++  Reflect.deleteProperty(holed, 0);
++  for (const children of [undefined, null, 1, "ab", { length: 0 }, holed])
++    assert.deepEqual(make(children), fail(notAList()));
++});
++
++await test("the first item that is no name with a tree is reported", () => {
++  const other = dataOf(win32.segment("a"));
++  const wrong: ReadonlyArray<unknown> = [
++    ["a", leaf],
++    [other, leaf],
++    [segment("a"), 1],
++    [segment("a"), dataOf(treeOf("win32", 0, []))],
++    [segment("a")],
++    [segment("a"), leaf, 1],
++    [],
++    null,
++    { 0: segment("a"), 1: leaf, length: 2 },
++  ];
++  for (const item of wrong)
++    assert.deepEqual(
++      make([good, item, item]),
++      fail({ _tag: "NotAnEntry", position: 1 }),
++    );
++});
++
++await test("a wrong item is reported before a name that comes again", () => {
++  assert.deepEqual(make([good, good]), fail(repeatedName(0)));
++  assert.deepEqual(
++    make([good, good, null]),
++    fail({ _tag: "NotAnEntry", position: 2 }),
++  );
++});
++
++await test("a pair is read by index, so its iterator has no effect", () => {
++  const pair = [segment("a"), leaf];
++  Reflect.set(pair, Symbol.iterator, () => [][Symbol.iterator]());
++  const made = dataOf(treeOf("posix", 0, [good]));
++  assert.deepEqual(make([pair]), { _tag: "Success", success: made });
++});
++
++await test("a list that changes later does not change the tree", () => {
++  const list = [good];
++  const made = dataOf(treeOf("posix", 0, list));
++  assert.equal(Object.isFrozen(list), false);
++  list.length = 0;
++  assert.equal(entriesOf(made).length, 1);
++});
++
++await test("a zipper starts at the top of a tree of any kind", () => {
++  assert.equal(focusOf(dataOf(zipperOf(leaf))), leaf);
++  const routes = dataOf(routeTreeOf(0, []));
++  assert.equal(focusOf(dataOf(zipperOf(routes))), routes);
++  for (const other of [
++    undefined,
++    null,
++    1,
++    {},
++    [],
++    structuredClone({ ...leaf }),
++  ])
++    assert.deepEqual(untyped(zipperOf, other), fail({ _tag: "NotATree" }));
++});
++
++await test("names keep their text", () => {
++  const made = dataOf(treeOf("posix", 0, [[segment("__proto__"), leaf]]));
++  assert.deepEqual(
++    entriesOf(made).map(({ name }) => textOf(name)),
++    ["__proto__"],
++  );
++});
++
++await test("structuredClone loses a property behind a symbol", () => {
++  const key = Symbol("key");
++  const copy: object = structuredClone({ [key]: 1, a: 2 });
++  assert.equal(key in copy, false);
++  assert.deepEqual(copy, { a: 2 });
++});
+diff --git a/test/features/checked-zippers.test.ts b/test/features/checked-zippers.test.ts
+new file mode 100644
+index 0000000..aa5ecaa
+--- /dev/null
++++ b/test/features/checked-zippers.test.ts
+@@ -0,0 +1,141 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import {
++  missingEntry,
++  nameTaken,
++  noParent,
++} from "../../src/domain/invalid-zipper.ts";
++import { notAName } from "../../src/domain/name-kind.ts";
++import * as posix from "../../src/domain/posix.ts";
++import { fail } from "../../src/domain/result.ts";
++import * as win32Names from "../../src/domain/win32-names.ts";
++import * as win32 from "../../src/domain/win32.ts";
++import { atTop, focusOf } from "../../src/domain/zipper.ts";
++import { routeTreeOf, treeOf } from "../../src/features/checked-trees.ts";
++import * as checked from "../../src/features/checked-zippers.ts";
++import { names } from "../domain/fixtures.ts";
++import {
++  dataOf,
++  graft,
++  segment,
++  treeOf as treeFrom,
++  treeWith,
++  tried,
++} from "../domain/small-trees.ts";
++import { agreeEdit, plainSubjects, stateOf } from "../domain/small-zippers.ts";
++import * as oracle from "../domain/zipper-oracle.ts";
++import { untyped } from "../domain/untyped.ts";
++
++const added = treeFrom(graft);
++const start = atTop(added);
++const name = segment("b");
++const change = (value: number) => value + 100;
++const wayOf = (texts: ReadonlyArray<string>) =>
++  posix.directory(names(posix, texts));
++
++await test("each checked function gives what the oracle gives", () => {
++  for (const { focused, state } of plainSubjects) {
++    agreeEdit(checked.goUp(focused), oracle.up(state), noParent());
++    agreeEdit(checked.removeFocus(focused), oracle.remove(state), noParent());
++    const replaced = checked.replaceFocus(focused, added);
++    agreeEdit(replaced, oracle.replace(state, graft), undefined);
++    const rows = state.rows.map(([path, value]) => [
++      path,
++      path === state.at ? change(value) : value,
++    ]);
++    const edited = dataOf(checked.editFocus(focused, change));
++    assert.deepEqual(stateOf(edited), { ...state, rows });
++    for (const text of tried) {
++      const own = segment(text);
++      const below = oracle.down(state, text);
++      agreeEdit(checked.goDown(focused, own), below, missingEntry());
++      agreeEdit(checked.goAlong(focused, wayOf([text])), below, missingEntry());
++      const inserted = checked.insertEntry(focused, own, added);
++      agreeEdit(inserted, oracle.insert(state, text, graft), nameTaken());
++      const refusal = state.at === "" ? noParent() : nameTaken();
++      const renamed = checked.renameFocus(focused, own);
++      agreeEdit(renamed, oracle.rename(state, text), refusal);
++    }
++  }
++});
++
++await test("a path of many names, or of none, is followed", () => {
++  const found = dataOf(checked.goAlong(start, wayOf(["b", "new"])));
++  assert.equal(stateOf(found).at, "/b/new");
++  assert.equal(stateOf(dataOf(checked.goAlong(start, posix.empty))).at, "");
++  const file = posix.file(name);
++  assert.equal(stateOf(dataOf(checked.goAlong(start, file))).at, "/b");
++});
++
++await test("a value that is no zipper is refused before the others", () => {
++  const functions: ReadonlyArray<object> = [
++    checked.goDown,
++    checked.goUp,
++    checked.goAlong,
++    checked.replaceFocus,
++    checked.editFocus,
++    checked.insertEntry,
++    checked.removeFocus,
++    checked.renameFocus,
++  ];
++  for (const call of functions)
++    for (const other of [undefined, null, 1, {}, added])
++      assert.deepEqual(
++        untyped(call, other, null, null),
++        fail({ _tag: "NotAZipper" }),
++      );
++});
++
++await test("a name, tree, or path of another kind is refused", () => {
++  const otherName = dataOf(win32Names.segment("b"));
++  for (const other of ["b", null, undefined, otherName, added]) {
++    assert.deepEqual(checked.goDown(start, other), fail(notAName()));
++    assert.deepEqual(checked.renameFocus(start, other), fail(notAName()));
++    // The name is read before the tree.
++    assert.deepEqual(
++      untyped(checked.insertEntry, start, other, null),
++      fail(notAName()),
++    );
++  }
++  const otherTree = dataOf(treeOf("win32", 1, []));
++  for (const other of [otherTree, null, undefined, start]) {
++    const refused = fail({ _tag: "NotATree" });
++    assert.deepEqual(untyped(checked.replaceFocus, start, other), refused);
++    assert.deepEqual(untyped(checked.insertEntry, start, name, other), refused);
++  }
++  const expected = { target: "posix", anchor: "rel" };
++  for (const other of [win32.empty, posix.root])
++    assert.deepEqual(
++      untyped(checked.goAlong, start, other),
++      fail({ _tag: "NotAPath", expected }),
++    );
++  for (const other of ["b", null, structuredClone({ ...posix.empty })])
++    assert.deepEqual(
++      untyped(checked.goAlong, start, other),
++      fail({ _tag: "NotAPath" }),
++    );
++});
++
++await test("a change that is no function is refused", () => {
++  for (const other of [undefined, null, 1, {}])
++    assert.deepEqual(
++      untyped(checked.editFocus, start, other),
++      fail({ _tag: "NotAFunction" }),
++    );
++});
++
++await test("a tree of routes takes no path", () => {
++  const routes = atTop(dataOf(routeTreeOf(0, [])));
++  assert.deepEqual(
++    untyped(checked.goAlong, routes, posix.empty),
++    fail({ _tag: "NotAPath" }),
++  );
++});
++
++await test("the tree that is put in is the very one", () => {
++  const leaf = treeWith(5, []);
++  assert.equal(focusOf(dataOf(checked.replaceFocus(start, leaf))), leaf);
++  const inside = dataOf(checked.insertEntry(start, segment("x"), leaf));
++  const found = dataOf(checked.goDown(inside, segment("x")));
++  assert.equal(focusOf(found), leaf);
++});
+diff --git a/test/features/route-trees.test.ts b/test/features/route-trees.test.ts
+new file mode 100644
+index 0000000..ea569ba
+--- /dev/null
++++ b/test/features/route-trees.test.ts
+@@ -0,0 +1,159 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { single } from "../../src/domain/conversion.ts";
++import {
++  missingEntry,
++  nameTaken,
++  repeatedName,
++  secondParameter,
++} from "../../src/domain/invalid-zipper.ts";
++import { notAName } from "../../src/domain/name-kind.ts";
++import { none, some } from "../../src/domain/option.ts";
++import { fail, succeed } from "../../src/domain/result.ts";
++import { describeRoute, routeParts } from "../../src/domain/route.ts";
++import { routeKind } from "../../src/domain/route-tree-name.ts";
++import { atTop, extract } from "../../src/domain/zipper.ts";
++import type { NamedTree } from "../../src/features/checked-trees.ts";
++import { routeTreeOf } from "../../src/features/checked-trees.ts";
++import {
++  goDown,
++  insertEntry,
++  renameFocus,
++} from "../../src/features/checked-zippers.ts";
++import { routeAt } from "../../src/features/route-of-zipper.ts";
++import type { PathPiece } from "../../src/domain/route-pieces.ts";
++import { dataOf } from "../domain/small-trees.ts";
++import { untyped } from "../domain/untyped.ts";
++
++const conversion = () =>
++  single<string>({
++    read: succeed,
++    write: value => succeed(String(value)),
++    choices: [],
++    equals: Object.is,
++  });
++const id = { name: "id", as: conversion() };
++const tab = { name: "tab", as: conversion() };
++/** The same name as `id`, with a conversion that works alike. */
++const twin = { name: "id", as: conversion() };
++/** Another name, with the very conversion of `id`. */
++const renamedId = { name: "key", as: id.as };
++
++const make = (
++  value: number,
++  children: ReadonlyArray<NamedTree<PathPiece, number>> = [],
++) => routeTreeOf(value, children);
++const leaf = dataOf(make(1));
++const site = dataOf(
++  make(0, [
++    ["users", dataOf(make(2, [[id, dataOf(make(3, [[tab, leaf]]))]]))],
++    ["id", leaf],
++  ]),
++);
++
++await test("the route to an entry has the names on the way", () => {
++  const users = dataOf(goDown(atTop(site), "users"));
++  const one = dataOf(goDown(users, { ...id }));
++  assert.equal(extract(one), 3);
++  const deep = dataOf(goDown(one, tab));
++  const route = routeParts(dataOf(routeAt(deep)));
++  const expected = dataOf(describeRoute(["users", id, tab], {}));
++  assert.deepEqual(route.path, routeParts(expected).path);
++  assert.deepEqual(route.query, []);
++  assert.equal(route.hasTrailingSlash, false);
++  assert.deepEqual(routeParts(dataOf(routeAt(atTop(site)))).path, []);
++});
++
++await test("a route with a parameter name twice is refused", () => {
++  const inner = dataOf(make(0, [[id, leaf]]));
++  const outer = atTop(dataOf(make(0, [[id, inner]])));
++  const twice = dataOf(goDown(dataOf(goDown(outer, id)), id));
++  assert.deepEqual(routeAt(twice), describeRoute([id, id], {}));
++  assert.ok("failure" in routeAt(twice));
++});
++
++await test("a parameter is found by its name and its very conversion", () => {
++  const users = dataOf(goDown(atTop(site), "users"));
++  for (const other of [twin, renamedId, tab, "id"])
++    assert.deepEqual(goDown(users, other), fail(missingEntry()));
++  // A fixed name and a parameter that are written alike are apart.
++  assert.equal(extract(dataOf(goDown(atTop(site), "id"))), 1);
++  assert.deepEqual(goDown(atTop(site), id), fail(missingEntry()));
++});
++
++await test("a second parameter is refused with both names", () => {
++  const both = fail(secondParameter("id", "tab"));
++  assert.deepEqual(
++    make(0, [
++      [id, leaf],
++      ["a", leaf],
++      [tab, leaf],
++    ]),
++    both,
++  );
++  assert.deepEqual(
++    make(0, [
++      [id, leaf],
++      [id, leaf],
++    ]),
++    fail(secondParameter("id", "id")),
++  );
++  assert.deepEqual(
++    make(0, [
++      ["a", leaf],
++      ["a", leaf],
++    ]),
++    fail(repeatedName(0)),
++  );
++  const users = dataOf(goDown(atTop(site), "users"));
++  assert.deepEqual(insertEntry(users, tab, leaf), both);
++  const settings = dataOf(insertEntry(users, "settings", leaf));
++  const inside = dataOf(goDown(settings, "settings"));
++  assert.deepEqual(renameFocus(inside, tab), both);
++  assert.deepEqual(insertEntry(settings, "settings", leaf), fail(nameTaken()));
++});
++
++await test("a parameter may be renamed to another one in its place", () => {
++  const users = dataOf(goDown(atTop(site), "users"));
++  const renamed = dataOf(renameFocus(dataOf(goDown(users, id)), twin));
++  const route = routeParts(dataOf(routeAt(renamed)));
++  const expected = dataOf(describeRoute(["users", twin], {}));
++  assert.deepEqual(route.path, routeParts(expected).path);
++});
++
++await test("a name that no route can have is refused", () => {
++  for (const other of [
++    "a/b",
++    "",
++    "..",
++    1,
++    null,
++    { name: "id" },
++    { ...id, x: 1 },
++  ]) {
++    assert.deepEqual(routeKind.admit(other), fail(notAName()));
++    assert.deepEqual(
++      untyped(routeTreeOf, 0, [[other, leaf]]),
++      fail({ _tag: "NotAnEntry", position: 0 }),
++    );
++  }
++});
++
++await test("only two parameters clash", () => {
++  const parameter = dataOf(routeKind.admit(id));
++  const fixed = dataOf(routeKind.admit("users"));
++  assert.deepEqual(
++    routeKind.clash(parameter, parameter),
++    some(secondParameter("id", "id")),
++  );
++  assert.deepEqual(routeKind.clash(parameter, fixed), none());
++  assert.deepEqual(routeKind.clash(fixed, parameter), none());
++  assert.deepEqual(routeKind.clash(fixed, fixed), none());
++});
++
++await test("a parameter is shown by its name, and a fixed name as text", () => {
++  assert.deepEqual(routeKind.show(dataOf(routeKind.admit(id))), {
++    parameter: "id",
++  });
++  assert.equal(routeKind.show(dataOf(routeKind.admit("users"))), "users");
++});
+diff --git a/test/format/returns.ts b/test/format/returns.ts
+index 3d83666..d104a69 100644
+--- a/test/format/returns.ts
++++ b/test/format/returns.ts
+@@ -1,5 +1,7 @@
+ import assert from "node:assert/strict";
+ 
++export { untyped } from "../domain/untyped.ts";
++
+ /** What a call gave back, or what it threw. */
+ type Outcome<A> = { readonly success: A } | { readonly failure: unknown };
+ 
+@@ -37,12 +39,3 @@ export const attempt = <A>(call: () => A): Outcome<A> => {
+   assert.ok(outcome !== undefined);
+   return outcome;
+ };
+-
+-/** Calls a function with arguments that its types refuse. */
+-export const untyped = (
+-  call: object,
+-  ...input: ReadonlyArray<unknown>
+-): unknown => {
+-  assert.ok(typeof call === "function");
+-  return Reflect.apply(call, undefined, input);
+-};
+diff --git a/test/format/zipper-failures.test.ts b/test/format/zipper-failures.test.ts
+new file mode 100644
+index 0000000..c2e901c
+--- /dev/null
++++ b/test/format/zipper-failures.test.ts
+@@ -0,0 +1,49 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import {
++  missingEntry,
++  nameTaken,
++  noParent,
++  repeatedName,
++  secondParameter,
++} from "../../src/domain/invalid-zipper.ts";
++import * as posix from "../../src/domain/posix.ts";
++import { checkPath, relativePathOf } from "../../src/domain/path-kind.ts";
++import { getFailure } from "../../src/domain/result.ts";
++import { notAnEntry } from "../../src/domain/zipper-kind.ts";
++import {
++  downFailure,
++  entriesFailure,
++  followFailure,
++  insertFailure,
++  parentFailure,
++  renameFailure,
++  routeEntriesFailure,
++} from "../../src/format/public-zipper-failure.ts";
++import { present } from "../domain/small-trees.ts";
++
++await test("a failure has a code in place of its tag", () => {
++  assert.deepEqual(downFailure(missingEntry()), { code: "MissingEntry" });
++  assert.deepEqual(parentFailure(noParent()), { code: "NoParent" });
++  assert.deepEqual(renameFailure(nameTaken()), { code: "NameTaken" });
++  assert.deepEqual(entriesFailure(repeatedName(3)), {
++    code: "RepeatedName",
++    position: 3,
++  });
++  assert.deepEqual(entriesFailure(notAnEntry(2)), {
++    code: "NotAnEntry",
++    position: 2,
++  });
++  const both = { code: "SecondParameter", names: ["id", "tab"] };
++  const problem = secondParameter("id", "tab");
++  assert.deepEqual(insertFailure(problem), both);
++  assert.deepEqual(routeEntriesFailure(problem), both);
++});
++
++await test("the failure of a path says which path was expected", () => {
++  const check = checkPath(relativePathOf("url"));
++  assert.deepEqual(followFailure(present(getFailure(check(posix.empty)))), {
++    code: "NotAPath",
++    expected: { target: "url", anchor: "rel" },
++  });
++});

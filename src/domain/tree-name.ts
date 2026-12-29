@@ -13,6 +13,10 @@ import type { Target } from "./target.ts";
 /** Which names a tree has: those of a target, or the pieces of a route. */
 export type NameWord = Target | "route";
 
+/** Whether a tree has names of a target, and not the pieces of a route. */
+export const isTargetWord = (word: NameWord): word is Target =>
+  word !== "route";
+
 /**
  * The failure of two different names that cannot be in one folder, such as two
  * parameters. Two file names that differ can always be there.

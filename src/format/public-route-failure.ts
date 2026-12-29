@@ -14,7 +14,7 @@ import type {
   UnreadableRoute,
   UnwritableRoute,
 } from "./coded-route-failure.ts";
-import type { NotAFunction as ComparisonFault } from "./conversion-faults.ts";
+import type * as callable from "../domain/function-kind.ts";
 import type {
   UnreadableRoute as UrlFault,
   UnwritableRoute as ValuesFault,
@@ -62,7 +62,7 @@ export const joinFailure = (
 
 /** Writes why a conversion was not tried on some values. */
 export const trialFailure = (
-  fault: RouteFault | NotAList | ComparisonFault,
+  fault: RouteFault | NotAList | callable.NotAFunction,
 ): InvalidRoute | ListRefusal | NotAFunction => {
   if (isNotAList(fault)) return { code: "NotAList" };
   return isNotAFunction(fault) ? { code: "NotAFunction" } : routeFailure(fault);

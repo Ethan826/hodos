@@ -1,4 +1,5 @@
 import { pipe } from "../domain/flow.ts";
+import { checkFunction } from "../domain/function-kind.ts";
 import type { MissingEntry } from "../domain/invalid-zipper.ts";
 import { missingEntry, noParent } from "../domain/invalid-zipper.ts";
 import { checkPath, notAPath, relativePathOf } from "../domain/path-kind.ts";
@@ -10,10 +11,11 @@ import { fail, flatMap, fromOption, map } from "../domain/result.ts";
 import type { Segment } from "../domain/segment.ts";
 import type { Endpoint, Target } from "../domain/target.ts";
 import type { Tree } from "../domain/tree.ts";
+import { isTargetWord } from "../domain/tree-name.ts";
 import type { Zipper } from "../domain/zipper.ts";
 import * as core from "../domain/zipper.ts";
 import * as edits from "../domain/zipper-edits.ts";
-import { checkChange, checkTree, checkZipper } from "../domain/zipper-kind.ts";
+import { checkTree, checkZipper } from "../domain/zipper-kind.ts";
 
 // Each function checks what kind of values it got, and then calls Domain. The
 // zipper is checked first, because it says which names the others must have.
@@ -55,7 +57,7 @@ export const editFocus = <N, A>(
   zipper: Zipper<N, A>,
   change: (value: A) => A,
 ) => {
-  const checkGiven = () => checkChange(change);
+  const checkGiven = () => checkFunction(change);
   const run = (checked: typeof change) => pipe(zipper, edits.edit(checked));
   return pipe(zipper, checkZipper, flatMap(checkGiven), map(run));
 };
@@ -67,9 +69,10 @@ export const insertEntry = <N, A>(
   tree: Tree<N, A>,
 ) => {
   const checkTreeHere = (name: N) => {
+    const checkOwn = checkTree(core.zipperKind(zipper));
     const add = (checked: Tree<N, A>) =>
       pipe(zipper, edits.insert(name, checked));
-    return pipe(zipper, checkTreeFor(tree), flatMap(add));
+    return pipe(tree, checkOwn, flatMap(add));
   };
   return pipe(zipper, checkNameFor(input), flatMap(checkTreeHere));
 };
@@ -93,7 +96,7 @@ const checkOwnPath = <N, P>(
   path: P,
 ): Result<P, NotAPath> => {
   const { word } = core.zipperKind(zipper);
-  if (word === "route") return fail(notAPath());
+  if (!isTargetWord(word)) return fail(notAPath());
   const check = checkPath(relativePathOf(word));
   return check(path);
 };
