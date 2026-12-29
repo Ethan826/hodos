@@ -16,7 +16,13 @@ const size = 1_000;
 const measure = (workload: string) => (count: number) =>
   sampleCost(fixture, [workload, String(count)], "calibrate");
 
-for (const workload of ["follow", "segments", "root"]) {
+for (const workload of [
+  "follow",
+  "segments",
+  "root",
+  "upAfterEdit",
+  "insert",
+]) {
   await test("a move does not grow like a square for " + workload, () => {
     checkGrowth("move " + workload, size, measure(workload));
   });

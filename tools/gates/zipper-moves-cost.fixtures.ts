@@ -1,3 +1,4 @@
+import { pipe } from "../../src/domain/flow.ts";
 import { segmentKinds } from "../../src/domain/tree-name.ts";
 import type { Entry } from "../../src/domain/tree.ts";
 import {
@@ -6,7 +7,7 @@ import {
   makeTree,
   valueOf,
 } from "../../src/domain/tree.ts";
-import { edit } from "../../src/domain/zipper-edits.ts";
+import { edit, insert } from "../../src/domain/zipper-edits.ts";
 import {
   atTop,
   down,
@@ -52,11 +53,28 @@ const growing = {
     const count = (names: ReadonlyArray<Name>) => names.length;
     return giving(() => segments(place), count, size);
   },
+  upAfterEdit: () => {
+    const edited = editedLast();
+    const countNames = (folder: typeof edited) =>
+      entriesOf(focusOf(folder)).length;
+    return giving(() => present(up(edited)), countNames, size);
+  },
+  insert: () => {
+    const folder = wide();
+    const add = insert(same, leaf);
+    const countNames = (grown: typeof folder) =>
+      entriesOf(focusOf(grown)).length;
+    return giving(() => dataOf(add(folder)), countNames, size + 1);
+  },
   root: () => {
     const edited = edit(add)(bottom());
     return giving(() => root(edited), valueOf, 1);
   },
 };
+
+/** The last entry of a wide folder, after an edit. */
+const editedLast = () =>
+  pipe(wide(), down(nameAt(size - 1)), present, edit(add));
 
 const steady = {
   down: () => {
