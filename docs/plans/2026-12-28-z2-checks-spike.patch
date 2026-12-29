@@ -1,3 +1,56 @@
+diff --git a/src/domain/function-kind.ts b/src/domain/function-kind.ts
+new file mode 100644
+index 0000000..69c1a96
+--- /dev/null
++++ b/src/domain/function-kind.ts
+@@ -0,0 +1,17 @@
++import type { Result } from "./result.ts";
++import { fail, succeed } from "./result.ts";
++import type { TaggedUnion } from "./tagged.ts";
++
++/** The input has to be a function, and is something that cannot be called. */
++export type NotAFunction = TaggedUnion<{ NotAFunction: object }>;
++
++/** Whether an input can be called. A class passes too. */
++export const isFunction = (input: unknown): boolean =>
++  typeof input === "function";
++
++/** The failure of an input that cannot be called. */
++export const notAFunction = (): NotAFunction => ({ _tag: "NotAFunction" });
++
++/** Keeps an input that can be called. */
++export const checkFunction = <F>(input: F): Result<F, NotAFunction> =>
++  isFunction(input) ? succeed(input) : fail(notAFunction());
+diff --git a/src/domain/list.ts b/src/domain/list.ts
+index 6769109..5485bdd 100644
+--- a/src/domain/list.ts
++++ b/src/domain/list.ts
+@@ -50,13 +50,22 @@ export const isPair = (
+ ): list is readonly [unknown, unknown] => list.length === pairLength;
+ 
+ /**
+- * Copies the two items of a pair by index. A hole or an extra string key
+- * would lose data, and an array's iterator can yield different items.
++ * Whether an input is an array of two items and nothing more. A hole or an
++ * extra string key would lose data.
++ */
++export const isPlainPair = (
++  value: unknown,
++): value is readonly [unknown, unknown] =>
++  isList(value) && isPair(value) && hasOnlyItems(value);
++
++/**
++ * Copies the two items of a pair by index, because an array's iterator can
++ * yield different items.
+  */
+ export const pairItems = (
+   value: unknown,
+ ): Option<readonly [unknown, unknown]> => {
+-  if (!isList(value) || !isPair(value) || !hasOnlyItems(value)) return none();
++  if (!isPlainPair(value)) return none();
+   const [first, second] = itemsOf(value);
+   return some([first, second]);
+ };
 diff --git a/src/domain/path-kind.ts b/src/domain/path-kind.ts
 index 4d6d3c5..3742cd1 100644
 --- a/src/domain/path-kind.ts
@@ -13,7 +66,7 @@ index 4d6d3c5..3742cd1 100644
   * Reports the required kind of path. Each failure gets a copy so its caller
 diff --git a/src/domain/route-tree-name.ts b/src/domain/route-tree-name.ts
 new file mode 100644
-index 0000000..60cd04a
+index 0000000..8029c46
 --- /dev/null
 +++ b/src/domain/route-tree-name.ts
 @@ -0,0 +1,60 @@
@@ -24,7 +77,7 @@ index 0000000..60cd04a
 +import type { Option } from "./option.ts";
 +import { none, some } from "./option.ts";
 +import { mapError } from "./result.ts";
-+import { isParameter } from "./route.ts";
++import { isParameter, shownPiece } from "./route.ts";
 +import type { PathPiece } from "./route-pieces.ts";
 +import { admitPiece } from "./route-pieces.ts";
 +import { textOf } from "./segment.ts";
@@ -36,9 +89,9 @@ index 0000000..60cd04a
 + * `userId` are apart.
 + *
 + * All parameters share the key, so one folder has at most one of them. A
-+ * router gets the pattern of a route without its conversions. So it cannot
-+ * tell two parameters apart in one place, whatever they accept, and not even
-+ * `param("a", oneOf("new"))` from `param("b", oneOf("old"))`.
++ * router gets the pattern of a route, such as `/users/:userId`, which does not
++ * say what a parameter accepts. So two routes that differ only in a parameter
++ * give the router patterns that match the same URLs.
 + */
 +const parameterKey = "/";
 +
@@ -62,11 +115,11 @@ index 0000000..60cd04a
 +    ? some(secondParameter(first.name, second.name))
 +    : none();
 +
-+/** Reads a text as a fixed name, and what `param` makes as a parameter. */
++/**
++ * Reads a text as a fixed name, `":id"` included, and an object with a `name`
++ * and a conversion as a parameter. `param` makes such an object.
++ */
 +const admit = (input: unknown) => admitPiece(input, 0);
-+
-+const show = (piece: PathPiece): unknown =>
-+  isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
 +
 +/** The pieces of a route as the names of a tree. */
 +export const routeKind: NameKind<PathPiece> = /* @__PURE__ */ Object.freeze({
@@ -75,10 +128,10 @@ index 0000000..60cd04a
 +  isSame,
 +  clash,
 +  admit: /* @__PURE__ */ flow(admit, /* @__PURE__ */ mapError(notAName)),
-+  show,
++  show: shownPiece,
 +});
 diff --git a/src/domain/route.ts b/src/domain/route.ts
-index 3bd959d..5de610b 100644
+index 3bd959d..2ac105d 100644
 --- a/src/domain/route.ts
 +++ b/src/domain/route.ts
 @@ -76,6 +76,15 @@ export const describeRoute = (
@@ -97,12 +150,47 @@ index 3bd959d..5de610b 100644
  /**
   * Appends the second path and query to the first in order. The second route
   * determines the trailing slash. Joining refuses a slash at the end of the
+@@ -151,12 +160,14 @@ const describeForLog = (value: unknown): unknown =>
+   isAnyRoute(value) ? shownParts(routeParts(value)) : value;
+ 
+ /**
+- * The parts of a route that inspection prints. A parameter is shown as an
+- * object, because a fixed name can be `":id"` as well.
++ * What inspection prints of a piece. A parameter is shown as an object,
++ * because a fixed name can be `":id"` as well.
+  */
++export const shownPiece = (piece: PathPiece): unknown =>
++  isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
++
++/** The parts of a route that inspection prints. */
+ const shownParts = ({ path, query, hasTrailingSlash }: RouteParts) => {
+-  const shownPiece = (piece: PathPiece) =>
+-    isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
+   return {
+     path: path.map(shownPiece),
+     query: query.map(nameOf),
+diff --git a/src/domain/tree-name.ts b/src/domain/tree-name.ts
+index ce1d365..47a062d 100644
+--- a/src/domain/tree-name.ts
++++ b/src/domain/tree-name.ts
+@@ -13,6 +13,10 @@ import type { Target } from "./target.ts";
+ /** Which names a tree has: those of a target, or the pieces of a route. */
+ export type NameWord = Target | "route";
+ 
++/** Whether a tree has names of a target, and not the pieces of a route. */
++export const isTargetWord = (word: NameWord): word is Target =>
++  word !== "route";
++
+ /**
+  * The failure of two different names that cannot be in one folder, such as two
+  * parameters. Two file names that differ can always be there.
 diff --git a/src/domain/zipper-kind.ts b/src/domain/zipper-kind.ts
 new file mode 100644
-index 0000000..4a1cda9
+index 0000000..b8b941a
 --- /dev/null
 +++ b/src/domain/zipper-kind.ts
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,96 @@
++import { isFunction } from "./function-kind.ts";
 +import { isObject } from "./plain-object.ts";
 +import type { Result } from "./result.ts";
 +import { fail, succeed } from "./result.ts";
@@ -123,11 +211,11 @@ index 0000000..4a1cda9
 +/** The input is not a tree, or its names are of another kind. */
 +export type NotATree = TaggedUnion<{ NotATree: object }>;
 +
-+/** The input is not one of the words of `Target`, such as `"posix"`. */
++/**
++ * The input is not the word for a target. The four words are `"posix"`,
++ * `"win32"`, `"url"`, and `"native"`.
++ */
 +export type NotATarget = TaggedUnion<{ NotATarget: object }>;
-+
-+/** The input that should work out new values cannot be called. */
-+export type NotAChange = TaggedUnion<{ NotAFunction: object }>;
 +
 +/**
 + * An item of a list is not a pair of a name and a tree, both of the right kind.
@@ -135,13 +223,22 @@ index 0000000..4a1cda9
 + */
 +export type NotAnEntry = TaggedUnion<{ NotAnEntry: { position: number } }>;
 +
-+/** The input does not say how the steps of a traversal are put together. */
++/**
++ * The input does not say how the steps of a traversal are put together. That
++ * takes an applicative, as fp-ts has them: an object with the functions `of`,
++ * `map`, and `ap` for one kind of result. For example, that of `Option` gives
++ * `None` as soon as one step gives `None`.
++ */
 +export type NotAnApplicative = TaggedUnion<{ NotAnApplicative: object }>;
 +
 +/** The limit of calls at once is not a whole number from 1 or `Infinity`. */
 +export type InvalidConcurrency = TaggedUnion<{ InvalidConcurrency: object }>;
 +
-+/** Keeps a number of calls that may run at once. */
++/**
++ * Keeps a limit of calls that may run at once: a whole number from 1, or
++ * `Infinity` for no limit. It refuses 0, `1.5`, and `NaN`, and a number above
++ * `Number.MAX_SAFE_INTEGER`, which JavaScript cannot count one by one.
++ */
 +export const checkConcurrency = (
 +  limit: number,
 +): Result<number, InvalidConcurrency> =>
@@ -181,10 +278,6 @@ index 0000000..4a1cda9
 +    ? succeed(input)
 +    : fail({ _tag: "NotATarget" });
 +
-+/** Keeps an input that can be called. */
-+export const checkChange = <F>(input: F): Result<F, NotAChange> =>
-+  typeof input === "function" ? succeed(input) : fail({ _tag: "NotAFunction" });
-+
 +/** The failure of an input that is not a tree of the target. */
 +const notATree = (): NotATree => ({ _tag: "NotATree" });
 +
@@ -193,22 +286,37 @@ index 0000000..4a1cda9
 +  _tag: "NotAnEntry",
 +  position,
 +});
-+
-+const isFunction = (input: unknown): boolean => typeof input === "function";
+diff --git a/src/facade/routes/typed.ts b/src/facade/routes/typed.ts
+index d8b5f4e..5fae5aa 100644
+--- a/src/facade/routes/typed.ts
++++ b/src/facade/routes/typed.ts
+@@ -30,10 +30,8 @@ import type {
+   RouteValues,
+   ValueOf,
+ } from "../../domain/route-types.ts";
+-import type {
+-  ConversionFault,
+-  NotAFunction,
+-} from "../../format/conversion-faults.ts";
++import type { NotAFunction } from "../../domain/function-kind.ts";
++import type { ConversionFault } from "../../format/conversion-faults.ts";
+ import { findFaults } from "../../format/conversion-faults.ts";
+ import type {
+   UnreadableRoute,
 diff --git a/src/features/checked-trees.ts b/src/features/checked-trees.ts
 new file mode 100644
-index 0000000..08d919e
+index 0000000..ee13c29
 --- /dev/null
 +++ b/src/features/checked-trees.ts
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,119 @@
 +import { pipe } from "../domain/flow.ts";
-+import { hasHole, withoutHoles } from "../domain/holes.ts";
++import { hasOnlyItems, withoutHoles } from "../domain/holes.ts";
 +import type {
 +  RepeatedName,
 +  SecondParameter,
 +} from "../domain/invalid-zipper.ts";
 +import type { NotAList } from "../domain/list.ts";
-+import { isList, isPair, notAList } from "../domain/list.ts";
++import { isList, isPlainPair, notAList } from "../domain/list.ts";
 +import type { Result } from "../domain/result.ts";
 +import { all, fail, flatMap, map, mapError } from "../domain/result.ts";
 +import type { PathPiece } from "../domain/route-pieces.ts";
@@ -288,16 +396,23 @@ index 0000000..08d919e
 +  return pipe(readEntries(kind, children), flatMap(make));
 +};
 +
-+/** Reads the pairs of a list that has no hole. */
++/**
++ * Reads the pairs of a list. A list with a hole is refused, and so is one
++ * with a named key, which would be lost: a program that writes such a key may
++ * believe that it has an effect.
++ */
 +const readEntries = <N, A>(
 +  kind: NameKind<N>,
 +  children: Children<N, A>,
 +): Result<ReadonlyArray<Entry<N, A>>, NotAList | NotAnEntry> =>
-+  isList(children) && !hasHole(children)
++  isList(children) && hasOnlyItems(children)
 +    ? all(withoutHoles(children).map(readEntry<N, A>(kind)))
 +    : fail(notAList());
 +
-+/** Reads one pair by index, because a program can replace its iterator. */
++/**
++ * Reads one pair by index, because a program can replace its iterator. One
++ * with a named key is refused, as the list is.
++ */
 +const readEntry =
 +  <N, A>(kind: NameKind<N>) =>
 +  (
@@ -305,7 +420,7 @@ index 0000000..08d919e
 +    position: number,
 +  ): Result<Entry<N, A>, NotAnEntry> => {
 +    const refuse = () => notAnEntry(position);
-+    if (!isList(pair) || !isPair(pair)) return fail(refuse());
++    if (!isPlainPair(pair)) return fail(refuse());
 +    const { 0: input, 1: below } = pair;
 +    const withTree = (name: N) => {
 +      const join = (tree: Tree<N, A>) => entryOf(name, tree);
@@ -315,11 +430,12 @@ index 0000000..08d919e
 +  };
 diff --git a/src/features/checked-zippers.ts b/src/features/checked-zippers.ts
 new file mode 100644
-index 0000000..28da5c4
+index 0000000..48adf2d
 --- /dev/null
 +++ b/src/features/checked-zippers.ts
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,121 @@
 +import { pipe } from "../domain/flow.ts";
++import { checkFunction } from "../domain/function-kind.ts";
 +import type { MissingEntry } from "../domain/invalid-zipper.ts";
 +import { missingEntry, noParent } from "../domain/invalid-zipper.ts";
 +import { checkPath, notAPath, relativePathOf } from "../domain/path-kind.ts";
@@ -331,10 +447,11 @@ index 0000000..28da5c4
 +import type { Segment } from "../domain/segment.ts";
 +import type { Endpoint, Target } from "../domain/target.ts";
 +import type { Tree } from "../domain/tree.ts";
++import { isTargetWord } from "../domain/tree-name.ts";
 +import type { Zipper } from "../domain/zipper.ts";
 +import * as core from "../domain/zipper.ts";
 +import * as edits from "../domain/zipper-edits.ts";
-+import { checkChange, checkTree, checkZipper } from "../domain/zipper-kind.ts";
++import { checkTree, checkZipper } from "../domain/zipper-kind.ts";
 +
 +// Each function checks what kind of values it got, and then calls Domain. The
 +// zipper is checked first, because it says which names the others must have.
@@ -376,7 +493,7 @@ index 0000000..28da5c4
 +  zipper: Zipper<N, A>,
 +  change: (value: A) => A,
 +) => {
-+  const checkGiven = () => checkChange(change);
++  const checkGiven = () => checkFunction(change);
 +  const run = (checked: typeof change) => pipe(zipper, edits.edit(checked));
 +  return pipe(zipper, checkZipper, flatMap(checkGiven), map(run));
 +};
@@ -388,9 +505,10 @@ index 0000000..28da5c4
 +  tree: Tree<N, A>,
 +) => {
 +  const checkTreeHere = (name: N) => {
++    const checkOwn = checkTree(core.zipperKind(zipper));
 +    const add = (checked: Tree<N, A>) =>
 +      pipe(zipper, edits.insert(name, checked));
-+    return pipe(zipper, checkTreeFor(tree), flatMap(add));
++    return pipe(tree, checkOwn, flatMap(add));
 +  };
 +  return pipe(zipper, checkNameFor(input), flatMap(checkTreeHere));
 +};
@@ -414,7 +532,7 @@ index 0000000..28da5c4
 +  path: P,
 +): Result<P, NotAPath> => {
 +  const { word } = core.zipperKind(zipper);
-+  if (word === "route") return fail(notAPath());
++  if (!isTargetWord(word)) return fail(notAPath());
 +  const check = checkPath(relativePathOf(word));
 +  return check(path);
 +};
@@ -459,12 +577,35 @@ index 0000000..2ba9fde
 +  segments<PathPiece>,
 +  routeOfPieces,
 +);
+diff --git a/src/format/coded-route-failure.ts b/src/format/coded-route-failure.ts
+index 5a932fd..4bb924b 100644
+--- a/src/format/coded-route-failure.ts
++++ b/src/format/coded-route-failure.ts
+@@ -14,7 +14,7 @@ import type {
+   UnwritableParameter as WriteFault,
+   UnwritableRoute as ValuesFault,
+ } from "./invalid-route-values.ts";
+-import type { NotAFunction as ComparisonFault } from "./conversion-faults.ts";
++import type * as callable from "../domain/function-kind.ts";
+ import type { NoCommonPattern as PatternFault } from "./route-pattern.ts";
+ 
+ /**
+@@ -110,7 +110,7 @@ export type UnwritableRoute = Coded<
+ export type NoCommonPattern = Coded<PatternFault>;
+ 
+ /** The comparison that `conversionFaults` was given is not a function. */
+-export type NotAFunction = Coded<ComparisonFault>;
++export type NotAFunction = Coded<callable.NotAFunction>;
+ 
+ /** Every failure of a route, and that of a call of `conversionFaults`. */
+ export type RouteFailure =
 diff --git a/src/format/coded-zipper-failure.ts b/src/format/coded-zipper-failure.ts
 new file mode 100644
-index 0000000..d89a1ff
+index 0000000..5489317
 --- /dev/null
 +++ b/src/format/coded-zipper-failure.ts
-@@ -0,0 +1,96 @@
+@@ -0,0 +1,97 @@
++import type * as callable from "../domain/function-kind.ts";
 +import type * as fault from "../domain/invalid-zipper.ts";
 +import type { ClashOf } from "../domain/tree-name.ts";
 +import type * as kind from "../domain/zipper-kind.ts";
@@ -514,7 +655,7 @@ index 0000000..d89a1ff
 +export type NotATree = Coded<kind.NotATree>;
 +
 +/** The value that should work out new values is not a function. */
-+export type NotAFunction = Coded<kind.NotAChange>;
++export type NotAFunction = Coded<callable.NotAFunction>;
 +
 +/** The limit of calls at once is not a whole number from 1 or `Infinity`. */
 +export type InvalidConcurrency = Coded<kind.InvalidConcurrency>;
@@ -561,23 +702,89 @@ index 0000000..d89a1ff
 +      return [name, value];
 +  }
 +};
+diff --git a/src/format/conversion-faults.ts b/src/format/conversion-faults.ts
+index ae3cf03..85d31d5 100644
+--- a/src/format/conversion-faults.ts
++++ b/src/format/conversion-faults.ts
+@@ -3,6 +3,8 @@ import { partsOf } from "../domain/conversion.ts";
+ import type { Equivalence } from "../domain/equivalence.ts";
+ import { listOf } from "../domain/equivalence.ts";
+ import { pipe } from "../domain/flow.ts";
++import type { NotAFunction } from "../domain/function-kind.ts";
++import { isFunction, notAFunction } from "../domain/function-kind.ts";
+ import { hasHole } from "../domain/holes.ts";
+ import type { InvalidRoute } from "../domain/invalid-route.ts";
+ import type { NotAList } from "../domain/list.ts";
+@@ -11,7 +13,6 @@ import type { Result } from "../domain/result.ts";
+ import { fail, flatMap, map, mapError, match } from "../domain/result.ts";
+ import type { AnyRoute } from "../domain/route.ts";
+ import { describeRoute } from "../domain/route.ts";
+-import type { TaggedUnion } from "../domain/tagged.ts";
+ import { readableValue } from "./conversion-text.ts";
+ import type {
+   UnwritableParameter,
+@@ -37,9 +38,6 @@ export type ConversionFault<A> =
+     }
+   | { readonly problem: "changed"; readonly value: A; readonly read: A };
+ 
+-/** The comparison for `conversionFaults` is something that cannot be called. */
+-export type NotAFunction = TaggedUnion<{ NotAFunction: object }>;
+-
+ /** The name of the one parameter of the route that the values pass through. */
+ const name = "value";
+ 
+@@ -71,11 +69,9 @@ export const findFaults = (
+   return pipe(describeRoute([], { [name]: conversion }), map(faultsIn));
+ };
+ 
+-const notAFunction = (): NotAFunction => ({ _tag: "NotAFunction" });
+-
+ /** A comparison may be left out. TypeScript does not check a plain call. */
+ const isComparison = (equals: unknown): boolean =>
+-  equals === undefined || typeof equals === "function";
++  equals === undefined || isFunction(equals);
+ 
+ /** Compares two values of a conversion, or two lists of them. */
+ const equivalenceOf = (conversion: AnyConversion): Equivalence => {
+diff --git a/src/format/public-route-failure.ts b/src/format/public-route-failure.ts
+index b1958ba..e875d63 100644
+--- a/src/format/public-route-failure.ts
++++ b/src/format/public-route-failure.ts
+@@ -14,7 +14,7 @@ import type {
+   UnreadableRoute,
+   UnwritableRoute,
+ } from "./coded-route-failure.ts";
+-import type { NotAFunction as ComparisonFault } from "./conversion-faults.ts";
++import type * as callable from "../domain/function-kind.ts";
+ import type {
+   UnreadableRoute as UrlFault,
+   UnwritableRoute as ValuesFault,
+@@ -62,7 +62,7 @@ export const joinFailure = (
+ 
+ /** Writes why a conversion was not tried on some values. */
+ export const trialFailure = (
+-  fault: RouteFault | NotAList | ComparisonFault,
++  fault: RouteFault | NotAList | callable.NotAFunction,
+ ): InvalidRoute | ListRefusal | NotAFunction => {
+   if (isNotAList(fault)) return { code: "NotAList" };
+   return isNotAFunction(fault) ? { code: "NotAFunction" } : routeFailure(fault);
 diff --git a/src/format/public-zipper-failure.ts b/src/format/public-zipper-failure.ts
 new file mode 100644
-index 0000000..0bdd1d3
+index 0000000..0646f4f
 --- /dev/null
 +++ b/src/format/public-zipper-failure.ts
 @@ -0,0 +1,54 @@
++import type { NotAFunction } from "../domain/function-kind.ts";
 +import type * as fault from "../domain/invalid-zipper.ts";
-+import type { NotAList } from "../domain/list.ts";
 +import type { NotAName } from "../domain/name-kind.ts";
 +import type { NotAPath } from "../domain/path-kind.ts";
 +import type * as kind from "../domain/zipper-kind.ts";
++import type { InvalidEntries } from "../features/checked-trees.ts";
 +import { coded } from "./coded-zipper-failure.ts";
 +
 +// Each name below is for what one public function can report.
 +
 +type NotAZipper = kind.NotAZipper;
-+type InvalidEntries = NotAList | kind.NotAnEntry | fault.RepeatedName;
 +
 +/** Writes that a value is not a zipper. */
 +export const zipperFailure = coded<NotAZipper>;
@@ -618,7 +825,7 @@ index 0000000..0bdd1d3
 +  | fault.SecondParameter
 +>;
 +/** Writes why no new values were worked out. */
-+export const changeFailure = coded<NotAZipper | kind.NotAChange>;
++export const changeFailure = coded<NotAZipper | NotAFunction>;
 +/** Writes that a limit of calls at once cannot be one. */
 +export const concurrencyFailure = coded<kind.InvalidConcurrency>;
 diff --git a/test/domain/untyped.ts b/test/domain/untyped.ts
@@ -678,10 +885,10 @@ index 0000000..2376266
 +});
 diff --git a/test/features/checked-trees.test.ts b/test/features/checked-trees.test.ts
 new file mode 100644
-index 0000000..a5080f4
+index 0000000..b8fb0fd
 --- /dev/null
 +++ b/test/features/checked-trees.test.ts
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,142 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { repeatedName } from "../../src/domain/invalid-zipper.ts";
@@ -753,6 +960,16 @@ index 0000000..a5080f4
 +    );
 +});
 +
++await test("a named key of a list or of a pair is refused", () => {
++  const list = Object.assign([good], { note: "x" });
++  assert.deepEqual(make(list), fail(notAList()));
++  const pair = Object.assign([segment("b"), leaf], { note: "x" });
++  assert.deepEqual(
++    make([good, pair]),
++    fail({ _tag: "NotAnEntry", position: 1 }),
++  );
++});
++
 +await test("a wrong item is reported before a name that comes again", () => {
 +  assert.deepEqual(make([good, good]), fail(repeatedName(0)));
 +  assert.deepEqual(
@@ -768,10 +985,19 @@ index 0000000..a5080f4
 +  assert.deepEqual(make([pair]), { _tag: "Success", success: made });
 +});
 +
-+await test("a list that changes later does not change the tree", () => {
++await test("the list is read by index, so its iterator has no effect", () => {
 +  const list = [good];
++  Reflect.set(list, Symbol.iterator, () => [][Symbol.iterator]());
++  const made = dataOf(treeOf("posix", 0, [good]));
++  assert.deepEqual(make(list), { _tag: "Success", success: made });
++});
++
++await test("a list that changes later does not change the tree", () => {
++  const pair = [segment("a"), leaf] as const;
++  const list = [pair];
 +  const made = dataOf(treeOf("posix", 0, list));
 +  assert.equal(Object.isFrozen(list), false);
++  assert.equal(Object.isFrozen(pair), false);
 +  list.length = 0;
 +  assert.equal(entriesOf(made).length, 1);
 +});
@@ -954,10 +1180,10 @@ index 0000000..aa5ecaa
 +});
 diff --git a/test/features/route-trees.test.ts b/test/features/route-trees.test.ts
 new file mode 100644
-index 0000000..ea569ba
+index 0000000..4acd577
 --- /dev/null
 +++ b/test/features/route-trees.test.ts
-@@ -0,0 +1,159 @@
+@@ -0,0 +1,187 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { single } from "../../src/domain/conversion.ts";
@@ -972,17 +1198,19 @@ index 0000000..ea569ba
 +import { fail, succeed } from "../../src/domain/result.ts";
 +import { describeRoute, routeParts } from "../../src/domain/route.ts";
 +import { routeKind } from "../../src/domain/route-tree-name.ts";
-+import { atTop, extract } from "../../src/domain/zipper.ts";
++import { entriesOf } from "../../src/domain/tree.ts";
++import { atTop, extract, focusOf } from "../../src/domain/zipper.ts";
 +import type { NamedTree } from "../../src/features/checked-trees.ts";
 +import { routeTreeOf } from "../../src/features/checked-trees.ts";
 +import {
 +  goDown,
 +  insertEntry,
 +  renameFocus,
++  replaceFocus,
 +} from "../../src/features/checked-zippers.ts";
 +import { routeAt } from "../../src/features/route-of-zipper.ts";
 +import type { PathPiece } from "../../src/domain/route-pieces.ts";
-+import { dataOf } from "../domain/small-trees.ts";
++import { dataOf, segment, treeWith } from "../domain/small-trees.ts";
 +import { untyped } from "../domain/untyped.ts";
 +
 +const conversion = () =>
@@ -1097,6 +1325,32 @@ index 0000000..ea569ba
 +      fail({ _tag: "NotAnEntry", position: 0 }),
 +    );
 +  }
++});
++
++await test('a text such as ":id" is a fixed name, and no parameter', () => {
++  const text = dataOf(routeKind.admit(":id"));
++  assert.equal(routeKind.show(text), ":id");
++  const both = dataOf(
++    make(0, [
++      [":id", leaf],
++      [id, leaf],
++    ]),
++  );
++  assert.equal(entriesOf(both).length, 2);
++  assert.deepEqual(goDown(atTop(site), ":id"), fail(missingEntry()));
++});
++
++await test("trees of files and of routes take no names of each other", () => {
++  const files = atTop(treeWith(0, []));
++  const routes = atTop(site);
++  assert.deepEqual(goDown(routes, segment("users")), fail(notAName()));
++  assert.deepEqual(goDown(files, id), fail(notAName()));
++  assert.deepEqual(goDown(files, "users"), fail(notAName()));
++  const notATree = fail({ _tag: "NotATree" });
++  assert.deepEqual(untyped(replaceFocus, routes, focusOf(files)), notATree);
++  assert.deepEqual(untyped(replaceFocus, files, site), notATree);
++  assert.deepEqual(untyped(insertEntry, routes, "x", focusOf(files)), notATree);
++  assert.deepEqual(untyped(insertEntry, files, segment("x"), site), notATree);
 +});
 +
 +await test("only two parameters clash", () => {

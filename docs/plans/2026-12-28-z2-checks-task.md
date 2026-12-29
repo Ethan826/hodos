@@ -8,16 +8,19 @@ Read `AGENTS.md`, `docs/code-style.md`, and `docs/architecture.md` first, and lo
 
 Run `git apply docs/plans/2026-12-28-z2-checks-spike.patch`. It has all the code and tests of this session:
 
-| File in `src`                                                       | Content                                                                                        |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `domain/zipper-kind.ts`                                             | Whether a value is a zipper, a tree, a target, a function, an applicative, or a limit of calls |
-| `domain/route-tree-name.ts`                                         | The pieces of a route as the names of a tree                                                   |
-| `domain/route.ts`                                                   | `routeOfPieces`, which makes a route from pieces that were checked before                      |
-| `domain/path-kind.ts`                                               | `notAPath` is exported now                                                                     |
-| `features/checked-trees.ts`                                         | Makes a tree from the list that a program wrote                                                |
-| `features/checked-zippers.ts`                                       | Each move and edit, after a check of its arguments                                             |
-| `features/route-of-zipper.ts`                                       | The route from the top to the focus                                                            |
-| `format/coded-zipper-failure.ts`, `format/public-zipper-failure.ts` | The public form of each failure, with a `code`                                                 |
+| File in `src` | Content |
+| --- | --- |
+| `domain/function-kind.ts` | The failure `NotAFunction`, which was in `format/conversion-faults.ts`. The four files that used it there import it from here |
+| `domain/list.ts` | `isPlainPair`, which was a part of `pairItems` |
+| `domain/tree-name.ts` | `isTargetWord` |
+| `domain/zipper-kind.ts` | Whether a value is a zipper, a tree, a target, an applicative, or a limit of calls |
+| `domain/route-tree-name.ts` | The pieces of a route as the names of a tree |
+| `domain/route.ts` | `routeOfPieces`, which makes a route from pieces that were checked before, and `shownPiece`, which was inside another function |
+| `domain/path-kind.ts` | `notAPath` is exported now |
+| `features/checked-trees.ts` | Makes a tree from the list that a program wrote |
+| `features/checked-zippers.ts` | Each move and edit, after a check of its arguments |
+| `features/route-of-zipper.ts` | The route from the top to the focus |
+| `format/coded-zipper-failure.ts`, `format/public-zipper-failure.ts` | The public form of each failure, with a `code` |
 
 The tests are listed below. `test/domain/untyped.ts` has the helper `untyped`, which was in `test/format/returns.ts`. That file exports it still.
 
@@ -25,61 +28,68 @@ Read every line as a strict reviewer would, against `docs/code-style.md`, the fo
 
 ## What has to hold
 
-| Id  | Fact                                                                                         |
-| --- | -------------------------------------------------------------------------------------------- |
-| H1  | `goDown` gives what `down` gives                                                             |
-| H2  | `goUp` gives what `up` gives                                                                 |
-| H3  | `goAlong` gives what `follow` gives for the names of the path                                |
-| H4  | `replaceFocus` gives what `replace` gives                                                    |
-| H5  | `editFocus` gives what `edit` gives                                                          |
-| H6  | `insertEntry` gives what `insert` gives                                                      |
-| H7  | `removeFocus` gives what `remove` gives                                                      |
-| H8  | `renameFocus` gives what `rename` gives                                                      |
-| H9  | A tree has the order of the list                                                             |
-| H10 | The list of the caller is not frozen                                                         |
-| H11 | A later change of that list does not change the tree                                         |
-| H12 | The first wrong item of a list is reported, with its index                                   |
-| H13 | A wrong item is reported before a name that comes again                                      |
-| H14 | The zipper is checked before the other arguments                                             |
-| H15 | The name is checked before the tree                                                          |
-| H16 | In a tree of routes, the fixed name `id` and a parameter `id` are two names                  |
-| H17 | A parameter is not found by another name with the same conversion                            |
+| Id | Fact |
+| --- | --- |
+| H1 | `goDown` gives what `down` gives |
+| H2 | `goUp` gives what `up` gives |
+| H3 | `goAlong` gives what `follow` gives for the names of the path |
+| H4 | `replaceFocus` gives what `replace` gives |
+| H5 | `editFocus` gives what `edit` gives |
+| H6 | `insertEntry` gives what `insert` gives |
+| H7 | `removeFocus` gives what `remove` gives |
+| H8 | `renameFocus` gives what `rename` gives |
+| H9 | A tree has the order of the list |
+| H10 | The list of the caller is not frozen |
+| H11 | A later change of that list does not change the tree |
+| H12 | The first wrong item of a list is reported, with its index |
+| H13 | A wrong item is reported before a name that comes again |
+| H14 | The zipper is checked before the other arguments |
+| H15 | The name is checked before the tree |
+| H16 | In a tree of routes, the fixed name `id` and a parameter `id` are two names |
+| H17 | A parameter is not found by another name with the same conversion |
 | H18 | A parameter is not found by the same name with another conversion, even one that works alike |
-| H19 | A second parameter is refused with both names, the one that is there first                   |
-| H20 | `routeAt` gives the names from the top to the focus                                          |
-| H21 | The route of `routeAt` has no query, and no slash at the end                                 |
-| H22 | `routeAt` fails if a parameter name comes twice on the way                                   |
-| H23 | The public form of a failure has its tag as `code`                                           |
-| H24 | The public form keeps the other fields                                                       |
+| H19 | A second parameter is refused with both names, the one that is there first |
+| H20 | `routeAt` gives the names from the top to the focus |
+| H21 | The route of `routeAt` has no query, and no slash at the end |
+| H22 | `routeAt` fails if a parameter name comes twice on the way |
+| H23 | The public form of a failure has its tag as `code` |
+| H24 | The public form keeps the other fields |
+| H25 | The pairs of the caller are not frozen |
+| H26 | A text such as `":id"` is a fixed name |
 
 Each failure comes back in a result. No function here throws for a value inside the domain.
 
 ## Input domain
 
-| Id  | Case                                                         | What happens                       |
-| --- | ------------------------------------------------------------ | ---------------------------------- |
-| I1  | A word that is no target, such as `"Posix"`                  | `NotATarget`                       |
-| I2  | A word that every object has, such as `"constructor"`        | `NotATarget`                       |
-| I3  | A wrong target with a wrong list                             | `NotATarget`                       |
-| I4  | Something that is no list                                    | `NotAList`                         |
-| I5  | A list with a hole                                           | `NotAList`                         |
-| I6  | An item with another number of parts than two                | `NotAnEntry`                       |
-| I7  | An item with a wrong name                                    | `NotAnEntry`                       |
-| I8  | An item with a tree of another target                        | `NotAnEntry`                       |
-| I9  | An item whose iterator was replaced                          | It is read by index                |
-| I10 | A path of another target                                     | `NotAPath`, with what was expected |
-| I11 | An absolute path                                             | `NotAPath`, with what was expected |
-| I12 | A value that is no path, such as a copy by `structuredClone` | `NotAPath` alone                   |
-| I13 | A path, in a tree of routes                                  | `NotAPath` alone                   |
-| I14 | A text that no URL has as a name, in a tree of routes        | `NotAName`                         |
-| I15 | A parameter with a key too many                              | `NotAName`                         |
-| I16 | A value that is no zipper                                    | `NotAZipper`                       |
-| I17 | A value that is no tree of the kind of the zipper            | `NotATree`                         |
-| I18 | A name of another kind                                       | `NotAName`                         |
-| I19 | A change that is no function                                 | `NotAFunction`                     |
-| I20 | The limit 0 for calls at once                                | `InvalidConcurrency`               |
-| I21 | A limit that is no whole number and not `Infinity`           | `InvalidConcurrency`               |
-| I22 | An object without one of the functions `map`, `ap`, and `of` | `NotAnApplicative`                 |
+| Id | Case | What happens |
+| --- | --- | --- |
+| I1 | A word that is no target, such as `"Posix"` | `NotATarget` |
+| I2 | A word that every object has, such as `"constructor"` | `NotATarget` |
+| I3 | A wrong target with a wrong list | `NotATarget` |
+| I4 | Something that is no list | `NotAList` |
+| I5 | A list with a hole | `NotAList` |
+| I6 | An item with another number of parts than two | `NotAnEntry` |
+| I7 | An item with a wrong name | `NotAnEntry` |
+| I8 | An item with a tree of another target | `NotAnEntry` |
+| I9 | An item whose iterator was replaced | It is read by index |
+| I10 | A path of another target | `NotAPath`, with what was expected |
+| I11 | An absolute path | `NotAPath`, with what was expected |
+| I12 | A value that is no path, such as a copy by `structuredClone` | `NotAPath` alone |
+| I13 | A path, in a tree of routes | `NotAPath` alone |
+| I14 | A text that no URL has as a name, in a tree of routes | `NotAName` |
+| I15 | A parameter with a key too many | `NotAName` |
+| I16 | A value that is no zipper | `NotAZipper` |
+| I17 | A value that is no tree of the kind of the zipper | `NotATree` |
+| I18 | A name of another kind | `NotAName` |
+| I19 | A change that is no function | `NotAFunction` |
+| I20 | The limit 0 for calls at once | `InvalidConcurrency` |
+| I21 | A limit that is no whole number and not `Infinity` | `InvalidConcurrency` |
+| I22 | An object without one of the functions `map`, `ap`, and `of` | `NotAnApplicative` |
+| I23 | A list whose iterator was replaced | It is read by index |
+| I24 | A name of a file, in a tree of routes | `NotAName` |
+| I25 | A tree of files, for a zipper over routes | `NotATree` |
+| I26 | A list with a named key, such as `Object.assign([], { note: "x" })` | `NotAList` |
+| I27 | An item with a named key | `NotAnEntry` |
 
 Outside the domain: a revoked `Proxy`, a `Proxy` whose traps lie, an object whose getter throws, and an exception from a function of the program, which reaches the caller.
 
@@ -91,9 +101,12 @@ All are settled. The numbers after "Owner" are those of the owner's list of deci
 2. (Owner, 191) A second parameter below one entry is refused with a code of its own, which has both names. Two parameters are the same only with the same name and the very same conversion.
 3. (Owner, 191) A parameter name twice on one way fails when the route is asked for, and not before.
 4. (Owner, 194) The code is `SecondParameter`.
-5. (Coordinator) Most exports have no caller in `src` until Z3. `checkApplicative` waits for Z6, and `checkConcurrency` for Z5. This is no finding.
-6. (Coordinator) A name that comes again is left out of its failure, because it can come from someone else. The names of parameters are in the failure, because the program wrote them.
-7. (Coordinator) `docs`, `README.md`, and `CHANGELOG.md` follow in Z7.
+5. (Owner, 201) A list or a pair with a named key is refused, as descriptions of routes do.
+6. (Coordinator) Most exports have no caller in `src` until Z3. `checkApplicative` waits for Z6, and `checkConcurrency` for Z5. This is no finding. Z6 takes each function of an applicative once, where it is used.
+7. (Coordinator) A name that comes again is left out of its failure, because it can come from someone else. The names of parameters are in the failure, because the program wrote them.
+8. (Coordinator) The type `Coded` is private in `coded-zipper-failure.ts` and in `coded-failure.ts`, for the reason that the second one gives. The function `coded` is simpler than `codedField` of `tagged-route-failure.ts`, which also changes the failures inside. Both stay as they are.
+9. (Coordinator) The public functions for trees of files and of routes come in Z3. The tasks of Z1a and Z1b still say Z2 for those of files.
+10. (Coordinator) `docs`, `README.md`, and `CHANGELOG.md` follow in Z7.
 
 This session makes no claim about speed in a comment.
 
@@ -101,14 +114,14 @@ This session makes no claim about speed in a comment.
 
 The patch has them. If an assertion is too weak, you may make it stricter: name the fault that it lets through, show that the stricter test fails with that fault, and list it in the handoff. Never make an assertion looser.
 
-| Id  | File                                    | Must fail for                                                     |
-| --- | --------------------------------------- | ----------------------------------------------------------------- |
-| T1  | `test/features/checked-trees.test.ts`   | A tree that breaks H9 to H13, and I1 to I9                        |
-| T2  | `test/features/checked-zippers.test.ts` | A move that breaks H1 to H8, H14, H15, I10 to I13, and I16 to I19 |
-| T3  | `test/features/route-trees.test.ts`     | A tree of routes that breaks H16 to H22, I14, and I15             |
-| T4  | `test/features/route-trees.test.ts`     | A name of a route that is shown in another way                    |
-| T5  | `test/format/zipper-failures.test.ts`   | A failure that breaks H23 and H24                                 |
-| T6  | `test/domain/zipper-kind.test.ts`       | A check that breaks I20 to I22                                    |
+| Id | File | Must fail for |
+| --- | --- | --- |
+| T1 | `test/features/checked-trees.test.ts` | A tree that breaks H9 to H13, H25, I1 to I9, I23, I26, and I27 |
+| T2 | `test/features/checked-zippers.test.ts` | A move that breaks H1 to H8, H14, H15, I10 to I13, and I16 to I19 |
+| T3 | `test/features/route-trees.test.ts` | A tree of routes that breaks H16 to H22, H26, I14, I15, I24, and I25 |
+| T4 | `test/features/route-trees.test.ts` | A name of a route that is shown in another way |
+| T5 | `test/format/zipper-failures.test.ts` | A failure that breaks H23 and H24 |
+| T6 | `test/domain/zipper-kind.test.ts` | A check that breaks I20 to I22 |
 
 ## Rules
 
@@ -140,4 +153,26 @@ Open every path under "Changed paths" of your brief and read it in full, the tes
 ## For the coordinator alone
 
 - After each review, run `coverage-by-file.py` on its log and compare the result with the reviewer's own list.
-- After each launch that changes files: read the whole difference, plant the 49 defects of `defects-z2.json`, all caught in the spike, and run a round on GitHub, on the branch `probe/z2`.
+- After each launch that changes files: read the whole difference, plant the 56 defects of `defects-z2.json`, all caught in the spike, and run a round on GitHub, on the branch `probe/z2`.
+
+## Task review
+
+Claude reviewed the first version of this task and its spike on 2026-12-29 (my8xmqks-vlonpp), with 15 findings. The coordinator checked each.
+
+| Finding | Answer |
+| --- | --- |
+| F1, no test that `":id"` is a fixed name | Added |
+| F2, code that two files have, and files that may not change | Ruling 8 for two of them. The rest is in the patch now |
+| F3, `NotAFunction` is defined twice | Once, in `domain/function-kind.ts` |
+| F4, `show` repeats a function of `route.ts` | It is exported there |
+| F5, `readEntry` repeats a part of `pairItems` | Both use `isPlainPair` |
+| F6, a comparison with `"route"` by hand | `isTargetWord` |
+| F7, `insertEntry` checks the zipper twice | Once |
+| F8, no test of a list with another iterator | Added |
+| F9, no test that the pairs are not frozen | Added |
+| F10, no test that mixes files and routes | Added |
+| F11, five comments | Corrected |
+| F12, a third type `InvalidEntries` | It is imported |
+| F13, a list or a pair with a named key | The owner decided: refused. Ruling 5 |
+| F14, an applicative with a getter | Ruling 6 |
+| F15, two older tasks say that Z2 has public functions | Ruling 9 |
