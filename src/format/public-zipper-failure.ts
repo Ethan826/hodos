@@ -8,10 +8,8 @@ import { coded } from "./coded-zipper-failure.ts";
 
 // Each name below is for what one public function can report.
 
-type NotAZipper = kind.NotAZipper;
-
 /** Writes that a value is not a zipper. */
-export const zipperFailure = coded<NotAZipper>;
+export const zipperFailure = coded<kind.NotAZipper>;
 /** Writes that a value is not a tree. */
 export const treeKindFailure = coded<kind.NotATree>;
 /** Writes that a value is not an applicative. */
@@ -25,16 +23,20 @@ export const routeEntriesFailure = coded<
 /** Writes the same for a tree whose names are those of a target. */
 export const treeFailure = coded<InvalidEntries | kind.NotATarget>;
 /** Writes why a zipper did not go down to a name. */
-export const downFailure = coded<NotAZipper | NotAName | fault.MissingEntry>;
+export const downFailure = coded<
+  kind.NotAZipper | NotAName | fault.MissingEntry
+>;
 /** Writes why a zipper did not go along a path. */
-export const followFailure = coded<NotAZipper | NotAPath | fault.MissingEntry>;
+export const followFailure = coded<
+  kind.NotAZipper | NotAPath | fault.MissingEntry
+>;
 /** Writes why a zipper did not go up, or its focus was not taken out. */
-export const parentFailure = coded<NotAZipper | fault.NoParent>;
+export const parentFailure = coded<kind.NotAZipper | fault.NoParent>;
 /** Writes why a tree was not put at the focus. */
-export const replaceFailure = coded<NotAZipper | kind.NotATree>;
+export const replaceFailure = coded<kind.NotAZipper | kind.NotATree>;
 /** Writes why an entry was not added. */
 export const insertFailure = coded<
-  | NotAZipper
+  | kind.NotAZipper
   | NotAName
   | kind.NotATree
   | fault.NameTaken
@@ -42,13 +44,13 @@ export const insertFailure = coded<
 >;
 /** Writes why an entry did not get another name. */
 export const renameFailure = coded<
-  | NotAZipper
+  | kind.NotAZipper
   | NotAName
   | fault.NoParent
   | fault.NameTaken
   | fault.SecondParameter
 >;
 /** Writes why no new values were worked out. */
-export const changeFailure = coded<NotAZipper | NotAFunction>;
+export const changeFailure = coded<kind.NotAZipper | NotAFunction>;
 /** Writes that a limit is outside the positive safe integers and `Infinity`. */
 export const concurrencyFailure = coded<kind.InvalidConcurrency>;

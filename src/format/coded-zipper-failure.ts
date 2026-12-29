@@ -44,7 +44,7 @@ export type InvalidRouteEntries = InvalidEntries | SecondParameter;
  */
 export type NotAZipper = Coded<kind.NotAZipper>;
 
-/** The value is not a tree, or its names are for another target. */
+/** The value is not a tree, or its names are of another kind. */
 export type NotATree = Coded<kind.NotATree>;
 
 /** The value that should work out new values is not a function. */

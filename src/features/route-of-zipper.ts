@@ -8,7 +8,7 @@ import type { Zipper } from "../domain/zipper.ts";
 import { segments } from "../domain/zipper.ts";
 
 /**
- * Takes a checked route zipper and makes the route from its root to the
+ * Takes a checked route zipper and makes the route from the top to the
  * focus, with neither a query nor a trailing slash. Refuses a parameter name
  * used twice on the way.
  */

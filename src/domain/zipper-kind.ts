@@ -9,6 +9,10 @@ import type { NameKind } from "./tree-name.ts";
 import { segmentKinds } from "./tree-name.ts";
 import { isAnyZipper } from "./zipper.ts";
 
+// TypeScript refuses calls with the wrong argument types, but a value of
+// type `any` can still reach these checks. A copy made by `structuredClone`
+// keeps its TypeScript type, but loses the private key of a zipper or tree.
+
 /**
  * The input lacks this copy of Hodos's private zipper key.
  * `structuredClone(zipper)` loses that key.
@@ -85,15 +89,15 @@ export const checkTarget = <T>(input: T): Result<T, NotATarget> =>
     ? succeed(input)
     : fail({ _tag: "NotATarget" });
 
+/** The failure of an item that is not a name with its tree. */
+export const notAnEntry = (position: number): NotAnEntry => ({
+  _tag: "NotAnEntry",
+  position,
+});
+
 /** The failure of an input that is not a tree of the target. */
 const notATree = (): NotATree => ({ _tag: "NotATree" });
 
 /** A finite limit must be a positive integer JavaScript can count exactly. */
 const isConcurrencyLimit = (limit: number): boolean =>
   limit === Infinity || (Number.isSafeInteger(limit) && limit > 0);
-
-/** The failure of an item that is not a name with its tree. */
-export const notAnEntry = (position: number): NotAnEntry => ({
-  _tag: "NotAnEntry",
-  position,
-});

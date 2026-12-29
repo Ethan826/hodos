@@ -27,7 +27,7 @@ export const goDown = <N, A>(zipper: Zipper<N, A>, name: unknown) => {
   return pipe(zipper, checkNameFor(name), flatMap(go));
 };
 
-/** Goes to the parent of the focus. At the root, reports `NoParent`. */
+/** Goes to the folder above the focus. At the top, reports `NoParent`. */
 export const goUp = <N, A>(zipper: Zipper<N, A>) => {
   const go = (checked: Zipper<N, A>) =>
     pipe(core.up(checked), fromOption(noParent));
@@ -85,11 +85,11 @@ export const insertEntry = <N, A>(
   return pipe(zipper, checkNameFor(input), flatMap(checkTreeHere));
 };
 
-/** Removes the focus and moves to its parent. The root has no parent. */
+/** Removes the focus and goes to the folder above. The top has none. */
 export const removeFocus = <N, A>(zipper: Zipper<N, A>) =>
   pipe(zipper, checkZipper, flatMap(edits.remove<N, A>));
 
-/** Renames the focus. The root has no name, and a sibling may be in the way. */
+/** Renames the focus. The top has no name, and a sibling may be in the way. */
 export const renameFocus = <N, A>(zipper: Zipper<N, A>, input: unknown) => {
   const give = (checked: N) => pipe(zipper, edits.rename(checked));
   return pipe(zipper, checkNameFor(input), flatMap(give));
