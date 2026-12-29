@@ -1,0 +1,325 @@
+'Hodos.Examples.count_not_lawful' does not depend on any axioms
+'Hodos.Examples.decides_quotient' depends on axioms: [propext, Quot.sound]
+'Hodos.Examples.fromFocus_identity' does not depend on any axioms
+'Hodos.Examples.loose_not_lawful' does not depend on any axioms
+'Hodos.Examples.piece_decides' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.s11_ancestor_needs_wf' depends on axioms: [propext, Quot.sound]
+'Hodos.Examples.s11_needs_apart' does not depend on any axioms
+'Hodos.Examples.s11_needs_proper' does not depend on any axioms
+'Hodos.Examples.s11_needs_wf' does not depend on any axioms
+'Hodos.Examples.s12_needs_wf' depends on axioms: [propext]
+'Hodos.Examples.s12_needs_wf_t' depends on axioms: [propext]
+'Hodos.Examples.s13_needs_free_name' does not depend on any axioms
+'Hodos.Examples.s14_composition_excludes_twice' does not depend on any axioms
+'Hodos.Examples.s14_composition_needs_lawful' does not depend on any axioms
+'Hodos.Examples.s14_needs_morphism' does not depend on any axioms
+'Hodos.Examples.s15_needs_lawful' does not depend on any axioms
+'Hodos.Examples.s15_not_fromFocus' does not depend on any axioms
+'Hodos.Examples.s15_not_fromFocus_error' does not depend on any axioms
+'Hodos.Examples.s16_allows_dropping_misnaming' depends on axioms: [propext]
+'Hodos.Examples.s16_excludes_twice' does not depend on any axioms
+'Hodos.Examples.s16_fails_fromFocus' depends on axioms: [propext]
+'Hodos.Examples.s16_fails_fromFocus.s16_first' depends on axioms: [propext]
+'Hodos.Examples.s16_not_fromFocus' does not depend on any axioms
+'Hodos.Examples.s17_needs_lawful' does not depend on any axioms
+'Hodos.Examples.s18_allows_editAll' does not depend on any axioms
+'Hodos.Examples.s18_needs_wf' does not depend on any axioms
+'Hodos.Examples.s19_count' does not depend on any axioms
+'Hodos.Examples.s19_needs_lawful' does not depend on any axioms
+'Hodos.Examples.s19_not_dropping' does not depend on any axioms
+'Hodos.Examples.s19_not_misnaming' depends on axioms: [propext]
+'Hodos.Examples.s20a_needs_lawful' depends on axioms: [propext]
+'Hodos.Examples.s20a_needs_rounds' depends on axioms: [propext]
+'Hodos.Examples.s20a_not_right_first' depends on axioms: [propext]
+'Hodos.Examples.s20b_needs_length' depends on axioms: [propext]
+'Hodos.Examples.s21_down_needs_decides' depends on axioms: [propext]
+'Hodos.Examples.s21_down_needs_keyWF' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.s21_down_needs_refl' depends on axioms: [propext]
+'Hodos.Examples.s21_needs_keyWF_t' depends on axioms: [propext]
+'Hodos.Examples.s21_needs_no_slash' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.s21_needs_success' depends on axioms: [propext]
+'Hodos.Examples.s21_rename_needs_old' does not depend on any axioms
+'Hodos.Examples.s22_needs_wf' does not depend on any axioms
+'Hodos.Examples.s22_not_editAll' does not depend on any axioms
+'Hodos.Examples.s23_not_reset' does not depend on any axioms
+'Hodos.Examples.s2_needs_name' does not depend on any axioms
+'Hodos.Examples.s2_needs_wf' does not depend on any axioms
+'Hodos.Examples.s6c_witness' does not depend on any axioms
+'Hodos.Examples.s7_needs_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.s7_needs_root' depends on axioms: [propext, Quot.sound]
+'Hodos.Examples.s7_needs_wf' depends on axioms: [propext, Quot.sound]
+'Hodos.Examples.s7b_needs_reduce' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.s7b_needs_wf' depends on axioms: [propext]
+'Hodos.Examples.s8_reach_needs_wf' does not depend on any axioms
+'Hodos.Examples.s8_twin' does not depend on any axioms
+'Hodos.Examples.twice_identity' does not depend on any axioms
+'Hodos.Examples.twin_not_wf' does not depend on any axioms
+'Hodos.Examples.witness_not_commutative' depends on axioms: [propext]
+'Hodos.Examples.witness_numbered' does not depend on any axioms
+'Hodos.Examples.witness_s11' depends on axioms: [propext, Quot.sound]
+'Hodos.Examples.witness_s12_s13' depends on axioms: [propext]
+'Hodos.Examples.witness_s14_natural' does not depend on any axioms
+'Hodos.Examples.witness_s14_s15' does not depend on any axioms
+'Hodos.Examples.witness_s16' depends on axioms: [propext]
+'Hodos.Examples.witness_s18' does not depend on any axioms
+'Hodos.Examples.witness_s19' does not depend on any axioms
+'Hodos.Examples.witness_s1_s3_s4' does not depend on any axioms
+'Hodos.Examples.witness_s2' does not depend on any axioms
+'Hodos.Examples.witness_s20' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.witness_s20a' depends on axioms: [propext]
+'Hodos.Examples.witness_s20b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.witness_s21' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.witness_s21_keyWF' depends on axioms: [propext]
+'Hodos.Examples.witness_s21_twice' does not depend on any axioms
+'Hodos.Examples.witness_s22' does not depend on any axioms
+'Hodos.Examples.witness_s23' depends on axioms: [propext]
+'Hodos.Examples.witness_s5' does not depend on any axioms
+'Hodos.Examples.witness_s6b' does not depend on any axioms
+'Hodos.Examples.witness_s7' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.Examples.witness_s7b' depends on axioms: [propext]
+'Hodos.Examples.witness_s8' does not depend on any axioms
+'Hodos.Examples.witness_s9' does not depend on any axioms
+'Hodos.Examples.witness_wf' does not depend on any axioms
+'Hodos.Morphism.app_map' does not depend on any axioms
+'Hodos.Morphism.app_pure' does not depend on any axioms
+'Hodos.Morphism.app_seq' does not depend on any axioms
+'Hodos.Nav.canonical_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.agree_nil' depends on axioms: [propext]
+'Hodos.agree_plug' depends on axioms: [propext, Quot.sound]
+'Hodos.agree_rebuild' depends on axioms: [propext, Quot.sound]
+'Hodos.agree_replace' depends on axioms: [propext, Quot.sound]
+'Hodos.always_alike' depends on axioms: [propext]
+'Hodos.always_congr' depends on axioms: [Quot.sound]
+'Hodos.always_crumbs' depends on axioms: [propext]
+'Hodos.always_length' depends on axioms: [propext]
+'Hodos.always_map' depends on axioms: [propext]
+'Hodos.always_pure' does not depend on any axioms
+'Hodos.always_seq' depends on axioms: [propext]
+'Hodos.always_shape' depends on axioms: [propext]
+'Hodos.always_shapeKids' depends on axioms: [propext]
+'Hodos.always_true' does not depend on any axioms
+'Hodos.at_split' depends on axioms: [propext, Quot.sound]
+'Hodos.canonical_apart' depends on axioms: [propext, Quot.sound]
+'Hodos.canonical_unique' depends on axioms: [propext, Quot.sound]
+'Hodos.childOf_cons' depends on axioms: [propext]
+'Hodos.childOf_plug' depends on axioms: [propext]
+'Hodos.collect_values' does not depend on any axioms
+'Hodos.collect_valuesKids' does not depend on any axioms
+'Hodos.comp_map' does not depend on any axioms
+'Hodos.comp_pure' does not depend on any axioms
+'Hodos.comp_seq' does not depend on any axioms
+'Hodos.crumb_outline' depends on axioms: [propext, Quot.sound]
+'Hodos.crumbs_append' does not depend on any axioms
+'Hodos.crumbs_comp' depends on axioms: [propext, Quot.sound]
+'Hodos.crumbs_natural' depends on axioms: [propext, Quot.sound]
+'Hodos.crumbs_outline' depends on axioms: [propext, Quot.sound]
+'Hodos.crumbs_sequence' depends on axioms: [propext, Quot.sound]
+'Hodos.crumbs_traverse_pure' depends on axioms: [propext, Quot.sound]
+'Hodos.downAt_extend' depends on axioms: [propext, Quot.sound]
+'Hodos.down_extend' depends on axioms: [propext, Quot.sound]
+'Hodos.down_plug' depends on axioms: [propext]
+'Hodos.down_some' depends on axioms: [propext, Quot.sound]
+'Hodos.enterAgain_indexes' depends on axioms: [propext, Quot.sound]
+'Hodos.extendKids_append' depends on axioms: [propext]
+'Hodos.extendKids_comp' depends on axioms: [propext]
+'Hodos.extendKids_extract' depends on axioms: [propext]
+'Hodos.extendKids_names' depends on axioms: [propext]
+'Hodos.extendKids_split' depends on axioms: [propext]
+'Hodos.extendTree_comp' depends on axioms: [propext]
+'Hodos.extendTree_extract' depends on axioms: [propext]
+'Hodos.extendTree_plug' depends on axioms: [propext]
+'Hodos.extend_comp' depends on axioms: [propext]
+'Hodos.extend_extract' depends on axioms: [propext]
+'Hodos.extract_extend' does not depend on any axioms
+'Hodos.fillAt_values' depends on axioms: [propext, Quot.sound]
+'Hodos.fillKids_stops' depends on axioms: [propext]
+'Hodos.fillKids_values' depends on axioms: [propext, Quot.sound]
+'Hodos.fill_values' depends on axioms: [propext, Quot.sound]
+'Hodos.findChild_mem' depends on axioms: [propext]
+'Hodos.findChild_some' depends on axioms: [propext, Quot.sound]
+'Hodos.findChild_split' depends on axioms: [propext]
+'Hodos.flatten_singles' does not depend on any axioms
+'Hodos.focusAt_path' depends on axioms: [propext]
+'Hodos.followAt_append' depends on axioms: [propext]
+'Hodos.followAt_extend' depends on axioms: [propext, Quot.sound]
+'Hodos.followAt_value' depends on axioms: [propext]
+'Hodos.follow_append' does not depend on any axioms
+'Hodos.follow_extend' depends on axioms: [propext, Quot.sound]
+'Hodos.follow_focus' does not depend on any axioms
+'Hodos.follow_path' depends on axioms: [propext, Quot.sound]
+'Hodos.fresh_of_wf' depends on axioms: [propext, Quot.sound]
+'Hodos.go_cancel' depends on axioms: [propext, Quot.sound]
+'Hodos.go_path' depends on axioms: [propext, Quot.sound]
+'Hodos.go_root' depends on axioms: [propext, Quot.sound]
+'Hodos.inOrder_positionsOf' depends on axioms: [propext, Quot.sound]
+'Hodos.indexes_map' depends on axioms: [propext, Quot.sound]
+'Hodos.insertByKey_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.instLawfulApplicativeCollect' depends on axioms: [propext]
+'Hodos.instLawfulApplicativeComp' depends on axioms: [propext, Quot.sound]
+'Hodos.joinNeighbors_flatten' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.joinNeighbors_map' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.joinNeighbors_nil' depends on axioms: [propext]
+'Hodos.joinNeighbors_one' depends on axioms: [propext]
+'Hodos.joinNeighbors_two' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.keyWFKids_iff' depends on axioms: [propext]
+'Hodos.keyWF_iff' depends on axioms: [propext]
+'Hodos.keys_split' depends on axioms: [propext]
+'Hodos.kids_collect' depends on axioms: [propext, Quot.sound]
+'Hodos.kids_comp' depends on axioms: [propext, Quot.sound]
+'Hodos.kids_natural' depends on axioms: [propext, Quot.sound]
+'Hodos.kids_sequence' depends on axioms: [propext, Quot.sound]
+'Hodos.kids_shape' does not depend on any axioms
+'Hodos.kids_traverse_pure' depends on axioms: [propext, Quot.sound]
+'Hodos.length_extendKids' depends on axioms: [propext]
+'Hodos.length_mapKids' depends on axioms: [propext]
+'Hodos.length_stopsFrom' depends on axioms: [propext]
+'Hodos.length_values' depends on axioms: [propext]
+'Hodos.length_valuesKids' depends on axioms: [propext]
+'Hodos.level_perm' depends on axioms: [propext]
+'Hodos.levels_perm' depends on axioms: [propext, Quot.sound]
+'Hodos.mapKids_append' depends on axioms: [propext]
+'Hodos.map_eq_extend' depends on axioms: [propext]
+'Hodos.map_eq_extendKids' depends on axioms: [propext]
+'Hodos.map_eq_extendTree' depends on axioms: [propext]
+'Hodos.map_id_kids' depends on axioms: [propext]
+'Hodos.map_id_tree' depends on axioms: [propext]
+'Hodos.map_id_zipper' depends on axioms: [propext, Quot.sound]
+'Hodos.map_seq_nf' does not depend on any axioms
+'Hodos.mem_positionsFrom' depends on axioms: [propext, Quot.sound]
+'Hodos.mem_positionsOf' depends on axioms: [propext, Quot.sound]
+'Hodos.mul_eq' depends on axioms: [propext, Quot.sound]
+'Hodos.names_append' depends on axioms: [propext]
+'Hodos.names_rekey' does not depend on any axioms
+'Hodos.no_stops' depends on axioms: [propext, Quot.sound]
+'Hodos.not_mem_names' depends on axioms: [propext, Quot.sound]
+'Hodos.numberedKids_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.numberedKids_sorted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.numberedKids_stops' depends on axioms: [propext]
+'Hodos.numberedKids_values' depends on axioms: [propext]
+'Hodos.numbered_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.numbered_sorted' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.numbered_stop' depends on axioms: [propext]
+'Hodos.numbered_values' depends on axioms: [propext]
+'Hodos.outline_under' depends on axioms: [propext]
+'Hodos.path_extend' depends on axioms: [propext]
+'Hodos.path_length' depends on axioms: [propext]
+'Hodos.positionOfKey_none' depends on axioms: [propext, Quot.sound]
+'Hodos.positionOfKey_some' depends on axioms: [propext]
+'Hodos.reach_pos' depends on axioms: [propext, Quot.sound]
+'Hodos.rebuildLevel_eq' depends on axioms: [propext, Quot.sound]
+'Hodos.rebuildLevels_eq' depends on axioms: [propext, Quot.sound]
+'Hodos.rebuildTree_eq' depends on axioms: [propext, Quot.sound]
+'Hodos.reduceFrom_canonical' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.reduceFrom_go' depends on axioms: [propext, Quot.sound]
+'Hodos.rekeyKids_append' depends on axioms: [propext]
+'Hodos.renameByKey_cons' depends on axioms: [propext, Quot.sound]
+'Hodos.root_extend' depends on axioms: [propext]
+'Hodos.root_map' depends on axioms: [propext]
+'Hodos.root_rekey' depends on axioms: [propext]
+'Hodos.root_traverseCrumb' depends on axioms: [propext, Quot.sound]
+'Hodos.root_traverseCrumbs' depends on axioms: [propext, Quot.sound]
+'Hodos.root_under' does not depend on any axioms
+'Hodos.rounds_head' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.rounds_map' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s1' depends on axioms: [propext, Quot.sound]
+'Hodos.s10' does not depend on any axioms
+'Hodos.s11' depends on axioms: [propext, Quot.sound]
+'Hodos.s11_draft1_refuted' depends on axioms: [propext, Quot.sound]
+'Hodos.s11_noWF' depends on axioms: [propext, Quot.sound]
+'Hodos.s12' depends on axioms: [propext, Quot.sound]
+'Hodos.s13' depends on axioms: [propext]
+'Hodos.s14' depends on axioms: [propext, Quot.sound]
+'Hodos.s14_comp_lawful' depends on axioms: [propext, Quot.sound]
+'Hodos.s14_tree' depends on axioms: [propext, Quot.sound]
+'Hodos.s14_zipper' depends on axioms: [propext, Quot.sound]
+'Hodos.s15' depends on axioms: [propext, Quot.sound]
+'Hodos.s16' depends on axioms: [propext, Quot.sound]
+'Hodos.s17' depends on axioms: [propext, Quot.sound]
+'Hodos.s18' depends on axioms: [propext, Quot.sound]
+'Hodos.s19' depends on axioms: [propext, Quot.sound]
+'Hodos.s2' depends on axioms: [propext, Quot.sound]
+'Hodos.s20' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s20_length' depends on axioms: [propext]
+'Hodos.s20a' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s20a_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s20b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s21' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s21_down' depends on axioms: [propext, Quot.sound]
+'Hodos.s21_refuses' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s22' depends on axioms: [propext, Quot.sound]
+'Hodos.s23' depends on axioms: [propext]
+'Hodos.s3' depends on axioms: [propext, Quot.sound]
+'Hodos.s4' depends on axioms: [propext, Quot.sound]
+'Hodos.s5' does not depend on any axioms
+'Hodos.s6a' depends on axioms: [propext, Quot.sound]
+'Hodos.s6b' depends on axioms: [propext, Quot.sound]
+'Hodos.s6c' does not depend on any axioms
+'Hodos.s7' depends on axioms: [propext, Quot.sound]
+'Hodos.s7b' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s7b_assoc' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s7b_comp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.s8' depends on axioms: [propext, Quot.sound]
+'Hodos.s8_pos' depends on axioms: [propext, Quot.sound]
+'Hodos.s8_reach' depends on axioms: [propext, Quot.sound]
+'Hodos.s9' depends on axioms: [propext]
+'Hodos.seq_fixed' does not depend on any axioms
+'Hodos.seq_map_nf' does not depend on any axioms
+'Hodos.seq_seq_nf' does not depend on any axioms
+'Hodos.shape_extendKids' depends on axioms: [propext]
+'Hodos.shape_extendTree' depends on axioms: [propext]
+'Hodos.shape_node' depends on axioms: [propext]
+'Hodos.shape_rebuild' depends on axioms: [propext]
+'Hodos.sizeKids_shape' depends on axioms: [propext]
+'Hodos.size_below' depends on axioms: [propext, Quot.sound]
+'Hodos.size_children' depends on axioms: [propext, Quot.sound]
+'Hodos.size_next' depends on axioms: [propext, Quot.sound]
+'Hodos.size_pos' depends on axioms: [propext, Quot.sound]
+'Hodos.size_shape' depends on axioms: [propext]
+'Hodos.size_stopsFrom' depends on axioms: [propext, Quot.sound]
+'Hodos.sorted_positionsFrom' depends on axioms: [propext, Quot.sound]
+'Hodos.sorted_positionsOf' depends on axioms: [propext, Quot.sound]
+'Hodos.split_common' depends on axioms: [propext, Quot.sound]
+'Hodos.split_unique' depends on axioms: [propext]
+'Hodos.subtreeAt_cons' does not depend on any axioms
+'Hodos.top_extend' depends on axioms: [propext]
+'Hodos.traverseByAdding_eq' depends on axioms: [propext, Quot.sound]
+'Hodos.traverseKids_append' depends on axioms: [propext, Quot.sound]
+'Hodos.traverseList_append' depends on axioms: [propext, Quot.sound]
+'Hodos.traverseList_one' depends on axioms: [propext]
+'Hodos.traversePairs_take' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.tree_collect' depends on axioms: [propext, Quot.sound]
+'Hodos.tree_collect_valuesAt' depends on axioms: [propext, Quot.sound]
+'Hodos.tree_comp' depends on axioms: [propext, Quot.sound]
+'Hodos.tree_factor' depends on axioms: [propext, Quot.sound]
+'Hodos.tree_natural' depends on axioms: [propext, Quot.sound]
+'Hodos.tree_sequence' depends on axioms: [propext, Quot.sound]
+'Hodos.tree_shape' does not depend on any axioms
+'Hodos.tree_traverse_pure' depends on axioms: [propext, Quot.sound]
+'Hodos.under_traverse' depends on axioms: [propext]
+'Hodos.up_path' depends on axioms: [propext]
+'Hodos.up_root' depends on axioms: [propext]
+'Hodos.ups_add' depends on axioms: [propext]
+'Hodos.ups_follow' depends on axioms: [propext, Quot.sound]
+'Hodos.ups_ok' depends on axioms: [propext]
+'Hodos.ups_spec' depends on axioms: [propext, Quot.sound]
+'Hodos.valueFrom_cons' depends on axioms: [propext, Quot.sound]
+'Hodos.valueFrom_tail' depends on axioms: [propext, Quot.sound]
+'Hodos.valuesKids_traverse' depends on axioms: [propext, Quot.sound]
+'Hodos.valuesOf_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Hodos.values_traverse' depends on axioms: [propext, Quot.sound]
+'Hodos.wfKids_mem' depends on axioms: [propext, Quot.sound]
+'Hodos.wfKids_of_keyWF' depends on axioms: [propext, Quot.sound]
+'Hodos.wf_node' depends on axioms: [propext, Quot.sound]
+'Hodos.wf_of_keyWF' depends on axioms: [propext, Quot.sound]
+'Hodos.wf_of_plug' depends on axioms: [propext, Quot.sound]
+'Hodos.wf_of_rebuild' depends on axioms: [propext, Quot.sound]
+'Hodos.wf_plug_iff' depends on axioms: [propext, Quot.sound]
+'Hodos.wf_rebuild' depends on axioms: [propext, Quot.sound]
+'Hodos.zipper_comp' depends on axioms: [propext, Quot.sound]
+'Hodos.zipper_factor' depends on axioms: [propext, Quot.sound]
+'Hodos.zipper_fill_values' depends on axioms: [propext, Quot.sound]
+'Hodos.zipper_keyWF_iff' depends on axioms: [propext]
+'Hodos.zipper_natural' depends on axioms: [propext, Quot.sound]
+'Hodos.zipper_sequence' depends on axioms: [propext, Quot.sound]
+'Hodos.zipper_shape' depends on axioms: [propext, Quot.sound]
+'Hodos.zipper_traverse_pure' depends on axioms: [propext, Quot.sound]

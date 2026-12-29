@@ -36,8 +36,16 @@ export const peers = ["effect", "fp-ts", "neverthrow"] as const;
 export type Peer = (typeof peers)[number];
 /** The entries for routes that need one of those libraries. */
 export const routeAdapters = peers.map(peer => peer + "/routes");
+/** The entries for zippers that need one of those libraries. */
+export const zipperAdapters = peers.map(peer => peer + "/zipper");
 /** The entries with a folder of their own, in the order of the manifest. */
-export const folderEntries = [...peers, ...routeAdapters, "routes"];
+export const folderEntries = [
+  ...peers,
+  ...routeAdapters,
+  "routes",
+  ...zipperAdapters,
+  "zipper",
+];
 const folderEntry = (folder: string) => `src/facade/${folder}/index.ts`;
 const entries = [facade, ...folderEntries.map(folderEntry)];
 const archiveName = "library.tgz";

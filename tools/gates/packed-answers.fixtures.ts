@@ -11,7 +11,7 @@ import type * as EffectRoutes from "../../src/facade/effect/routes/index.ts";
 import type * as FpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
 import type * as Routes from "../../src/facade/routes/index.ts";
 
-// The answers that the installed package has to give, for each of its eight
+// The answers that the installed package has to give, for each of its twelve
 // entries. Node 22.0.0, the oldest version that package.json allows, cannot
 // run TypeScript, so the types are removed first and
 // `tools/packed-library/answers.mjs` runs the result. An answer that depends
@@ -21,7 +21,11 @@ import type * as Routes from "../../src/facade/routes/index.ts";
 type NeverthrowRoutes =
   typeof import("../../src/facade/neverthrow/routes/index.ts");
 
-/** The eight entries of the installed package. */
+type Zippers = typeof import("../../src/facade/zipper/index.ts");
+/** The functions that every entry for zippers has in the same form. */
+type SharedZippers = Pick<Zippers, "children" | "extract" | "zipper">;
+
+/** The twelve entries of the installed package. */
 export interface Entries {
   readonly main: typeof Main;
   readonly forEffect: typeof ForEffect;
@@ -31,6 +35,10 @@ export interface Entries {
   readonly effectRoutes: typeof EffectRoutes;
   readonly fpTsRoutes: typeof FpTsRoutes;
   readonly neverthrowRoutes: NeverthrowRoutes;
+  readonly zippers: Zippers;
+  readonly effectZippers: SharedZippers;
+  readonly fpTsZippers: SharedZippers;
+  readonly neverthrowZippers: SharedZippers;
 }
 
 /** What a call gave, and what it has to give. */
@@ -286,6 +294,15 @@ const neverthrowRoutesAnswers = (
   ];
 };
 
+/** Every entry reads the trees that `tree` of the plain entry makes. */
+const zipperAnswers = (
+  { main: { posix }, zippers: { tree } }: Entries,
+  { children, extract, zipper }: SharedZippers,
+): Answers => {
+  const files = tree("posix", 1, [[posix.segment("a"), tree("posix", 7)]]);
+  return [[children(zipper(files)).map(extract), [7]]];
+};
+
 /** Compares every answer, and gives a line for each entry with its count. */
 export const checkAnswers = Effect.fn("checkAnswers")(function* (
   entries: Entries,
@@ -300,6 +317,13 @@ export const checkAnswers = Effect.fn("checkAnswers")(function* (
     "hodos-path/fp-ts/routes": fpTsRoutesAnswers(entries.fpTsRoutes),
     "hodos-path/neverthrow/routes": neverthrowRoutesAnswers(
       entries.neverthrowRoutes,
+    ),
+    "hodos-path/zipper": zipperAnswers(entries, entries.zippers),
+    "hodos-path/effect/zipper": zipperAnswers(entries, entries.effectZippers),
+    "hodos-path/fp-ts/zipper": zipperAnswers(entries, entries.fpTsZippers),
+    "hodos-path/neverthrow/zipper": zipperAnswers(
+      entries,
+      entries.neverthrowZippers,
     ),
   });
   return answers.map(checkEntry);

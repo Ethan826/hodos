@@ -9,3 +9,5 @@ bun.lock
 dist/
 # Prettier pads each table to its widest cell. The prose gate covers pages.
 *.md
+# Written by the programs in proofs/zipper, one case after another.
+proofs/zipper/*.json

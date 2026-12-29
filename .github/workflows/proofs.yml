@@ -1,0 +1,34 @@
+# Builds the Lean proofs, checks the axioms of every theorem, and checks that
+# the model still writes the answers that the tests compare with the library.
+name: Proofs
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The digest that GitHub lists for the Linux archive of the version in
+  # proofs/zipper/lean-toolchain. A new version needs a new digest.
+  LEAN_SHA256: 2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb
+
+jobs:
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lean
+        run: sh tools/proofs/install-lean.sh "$RUNNER_TEMP" "$LEAN_SHA256"
+      - name: Check the proofs
+        working-directory: proofs/zipper
+        run: ./check-axioms.sh Zipper Zipper/Axioms.lean axioms-report.txt theorems.txt
+      - name: Compare the answers of the model
+        working-directory: proofs/zipper
+        run: |
+          .lake/build/bin/compare 4 | cmp - comparison.json
+          .lake/build/bin/compare2 4 | cmp - comparison-2.json

@@ -16,7 +16,11 @@
     "src/facade/effect/routes/index.ts",
     "src/facade/fp-ts/routes/index.ts",
     "src/facade/neverthrow/routes/index.ts",
-    "src/facade/routes/index.ts"
+    "src/facade/routes/index.ts",
+    "src/facade/effect/zipper/index.ts",
+    "src/facade/fp-ts/zipper/index.ts",
+    "src/facade/neverthrow/zipper/index.ts",
+    "src/facade/zipper/index.ts"
   ],
   "include": [],
   "exclude": []

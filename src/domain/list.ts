@@ -1,6 +1,6 @@
 import { hasOnlyItems } from "./holes.ts";
 import type { Option } from "./option.ts";
-import { none, some } from "./option.ts";
+import { fromNullishOr, none, some } from "./option.ts";
 import type { TaggedUnion } from "./tagged.ts";
 
 /**
@@ -69,6 +69,14 @@ export const haveSameLength = (
 
 /** How many items a list has, as Effect's `Array.length` says it. */
 export const length = (list: ReadonlyArray<unknown>): number => list.length;
+
+/**
+ * The last item, or `None` for an empty list, as Effect's `Array.last` gives
+ * it. An item that is `null` or `undefined` also counts as `None` here.
+ */
+export const last = <Item>(
+  list: ReadonlyArray<Item>,
+): Option<NonNullable<Item>> => fromNullishOr(list[list.length - 1]);
 
 /**
  * Finds the first matching item's index, or returns `None` when absent, as

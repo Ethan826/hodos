@@ -61,12 +61,14 @@ export const safeReader =
   (anchor, endpoint, text) =>
     pipe(read(anchor, endpoint, text), toSafe(convert));
 
-const safeSuccess = <Data>(data: Data): SafeResult<Data, never> => ({
+export const safeSuccess = <Data>(data: Data): SafeResult<Data, never> => ({
   success: true,
   data,
 });
 
-const safeFailure = <Failure>(error: Failure): SafeResult<never, Failure> => ({
+export const safeFailure = <Failure>(
+  error: Failure,
+): SafeResult<never, Failure> => ({
   success: false,
   error,
 });

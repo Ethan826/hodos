@@ -1,0 +1,13 @@
+name = "zipper"
+defaultTargets = ["Zipper", "compare", "compare2"]
+
+[[lean_lib]]
+name = "Zipper"
+
+[[lean_exe]]
+name = "compare"
+root = "Compare"
+
+[[lean_exe]]
+name = "compare2"
+root = "Compare2"
