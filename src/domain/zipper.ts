@@ -42,10 +42,11 @@ interface Parts<N, A> {
  * to `edit` at the same focus cost one copy of the folder above when `up`
  * puts the change there.
  *
- * Compare zippers by the results of `root` and `segments`. Trees can be
- * compared deeply with a function such as Node's `deepEqual`. Use that
- * comparison on the results, since a zipper still holds the old folder
- * above an edit until `up`.
+ * Do not compare zippers with a deep comparison, such as Node's `deepEqual`.
+ * After an edit, a zipper still holds the old folder above it until `up`, so
+ * two of them can stand for the same place in equal trees and differ inside.
+ * Compare the results of `root` and `segments`, which can be compared deeply.
+ * `placesOf` shows the old folders, so it can differ for two such zippers.
  *
  * The name comes from the fastener: the tree opens at the focus and closes
  * again on the way up.
