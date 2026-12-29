@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { posix, win32 } from "../../src/facade/index.ts";
+import type { Segment, Target } from "../../src/facade/index.ts";
+import { posix, posixPaths, url, win32 } from "../../src/facade/index.ts";
 import {
   append,
   integer,
@@ -107,22 +108,22 @@ await test("the route of a tree of routes at the top is /", () => {
   assert.equal(patternTo(site), "/");
 });
 
-await test("a zipper over files has no route at the top or below it", () => {
-  const posixName = posix.segment("a");
-  const posixTop = zipper(tree("posix", 0, [[posixName, tree("posix", 1)]]));
-  const windowsName = win32.segment("a");
-  const windowsTop = zipper(
-    tree("win32", 0, [[windowsName, tree("win32", 1)]]),
-  );
-  const files = [
-    posixTop,
-    dataOf(safeDown(posixTop, posixName)),
-    windowsTop,
-    dataOf(safeDown(windowsTop, windowsName)),
-  ];
-  for (const focused of files)
-    assert.deepEqual(untyped(safeRouteTo, focused), failure("NotAZipper"));
-});
+/** The top of a small tree of files, and the entry below it. */
+const placesIn = <T extends Target>(target: T, name: Segment<T>) => {
+  const top = zipper(tree(target, 0, [[name, tree(target, 1)]]));
+  return [top, dataOf(safeDown(top, name))];
+};
+
+for (const [target, places] of Object.entries({
+  posix: placesIn("posix", posix.segment("a")),
+  win32: placesIn("win32", win32.segment("a")),
+  url: placesIn("url", url.segment("a")),
+  native: placesIn("native", posixPaths.segment("a")),
+}))
+  await test("a zipper over files has no route: " + target, () => {
+    for (const focused of places)
+      assert.deepEqual(untyped(safeRouteTo, focused), failure("NotAZipper"));
+  });
 
 const second = (...names: ReadonlyArray<string>) => ({
   success: false,

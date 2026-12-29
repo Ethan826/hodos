@@ -23,7 +23,11 @@ const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
 
 /**
  * Waits for a zipper and changes the value at its focus. Use it in a pipe:
- * `pipe(focused, edit(change))`.
+ * `pipe(focused, edit(change))`. The new value has the type of the old one.
+ *
+ * When it gets the zipper, it throws a plain `Error` whose `cause` has the code
+ * `NotAZipper` or `NotAFunction` for a value of the wrong kind. An exception
+ * from `change` reaches the caller unchanged.
  */
 export function edit<A>(
   change: (value: A) => A,
