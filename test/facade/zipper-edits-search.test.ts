@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pipe } from "effect";
 import { posix } from "../../src/facade/index.ts";
 import {
   edit,
@@ -136,7 +137,7 @@ await test("edit changes the value at the focus and nothing else", () => {
       ]),
     };
     assert.deepEqual(stateOf(edit(focused, add)), expected);
-    assert.deepEqual(stateOf(edit(add)(focused)), expected);
+    assert.deepEqual(stateOf(pipe(focused, edit(add))), expected);
     assert.deepEqual(stateOf(edit(focused, value => value)), state);
     assert.deepEqual(
       stateOf(edit(edit(focused, add), double)),

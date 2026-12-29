@@ -108,9 +108,8 @@ export type CheckWay<Z> =
 type AnyParam = Param<string, AnyConversion>;
 
 /**
- * Checks a list of entries that is written out in the program. The second
- * parameter in it is refused. Nothing is known about a list that was built
- * when the program runs, so `routeTree` checks each list again.
+ * Marks a second parameter in a tuple of entries as refused. Types for
+ * ordinary arrays leave the entries to the runtime check in `routeTree`.
  */
 export type CheckEntries<
   Entries,
@@ -126,6 +125,7 @@ export type CheckEntries<
     ? Done
     : Entries;
 
+/** Refuses an entry if it and a preceding entry are both parameters. */
 type CheckEntry<Entry, HasParameter> =
   IsParameterEntry<Entry> extends true
     ? HasParameter extends true
@@ -156,6 +156,7 @@ type IsOneName<Name> =
         : false
     : false;
 
+/** A union of literal strings still stands for several names. */
 type IsOneText<Text extends string> =
   IsUnion<Text> extends false ? IsLiteral<Text> : false;
 

@@ -41,6 +41,7 @@ const toFollowed = /* @__PURE__ */ toSafe(followFailure);
 const toUp = /* @__PURE__ */ toSafe(parentFailure);
 const toZipper = /* @__PURE__ */ mapError(zipperFailure);
 const toRoute = /* @__PURE__ */ mapError(routeFailure);
+const toResult = /* @__PURE__ */ toSafe(identity<InvalidRoute | NotAZipper>);
 
 /**
  * Goes to the entry with the given name just below the focus. If there is
@@ -106,8 +107,10 @@ export const safeFollow = <T extends Target, A>(
   pipe(core.goAlong<T, A>(focused, path), toFollowed);
 
 /**
- * Gives the route from the top of a tree of routes to the focus, without a
- * query. The functions of the entry for routes take it, such as `pattern`.
+ * Gives the route from the top of a tree of routes to the focus. The route
+ * has no query and works with functions such as `pattern` and `safeRender`
+ * from `hodos-path/routes`. The top renders as `/`. All other entries render
+ * without a trailing slash.
  *
  * TypeScript knows the names by which the program moved, so the route has the
  * types of its values. It loses them in a step of `extend`, below `children`,
@@ -124,6 +127,3 @@ export const safeRouteTo = <Z extends Zipper<PathPiece, unknown>>(
   const find = (checked: Z) => pipe(findRoute(checked), toRoute);
   return pipe(focused, checkZipper<Z>, toZipper, flatMap(find), toResult);
 };
-
-/** The failures of a route are written before, with those inside them. */
-const toResult = /* @__PURE__ */ toSafe(identity<InvalidRoute | NotAZipper>);

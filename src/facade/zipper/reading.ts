@@ -30,7 +30,8 @@ export function zipper<A>(
  * can go down into a folder, go back up, and change what is there. The place
  * where it stands is called the focus.
  *
- * Trees and zippers never change. A move or an edit gives a new zipper.
+ * Trees and zippers keep their structure. A move or an edit returns a zipper
+ * without changing the original. Values supplied by the caller are shared.
  *
  * Two zippers at the same place in equal trees give the same answers to every
  * function. Do not compare them with a deep comparison, such as `deepEqual` of
@@ -45,7 +46,7 @@ export function zipper<A>(
  * moves from here. The type is then a `RouteZipper`.
  */
 export function zipper<N, A>(whole: Tree<N, A>): Zipper<N, A>;
-/** Does it for trees of both kinds. */
+/** The overloads add the empty way for a tree of routes. */
 export function zipper<N, A>(whole: Tree<N, A>): unknown {
   return pipe(zipperOf(whole), treeOrThrow);
 }
@@ -60,7 +61,8 @@ export const extract = <N, A>(focused: Zipper<N, A>): A =>
 
 /**
  * Gives a zipper at each entry just below the focus, in order. An entry with
- * nothing below it gives an empty list.
+ * nothing below it gives an empty list. In a tree of routes, TypeScript
+ * forgets the names on the way to each returned zipper.
  */
 export const children = <N, A>(
   focused: Zipper<N, A>,

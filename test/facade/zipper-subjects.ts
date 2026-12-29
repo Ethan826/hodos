@@ -26,7 +26,9 @@ import * as oracle from "../domain/zipper-oracle.ts";
 // Moves between the oracle's rows and the values of Hodos, through the public
 // functions only.
 
+/** A zipper over a POSIX tree. */
 export type Posix<A = number> = Zipper<Segment<"posix">, A>;
+/** A path that the movement tests can follow from a focus. */
 export type Way = Path<"posix", "rel", "dir">;
 
 /**
@@ -61,13 +63,14 @@ export const treeOf = <A>(
   return tree("posix", top[1], oracle.namesBelow(state, "").map(childOf));
 };
 
-export const wayOf = (names: ReadonlyArray<string>): Way =>
-  posix.directoryFrom(names);
+/** Builds the relative directory path for a sequence of names. */
+export const wayOf: (names: ReadonlyArray<string>) => Way = posix.directoryFrom;
 
 /** Builds a zipper of Hodos at the focus of a state. */
 export const zipperOf = <A>({ rows, at }: State<A>): Posix<A> =>
   dataOf(safeFollow(zipper(treeOf(rows)), wayOf(oracle.namesIn(at))));
 
+/** Writes the zipper's location as a path in the oracle. */
 export const pathTo = (focused: Posix<unknown>): string =>
   oracle.pathOf(segments(focused).map(textOf));
 
@@ -146,8 +149,10 @@ const variantsOf = (state: State): ReadonlyArray<Subject> => {
   return [plain, replaced, ...inserted(plain), ...renamed(plain)];
 };
 
+/** Each zipper at its initial focus before any edits. */
 export const plainSubjects = (limit: number): ReadonlyArray<Subject> =>
   statesUpTo(limit).map(state => ({ focused: zipperOf(state), state }));
 
+/** Each initial zipper and its edited variants. */
 export const subjects = (limit: number): ReadonlyArray<Subject> =>
   statesUpTo(limit).flatMap(variantsOf);

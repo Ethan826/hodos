@@ -13,13 +13,13 @@ import { valueOrThrow } from "../throwing.ts";
 // These functions fail only for a value of the wrong kind, so they have no
 // safe form.
 
-const replacedOrThrow = /* @__PURE__ */ valueOrThrow(replaceFailure);
-const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
-
 /** The arguments of `edit` in both call styles. */
 type Edited<N, A> =
   | readonly [change: (value: A) => A]
   | readonly [focused: Zipper<N, A>, change: (value: A) => A];
+
+const replacedOrThrow = /* @__PURE__ */ valueOrThrow(replaceFailure);
+const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
 
 /**
  * Waits for a zipper and changes the value at its focus. Use it in a pipe:
@@ -35,13 +35,14 @@ export function edit<A>(
  * too. `map` changes every value, and can change the type.
  *
  * It throws a plain `Error` whose `cause` has the code `NotAZipper` or
- * `NotAFunction` for a value of the wrong kind.
+ * `NotAFunction` for a value of the wrong kind. An exception from `change`
+ * reaches the caller unchanged.
  */
 export function edit<N, A, W>(
   focused: Waiting<N, A, W>,
   change: (value: A) => A,
 ): Given<N, A, W>;
-/** Changes the value at the focus in either call style. */
+/** The overloads preserve the way in either call style. */
 export function edit<N, A>(...input: Edited<N, A>): unknown {
   return isWaiting(input) ? editing(...input) : editAt(...input);
 }

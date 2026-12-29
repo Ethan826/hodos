@@ -6,13 +6,14 @@ import type { Zipper } from "../../domain/zipper.ts";
 import { routeAt } from "../../features/route-of-zipper.ts";
 
 /**
- * Makes the route to the focus. The core says only that it is a route. This
- * gives it the types that the way of the zipper has.
+ * Makes the route to the focus of a checked route zipper. When the zipper
+ * records a parameter such as `param("id", integer)` in its type, the route
+ * uses that parameter's name and value type.
  */
 export function findRoute<Z extends Zipper<PathPiece, unknown>>(
   focused: Z,
 ): Result<RouteOf<Z>, InvalidRoute>;
-/** Makes the route to the focus. */
+/** The core builds the route without tracking the zipper's way in its type. */
 export function findRoute(focused: Zipper<PathPiece, unknown>): unknown {
   return routeAt(focused);
 }

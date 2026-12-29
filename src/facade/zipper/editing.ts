@@ -35,9 +35,9 @@ const toRenamed = /* @__PURE__ */ toSafe(renameFailure);
  * `NameTaken`. In a tree of routes, a second parameter beside another one is
  * refused as `SecondParameter`, with the `names` of both.
  *
- * Each call copies the list of entries, so adding many one by one takes time
- * in proportion to the square of their number. Make them with `tree` at once,
- * and put that tree in with `replace`.
+ * Each successful call copies the list of entries at the focus. Starting
+ * with an empty list and inserting one at a time takes time proportional
+ * to the square of the number of entries.
  */
 export function safeInsert<N, A, W>(
   focused: Waiting<N, A, W>,
