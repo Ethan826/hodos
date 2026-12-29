@@ -77,6 +77,15 @@ export const describeRoute = (
 };
 
 /**
+ * Makes a route without a query from pieces that were checked before, such as
+ * the names on the way to an entry of a tree. A parameter name that occurs
+ * twice is refused.
+ */
+export const routeOfPieces = (
+  path: ReadonlyArray<PathPiece>,
+): Result<AnyRoute, InvalidRoute> => distinctRoute(path, [], false);
+
+/**
  * Appends the second path and query to the first in order. The second route
  * determines the trailing slash. Joining refuses a slash at the end of the
  * first route, which would become a separator in the middle, and shared

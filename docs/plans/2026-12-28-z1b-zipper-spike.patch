@@ -1,0 +1,1314 @@
+diff --git a/src/domain/list.ts b/src/domain/list.ts
+index 20af797..1390d29 100644
+--- a/src/domain/list.ts
++++ b/src/domain/list.ts
+@@ -1,4 +1,5 @@
+ import { hasOnlyItems } from "./holes.ts";
++import { itemAt } from "./holes.ts";
+ import type { Option } from "./option.ts";
+ import { none, some } from "./option.ts";
+ import type { TaggedUnion } from "./tagged.ts";
+@@ -29,8 +30,8 @@ export const isList = (input: unknown): input is ReadonlyArray<unknown> =>
+ export const itemsOf = (
+   list: ReadonlyArray<unknown>,
+ ): ReadonlyArray<unknown> => {
+-  const itemAt = (_: unknown, index: number) => list[index];
+-  return Array.from({ length: list.length }, itemAt);
++  const readItem = (_: unknown, index: number) => list[index];
++  return Array.from({ length: list.length }, readItem);
+ };
+ 
+ /** A list that has at least one item. */
+@@ -70,6 +71,10 @@ export const haveSameLength = (
+ /** How many items a list has, as Effect's `Array.length` says it. */
+ export const length = (list: ReadonlyArray<unknown>): number => list.length;
+ 
++/** The last item, or `None` for an empty list, as Effect's `Array.last`. */
++export const last = <Item>(list: ReadonlyArray<Item>): Option<Item> =>
++  isNonEmpty(list) ? some(itemAt(list, list.length - 1)) : none();
++
+ /**
+  * Finds the first matching item's index, or returns `None` when absent, as
+  * Effect's `Array.findFirstIndex` does.
+diff --git a/src/domain/option.ts b/src/domain/option.ts
+index e022024..44062c2 100644
+--- a/src/domain/option.ts
++++ b/src/domain/option.ts
+@@ -44,6 +44,12 @@ export const match =
+     }
+   };
+ 
++/** The present value. Only for `None`, the fallback runs and gives one. */
++export const getOrElse =
++  <B>(onNone: () => B) =>
++  <A>(option: Option<A>): A | B =>
++    isSome(option) ? option.value : onNone();
++
+ /** Keeps a present option and calls the fallback only for `None`. */
+ export const orElse =
+   <B>(fallback: () => Option<B>) =>
+diff --git a/src/domain/tree-fault.ts b/src/domain/tree-fault.ts
+new file mode 100644
+index 0000000..608ccd8
+--- /dev/null
++++ b/src/domain/tree-fault.ts
+@@ -0,0 +1,35 @@
++import { pipe } from "./flow.ts";
++import { itemAt } from "./holes.ts";
++import type { RepeatedName } from "./invalid-zipper.ts";
++import { repeatedName } from "./invalid-zipper.ts";
++import { flatMap, fromNullishOr, getOrElse } from "./option.ts";
++import type { ClashOf, NameKind } from "./tree-name.ts";
++
++/** Something with a name, such as an entry of a tree. */
++interface Named<out N> {
++  readonly name: N;
++}
++
++/** Names beside each other, and what there is to know about them. */
++interface Names<N> {
++  readonly kind: NameKind<N>;
++  readonly entries: ReadonlyArray<Named<N>>;
++}
++
++/** Says what is wrong with an entry and the next one that has its key. */
++export const faultAt =
++  <N>({ kind, entries }: Names<N>) =>
++  (position: number): RepeatedName | ClashOf<N> => {
++    const { name } = itemAt(entries, position);
++    const key = kind.keyOf(name);
++    const isNext = (other: Named<N>, index: number) =>
++      index > position && kind.keyOf(other.name) === key;
++    const clashWith = (other: Named<N>) => kind.clash(name, other.name);
++    const repeat = () => repeatedName(position);
++    return pipe(
++      entries.find(isNext),
++      fromNullishOr,
++      flatMap(clashWith),
++      getOrElse<RepeatedName | ClashOf<N>>(repeat),
++    );
++  };
+diff --git a/src/domain/tree.ts b/src/domain/tree.ts
+index 91bf404..a6f9acf 100644
+--- a/src/domain/tree.ts
++++ b/src/domain/tree.ts
+@@ -1,13 +1,12 @@
+-import { flatMap, fromNullishOr, map, match, none, some } from "./option.ts";
++import { flatMap, fromNullishOr, map, none, some } from "./option.ts";
+ import type { Option } from "./option.ts";
+-import { identity, pipe } from "./flow.ts";
+-import { itemAt } from "./holes.ts";
++import { pipe } from "./flow.ts";
+ import type { RepeatedName } from "./invalid-zipper.ts";
+-import { repeatedName } from "./invalid-zipper.ts";
+ import { findFirstIndex } from "./list.ts";
+ import type { Result } from "./result.ts";
+ import { refuseFault } from "./result.ts";
+ import { shownBy } from "./shown.ts";
++import { faultAt } from "./tree-fault.ts";
+ import type { ClashOf, NameKind } from "./tree-name.ts";
+ 
+ /** One entry of a folder: a name, and the tree below it. */
+@@ -170,25 +169,6 @@ export const isTree =
+   (input: unknown): input is Tree<N, unknown> =>
+     isAnyTree(input) && kindOf(input).word === kind.word;
+ 
+-/** Says what is wrong with an entry and the next one that has its key. */
+-const faultAt =
+-  <N>({ kind, entries }: Content<N, unknown>) =>
+-  (position: number): RepeatedName | ClashOf<N> => {
+-    const { name } = itemAt(entries, position);
+-    const key = kind.keyOf(name);
+-    const isNext = (other: Entry<N, unknown>, index: number) =>
+-      index > position && kind.keyOf(other.name) === key;
+-    const clashWith = (other: Entry<N, unknown>) =>
+-      kind.clash(name, other.name);
+-    const repeat = () => repeatedName(position);
+-    return pipe(
+-      entries.find(isNext),
+-      fromNullishOr,
+-      flatMap(clashWith),
+-      match({ onNone: repeat, onSome: identity<ClashOf<N>> }),
+-    );
+-  };
+-
+ /**
+  * The index of each key. `Object.fromEntries` makes a property of its own
+  * even for the name `__proto__`, which an assignment would not. If a key
+diff --git a/src/domain/zipper-edits.ts b/src/domain/zipper-edits.ts
+new file mode 100644
+index 0000000..8129ef7
+--- /dev/null
++++ b/src/domain/zipper-edits.ts
+@@ -0,0 +1,101 @@
++import { pipe } from "./flow.ts";
++import type { NameTaken, NoParent } from "./invalid-zipper.ts";
++import { nameTaken, noParent } from "./invalid-zipper.ts";
++import type { Option } from "./option.ts";
++import {
++  flatMap as flatMapOption,
++  getOrElse,
++  map as mapOption,
++  none,
++} from "./option.ts";
++import type { Result } from "./result.ts";
++import { flatMap, fromOption, refuseFault } from "./result.ts";
++import type { Entry, Tree } from "./tree.ts";
++import {
++  entryAt,
++  entryOf,
++  kindOf,
++  positionOfKey,
++  setValue,
++  valueOf,
++} from "./tree.ts";
++import { addEntry, dropEntry } from "./tree-edits.ts";
++import type { ClashOf } from "./tree-name.ts";
++import type { Place, Zipper } from "./zipper.ts";
++import { focusOf, placeOf, replace, setName } from "./zipper.ts";
++
++/**
++ * Changes the value of the entry at the focus. The entries below it and its
++ * name stay, so the shape of the whole tree does too. It takes the same time
++ * however many entries there are.
++ */
++export const edit =
++  <A>(change: (value: A) => A) =>
++  <N>(zipper: Zipper<N, A>): Zipper<N, A> => {
++    const focus = focusOf(zipper);
++    const edited = pipe(focus, setValue(change(valueOf(focus))));
++    return pipe(zipper, replace(edited));
++  };
++
++/**
++ * Adds a tree as the last entry below the focus, and stays at the focus. A
++ * name that an entry there has is refused, and so is a second parameter.
++ */
++export const insert =
++  <N, A>(name: N, tree: Tree<N, A>) =>
++  (zipper: Zipper<N, A>): Result<Zipper<N, A>, NameTaken | ClashOf<N>> => {
++    const focus = focusOf(zipper);
++    const add = () =>
++      pipe(zipper, replace(pipe(focus, addEntry(entryOf(name, tree)))));
++    return pipe(focus, faultOf(name, isAny), refuseFault(add));
++  };
++
++/**
++ * Takes the focus out, with everything below it, and goes to the folder
++ * above. The top cannot be taken out, because a zipper always has a tree.
++ */
++export const remove = <N, A>(
++  zipper: Zipper<N, A>,
++): Result<Zipper<N, A>, NoParent> => {
++  const takeOut = ({ above, position }: Place<N, A>) =>
++    pipe(above, replace(pipe(focusOf(above), dropEntry(position))));
++  return pipe(placeOf(zipper), mapOption(takeOut), fromOption(noParent));
++};
++
++/**
++ * Gives the entry at the focus another name, in the same place among the
++ * others. The top has no name to change, and a name that another entry of the
++ * folder has is refused. The name that the entry has already is accepted.
++ */
++export const rename =
++  <N>(name: N) =>
++  <A>(
++    zipper: Zipper<N, A>,
++  ): Result<Zipper<N, A>, NoParent | NameTaken | ClashOf<N>> => {
++    const give = () => pipe(zipper, setName(name));
++    const check = ({ above, position }: Place<N, A>) => {
++      const isAnother = (other: number) => other !== position;
++      const fault = pipe(focusOf(above), faultOf(name, isAnother));
++      return pipe(fault, refuseFault(give));
++    };
++    return pipe(placeOf(zipper), fromOption(noParent), flatMap(check));
++  };
++
++const isAny = (): boolean => true;
++
++/** Says why a name cannot stand beside the entries that `counts` accepts. */
++const faultOf =
++  <N>(name: N, counts: (position: number) => boolean) =>
++  (tree: Tree<N, unknown>): Option<NameTaken | ClashOf<N>> => {
++    const { clash } = kindOf(tree);
++    const describe = (entry: Entry<N, unknown>): NameTaken | ClashOf<N> =>
++      pipe(
++        clash(entry.name, name),
++        getOrElse<NameTaken | ClashOf<N>>(nameTaken),
++      );
++    const describeAt = (position: number) =>
++      counts(position)
++        ? pipe(tree, entryAt(position), mapOption(describe))
++        : none();
++    return pipe(tree, positionOfKey(name), flatMapOption(describeAt));
++  };
+diff --git a/src/domain/zipper.ts b/src/domain/zipper.ts
+new file mode 100644
+index 0000000..63060a5
+--- /dev/null
++++ b/src/domain/zipper.ts
+@@ -0,0 +1,241 @@
++import { flow, pipe } from "./flow.ts";
++import { last } from "./list.ts";
++import { flatMap, getOrElse, map, match, none, some } from "./option.ts";
++import type { Option } from "./option.ts";
++import { shownBy } from "./shown.ts";
++import type { NameKind } from "./tree-name.ts";
++import type { Entry, Tree } from "./tree.ts";
++import {
++  entriesOf,
++  entryAt,
++  entryOf,
++  kindOf,
++  positionOf,
++  valueOf,
++} from "./tree.ts";
++import { setEntry } from "./tree-edits.ts";
++import { unfold } from "./unfold.ts";
++
++/**
++ * Where an entry is in the folder above it. `above` is a zipper at that
++ * folder as it was on the way down, so it lacks the later edits below it.
++ */
++export interface Place<in out N, out A> {
++  readonly above: Zipper<N, A>;
++  readonly position: number;
++  readonly name: N;
++}
++
++/** What a zipper is made of. */
++interface Parts<N, A> {
++  readonly focus: Tree<N, A>;
++  readonly place: Option<Place<N, A>>;
++}
++
++/**
++ * One place in a tree, together with all of the rest of the tree. Think of
++ * a shell that stands in a folder. It can go into a folder or back up, and it
++ * can change what is there. The place where it stands is called the focus.
++ *
++ * A zipper is immutable. A move or an edit gives a new one and leaves the old
++ * one as it was. The new one shares every part of the tree that did not
++ * change. An edit changes only the focus, and `up` puts the change into the
++ * folder above, so several edits in one place cost one copy of that folder.
++ *
++ * Two zippers at the same place in equal trees give the same answers to every
++ * function. Do not compare them with a deep comparison, such as `deepEqual` of
++ * Node. After an edit, a zipper still holds the old folder above it until it
++ * goes up, so two of them can answer alike and differ inside. Compare what
++ * `root` and `segments` give. Trees can be compared deeply.
++ *
++ * The name comes from the fastener: the tree opens at the focus and closes
++ * again on the way up.
++ * @see Huet, The Zipper (1997)
++ * https://doi.org/10.1017/S0956796897002864
++ */
++export interface Zipper<in out N, out A> {
++  readonly [contents]: Parts<N, A>;
++  /** Nothing is known of the way here. `RouteZipper` says more. */
++  readonly [way]?: unknown;
++}
++
++/**
++ * The key of what TypeScript knows of the names by which a program moved. It
++ * is for the compiler, and no zipper has a value there.
++ */
++export declare const way: unique symbol;
++
++/** The key that a zipper's data sits behind, private as in `Segment`. */
++const contents: unique symbol = Symbol("hodos/Zipper");
++
++/** A zipper at the top of a tree. */
++export const atTop = <N, A>(focus: Tree<N, A>): Zipper<N, A> =>
++  seal({ focus, place: Object.freeze(none()) });
++
++/** The tree at the focus: the entry itself and everything below it. */
++export const focusOf = <N, A>(zipper: Zipper<N, A>) => zipper[contents].focus;
++
++/** Where the focus is in the folder above it. The top has no such place. */
++export const placeOf = <N, A>(zipper: Zipper<N, A>): Option<Place<N, A>> =>
++  zipper[contents].place;
++
++/** What the names of the tree are. */
++export const zipperKind = <N>(zipper: Zipper<N, unknown>): NameKind<N> =>
++  kindOf(focusOf(zipper));
++
++/** The value of the entry at the focus. */
++export const extract = <N, A>(zipper: Zipper<N, A>): A =>
++  valueOf(focusOf(zipper));
++
++/** Puts another tree at the focus, and leaves everything else. */
++export const replace =
++  <N, A>(focus: Tree<N, A>) =>
++  (zipper: Zipper<N, A>): Zipper<N, A> =>
++    seal({ focus, place: placeOf(zipper) });
++
++/**
++ * Gives the entry at the focus another name. The top has none, and stays as
++ * it is. The caller has checked that no other entry beside it has the key.
++ */
++export const setName =
++  <N>(name: N) =>
++  <A>(zipper: Zipper<N, A>): Zipper<N, A> => {
++    const stay = () => zipper;
++    const give = (place: Place<N, A>) =>
++      seal({ focus: focusOf(zipper), place: placeAt({ ...place, name }) });
++    return pipe(placeOf(zipper), map(give), getOrElse(stay));
++  };
++
++/** Goes to the entry at an index of the focus, if there is one. */
++export const enter =
++  (position: number) =>
++  <N, A>(above: Zipper<N, A>): Option<Zipper<N, A>> => {
++    const zipperAt = within(above);
++    const enterEntry = (entry: Entry<N, A>) => zipperAt(entry, position);
++    return pipe(focusOf(above), entryAt(position), map(enterEntry));
++  };
++
++/** A zipper at each entry just below the focus, in order. */
++export const children = <N, A>(
++  above: Zipper<N, A>,
++): ReadonlyArray<Zipper<N, A>> => entriesOf(focusOf(above)).map(within(above));
++
++/** Goes to the entry with a name just below the focus. */
++export const down =
++  <N>(name: N) =>
++  <A>(zipper: Zipper<N, A>): Option<Zipper<N, A>> => {
++    const enterHere = (position: number) => pipe(zipper, enter(position));
++    return pipe(focusOf(zipper), positionOf(name), flatMap(enterHere));
++  };
++
++/**
++ * Goes to the folder above, with the changes that were made below it. Right
++ * after `down`, this is the very zipper that `down` started from. After an
++ * edit that made another tree or got another name, it is a new one, even if
++ * the values and texts in them are the same. At the top there is no folder
++ * above.
++ */
++export const up = <N, A>(zipper: Zipper<N, A>): Option<Zipper<N, A>> =>
++  pipe(placeOf(zipper), map(closeOver(focusOf(zipper))));
++
++/**
++ * Goes down through the names in order. An empty list stays at the focus. A
++ * name that is missing gives `None`, and the names after it are not looked
++ * up. This is one `down` after another, written as a fold, because 100,000
++ * calls inside each other would fill the stack.
++ */
++export const follow =
++  <N>(names: ReadonlyArray<N>) =>
++  <A>(zipper: Zipper<N, A>): Option<Zipper<N, A>> => {
++    const goDown = (reached: Option<Zipper<N, A>>, name: N) =>
++      pipe(reached, flatMap(down(name)));
++    return names.reduce(goDown, some(zipper));
++  };
++
++/** The places on the way from the focus to the top, the nearest first. */
++export const placesOf = <N, A>(
++  zipper: Zipper<N, A>,
++): ReadonlyArray<Place<N, A>> =>
++  pipe(zipper, unfold(flow(placeOf, map(climb))));
++
++/** The names on the way from the top to the focus. The top has none. */
++export const segments = <N>(zipper: Zipper<N, unknown>): ReadonlyArray<N> =>
++  placesOf(zipper).map(nameOf).reverse();
++
++/** Goes to the top of the tree, with every change that was made. */
++export const top = <N, A>(zipper: Zipper<N, A>): Zipper<N, A> => {
++  const stay = () => zipper;
++  const passed = pipe(zipper, unfold(flow(up<N, A>, map(twice))));
++  return pipe(last(passed), getOrElse(stay));
++};
++
++/** The whole tree, with every change that was made. */
++export const root = <N, A>(zipper: Zipper<N, A>): Tree<N, A> =>
++  focusOf(top(zipper));
++
++/** Whether an unknown value holds the private key of a zipper. */
++export const isAnyZipper = (
++  input: unknown,
++): input is Zipper<unknown, unknown> =>
++  typeof input === "object" && input !== null && contents in input;
++
++/** Makes the zipper at an entry of the folder where `above` is. */
++const within =
++  <N, A>(above: Zipper<N, A>) =>
++  ({ name, tree }: Entry<N, A>, position: number): Zipper<N, A> =>
++    seal({ focus: tree, place: placeAt({ above, position, name }) });
++
++/** Puts the focus back into the folder above it. */
++const closeOver =
++  <N, A>(tree: Tree<N, A>) =>
++  ({ above, position, name }: Place<N, A>): Zipper<N, A> => {
++    const isUnchanged = (entry: Entry<N, A>) =>
++      entry.tree === tree && entry.name === name;
++    const close = () =>
++      pipe(
++        above,
++        replace(pipe(focusOf(above), setEntry(position, entryOf(name, tree)))),
++      );
++    const keep = (entry: Entry<N, A>) => (isUnchanged(entry) ? above : close());
++    return pipe(
++      focusOf(above),
++      entryAt(position),
++      match({ onNone: close, onSome: keep }),
++    );
++  };
++
++const placeAt = <N, A>(place: Place<N, A>): Option<Place<N, A>> =>
++  Object.freeze(some(Object.freeze(place)));
++
++/** The place, and the zipper from which the way goes on. */
++const climb = <N, A>(
++  place: Place<N, A>,
++): readonly [Place<N, A>, Zipper<N, A>] => [place, place.above];
++
++/** A zipper as an item of a list and as the state for the next step. */
++const twice = <N, A>(
++  zipper: Zipper<N, A>,
++): readonly [Zipper<N, A>, Zipper<N, A>] => [zipper, zipper];
++
++const nameOf = <N>({ name }: Place<N, unknown>): N => name;
++
++/** Stores the parts behind a private symbol and freezes them. */
++const seal = <N, A>(parts: Parts<N, A>): Zipper<N, A> =>
++  Object.freeze({ __proto__: shownZipper, [contents]: Object.freeze(parts) });
++
++/** What `console.log` prints for a zipper. Another value stays as it is. */
++const describeZipper = (value: unknown): unknown =>
++  isAnyZipper(value) ? shownParts(value) : value;
++
++/** The parts of a zipper that inspection prints. */
++const shownParts = <N>(zipper: Zipper<N, unknown>) => {
++  const { word, show } = zipperKind(zipper);
++  return {
++    kind: word,
++    segments: segments(zipper).map(show),
++    value: extract(zipper),
++  };
++};
++
++/** The prototype of every zipper. */
++const shownZipper = /* @__PURE__ */ shownBy(describeZipper);
+diff --git a/test/domain/small-trees.ts b/test/domain/small-trees.ts
+index 16e5a3e..7124f32 100644
+--- a/test/domain/small-trees.ts
++++ b/test/domain/small-trees.ts
+@@ -102,6 +102,12 @@ export const objectsIn = (value: unknown): ReadonlyArray<object> => {
+   return [value, ...inside.flatMap(objectsIn)];
+ };
+ 
++/** Checks that no part of a value, however deep, can be changed. */
++export const assertFrozen = (value: unknown): void => {
++  const open = objectsIn(value).filter(object => !Object.isFrozen(object));
++  assert.deepEqual(open, []);
++};
++
+ /** Checks what a tree works out once: each index, and the size. */
+ export const checkDerived = (tree: Tree<Name, number>): void => {
+   const entries = entriesOf(tree);
+diff --git a/test/domain/small-zippers.ts b/test/domain/small-zippers.ts
+new file mode 100644
+index 0000000..dda3f65
+--- /dev/null
++++ b/test/domain/small-zippers.ts
+@@ -0,0 +1,117 @@
++import assert from "node:assert/strict";
++import type { Option } from "../../src/domain/option.ts";
++import { none } from "../../src/domain/option.ts";
++import * as posix from "../../src/domain/posix.ts";
++import type { Result } from "../../src/domain/result.ts";
++import { fail } from "../../src/domain/result.ts";
++import { textOf } from "../../src/domain/segment.ts";
++import { insert, rename } from "../../src/domain/zipper-edits.ts";
++import type { Zipper } from "../../src/domain/zipper.ts";
++import {
++  atTop,
++  follow,
++  replace,
++  root,
++  segments,
++} from "../../src/domain/zipper.ts";
++import { names } from "./fixtures.ts";
++import type { Name } from "./small-trees.ts";
++import {
++  checkDerived,
++  dataOf,
++  everyRows,
++  graft,
++  present,
++  rowsOf,
++  segment,
++  treeOf,
++} from "./small-trees.ts";
++import type { Row, State } from "./zipper-oracle.ts";
++import * as oracle from "./zipper-oracle.ts";
++
++// Every small tree with the focus at each of its entries, before and after an
++// edit, and the comparison with the oracle.
++
++export type Focused = Zipper<Name, number>;
++
++export const stateOf = (focused: Focused): State => ({
++  rows: rowsOf(root(focused)),
++  at: oracle.pathOf(segments(focused).map(textOf)),
++});
++
++/** Compares a move with the state of the oracle, or with no answer. */
++export const agreeMove = (
++  moved: Option<Focused>,
++  expected: State | undefined,
++) => {
++  if (expected === undefined) assert.deepEqual(moved, none());
++  else assert.deepEqual(stateOf(present(moved)), expected);
++};
++
++/**
++ * Compares an edit with the state of the oracle, or with its refusal. After an
++ * edit, the index of names and the size have to be right in the whole tree.
++ */
++export const agreeEdit = (
++  edited: Result<Focused, unknown>,
++  expected: State | undefined,
++  refusal: unknown,
++) => {
++  if (expected === undefined) {
++    assert.deepEqual(edited, fail(refusal));
++    return;
++  }
++  const after = dataOf(edited);
++  assert.deepEqual(stateOf(after), expected);
++  checkDerived(root(after));
++};
++
++/** A zipper of Hodos with what the oracle says that it is. */
++export interface Subject {
++  readonly focused: Focused;
++  readonly state: State;
++}
++
++const subjectAt =
++  (rows: ReadonlyArray<Row>) =>
++  ([at]: Row): Subject => {
++    const way = names(posix, oracle.namesIn(at));
++    const focused = present(follow(way)(atTop(treeOf(rows))));
++    return { focused, state: { rows, at } };
++  };
++
++/** Each searched tree, with the focus at each of its entries. */
++export const plainSubjects: ReadonlyArray<Subject> = everyRows().flatMap(rows =>
++  rows.map(subjectAt(rows)),
++);
++
++const inserted = ({ focused, state }: Subject): Subject => {
++  const changed = oracle.insert(state, "new", graft);
++  assert.ok(changed !== undefined);
++  const edited = insert(segment("new"), treeOf(graft))(focused);
++  return { focused: dataOf(edited), state: changed };
++};
++
++const renamed = ({ focused, state }: Subject): ReadonlyArray<Subject> => {
++  const changed = oracle.rename(state, "new");
++  if (changed === undefined) return [];
++  const edited = rename(segment("new"))(focused);
++  return [{ focused: dataOf(edited), state: changed }];
++};
++
++/**
++ * Each zipper as it was built, and with an edit at the focus that no `up` has
++ * put into the folder above yet: another tree, one more entry, or a new name.
++ */
++const variantsOf = (plain: Subject): ReadonlyArray<Subject> => [
++  plain,
++  {
++    focused: replace(treeOf(graft))(plain.focused),
++    state: oracle.replace(plain.state, graft),
++  },
++  inserted(plain),
++  ...renamed(plain),
++];
++
++export const subjects: ReadonlyArray<Subject> =
++  plainSubjects.flatMap(variantsOf);
+diff --git a/test/domain/tree.test.ts b/test/domain/tree.test.ts
+index ed99d71..4a8322b 100644
+--- a/test/domain/tree.test.ts
++++ b/test/domain/tree.test.ts
+@@ -25,6 +25,7 @@ import type { Name } from "./small-trees.ts";
+ import {
+   absent,
+   alphabet,
++  assertFrozen,
+   checkDerived,
+   dataOf,
+   everyRows,
+@@ -36,12 +37,6 @@ import {
+   treeWith,
+ } from "./small-trees.ts";
+ 
+-/** Whether no part of a value, however deep, can be changed. */
+-const assertFrozen = (value: unknown) => {
+-  const open = objectsIn(value).filter(object => !Object.isFrozen(object));
+-  assert.deepEqual(open, []);
+-};
+-
+ const kind = segmentKinds.posix;
+ const leaf = treeWith(0, []);
+ 
+diff --git a/test/domain/zipper-edits.test.ts b/test/domain/zipper-edits.test.ts
+new file mode 100644
+index 0000000..a8834b8
+--- /dev/null
++++ b/test/domain/zipper-edits.test.ts
+@@ -0,0 +1,103 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { nameTaken, noParent } from "../../src/domain/invalid-zipper.ts";
++import { edit, insert, remove, rename } from "../../src/domain/zipper-edits.ts";
++import {
++  atTop,
++  down,
++  focusOf,
++  follow,
++  replace,
++  root,
++  up,
++} from "../../src/domain/zipper.ts";
++import * as posix from "../../src/domain/posix.ts";
++import { names } from "./fixtures.ts";
++import {
++  checkDerived,
++  dataOf,
++  graft,
++  present,
++  rowsOf,
++  segment,
++  treeOf,
++  tried,
++} from "./small-trees.ts";
++import { agreeEdit, stateOf, subjects } from "./small-zippers.ts";
++import * as oracle from "./zipper-oracle.ts";
++
++// The edits, on the same zippers as `zipper-moves.test.ts`.
++
++const added = treeOf(graft);
++
++await test("replace puts a tree at the focus and changes nothing else", () => {
++  for (const { focused, state } of subjects) {
++    const replaced = replace(added)(focused);
++    assert.deepEqual(stateOf(replaced), oracle.replace(state, graft));
++    assert.equal(focusOf(replaced), added);
++  }
++});
++
++await test("edit changes the value at the focus and nothing else", () => {
++  const add = (value: number) => value + 100;
++  for (const { focused, state } of subjects) {
++    const rows = state.rows.map(([path, value]) => [
++      path,
++      path === state.at ? add(value) : value,
++    ]);
++    const edited = edit(add)(focused);
++    assert.deepEqual(stateOf(edited), { ...state, rows });
++    checkDerived(root(edited));
++  }
++});
++
++await test("insert adds a last entry, or says that the name is taken", () => {
++  for (const { focused, state } of subjects)
++    for (const name of tried) {
++      const edited = insert(segment(name), added)(focused);
++      agreeEdit(edited, oracle.insert(state, name, graft), nameTaken());
++    }
++});
++
++await test("remove takes the focus out, except at the top", () => {
++  for (const { focused, state } of subjects)
++    agreeEdit(remove(focused), oracle.remove(state), noParent());
++});
++
++await test("rename gives a free name, and accepts the name it has", () => {
++  for (const { focused, state } of subjects)
++    for (const name of tried) {
++      const refusal = state.at === "" ? noParent() : nameTaken();
++      const edited = rename(segment(name))(focused);
++      agreeEdit(edited, oracle.rename(state, name), refusal);
++    }
++});
++
++await test("edits in several places all reach the root", () => {
++  const start = present(follow(names(posix, ["b", "new"]))(atTop(added)));
++  const renamed = dataOf(rename(segment("x"))(edit(() => 1)(start)));
++  const grown = dataOf(
++    insert(segment("y"), treeOf([["", 2]]))(present(up(renamed))),
++  );
++  const other = present(down(segment("1"))(present(up(grown))));
++  assert.deepEqual(rowsOf(root(dataOf(remove(other)))), [
++    ["", 70],
++    ["/b", 72],
++    ["/b/x", 1],
++    ["/b/y", 2],
++  ]);
++  assert.deepEqual(rowsOf(added), graft);
++});
++
++await test("an edit shares the trees beside the way to the top", () => {
++  const start = present(down(segment("b"))(atTop(added)));
++  const edited = atTop(root(edit(() => 1)(start)));
++  const besides = (zipper: typeof edited) =>
++    focusOf(present(down(segment("1"))(zipper)));
++  assert.notEqual(focusOf(edited), added);
++  assert.equal(besides(edited), besides(atTop(added)));
++});
++
++await test("the index of names and the size are right after an edit", () => {
++  for (const { focused } of subjects) checkDerived(root(focused));
++});
+diff --git a/test/domain/zipper-keys.test.ts b/test/domain/zipper-keys.test.ts
+new file mode 100644
+index 0000000..6716267
+--- /dev/null
++++ b/test/domain/zipper-keys.test.ts
+@@ -0,0 +1,47 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { nameTaken, secondParameter } from "../../src/domain/invalid-zipper.ts";
++import { none } from "../../src/domain/option.ts";
++import { fail } from "../../src/domain/result.ts";
++import type { PathParameter } from "../../src/domain/route-pieces.ts";
++import type { Tree } from "../../src/domain/tree.ts";
++import { entriesOf } from "../../src/domain/tree.ts";
++import { insert, rename } from "../../src/domain/zipper-edits.ts";
++import { atTop, down, extract, root, up } from "../../src/domain/zipper.ts";
++import { folder, make, parameter } from "./shared-keys.ts";
++import { dataOf, present } from "./small-trees.ts";
++
++const namesOf = (tree: Tree<PathParameter, number>) =>
++  entriesOf(tree).map(({ name }) => name.name);
++
++const leaf = dataOf(make(5, []));
++
++await test("down goes to the very name only", () => {
++  assert.equal(extract(present(down(parameter("q1"))(atTop(folder)))), 1);
++  assert.deepEqual(down(parameter("q2"))(atTop(folder)), none());
++});
++
++await test("insert refuses a key that is there, and says why", () => {
++  const top = atTop(folder);
++  assert.deepEqual(
++    insert(parameter("q2"), leaf)(top),
++    fail(secondParameter("q1", "q2")),
++  );
++  assert.deepEqual(insert(parameter("a2"), leaf)(top), fail(nameTaken()));
++  const grown = dataOf(insert(parameter("c1"), leaf)(top));
++  assert.deepEqual(namesOf(root(grown)), ["a1", "q1", "b1", "c1"]);
++});
++
++await test("rename may keep the key, but not take another's", () => {
++  const second = present(down(parameter("q1"))(atTop(folder)));
++  const first = present(down(parameter("a1"))(atTop(folder)));
++  assert.deepEqual(
++    rename(parameter("q2"))(first),
++    fail(secondParameter("q1", "q2")),
++  );
++  assert.deepEqual(rename(parameter("b2"))(first), fail(nameTaken()));
++  const renamed = present(up(dataOf(rename(parameter("q2"))(second))));
++  assert.deepEqual(namesOf(root(renamed)), ["a1", "q2", "b1"]);
++  assert.equal(extract(present(down(parameter("q2"))(renamed))), 1);
++  assert.deepEqual(down(parameter("q1"))(renamed), none());
++});
+diff --git a/test/domain/zipper-large.test.ts b/test/domain/zipper-large.test.ts
+new file mode 100644
+index 0000000..b1d96f7
+--- /dev/null
++++ b/test/domain/zipper-large.test.ts
+@@ -0,0 +1,93 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { none } from "../../src/domain/option.ts";
++import type { Tree } from "../../src/domain/tree.ts";
++import { entriesOf, entryOf, sizeOf, valueOf } from "../../src/domain/tree.ts";
++import { edit, insert, remove, rename } from "../../src/domain/zipper-edits.ts";
++import {
++  atTop,
++  children,
++  down,
++  enter,
++  extract,
++  follow,
++  placesOf,
++  replace,
++  root,
++  segments,
++  top,
++  up,
++} from "../../src/domain/zipper.ts";
++import type { Name } from "./small-trees.ts";
++import { dataOf, present, segment, treeWith } from "./small-trees.ts";
++
++// A tree so deep, or a folder so wide, that a function that calls itself for
++// each level, or passes each entry as an argument, fills the stack.
++
++// Node takes 120,000 arguments in one call, so a smaller folder would not
++// show such a function.
++const size = 200_000;
++const name = segment("a");
++const numbers = Array.from({ length: size }, (_, index) => index);
++
++/** The top has the value `size`, and the entry at the bottom has 0. */
++const deep = numbers.reduce<Tree<Name, number>>(
++  (below, level) => treeWith(level + 1, [entryOf(name, below)]),
++  treeWith(0, []),
++);
++const toBottom = numbers.map(() => name);
++const bottom = present(follow(toBottom)(atTop(deep)));
++
++const fileName = (index: number) => segment(`file ${String(index)}`);
++const wide = treeWith(
++  -1,
++  numbers.map(index => entryOf(fileName(index), treeWith(index, []))),
++);
++
++await test("a zipper goes down and up 200,000 levels", () => {
++  assert.equal(sizeOf(deep), size + 1);
++  assert.equal(extract(bottom), 0);
++  assert.equal(segments(bottom).length, size);
++  assert.equal(placesOf(bottom).length, size);
++  let current = bottom;
++  for (const level of numbers) {
++    current = present(up(current));
++    assert.equal(extract(current), level + 1);
++  }
++  assert.equal(root(current), deep);
++  assert.equal(root(bottom), deep);
++});
++
++await test("an edit 200,000 levels down reaches the root", () => {
++  const edited = edit(() => 7)(bottom);
++  assert.equal(extract(present(follow(toBottom)(top(edited)))), 7);
++  const renamed = dataOf(rename(segment("b"))(edited));
++  assert.deepEqual(follow(toBottom)(top(renamed)), none());
++  const removed = dataOf(remove(edited));
++  assert.equal(segments(removed).length, size - 1);
++  assert.equal(sizeOf(root(removed)), size);
++  const leaf = treeWith(3, []);
++  const inserted = dataOf(insert(name, leaf)(bottom));
++  assert.equal(sizeOf(root(inserted)), size + 2);
++  assert.equal(extract(present(enter(0)(inserted))), 3);
++  assert.deepEqual(children(inserted).map(extract), [3]);
++  assert.equal(extract(replace(leaf)(bottom)), 3);
++  assert.equal(sizeOf(root(replace(deep)(bottom))), size * 2 + 1);
++});
++
++await test("a folder with 200,000 entries works", () => {
++  const whole = atTop(wide);
++  assert.equal(children(whole).length, size);
++  const last = present(down(fileName(size - 1))(whole));
++  assert.equal(extract(last), size - 1);
++  const edited = root(edit(() => 7)(last));
++  const lastTree = entriesOf(edited).at(-1)?.tree;
++  assert.ok(lastTree !== undefined);
++  assert.equal(valueOf(lastTree), 7);
++  assert.equal(sizeOf(root(dataOf(remove(last)))), size);
++  const renamed = present(up(dataOf(rename(name)(last))));
++  assert.equal(extract(present(down(name)(renamed))), size - 1);
++  assert.equal(extract(present(enter(size - 1)(whole))), size - 1);
++  const added = root(dataOf(insert(name, treeWith(8, []))(whole)));
++  assert.equal(sizeOf(added), size + 2);
++});
+diff --git a/test/domain/zipper-moves.test.ts b/test/domain/zipper-moves.test.ts
+new file mode 100644
+index 0000000..a330bd6
+--- /dev/null
++++ b/test/domain/zipper-moves.test.ts
+@@ -0,0 +1,189 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { isSome, none } from "../../src/domain/option.ts";
++import * as posix from "../../src/domain/posix.ts";
++import { textOf } from "../../src/domain/segment.ts";
++import { isAnyTree, valueOf } from "../../src/domain/tree.ts";
++import { edit, remove } from "../../src/domain/zipper-edits.ts";
++import {
++  atTop,
++  children,
++  down,
++  enter,
++  extract,
++  focusOf,
++  follow,
++  isAnyZipper,
++  placesOf,
++  root,
++  top,
++  up,
++} from "../../src/domain/zipper.ts";
++import { names } from "./fixtures.ts";
++import {
++  alphabet,
++  assertFrozen,
++  dataOf,
++  graft,
++  objectsIn,
++  present,
++  rowsOf,
++  segment,
++  size,
++  treeOf,
++  tried,
++} from "./small-trees.ts";
++import {
++  agreeMove,
++  plainSubjects,
++  stateOf,
++  subjects,
++} from "./small-zippers.ts";
++import * as oracle from "./zipper-oracle.ts";
++
++// Each test looks at every tree with at most `size` entries, with the focus
++// at each entry. `subjects` also has these zippers with an edit at the focus.
++
++/** The subjects with few entries, for a test that looks at every part. */
++const small = subjects.filter(({ state }) => state.rows.length <= 7);
++
++await test("the search covers every tree up to its bound", () => {
++  // Counted by hand: with three names there are 1, 3, 15, 87, and 549 trees
++  // of exactly 1 to 5 entries.
++  assert.equal(oracle.everyTree(alphabet, size).length, 655);
++  assert.equal(plainSubjects.length, 1 + 3 * 2 + 15 * 3 + 87 * 4 + 549 * 5);
++  // All but the 655 zippers at a top also have a variant with a new name.
++  assert.equal(subjects.length, 4 * plainSubjects.length - 655);
++  const written = plainSubjects.map(({ state }) => JSON.stringify(state));
++  assert.equal(new Set(written).size, written.length);
++});
++
++await test("a zipper has the tree and the focus that it was built from", () => {
++  for (const { focused, state } of subjects) {
++    assert.deepEqual(stateOf(focused), state);
++    const seen = oracle.rowsAt(state, state.at);
++    assert.deepEqual(rowsOf(focusOf(focused)), seen);
++    assert.equal(extract(focused), seen[0]?.[1]);
++  }
++});
++
++await test("children and enter go to each entry below, in order", () => {
++  for (const { focused, state } of subjects) {
++    const expected = oracle
++      .namesBelow(state, state.at)
++      .map(name => ({ ...state, at: `${state.at}/${name}` }));
++    const below = children(focused);
++    assert.deepEqual(below.map(stateOf), expected);
++    const entered = below.map((_, index) => present(enter(index)(focused)));
++    assert.deepEqual(entered.map(stateOf), expected);
++    for (const outside of [below.length, -1, 0.5, Number.NaN])
++      assert.deepEqual(enter(outside)(focused), none());
++  }
++});
++
++await test("down goes to a name, and up comes back", () => {
++  for (const { focused, state } of subjects)
++    for (const name of tried) {
++      const expected = oracle.down(state, name);
++      const moved = down(segment(name))(focused);
++      agreeMove(moved, expected);
++      if (expected !== undefined) agreeMove(up(present(moved)), state);
++    }
++});
++
++await test("up goes to the folder with the edit, and down comes back", () => {
++  for (const { focused, state } of subjects) {
++    const expected = oracle.up(state);
++    const moved = up(focused);
++    agreeMove(moved, expected);
++    const name = oracle.namesIn(state.at).at(-1);
++    if (expected !== undefined && name !== undefined)
++      agreeMove(down(segment(name))(present(moved)), state);
++  }
++});
++
++await test("up right after down is the zipper that down started from", () => {
++  for (const { focused } of subjects)
++    for (const child of children(focused))
++      assert.equal(present(up(child)), focused);
++});
++
++/** Every list of at most two names. */
++const words = [
++  [],
++  ...tried.map(name => [name]),
++  ...tried.flatMap(first => tried.map(second => [first, second])),
++];
++
++await test("follow goes where the oracle has a row", () => {
++  assert.equal(words.length, 1 + 5 + 25);
++  for (const { focused, state } of subjects)
++    for (const word of words) {
++      const at = state.at + oracle.pathOf(word);
++      const expected = oracle.has(state, at) ? { ...state, at } : undefined;
++      agreeMove(follow(names(posix, word))(focused), expected);
++    }
++});
++
++await test("top and root have every edit, and top stays at a top", () => {
++  for (const { focused, state } of subjects) {
++    const highest = top(focused);
++    assert.deepEqual(stateOf(highest), { ...state, at: "" });
++    assert.deepEqual(up(highest), none());
++    assert.equal(top(highest), highest);
++    assert.deepEqual(rowsOf(root(focused)), rowsOf(focusOf(highest)));
++  }
++});
++
++await test("placesOf lists the ways up from the nearest", () => {
++  const deep = treeOf([
++    ["", 0],
++    ["/x", 1],
++    ["/a", 2],
++    ["/a/b", 3],
++  ]);
++  const bottom = present(follow(names(posix, ["a", "b"]))(atTop(deep)));
++  const seen = placesOf(bottom).map(({ above, position, name }) => [
++    textOf(name),
++    position,
++    extract(above),
++  ]);
++  assert.deepEqual(seen, [
++    ["b", 0, 2],
++    ["a", 1, 0],
++  ]);
++  assert.deepEqual(placesOf(atTop(treeOf(graft))), []);
++});
++
++await test("a move leaves the zipper and the tree as they were", () => {
++  const whole = treeOf(graft);
++  const start = atTop(whole);
++  const before = stateOf(start);
++  const moved = present(down(segment("b"))(start));
++  assert.equal(extract(moved), 72);
++  assert.deepEqual(stateOf(start), before);
++  assert.equal(valueOf(whole), 70);
++  assert.equal(root(moved), whole);
++});
++
++await test("a zipper and a tree are not taken for each other", () => {
++  const whole = treeOf(graft);
++  assert.ok(isAnyZipper(atTop(whole)));
++  assert.equal(isAnyTree(atTop(whole)), false);
++  for (const other of [whole, undefined, null, 1, "a", {}, []])
++    assert.equal(isAnyZipper(other), false);
++});
++
++await test("nothing in a zipper can be changed, also after an edit", () => {
++  const start = present(down(segment("b"))(atTop(treeOf(graft))));
++  assert.ok(objectsIn(start).length > 30);
++  for (const { focused } of small) {
++    assertFrozen(focused);
++    assertFrozen(edit(() => 1)(focused));
++    const above = up(focused);
++    if (isSome(above)) {
++      assertFrozen(above.value);
++      assertFrozen(dataOf(remove(focused)));
++    }
++  }
++});
+diff --git a/test/facade/effect-get-or-else.test.ts b/test/facade/effect-get-or-else.test.ts
+new file mode 100644
+index 0000000..8536cff
+--- /dev/null
++++ b/test/facade/effect-get-or-else.test.ts
+@@ -0,0 +1,37 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { Array as EffectArray, Option as EffectOption } from "effect";
++import { pipe } from "../../src/domain/flow.ts";
++import { last } from "../../src/domain/list.ts";
++import { getOrElse, none, some } from "../../src/domain/option.ts";
++
++await test("getOrElse gives the value, or the fallback, as Effect does", () => {
++  let calls = 0;
++  const fallback = () => {
++    calls += 1;
++    return "fallback";
++  };
++  for (const value of [0, undefined, null, "", [1]]) {
++    const expected = EffectOption.getOrElse(EffectOption.some(value), fallback);
++    assert.equal(pipe(some(value), getOrElse(fallback)), expected);
++  }
++  assert.equal(calls, 0);
++  assert.equal(pipe(none(), getOrElse(fallback)), "fallback");
++  assert.equal(calls, 1);
++});
++
++await test("last gives the last item, whatever it is, as Effect does", () => {
++  const lists: ReadonlyArray<ReadonlyArray<unknown>> = [
++    [1],
++    [1, 2],
++    [1, undefined],
++    [1, null],
++    [[1], [2]],
++  ];
++  for (const list of lists) {
++    const expected = EffectOption.getOrThrow(EffectArray.last(list));
++    assert.deepEqual(last(list), some(expected));
++  }
++  assert.ok(EffectOption.isNone(EffectArray.last([])));
++  assert.deepEqual(last([]), none());
++});
+diff --git a/tools/gates/shown-zippers.test.ts b/tools/gates/shown-zippers.test.ts
+new file mode 100644
+index 0000000..3b6d40b
+--- /dev/null
++++ b/tools/gates/shown-zippers.test.ts
+@@ -0,0 +1,19 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { inspect } from "node:util";
++import { atTop, down } from "../../src/domain/zipper.ts";
++import {
++  graft,
++  present,
++  segment,
++  treeOf,
++} from "../../test/domain/small-trees.ts";
++
++const whole = treeOf(graft);
++
++await test("console.log shows the way to the focus of a zipper", () => {
++  assert.equal(
++    inspect(present(down(segment("b"))(atTop(whole)))),
++    "{ kind: 'posix', segments: [ 'b' ], value: 72 }",
++  );
++});
+diff --git a/tools/gates/zipper-moves-cost.fixtures.ts b/tools/gates/zipper-moves-cost.fixtures.ts
+new file mode 100644
+index 0000000..3d70738
+--- /dev/null
++++ b/tools/gates/zipper-moves-cost.fixtures.ts
+@@ -0,0 +1,84 @@
++import { segmentKinds } from "../../src/domain/tree-name.ts";
++import type { Entry } from "../../src/domain/tree.ts";
++import {
++  entriesOf,
++  entryOf,
++  makeTree,
++  valueOf,
++} from "../../src/domain/tree.ts";
++import { edit } from "../../src/domain/zipper-edits.ts";
++import {
++  atTop,
++  down,
++  extract,
++  focusOf,
++  follow,
++  root,
++  segments,
++  up,
++} from "../../src/domain/zipper.ts";
++import type { Name } from "../../test/domain/small-trees.ts";
++import { dataOf, present, segment } from "../../test/domain/small-trees.ts";
++import { giving, readRequest, report } from "./cost-work.fixtures.ts";
++
++const request = readRequest();
++const { size } = request;
++
++const treeWith = (entries: ReadonlyArray<Entry<Name, number>>) =>
++  dataOf(makeTree({ kind: segmentKinds.posix, value: 1, entries }));
++
++const numbers = Array.from({ length: size }, (_, index) => index);
++const nameAt = (index: number) => segment("f" + String(index));
++const leaf = treeWith([]);
++const entries = numbers.map(index => entryOf(nameAt(index), leaf));
++const same = segment("a");
++const add = (value: number) => value + 1;
++
++/** One folder with as many entries as the size, each with the value 1. */
++const wide = () => atTop(treeWith(entries));
++/** As many folders inside each other as the size, each with the value 1. */
++const deep = () =>
++  atTop(numbers.reduce(below => treeWith([entryOf(same, below)]), leaf));
++const way = numbers.map(() => same);
++const bottom = () => present(follow(way)(deep()));
++
++const growing = {
++  follow: () => {
++    const top = deep();
++    return giving(() => present(follow(way)(top)), extract, 1);
++  },
++  segments: () => {
++    const place = bottom();
++    const count = (names: ReadonlyArray<Name>) => names.length;
++    return giving(() => segments(place), count, size);
++  },
++  root: () => {
++    const edited = edit(add)(bottom());
++    return giving(() => root(edited), valueOf, 1);
++  },
++};
++
++const steady = {
++  down: () => {
++    const folder = wide();
++    const go = down(nameAt(size - 1));
++    return giving(() => present(go(folder)), extract, 1);
++  },
++  upUnchanged: () => {
++    const last = present(down(nameAt(size - 1))(wide()));
++    const widthOf = (folder: typeof last) => entriesOf(focusOf(folder)).length;
++    return giving(() => present(up(last)), widthOf, size);
++  },
++  editBelow: () => {
++    const last = present(down(nameAt(size - 1))(wide()));
++    const change = edit(add);
++    return giving(() => change(change(last)), extract, 3);
++  },
++  edit: () => {
++    const folder = wide();
++    const change = edit(add);
++    return giving(() => change(folder), extract, 2);
++  },
++};
++
++report(request, growing, steady);
+diff --git a/tools/gates/zipper-moves-cost.test.ts b/tools/gates/zipper-moves-cost.test.ts
+new file mode 100644
+index 0000000..9a0241a
+--- /dev/null
++++ b/tools/gates/zipper-moves-cost.test.ts
+@@ -0,0 +1,38 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import {
++  checkGrowth,
++  growthSamples,
++  sampleCost,
++} from "./cost-sample.fixtures.ts";
++import { repository } from "./lint-fixtures.ts";
++
++const fixture = join(repository, "tools/gates/zipper-moves-cost.fixtures.ts");
++
++/** The smaller number of entries. The larger one is 16 times as great. */
++const size = 1_000;
++
++const measure = (workload: string) => (count: number) =>
++  sampleCost(fixture, [workload, String(count)], "calibrate");
++
++for (const workload of ["follow", "segments", "root"]) {
++  await test("a move does not grow like a square for " + workload, () => {
++    checkGrowth("move " + workload, size, measure(workload));
++  });
++}
++
++/**
++ * A call that looks at every entry takes about 16 times as long at the larger
++ * size, and one that does not takes about the same time.
++ */
++const steadyLimit = 4;
++
++for (const workload of ["down", "upUnchanged", "edit", "editBelow"]) {
++  await test("a folder of any size takes the same time for " + workload, () => {
++    const { small, large } = growthSamples(size, measure(workload));
++    const observations = JSON.stringify({ workload, size, small, large });
++    console.log(observations);
++    assert.ok(large.cpu <= small.cpu * steadyLimit, observations);
++  });
++}

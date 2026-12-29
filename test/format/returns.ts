@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 
+export { untyped } from "../domain/untyped.ts";
+
 /** What a call gave back, or what it threw. */
 type Outcome<A> = { readonly success: A } | { readonly failure: unknown };
 
@@ -36,13 +38,4 @@ export const attempt = <A>(call: () => A): Outcome<A> => {
   const [outcome] = outcomes;
   assert.ok(outcome !== undefined);
   return outcome;
-};
-
-/** Calls a function with arguments that its types refuse. */
-export const untyped = (
-  call: object,
-  ...input: ReadonlyArray<unknown>
-): unknown => {
-  assert.ok(typeof call === "function");
-  return Reflect.apply(call, undefined, input);
 };
