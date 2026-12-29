@@ -17,8 +17,9 @@ interface Names<N> {
 }
 
 /**
- * Reports a clash with the next entry that shares this entry's key. The
- * caller passes an index where the key is known to occur again.
+ * The caller passes the index of an entry whose key occurs again later in
+ * the list. Returns the name kind's `ClashOf` if it reports a clash with the
+ * next entry sharing that key, or `RepeatedName(position)` otherwise.
  */
 export const faultAt =
   <N>({ kind, entries }: Names<N>) =>

@@ -42,9 +42,10 @@ interface Parts<N, A> {
  * to `edit` at the same focus cost one copy of the folder above when `up`
  * puts the change there.
  *
- * Compare `root` and `segments` for the tree and the current path. A deep
- * comparison of the zippers can distinguish two equivalent places because an
- * edited zipper still holds the old folder above it until `up`.
+ * Compare zippers by the results of `root` and `segments`. Trees can be
+ * compared deeply with a function such as Node's `deepEqual`. Use that
+ * comparison on the results, since a zipper still holds the old folder
+ * above an edit until `up`.
  *
  * The name comes from the fastener: the tree opens at the focus and closes
  * again on the way up.
@@ -195,7 +196,8 @@ const closeOver =
       );
     const restore = (entry: Entry<N, A>) =>
       isUnchanged(entry) ? above : close();
-    // `within` records the index in the saved, immutable folder.
+    // `within` records the index in the saved, immutable folder, so `entryAt`
+    // always finds the entry. The `None` case keeps the match total.
     return pipe(
       focusOf(above),
       entryAt(position),

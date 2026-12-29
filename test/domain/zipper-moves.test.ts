@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pipe } from "../../src/domain/flow.ts";
 import { isSome, none } from "../../src/domain/option.ts";
 import * as posix from "../../src/domain/posix.ts";
 import { textOf } from "../../src/domain/segment.ts";
-import { isAnyTree, valueOf } from "../../src/domain/tree.ts";
+import { entriesOf, isAnyTree, valueOf } from "../../src/domain/tree.ts";
 import { edit, remove } from "../../src/domain/zipper-edits.ts";
 import {
   atTop,
@@ -113,10 +114,17 @@ await test("up goes to the folder with the edit, and down comes back", () => {
   }
 });
 
-await test("up right after down is the zipper that down started from", () => {
-  for (const { focused } of subjects)
+await test("up after descending returns the original zipper", () => {
+  for (const { focused } of subjects) {
     for (const child of children(focused))
       assert.equal(present(up(child)), focused);
+    for (const [index, { name }] of entriesOf(focusOf(focused)).entries()) {
+      const byName = pipe(focused, down(name), present);
+      const byIndex = pipe(focused, enter(index), present);
+      assert.equal(present(up(byName)), focused, "after down");
+      assert.equal(present(up(byIndex)), focused, "after enter");
+    }
+  }
 });
 
 /** Every list of at most two names. */
