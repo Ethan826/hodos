@@ -1,11 +1,11 @@
 import { pipe } from "../domain/flow.ts";
-import { hasOnlyItems, withoutHoles } from "../domain/holes.ts";
+import { hasOnlyItems } from "../domain/holes.ts";
 import type {
   RepeatedName,
   SecondParameter,
 } from "../domain/invalid-zipper.ts";
 import type { NotAList } from "../domain/list.ts";
-import { isList, isPlainPair, notAList } from "../domain/list.ts";
+import { isList, isPlainPair, mapIndices, notAList } from "../domain/list.ts";
 import type { Result } from "../domain/result.ts";
 import { all, fail, flatMap, map, mapError } from "../domain/result.ts";
 import type { PathPiece } from "../domain/route-pieces.ts";
@@ -38,8 +38,8 @@ import {
 export type NameInput<N> = N extends PathPiece ? Part : N;
 
 /**
- * The other direction: the type of names that a tree has if a caller can write
- * this for one. A function that gets the name before the tree needs it.
+ * The stored name type inferred from the caller's input. A route description
+ * such as `"users"` or `param("id", integer)` gives a `PathPiece`.
  */
 export type NameFor<Input> = Input extends Part ? PathPiece : Input;
 
@@ -52,7 +52,11 @@ type Children<N, A> = ReadonlyArray<readonly [name: unknown, tree: Tree<N, A>]>;
 /** Why a list of entries does not make a tree. */
 export type InvalidEntries = NotAList | NotAnEntry | RepeatedName;
 
-/** Makes a tree whose names are those of a target. */
+/**
+ * Makes a tree from pairs of names and trees of the given target, in index
+ * order. Checks the target first, then the list and every pair, before
+ * checking for repeated names. The caller keeps their list and pairs.
+ */
 export const treeOf = <T extends Target, A>(
   target: T,
   value: A,
@@ -63,7 +67,11 @@ export const treeOf = <T extends Target, A>(
   return pipe(target, checkTarget, flatMap(make));
 };
 
-/** Makes a tree whose names are the pieces of routes. */
+/**
+ * Makes a tree from pairs of URL names or route parameters and route trees.
+ * Reads the pairs in index order and checks them all before checking for
+ * repeated names or a second parameter. The caller keeps their list and pairs.
+ */
 export const routeTreeOf = <A>(
   value: A,
   children: Children<PathPiece, A>,
@@ -86,16 +94,15 @@ const makeNamed = <N, A>(
 };
 
 /**
- * Reads the pairs of a list. A list with a hole is refused, and so is one
- * with a named key, which would be lost: a program that writes such a key may
- * believe that it has an effect.
+ * Reads the pairs in index order, even if a proxy lists its keys in another
+ * order. Refuses holes and extra string keys, which describe no entry.
  */
 const readEntries = <N, A>(
   kind: NameKind<N>,
   children: Children<N, A>,
 ): Result<ReadonlyArray<Entry<N, A>>, NotAList | NotAnEntry> =>
   isList(children) && hasOnlyItems(children)
-    ? all(withoutHoles(children).map(readEntry<N, A>(kind)))
+    ? all(mapIndices(children, readEntry(kind, children)))
     : fail(notAList());
 
 /**
@@ -103,12 +110,10 @@ const readEntries = <N, A>(
  * with a named key is refused, as the list is.
  */
 const readEntry =
-  <N, A>(kind: NameKind<N>) =>
-  (
-    pair: Children<N, A>[number],
-    position: number,
-  ): Result<Entry<N, A>, NotAnEntry> => {
+  <N, A>(kind: NameKind<N>, children: Children<N, A>) =>
+  (position: number): Result<Entry<N, A>, NotAnEntry> => {
     const refuse = () => notAnEntry(position);
+    const pair = children[position];
     if (!isPlainPair(pair)) return fail(refuse());
     const { 0: input, 1: below } = pair;
     const withTree = (name: N) => {

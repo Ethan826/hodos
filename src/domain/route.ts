@@ -77,9 +77,9 @@ export const describeRoute = (
 };
 
 /**
- * Makes a route without a query from pieces that were checked before, such as
- * the names on the way to an entry of a tree. A parameter name that occurs
- * twice is refused.
+ * Makes a route from checked path pieces, such as the names on the way to an
+ * entry of a tree. Copies the pieces in order and adds neither a query nor a
+ * trailing slash. Refuses a parameter name that occurs twice.
  */
 export const routeOfPieces = (
   path: ReadonlyArray<PathPiece>,
@@ -113,6 +113,14 @@ export const closeRoute = (route: AnyRoute): AnyRoute => {
 /** The same route without its query parameters. */
 export const dropQuery = (route: AnyRoute): AnyRoute =>
   seal({ ...routeParts(route), query: [] });
+
+/**
+ * Shows a fixed name as its text and a parameter named `id` as
+ * `{ parameter: "id" }`. This keeps the parameter distinct from a fixed
+ * name written as `":id"`.
+ */
+export const shownPiece = (piece: PathPiece): unknown =>
+  isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
 
 /** A route with a trailing slash can only be second in a join. */
 const joinChecked = (
@@ -158,13 +166,6 @@ const distinctRoute = (
 /** What `console.log` prints for a route. */
 const describeForLog = (value: unknown): unknown =>
   isAnyRoute(value) ? shownParts(routeParts(value)) : value;
-
-/**
- * What inspection prints of a piece. A parameter is shown as an object,
- * because a fixed name can be `":id"` as well.
- */
-export const shownPiece = (piece: PathPiece): unknown =>
-  isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
 
 /** The parts of a route that inspection prints. */
 const shownParts = ({ path, query, hasTrailingSlash }: RouteParts) => {

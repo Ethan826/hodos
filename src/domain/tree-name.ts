@@ -10,13 +10,6 @@ import type { Segment } from "./segment.ts";
 import { isSegment, textOf } from "./segment.ts";
 import type { Target } from "./target.ts";
 
-/** Which names a tree has: those of a target, or the pieces of a route. */
-export type NameWord = Target | "route";
-
-/** Whether a tree has names of a target, and not the pieces of a route. */
-export const isTargetWord = (word: NameWord): word is Target =>
-  word !== "route";
-
 /**
  * The failure of two different names that cannot be in one folder, such as two
  * parameters. Two file names that differ can always be there.
@@ -48,6 +41,16 @@ export interface NameKind<in out N> {
   /** What to print of a name with `console.log`. */
   readonly show: (name: N) => unknown;
 }
+
+/** Which names a tree has, those of a path target or the pieces of a route. */
+export type NameWord = Target | typeof routeWord;
+
+/** The name kind for a tree of route pieces. */
+export const routeWord = "route";
+
+/** Whether the name kind belongs to one of the path targets. */
+export const isTargetWord = (word: NameWord): word is Target =>
+  word !== routeWord;
 
 /**
  * Returns a `Segment<T>` from an unknown input that is a name of the target.

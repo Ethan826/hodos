@@ -20,21 +20,24 @@ import { checkTree, checkZipper } from "../domain/zipper-kind.ts";
 // Each function checks what kind of values it got, and then calls Domain. The
 // zipper is checked first, because it says which names the others must have.
 
-/** Goes to the entry with a name just below the focus. */
+/** Goes to the named child of the focus or reports a missing entry. */
 export const goDown = <N, A>(zipper: Zipper<N, A>, name: unknown) => {
   const go = (checked: N) =>
     pipe(zipper, core.down(checked), fromOption(missingEntry));
   return pipe(zipper, checkNameFor(name), flatMap(go));
 };
 
-/** Goes to the folder above the focus. */
+/** Goes to the parent of the focus. At the root, reports `NoParent`. */
 export const goUp = <N, A>(zipper: Zipper<N, A>) => {
   const go = (checked: Zipper<N, A>) =>
     pipe(core.up(checked), fromOption(noParent));
   return pipe(zipper, checkZipper, flatMap(go));
 };
 
-/** Goes down along a relative path of the target. */
+/**
+ * Follows the names of a relative path of the zipper's target. An empty
+ * path keeps the focus. A tree of routes accepts no path.
+ */
 export const goAlong = <T extends Target, A>(
   zipper: Zipper<Segment<T>, A>,
   path: Path<T, "rel", Endpoint<T>>,
@@ -46,13 +49,16 @@ export const goAlong = <T extends Target, A>(
   return pipe(zipper, checkZipper, flatMap(checkWay), flatMap(go));
 };
 
-/** Puts another tree at the focus. */
+/** Puts a tree with the same kind of names at the focus. */
 export const replaceFocus = <N, A>(zipper: Zipper<N, A>, tree: Tree<N, A>) => {
   const put = (checked: Tree<N, A>) => pipe(zipper, core.replace(checked));
   return pipe(zipper, checkTreeFor(tree), map(put));
 };
 
-/** Gives the entry at the focus a value worked out from its old one. */
+/**
+ * Uses a function to replace the value at the focus. An exception from the
+ * function reaches the caller.
+ */
 export const editFocus = <N, A>(
   zipper: Zipper<N, A>,
   change: (value: A) => A,
@@ -62,26 +68,28 @@ export const editFocus = <N, A>(
   return pipe(zipper, checkZipper, flatMap(checkGiven), map(run));
 };
 
-/** Adds a named tree as the last entry below the focus. */
+/**
+ * Checks the new name before the tree, then appends the entry to the focus's
+ * children. Refuses an occupied name or a second route parameter.
+ */
 export const insertEntry = <N, A>(
   zipper: Zipper<N, A>,
   input: unknown,
   tree: Tree<N, A>,
 ) => {
   const checkTreeHere = (name: N) => {
-    const checkOwn = checkTree(core.zipperKind(zipper));
     const add = (checked: Tree<N, A>) =>
       pipe(zipper, edits.insert(name, checked));
-    return pipe(tree, checkOwn, flatMap(add));
+    return pipe(checkOwnTree(zipper, tree), flatMap(add));
   };
   return pipe(zipper, checkNameFor(input), flatMap(checkTreeHere));
 };
 
-/** Takes the focus out and goes to the folder above it. */
+/** Removes the focus and moves to its parent. The root has no parent. */
 export const removeFocus = <N, A>(zipper: Zipper<N, A>) =>
   pipe(zipper, checkZipper, flatMap(edits.remove<N, A>));
 
-/** Gives the focus another name. */
+/** Renames the focus. The root has no name, and a sibling may be in the way. */
 export const renameFocus = <N, A>(zipper: Zipper<N, A>, input: unknown) => {
   const give = (checked: N) => pipe(zipper, edits.rename(checked));
   return pipe(zipper, checkNameFor(input), flatMap(give));
@@ -97,8 +105,7 @@ const checkOwnPath = <N, P>(
 ): Result<P, NotAPath> => {
   const { word } = core.zipperKind(zipper);
   if (!isTargetWord(word)) return fail(notAPath());
-  const check = checkPath(relativePathOf(word));
-  return check(path);
+  return pipe(path, checkPath(relativePathOf(word)));
 };
 
 /** Checks a zipper, and then reads a name of the kind that it has. */
@@ -113,9 +120,9 @@ const checkNameFor =
 const checkTreeFor =
   <N, A>(tree: Tree<N, A>) =>
   (zipper: Zipper<N, unknown>) => {
-    const check = () => {
-      const checkOwn = checkTree(core.zipperKind(zipper));
-      return checkOwn(tree);
-    };
+    const check = () => checkOwnTree(zipper, tree);
     return pipe(zipper, checkZipper, flatMap(check));
   };
+
+const checkOwnTree = <N, A>(zipper: Zipper<N, unknown>, tree: Tree<N, A>) =>
+  pipe(tree, checkTree(core.zipperKind(zipper)));

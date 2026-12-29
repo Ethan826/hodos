@@ -9,11 +9,10 @@ import type { NameKind } from "./tree-name.ts";
 import { segmentKinds } from "./tree-name.ts";
 import { isAnyZipper } from "./zipper.ts";
 
-// TypeScript refuses the values that these checks refuse. A value of type
-// `any` can still arrive, and so can `structuredClone(zipper)`, whose copy
-// loses the private key.
-
-/** The input is not a zipper that this copy of Hodos made. */
+/**
+ * The input lacks this copy of Hodos's private zipper key.
+ * `structuredClone(zipper)` loses that key.
+ */
 export type NotAZipper = TaggedUnion<{ NotAZipper: object }>;
 
 /** The input is not a tree, or its names are of another kind. */
@@ -39,7 +38,7 @@ export type NotAnEntry = TaggedUnion<{ NotAnEntry: { position: number } }>;
  */
 export type NotAnApplicative = TaggedUnion<{ NotAnApplicative: object }>;
 
-/** The limit of calls at once is not a whole number from 1 or `Infinity`. */
+/** The limit is outside the positive safe integers and `Infinity`. */
 export type InvalidConcurrency = TaggedUnion<{ InvalidConcurrency: object }>;
 
 /**
@@ -50,7 +49,7 @@ export type InvalidConcurrency = TaggedUnion<{ InvalidConcurrency: object }>;
 export const checkConcurrency = (
   limit: number,
 ): Result<number, InvalidConcurrency> =>
-  limit === Infinity || (Number.isSafeInteger(limit) && limit > 0)
+  isConcurrencyLimit(limit)
     ? succeed(limit)
     : fail({ _tag: "InvalidConcurrency" });
 
@@ -76,7 +75,7 @@ export const checkTree =
     return isOwnTree(input) ? succeed(input) : fail(notATree());
   };
 
-/** Keeps an input that is a tree of any target. */
+/** Keeps a tree of any name kind, including a tree of routes. */
 export const checkAnyTree = <Input>(input: Input): Result<Input, NotATree> =>
   isAnyTree(input) ? succeed(input) : fail(notATree());
 
@@ -88,6 +87,10 @@ export const checkTarget = <T>(input: T): Result<T, NotATarget> =>
 
 /** The failure of an input that is not a tree of the target. */
 const notATree = (): NotATree => ({ _tag: "NotATree" });
+
+/** A finite limit must be a positive integer JavaScript can count exactly. */
+const isConcurrencyLimit = (limit: number): boolean =>
+  limit === Infinity || (Number.isSafeInteger(limit) && limit > 0);
 
 /** The failure of an item that is not a name with its tree. */
 export const notAnEntry = (position: number): NotAnEntry => ({

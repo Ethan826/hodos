@@ -50,5 +50,5 @@ export const renameFailure = coded<
 >;
 /** Writes why no new values were worked out. */
 export const changeFailure = coded<NotAZipper | NotAFunction>;
-/** Writes that a limit of calls at once cannot be one. */
+/** Writes that a limit is outside the positive safe integers and `Infinity`. */
 export const concurrencyFailure = coded<kind.InvalidConcurrency>;

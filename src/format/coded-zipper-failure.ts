@@ -62,10 +62,9 @@ export type NotAnApplicative = Coded<kind.NotAnApplicative>;
 /**
  * Why a list of entries does not make a tree. A `position` counts the entries
  * from 0. `NotAnEntry` has that of the first item that is not a pair of a
- * right name and a tree with names of the same kind. `RepeatedName` has that
- * of the first entry whose name comes again. The name itself is left out,
- * because a failure can end up in a log
- * and the name may come from someone else.
+ * valid name and a tree with names of the same kind. `RepeatedName` gives
+ * the earliest entry whose name occurs again later. The name may come from
+ * outside the program, so the failure gives only the index for logging.
  */
 export type InvalidEntries =
   Coded<fault.RepeatedName> | Coded<kind.NotAnEntry> | ListRefusal;

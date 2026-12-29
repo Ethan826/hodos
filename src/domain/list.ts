@@ -29,8 +29,20 @@ export const isList = (input: unknown): input is ReadonlyArray<unknown> =>
 export const itemsOf = (
   list: ReadonlyArray<unknown>,
 ): ReadonlyArray<unknown> => {
-  const readItem = (_: unknown, index: number) => list[index];
-  return Array.from({ length: list.length }, readItem);
+  const readItem = (index: number) => list[index];
+  return mapIndices(list, readItem);
+};
+
+/**
+ * Calls a function for each index in order, including any holes. The array's
+ * iterator and property order have no effect.
+ */
+export const mapIndices = <Mapped>(
+  list: ReadonlyArray<unknown>,
+  atIndex: (index: number) => Mapped,
+): ReadonlyArray<Mapped> => {
+  const mapItem = (_: unknown, index: number) => atIndex(index);
+  return Array.from({ length: list.length }, mapItem);
 };
 
 /** A list that has at least one item. */
@@ -66,7 +78,7 @@ export const pairItems = (
   value: unknown,
 ): Option<readonly [unknown, unknown]> => {
   if (!isPlainPair(value)) return none();
-  const [first, second] = itemsOf(value);
+  const { 0: first, 1: second } = value;
   return some([first, second]);
 };
 

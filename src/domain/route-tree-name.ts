@@ -10,16 +10,15 @@ import type { PathPiece } from "./route-pieces.ts";
 import { admitPiece } from "./route-pieces.ts";
 import { textOf } from "./segment.ts";
 import type { NameKind } from "./tree-name.ts";
+import { routeWord } from "./tree-name.ts";
 
 /**
- * The key of every parameter. No fixed name has it, because a fixed name of a
- * URL never contains a slash. So the fixed name `userId` and the parameter
- * `userId` are apart.
+ * Every parameter uses the same key, so siblings allow at most one parameter.
+ * A URL name cannot contain a slash, so a fixed name such as `"id"` has a
+ * different key from the parameter `param("id", integer)`.
  *
- * All parameters share the key, so one folder has at most one of them. A
- * router gets the pattern of a route, such as `/users/:userId`, which does not
- * say what a parameter accepts. So two routes that differ only in a parameter
- * give the router patterns that match the same URLs.
+ * A router pattern such as `/users/:id` omits the conversion. Two sibling
+ * parameters would give the router competing patterns at the same position.
  */
 const parameterKey = "/";
 
@@ -27,15 +26,17 @@ const keyOf = (piece: PathPiece): string =>
   isParameter(piece) ? parameterKey : textOf(piece.fixed);
 
 /**
- * Two parameters are the same if they have one name and one conversion. A
- * conversion holds functions, which cannot be compared, so it has to be the
- * very same one: `integer` is `integer`, but two calls of `oneOf("a")` give
- * two conversions.
+ * Two parameters match when their names and conversions match. The
+ * conversion is compared by identity. Two calls to `oneOf("a")` give
+ * different conversions even though they accept the same values.
  */
 const isSame = (left: PathPiece, right: PathPiece): boolean =>
   isParameter(left) && isParameter(right)
     ? left.name === right.name && left.codec === right.codec
-    : keyOf(left) === keyOf(right);
+    : hasSameKey(left, right);
+
+const hasSameKey = (left: PathPiece, right: PathPiece): boolean =>
+  keyOf(left) === keyOf(right);
 
 /** Names both of two parameters. Two fixed names are only a repeated name. */
 const clash = (first: PathPiece, second: PathPiece): Option<SecondParameter> =>
@@ -51,7 +52,7 @@ const admit = (input: unknown) => admitPiece(input, 0);
 
 /** The pieces of a route as the names of a tree. */
 export const routeKind: NameKind<PathPiece> = /* @__PURE__ */ Object.freeze({
-  word: "route",
+  word: routeWord,
   keyOf,
   isSame,
   clash,

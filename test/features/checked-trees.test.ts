@@ -17,7 +17,10 @@ import { dataOf, segment, treeWith } from "../domain/small-trees.ts";
 import { untyped } from "../domain/untyped.ts";
 
 const leaf = treeWith(1, []);
-const good = [segment("a"), leaf] as const;
+const good: readonly [ReturnType<typeof segment>, typeof leaf] = [
+  segment("a"),
+  leaf,
+];
 const make = (children: unknown) => untyped(treeOf, "posix", 0, children);
 
 await test("a tree has the names and trees of its list, in order", () => {
@@ -101,8 +104,21 @@ await test("the list is read by index, so its iterator has no effect", () => {
   assert.deepEqual(make(list), { _tag: "Success", success: made });
 });
 
+await test("entry order follows indices when own keys are reversed", () => {
+  const reversedKeys = (list: ReadonlyArray<typeof good>) =>
+    Reflect.ownKeys(list).reverse();
+  const second: typeof good = [segment("b"), leaf];
+  const children = new Proxy([good, second], {
+    ownKeys: reversedKeys,
+  });
+  const made = dataOf(treeOf("posix", 0, children));
+  const entryName = ({ name }: { readonly name: ReturnType<typeof segment> }) =>
+    textOf(name);
+  assert.deepEqual(entriesOf(made).map(entryName), ["a", "b"]);
+});
+
 await test("a list that changes later does not change the tree", () => {
-  const pair = [segment("a"), leaf] as const;
+  const pair: typeof good = [segment("a"), leaf];
   const list = [pair];
   const made = dataOf(treeOf("posix", 0, list));
   assert.equal(Object.isFrozen(list), false);
