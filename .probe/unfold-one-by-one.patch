@@ -1,0 +1,13 @@
+diff --git a/src/domain/unfold.ts b/src/domain/unfold.ts
+index f732e7e..e3367d5 100644
+--- a/src/domain/unfold.ts
++++ b/src/domain/unfold.ts
+@@ -37,7 +37,7 @@ export const unfold = <A, B>(
+     twice,
+     once(step),
+   );
+-  return state => run(state).items;
++  return state => run(state).items.reduce<ReadonlyArray<A>>((made, item) => [...made, item], []);
+ };
+ 
+ /** A run of at most one step. */

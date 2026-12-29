@@ -80,7 +80,7 @@ export const checkAnyPath = <P>(input: P): Result<P, NotAPath> =>
   isAnyPath(input) ? succeed(input) : fail(notAPath());
 
 /** The failure of an input that is no path. */
-const notAPath = (): NotAPath => ({ _tag: "NotAPath" });
+export const notAPath = (): NotAPath => ({ _tag: "NotAPath" });
 
 /**
  * Reports the required kind of path. Each failure gets a copy so its caller

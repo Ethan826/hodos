@@ -14,10 +14,20 @@ import * as routes from "hodos-path/routes";
 import * as effectRoutes from "hodos-path/effect/routes";
 import * as fpTsRoutes from "hodos-path/fp-ts/routes";
 import * as neverthrowRoutes from "hodos-path/neverthrow/routes";
+import * as zippers from "hodos-path/zipper";
+import * as effectZippers from "hodos-path/effect/zipper";
+import * as fpTsZippers from "hodos-path/fp-ts/zipper";
+import * as neverthrowZippers from "hodos-path/neverthrow/zipper";
 import { checkAnswers } from "./packed-answers.mjs";
 
 const libraries = { main, forEffect, forFpTs, forNeverthrow };
 const routeEntries = { routes, effectRoutes, fpTsRoutes, neverthrowRoutes };
-const entries = { ...libraries, ...routeEntries };
+const zipperEntries = {
+  zippers,
+  effectZippers,
+  fpTsZippers,
+  neverthrowZippers,
+};
+const entries = { ...libraries, ...routeEntries, ...zipperEntries };
 const lines = Effect.runSync(checkAnswers(entries));
 console.log(lines.join("\n"));

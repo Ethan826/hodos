@@ -98,6 +98,97 @@ export const apFrom =
   };
 
 /**
+ * Joins two steps that each return a context into one step, and runs the
+ * second on what the first gave. `down("src")` and `down("lib")` each take a
+ * place in a tree and may find nothing. `composeK` makes one step of them,
+ * which finds nothing if either does. Such a step, from a plain value to a
+ * context, is called a Kleisli arrow, and gives the `K` in the name.
+ * Effect has it for `Option` as `Option.composeK`.
+ *
+ * Laws, which follow from those of the monad: `of` changes nothing on either
+ * side, and grouping three steps gives the same result. So the steps from a
+ * type to itself are a monoid, as relative directories are.
+ * @see Wadler, Monads for functional programming (1995), section 3
+ * https://doi.org/10.1007/3-540-59451-5_2
+ */
+export const composeK =
+  <F extends TypeLambda>({ flatMap }: Pick<Monad<F>, "flatMap">) =>
+  <X, A, B, C>(
+    first: (value: A) => Kind<F, X, B>,
+    second: (value: B) => Kind<F, X, C>,
+  ) =>
+  (value: A): Kind<F, X, C> =>
+    pipe(first(value), flatMap<X, B, C>(second));
+
+/**
+ * A context that a function can look at as a whole, to work out one new value
+ * for each place in it. In a tree of file sizes, `extend(total)` calls
+ * `total` once at every entry, and puts the total of a folder where the size
+ * of the folder was. `map` shows its function one value at a time, and
+ * `extend` also shows what is around the value.
+ *
+ * `flatMap` takes a step from a value to a context. `extend` takes one from a
+ * context to a value, so it is `flatMap` turned around. The operations and
+ * the law are those of `Extend` in fp-ts, with the context last.
+ *
+ * Law: `extend(g)` after `extend(f)` equals one `extend` of the function that
+ * runs `extend(f)` and then `g` (associativity).
+ * @see https://gcanti.github.io/fp-ts/modules/Extend.ts.html
+ * @see Uustalu and Vene, Comonadic notions of computation (2008)
+ * https://doi.org/10.1016/j.entcs.2008.05.029
+ */
+export interface Extend<F extends TypeLambda> extends Functor<F> {
+  readonly extend: <X, A, B>(
+    change: (fa: Kind<F, X, A>) => B,
+  ) => (fa: Kind<F, X, A>) => Kind<F, X, B>;
+}
+
+/**
+ * Adds `extract` to `extend`, making a comonad. `extract` reads the value at
+ * the place where the context is now, so there must always be one. A zipper
+ * has it, and an `Option` does not, because it can be `None`.
+ *
+ * Laws: `extend(extract)` changes nothing (left identity); `extract` after
+ * `extend(f)` gives what `f` gives (right identity); and the law of `Extend`.
+ * `map(f)` equals `extend` of the function that extracts and then runs `f`.
+ * @see https://gcanti.github.io/fp-ts/modules/Comonad.ts.html
+ * @see Uustalu and Vene, Comonadic notions of computation (2008)
+ * https://doi.org/10.1016/j.entcs.2008.05.029
+ */
+export interface Comonad<F extends TypeLambda> extends Extend<F> {
+  readonly extract: <X, A>(fa: Kind<F, X, A>) => A;
+}
+
+/**
+ * A context whose values can each be given to a step that returns another
+ * context, such as a `Result` or a task that reads a file. `traverse` runs
+ * the step for every value, and turns the two contexts around: from a tree
+ * of names it gives one result with a tree of contents, and not a tree of
+ * results.
+ *
+ * What it does with the steps depends on their context, so the caller passes
+ * the `Applicative` for it. With `Result`, the first failure in the order of
+ * the tree is the answer.
+ *
+ * The operation and the laws are those of `Traversable` in fp-ts, with the
+ * context last. There it also extends `Foldable`, which Hodos does not have.
+ * Laws: in the context that adds nothing, `traverse` is `map` (identity); two
+ * traversals one after the other are one in the joined contexts
+ * (composition); and changing the context before or after gives the same
+ * (naturality).
+ * @see https://gcanti.github.io/fp-ts/modules/Traversable.ts.html
+ * @see McBride and Paterson, Applicative programming with effects (2008)
+ * https://doi.org/10.1017/S0956796807006326
+ */
+export interface Traversable<T extends TypeLambda> extends Functor<T> {
+  readonly traverse: <F extends TypeLambda>(
+    applicative: Applicative<F>,
+  ) => <X, A, B>(
+    step: (value: A) => Kind<F, X, B>,
+  ) => <Y>(ta: Kind<T, Y, A>) => Kind<F, X, Kind<T, Y, B>>;
+}
+
+/**
  * Joins two values of one type (relative directories `a/` and `b/` give
  * `a/b/`). This is a semigroup. Law: grouping three joins gives the same
  * result.

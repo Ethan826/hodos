@@ -11,6 +11,10 @@ import * as main from "../../src/facade/index.ts";
 import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
 import * as neverthrowRoutes from "../../src/facade/neverthrow/routes/index.ts";
 import * as routes from "../../src/facade/routes/index.ts";
+import * as effectZippers from "../../src/facade/effect/zipper/index.ts";
+import * as fpTsZippers from "../../src/facade/fp-ts/zipper/index.ts";
+import * as neverZippers from "../../src/facade/neverthrow/zipper/index.ts";
+import * as zippers from "../../src/facade/zipper/index.ts";
 import { dataOrThrow } from "../../src/facade/throwing.ts";
 import { repository } from "./lint-fixtures.ts";
 import type { Table } from "./untyped-calls.fixtures.ts";
@@ -25,10 +29,11 @@ import { permanentExceptions } from "./untyped-faults.fixtures.ts";
 import { routeTables } from "./untyped-routes.fixtures.ts";
 import { tables } from "./untyped-tables.fixtures.ts";
 import { wrongRouteValues, wrongValues } from "./untyped-values.fixtures.ts";
+import { zipperTables } from "./untyped-zippers.fixtures.ts";
 
 // TypeScript refuses the calls that this gate makes. A program can still make
 // them with a value of type `any`, such as a part of `JSON.parse(body)`. The
-// gate calls every function of the eight entries with a wrong value in each
+// gate calls every function of the twelve entries with a wrong value in each
 // argument. Hodos has to answer with one of its failures each time.
 //
 // The gate cannot find a wrong value that the list in
@@ -50,6 +55,12 @@ const routeEntries = {
   "./neverthrow/routes": neverthrowRoutes,
   "./routes": routes,
 };
+const zipperEntries = {
+  "./effect/zipper": effectZippers,
+  "./fp-ts/zipper": fpTsZippers,
+  "./neverthrow/zipper": neverZippers,
+  "./zipper": zippers,
+};
 
 /** The names under `exports` in package.json. */
 const packageEntries = (): ReadonlyArray<string> => {
@@ -62,9 +73,16 @@ const packageEntries = (): ReadonlyArray<string> => {
 };
 
 await test("the gate reads every entry of the package", () => {
-  const listed = Object.keys({ ...entries, ...routeEntries });
+  const listed = Object.keys({
+    ...entries,
+    ...routeEntries,
+    ...zipperEntries,
+  });
   assert.deepEqual(packageEntries(), listed);
-  assert.deepEqual(Object.keys({ ...tables, ...routeTables }), listed);
+  assert.deepEqual(
+    Object.keys({ ...tables, ...routeTables, ...zipperTables }),
+    listed,
+  );
 });
 
 await test("every function refuses wrong values with a failure", () => {
@@ -77,6 +95,8 @@ await test("every function refuses wrong values with a failure", () => {
       routeTables[entry],
       wrongRouteValues,
     );
+  const inspectZippers = (entry: keyof typeof zipperEntries) =>
+    inspectEntry(entry, zipperEntries[entry], zipperTables[entry], wrongValues);
   const reports = [
     inspect("."),
     inspect("./effect"),
@@ -86,11 +106,15 @@ await test("every function refuses wrong values with a failure", () => {
     inspectRoutes("./fp-ts/routes"),
     inspectRoutes("./neverthrow/routes"),
     inspectRoutes("./routes"),
+    inspectZippers("./effect/zipper"),
+    inspectZippers("./fp-ts/zipper"),
+    inspectZippers("./neverthrow/zipper"),
+    inspectZippers("./zipper"),
   ];
   const findings = reports.flatMap(report => report.findings);
   assert.deepEqual([...findings].sort(), [...permanentExceptions].sort());
   const functions = reports.map(report => report.functions);
-  assert.deepEqual(functions, [94, 81, 60, 63, 19, 19, 19, 24]);
+  assert.deepEqual(functions, [94, 81, 60, 63, 19, 19, 19, 24, 21, 33, 23, 25]);
   const calls = reports.reduce((sum, report) => sum + report.calls, 0);
   assert.ok(calls > 25_000, `only ${String(calls)} calls`);
 });

@@ -54,6 +54,22 @@
     "./routes": {
       "types": "./dist/facade/routes/index.d.ts",
       "default": "./dist/facade/routes/index.js"
+    },
+    "./effect/zipper": {
+      "types": "./dist/facade/effect/zipper/index.d.ts",
+      "default": "./dist/facade/effect/zipper/index.js"
+    },
+    "./fp-ts/zipper": {
+      "types": "./dist/facade/fp-ts/zipper/index.d.ts",
+      "default": "./dist/facade/fp-ts/zipper/index.js"
+    },
+    "./neverthrow/zipper": {
+      "types": "./dist/facade/neverthrow/zipper/index.d.ts",
+      "default": "./dist/facade/neverthrow/zipper/index.js"
+    },
+    "./zipper": {
+      "types": "./dist/facade/zipper/index.d.ts",
+      "default": "./dist/facade/zipper/index.js"
     }
   },
   "files": [

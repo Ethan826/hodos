@@ -1,0 +1,13 @@
+diff --git a/src/domain/tree.ts b/src/domain/tree.ts
+index 56ae670..eb6a156 100644
+--- a/src/domain/tree.ts
++++ b/src/domain/tree.ts
+@@ -111,7 +111,7 @@ export const refill = <N, A, B>(
+ export const setValue =
+   <A>(value: A) =>
+   <N>(tree: Tree<N, A>): Tree<N, A> =>
+-    hold({ ...tree[contents], value });
++    refill(tree, value, [...entriesOf(tree)]);
+ 
+ /** Puts a name and the tree below it together, so that neither changes. */
+ export const entryOf = <N, A>(name: N, tree: Tree<N, A>): Entry<N, A> =>

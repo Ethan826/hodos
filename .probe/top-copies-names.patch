@@ -1,0 +1,13 @@
+diff --git a/src/domain/zipper.ts b/src/domain/zipper.ts
+index 39a2805..dfdb8a0 100644
+--- a/src/domain/zipper.ts
++++ b/src/domain/zipper.ts
+@@ -152,7 +152,7 @@ export const placesOf = <N, A>(
+ 
+ /** The names on the way from the top to the focus. The top has none. */
+ export const segments = <N>(zipper: Zipper<N, unknown>): ReadonlyArray<N> =>
+-  placesOf(zipper).map(nameOf).reverse();
++  placesOf(zipper).map(nameOf).reduce<ReadonlyArray<N>>((made, name) => [name, ...made], []);
+ 
+ /** Goes to the top of the tree, with every change that was made. */
+ export const top = <N, A>(zipper: Zipper<N, A>): Zipper<N, A> => {

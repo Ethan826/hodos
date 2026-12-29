@@ -16,6 +16,7 @@ import {
   routeAdapters,
   run,
   stagePackage,
+  zipperAdapters,
 } from "./package.fixtures.ts";
 import { slashPath } from "./system-path.ts";
 import { repository } from "./lint-fixtures.ts";
@@ -159,7 +160,7 @@ await test("packed npm package", async context => {
   });
 
   await context.test("an adapter without its library does not load", () => {
-    for (const entry of [...peers, ...routeAdapters]) {
+    for (const entry of [...peers, ...routeAdapters, ...zipperAdapters]) {
       const specifier = JSON.stringify(packageName + "/" + entry);
       const probe =
         'import assert from "node:assert/strict"\n'
@@ -269,7 +270,7 @@ await test("packed npm package", async context => {
     assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
   });
 
-  await context.test("the eight entries give the expected answers", () => {
+  await context.test("the twelve entries give the expected answers", () => {
     const program = "answers.mjs";
     cpSync(
       join(repository, "tools/packed-library", program),
@@ -289,7 +290,7 @@ await test("packed npm package", async context => {
     const flags = ["--preserve-symlinks", program];
     assert.match(
       run(process.execPath, flags, consumer),
-      /^(?:hodos-path(?:\/[a-z-]+)*: [1-9]\d* answers\n){8}$/,
+      /^(?:hodos-path(?:\/[a-z-]+)*: [1-9]\d* answers\n){12}$/,
     );
   });
 });

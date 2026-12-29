@@ -11,6 +11,10 @@ import * as effectRoutes from "../../src/facade/effect/routes/index.ts";
 import * as fpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
 import * as neverthrowRoutes from "../../src/facade/neverthrow/routes/index.ts";
 import * as routes from "../../src/facade/routes/index.ts";
+import * as effectZippers from "../../src/facade/effect/zipper/index.ts";
+import * as fpTsZippers from "../../src/facade/fp-ts/zipper/index.ts";
+import * as neverZippers from "../../src/facade/neverthrow/zipper/index.ts";
+import * as zippers from "../../src/facade/zipper/index.ts";
 import {
   addPeer,
   install,
@@ -24,6 +28,7 @@ import {
   routeProgram,
 } from "./route-expressions.fixtures.ts";
 import { slashPath } from "./system-path.ts";
+import { zipperProgram } from "./zipper-expressions.fixtures.ts";
 
 /** The first characters of the name of a function that reads a path. */
 const pathReader = /^(safe)?[Pp]arse/;
@@ -150,6 +155,12 @@ const routeModules = {
   neverthrow: neverthrowRoutes,
 };
 
+const zipperModules = {
+  effect: effectZippers,
+  "fp-ts": fpTsZippers,
+  neverthrow: neverZippers,
+};
+
 /** What an installed entry needs, and the program that uses it. */
 const programs = [
   ...entries.map(entry => ({
@@ -166,6 +177,16 @@ const programs = [
     entry: `hodos-path/${peer}/routes`,
     peer,
     lines: routeAdapterProgram(peer, Object.keys(routeModules[peer])),
+  })),
+  {
+    entry: "hodos-path/zipper",
+    peer: undefined,
+    lines: zipperProgram(undefined, Object.keys(zippers)),
+  },
+  ...peers.map(peer => ({
+    entry: `hodos-path/${peer}/zipper`,
+    peer,
+    lines: zipperProgram(peer, Object.keys(zipperModules[peer])),
   })),
 ];
 

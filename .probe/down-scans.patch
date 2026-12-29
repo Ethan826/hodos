@@ -1,0 +1,12 @@
+diff --git a/src/domain/tree.ts b/src/domain/tree.ts
+index 56ae670..34333ee 100644
+--- a/src/domain/tree.ts
++++ b/src/domain/tree.ts
+@@ -157,6 +157,7 @@ export const positionOf =
+         isSame(entry.name, name) ? some(position) : none();
+       return pipe(tree, entryAt(position), flatMap(checkEntry));
+     };
++    entriesOf(tree).filter(entry => isSame(entry.name, name));
+     return pipe(tree, positionOfKey(name), flatMap(keepSame));
+   };
+ 

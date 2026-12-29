@@ -1,0 +1,13 @@
+diff --git a/src/domain/zipper.ts b/src/domain/zipper.ts
+index 39a2805..a2ea910 100644
+--- a/src/domain/zipper.ts
++++ b/src/domain/zipper.ts
+@@ -182,7 +182,7 @@ const closeOver =
+   <N, A>(tree: Tree<N, A>) =>
+   ({ above, position, name }: Place<N, A>): Zipper<N, A> => {
+     const isUnchanged = (entry: Entry<N, A>) =>
+-      entry.tree === tree && entry.name === name;
++      entry.tree === tree && entry.name === name && position < 0;
+     const close = () =>
+       pipe(
+         above,

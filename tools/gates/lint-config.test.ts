@@ -79,6 +79,12 @@ await test("configuration adjustments require exact matches", async () => {
     "ThrowStatement",
     "MemberExpression[property.name='_tag']",
     "MemberExpression[property.name='length']:not(CallExpression > .callee)",
+    // What the one file for promises may use.
+    "ForOfStatement",
+    "MemberExpression[object.name='Promise']",
+    "TSTypeReference[typeName.name='Promise']",
+    "AwaitExpression",
+    "ArrowFunctionExpression[async=true]",
   ];
   const asyncSelectors = [
     "NewExpression[callee.name='Promise']",
