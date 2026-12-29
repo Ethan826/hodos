@@ -61,7 +61,7 @@ type SegmentKinds = { readonly [T in Target]: NameKind<Segment<T>> };
 
 /**
  * Makes the name policy for a target. It admits segments of that target
- * and uses their text for keys, comparison and display. Texts that differ in
+ * and uses their text for keys, comparison, and display. Texts that differ in
  * case or Unicode form are distinct names, including on Windows.
  */
 const segmentKind = <T extends Target>(target: T): NameKind<Segment<T>> => {
