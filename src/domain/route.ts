@@ -77,6 +77,15 @@ export const describeRoute = (
 };
 
 /**
+ * Makes a route from checked path pieces, such as the names on the way to an
+ * entry of a tree. Copies the pieces in order and adds neither a query nor a
+ * trailing slash. Refuses a parameter name that occurs twice.
+ */
+export const routeOfPieces = (
+  path: ReadonlyArray<PathPiece>,
+): Result<AnyRoute, InvalidRoute> => distinctRoute(path, [], false);
+
+/**
  * Appends the second path and query to the first in order. The second route
  * determines the trailing slash. Joining refuses a slash at the end of the
  * first route, which would become a separator in the middle, and shared
@@ -104,6 +113,14 @@ export const closeRoute = (route: AnyRoute): AnyRoute => {
 /** The same route without its query parameters. */
 export const dropQuery = (route: AnyRoute): AnyRoute =>
   seal({ ...routeParts(route), query: [] });
+
+/**
+ * Shows a fixed name as its text and a parameter named `id` as
+ * `{ parameter: "id" }`. This keeps the parameter distinct from a fixed
+ * name written as `":id"`.
+ */
+export const shownPiece = (piece: PathPiece): unknown =>
+  isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
 
 /** A route with a trailing slash can only be second in a join. */
 const joinChecked = (
@@ -150,13 +167,8 @@ const distinctRoute = (
 const describeForLog = (value: unknown): unknown =>
   isAnyRoute(value) ? shownParts(routeParts(value)) : value;
 
-/**
- * The parts of a route that inspection prints. A parameter is shown as an
- * object, because a fixed name can be `":id"` as well.
- */
+/** The parts of a route that inspection prints. */
 const shownParts = ({ path, query, hasTrailingSlash }: RouteParts) => {
-  const shownPiece = (piece: PathPiece) =>
-    isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
   return {
     path: path.map(shownPiece),
     query: query.map(nameOf),

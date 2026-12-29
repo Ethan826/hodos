@@ -3,6 +3,8 @@ import { partsOf } from "../domain/conversion.ts";
 import type { Equivalence } from "../domain/equivalence.ts";
 import { listOf } from "../domain/equivalence.ts";
 import { pipe } from "../domain/flow.ts";
+import type { NotAFunction } from "../domain/function-kind.ts";
+import { isFunction, notAFunction } from "../domain/function-kind.ts";
 import { hasHole } from "../domain/holes.ts";
 import type { InvalidRoute } from "../domain/invalid-route.ts";
 import type { NotAList } from "../domain/list.ts";
@@ -11,7 +13,6 @@ import type { Result } from "../domain/result.ts";
 import { fail, flatMap, map, mapError, match } from "../domain/result.ts";
 import type { AnyRoute } from "../domain/route.ts";
 import { describeRoute } from "../domain/route.ts";
-import type { TaggedUnion } from "../domain/tagged.ts";
 import { readableValue } from "./conversion-text.ts";
 import type {
   UnwritableParameter,
@@ -36,9 +37,6 @@ export type ConversionFault<A> =
       readonly position?: number;
     }
   | { readonly problem: "changed"; readonly value: A; readonly read: A };
-
-/** The comparison for `conversionFaults` is something that cannot be called. */
-export type NotAFunction = TaggedUnion<{ NotAFunction: object }>;
 
 /** The name of the one parameter of the route that the values pass through. */
 const name = "value";
@@ -71,11 +69,9 @@ export const findFaults = (
   return pipe(describeRoute([], { [name]: conversion }), map(faultsIn));
 };
 
-const notAFunction = (): NotAFunction => ({ _tag: "NotAFunction" });
-
 /** A comparison may be left out. TypeScript does not check a plain call. */
 const isComparison = (equals: unknown): boolean =>
-  equals === undefined || typeof equals === "function";
+  equals === undefined || isFunction(equals);
 
 /** Compares two values of a conversion, or two lists of them. */
 const equivalenceOf = (conversion: AnyConversion): Equivalence => {

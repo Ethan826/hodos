@@ -30,10 +30,8 @@ import type {
   RouteValues,
   ValueOf,
 } from "../../domain/route-types.ts";
-import type {
-  ConversionFault,
-  NotAFunction,
-} from "../../format/conversion-faults.ts";
+import type { NotAFunction } from "../../domain/function-kind.ts";
+import type { ConversionFault } from "../../format/conversion-faults.ts";
 import { findFaults } from "../../format/conversion-faults.ts";
 import type {
   UnreadableRoute,

@@ -29,8 +29,20 @@ export const isList = (input: unknown): input is ReadonlyArray<unknown> =>
 export const itemsOf = (
   list: ReadonlyArray<unknown>,
 ): ReadonlyArray<unknown> => {
-  const readItem = (_: unknown, index: number) => list[index];
-  return Array.from({ length: list.length }, readItem);
+  const readItem = (index: number) => list[index];
+  return mapIndices(list, readItem);
+};
+
+/**
+ * Calls a function for each index in order, including any holes. The array's
+ * iterator and property order have no effect.
+ */
+export const mapIndices = <Mapped>(
+  list: ReadonlyArray<unknown>,
+  atIndex: (index: number) => Mapped,
+): ReadonlyArray<Mapped> => {
+  const mapItem = (_: unknown, index: number) => atIndex(index);
+  return Array.from({ length: list.length }, mapItem);
 };
 
 /** A list that has at least one item. */
@@ -50,14 +62,23 @@ export const isPair = (
 ): list is readonly [unknown, unknown] => list.length === pairLength;
 
 /**
- * Copies the two items of a pair by index. A hole or an extra string key
- * would lose data, and an array's iterator can yield different items.
+ * Whether an input is an array of two items and nothing more. A hole or an
+ * extra string key would lose data.
+ */
+export const isPlainPair = (
+  value: unknown,
+): value is readonly [unknown, unknown] =>
+  isList(value) && isPair(value) && hasOnlyItems(value);
+
+/**
+ * Copies the two items of a pair by index, because an array's iterator can
+ * yield different items.
  */
 export const pairItems = (
   value: unknown,
 ): Option<readonly [unknown, unknown]> => {
-  if (!isList(value) || !isPair(value) || !hasOnlyItems(value)) return none();
-  const [first, second] = itemsOf(value);
+  if (!isPlainPair(value)) return none();
+  const { 0: first, 1: second } = value;
   return some([first, second]);
 };
 
