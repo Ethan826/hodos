@@ -1,0 +1,392 @@
+{
+ "tests": [
+  "test/facade/zipper.test.ts",
+  "test/facade/zipper-search.test.ts",
+  "test/facade/zipper-edits-search.test.ts",
+  "test/facade/zipper-routes.test.ts",
+  "test/facade/zipper-wrong-values.test.ts"
+ ],
+ "rows": {
+  "H1": "`safeDown` goes to the entry with the name",
+  "H2": "`safeUp` goes to the folder above, with every edit made below it",
+  "H3": "`safeUp` right after `safeDown` gives the very zipper from before",
+  "H4": "`safeFollow` of two joined paths ends where following one and then the other ends, and fails when one of them does",
+  "H5": "`safeFollow` takes the path of a file and of a directory",
+  "H6": "`safeInsert` adds the last entry, and stays at the focus",
+  "H7": "`safeRemove` takes the entry out, and goes to the folder above",
+  "H8": "`safeRename` keeps the place among the others",
+  "H9": "`replace` puts a tree at the focus, and changes nothing else",
+  "H10": "`edit` changes the value at the focus, and nothing else",
+  "H11": "`edit` works with the zipper first, and in a pipe",
+  "H12": "`tree` keeps the order of the list",
+  "H13": "`tree` throws a plain `Error` whose `cause` has the failure",
+  "H14": "`safeTree` returns that failure",
+  "H15": "`extract`, `focus`, and `root` give the value, the tree at the focus, and the whole tree",
+  "H16": "`children` gives a zipper at each entry below, in order",
+  "H17": "`segments` gives the names from the top to the focus",
+  "H18": "`routeTree` takes a text as a fixed name, and what `param` made as a parameter",
+  "H19": "`safeRouteTo` gives the route to the focus, and it writes a URL",
+  "H20": "The route of a way that TypeScript does not know checks its values when it writes a URL",
+  "H21": "A zipper never changes after it was made",
+  "H22": "A tree never changes after it was made",
+  "H23": "An error of the function given to `edit` reaches the caller as it is",
+  "I1": "A name that no entry has                             | `MissingEntry`",
+  "I2": "A path with a missing name in its middle             | `MissingEntry`",
+  "I3": "`safeUp` at the top                                  | `NoParent`",
+  "I4": "`safeRemove` at the top                              | `NoParent`",
+  "I5": "`safeRename` at the top                              | `NoParent`",
+  "I6": "`safeInsert` with a name that is there               | `NameTaken`",
+  "I7": "`safeRename` to the name of another entry            | `NameTaken`",
+  "I8": "`safeRename` to its own name                         | It succeeds",
+  "I9": "A list in which a name comes twice                   | `RepeatedName`, with the index of the first",
+  "I10": "An item that is no name with a tree                  | `NotAnEntry`, with its index",
+  "I11": "A name of another target                             | `NotAName`",
+  "I12": "A path of another target                             | `NotAPath`, with what was expected",
+  "I13": "A tree of another target                             | `NotATree`",
+  "I14": "A second parameter in a list                         | `SecondParameter`, with both names",
+  "I15": "A second parameter for `safeInsert`                  | `SecondParameter`, with both names",
+  "I16": "A second parameter for `safeRename`                  | `SecondParameter`, with both names",
+  "I17": "A parameter name twice on the way, for `safeRouteTo` | `RepeatedName`, with that name",
+  "I18": "A text that no URL has as a name                     | `NotAName`",
+  "I19": "The names `__proto__`, `constructor`, and `1`        | They are names like any other",
+  "I20": "A value that is no zipper, for `extract`             | It throws `NotAZipper`",
+  "I21": "A value that is no zipper, for `children`            | It throws `NotAZipper`",
+  "I22": "A value that is no zipper, for `segments`            | It throws `NotAZipper`",
+  "I23": "A value that is no zipper, for `focus`               | It throws `NotAZipper`",
+  "I24": "A value that is no zipper, for `root`                | It throws `NotAZipper`",
+  "I25": "A value that is no zipper, for `edit`                | It throws `NotAZipper`",
+  "I26": "A value that is no zipper, for `replace`             | It throws `NotAZipper`",
+  "I27": "A value that is no tree, for `zipper`                | It throws `NotATree`",
+  "I28": "A tree of another target, for `replace`              | It throws `NotATree`",
+  "I29": "A change that is no function, for `edit`             | It throws `NotAFunction`",
+  "T1": "`test/facade/zipper.test.ts`              | An example that breaks H3, H5, H13 to H15, H21, H22, or I10 to I13",
+  "T2": "`test/facade/zipper-search.test.ts`       | A move that differs from the oracle",
+  "T3": "`test/facade/zipper-edits-search.test.ts` | An edit that differs from the oracle",
+  "T4": "`test/facade/zipper-routes.test.ts`       | A tree of routes that breaks H18 to H20, or I14 to I18",
+  "T5": "`test/facade/zipper-wrong-values.test.ts` | A function that breaks H11, H12, H23, or I20 to I29",
+  "T6": "`tools/gates/zipper-moves-cost.test.ts`   | A call whose time grows too fast. GitHub runs it"
+ },
+ "unplanted": {
+  "H20": "the check is in the writer of the routes, which is released code with its own tests",
+  "T1": "its rows have the defects",
+  "T2": "H1 to H4 have the defects",
+  "T3": "H6 to H10 have the defects",
+  "T4": "its rows have the defects",
+  "T5": "its rows have the defects",
+  "T6": "speed tests run only on GitHub"
+ },
+ "joined": {},
+ "defects": [
+  {
+   "file": "src/facade/zipper/moving.ts",
+   "old": "core.goDown(focused, name)",
+   "new": "core.goUp(focused)",
+   "row": "H1"
+  },
+  {
+   "file": "src/facade/zipper/moving.ts",
+   "old": "core.goUp(focused)",
+   "new": "core.removeFocus(focused)",
+   "row": "H2"
+  },
+  {
+   "file": "src/domain/zipper.ts",
+   "old": "isUnchanged(entry) ? above : close()",
+   "new": "close()",
+   "row": "H3"
+  },
+  {
+   "file": "src/features/checked-zippers.ts",
+   "old": "core.follow(segmentsOf(way))",
+   "new": "core.follow(segmentsOf(way).slice(0, 1))",
+   "row": "H4"
+  },
+  {
+   "file": "src/domain/path-kind.ts",
+   "old": "targetOf(path) === target && anchorOf(path) === \"rel\"",
+   "new": "targetOf(path) === target && anchorOf(path) === \"rel\" && endpointOf(path) === \"dir\"",
+   "row": "H5"
+  },
+  {
+   "file": "src/domain/tree-edits.ts",
+   "old": "[...entriesOf(tree), entry]",
+   "new": "[entry, ...entriesOf(tree)]",
+   "row": "H6"
+  },
+  {
+   "file": "src/facade/zipper/editing.ts",
+   "old": "core.removeFocus(focused)",
+   "new": "core.goUp(focused)",
+   "row": "H7"
+  },
+  {
+   "file": "src/facade/zipper/editing.ts",
+   "old": "core.renameFocus(focused, name)",
+   "new": "core.editFocus(focused, value => value)",
+   "row": "H8"
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "replaceFocus(focused, tree)",
+   "new": "editFocus(focused, value => value)",
+   "row": "H9"
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "editFocus(focused, change)",
+   "new": "editFocus(focused, value => change(change(value)))",
+   "row": "H10"
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "isWaiting(input) ? editing(...input) : editAt(...input)",
+   "new": "editAt(...(input as never))",
+   "row": "H11",
+   "error": "Hodos refused the input"
+  },
+  {
+   "file": "src/facade/zipper/making.ts",
+   "old": "treeOf(target, value, children)",
+   "new": "treeOf(target, value, [...children].reverse())",
+   "row": "H12"
+  },
+  {
+   "file": "src/facade/zipper/making.ts",
+   "old": "pipe(safeTree(target, value, children), dataOrThrow)",
+   "new": "pipe(safeTree(target, value, children), result => (result as { data: never }).data)",
+   "row": "H13"
+  },
+  {
+   "file": "src/facade/zipper/making.ts",
+   "old": "  pipe(treeOf(target, value, children), toTree);",
+   "new": "  pipe(treeOf(target, value, children), toTree, result => result.success ? result : { success: false, error: { code: \"NotATarget\" } });",
+   "row": "H14"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(required(focused), core.focusOf)",
+   "new": "pipe(required(focused), core.root)",
+   "row": "H15"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(required(focused), core.children)",
+   "new": "[...pipe(required(focused), core.children)].reverse()",
+   "row": "H16"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(required(focused), core.segments)",
+   "new": "[...pipe(required(focused), core.segments)].reverse()",
+   "row": "H17"
+  },
+  {
+   "file": "src/domain/route-tree-name.ts",
+   "old": "isParameter(piece) ? parameterKey : textOf(piece.fixed)",
+   "new": "isParameter(piece) ? piece.name : textOf(piece.fixed)",
+   "row": "H18",
+   "error": "Hodos refused the input"
+  },
+  {
+   "file": "src/facade/zipper/typed.ts",
+   "old": "return routeAt(focused);",
+   "new": "return routeAt(top(focused));",
+   "row": "H19",
+   "append": "\nimport { top } from \"../../domain/zipper.ts\";\n"
+  },
+  {
+   "file": "src/domain/zipper.ts",
+   "old": "[contents]: Object.freeze(parts)",
+   "new": "[contents]: parts",
+   "row": "H21"
+  },
+  {
+   "file": "src/features/checked-zippers.ts",
+   "old": "core.down(checked), fromOption(missingEntry)",
+   "new": "core.down(checked), fromOption(noParent)",
+   "row": "I1"
+  },
+  {
+   "file": "src/features/checked-zippers.ts",
+   "old": "core.follow(segmentsOf(way)), fromOption(missingEntry)",
+   "new": "core.follow(segmentsOf(way)), fromOption(noParent)",
+   "row": "I2"
+  },
+  {
+   "file": "src/features/checked-zippers.ts",
+   "old": "pipe(core.up(checked), fromOption(noParent))",
+   "new": "pipe(core.up(checked), fromOption(missingEntry))",
+   "row": "I3"
+  },
+  {
+   "file": "src/domain/zipper-edits.ts",
+   "old": "mapOption(takeOut), fromOption(noParent)",
+   "new": "mapOption(takeOut), fromOption(nameTaken)",
+   "row": "I4"
+  },
+  {
+   "file": "src/domain/zipper-edits.ts",
+   "old": "fromOption(noParent), flatMap(check)",
+   "new": "fromOption(nameTaken), flatMap(check)",
+   "row": "I5"
+  },
+  {
+   "file": "src/domain/zipper-edits.ts",
+   "old": "faultOf(name, isAny)",
+   "new": "faultOf(name, () => false)",
+   "row": "I6"
+  },
+  {
+   "file": "src/domain/zipper-edits.ts",
+   "old": "other !== position",
+   "new": "false",
+   "row": "I7"
+  },
+  {
+   "file": "src/domain/zipper-edits.ts",
+   "old": "other !== position",
+   "new": "true",
+   "row": "I8"
+  },
+  {
+   "file": "src/domain/tree-fault.ts",
+   "old": "repeatedName(position)",
+   "new": "repeatedName(position + 1)",
+   "row": "I9"
+  },
+  {
+   "file": "src/features/checked-trees.ts",
+   "old": "notAnEntry(position)",
+   "new": "notAnEntry(0)",
+   "row": "I10"
+  },
+  {
+   "file": "src/domain/tree-name.ts",
+   "old": "isName(input) ? succeed(input) : fail(notAName())",
+   "new": "succeed(input as Segment<T>)",
+   "row": "I11",
+   "error": "Error"
+  },
+  {
+   "file": "src/domain/path-kind.ts",
+   "old": "targetOf(path) === target && anchorOf(path) === \"rel\"",
+   "new": "anchorOf(path) === \"rel\"",
+   "row": "I12"
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "kindOf(input).word === kind.word",
+   "new": "true",
+   "row": "I13"
+  },
+  {
+   "file": "src/domain/route-tree-name.ts",
+   "old": "secondParameter(first.name, second.name)",
+   "new": "secondParameter(second.name, first.name)",
+   "row": "I14"
+  },
+  {
+   "file": "src/domain/zipper-edits.ts",
+   "old": "clash(entry.name, name)",
+   "new": "clash(name, entry.name)",
+   "row": "I15"
+  },
+  {
+   "file": "src/domain/zipper-edits.ts",
+   "old": "faultOf(name, isAnother)",
+   "new": "() => none()",
+   "row": "I16"
+  },
+  {
+   "file": "src/domain/route.ts",
+   "old": "distinctRoute(path, [], false)",
+   "new": "succeed(seal({ path, query: [], hasTrailingSlash: false }))",
+   "row": "I17"
+  },
+  {
+   "file": "src/domain/route-tree-name.ts",
+   "old": "/* @__PURE__ */ mapError(notAName)",
+   "new": "/* @__PURE__ */ mapError(fault => fault as never)",
+   "row": "I18"
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "return Object.fromEntries(entries.map(toProperty));",
+   "new": "return entries.map(toProperty).reduce<Record<string, number>>((all, [key, at]) => { all[key] = at; return all; }, {});",
+   "row": "I19",
+   "error": "Hodos refused the input"
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "[contents]: Object.freeze(parts)",
+   "new": "[contents]: parts",
+   "row": "H22"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(required(focused), core.extract)",
+   "new": "pipe(focused, core.extract)",
+   "row": "I20"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(required(focused), core.children)",
+   "new": "pipe(focused, core.children)",
+   "row": "I21"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(required(focused), core.segments)",
+   "new": "pipe(focused, core.segments)",
+   "row": "I22"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(required(focused), core.focusOf)",
+   "new": "pipe(focused, core.focusOf)",
+   "row": "I23"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(required(focused), core.root)",
+   "new": "pipe(focused, core.root)",
+   "row": "I24"
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "pipe(editFocus(focused, change), changedOrThrow)",
+   "new": "pipe(editFocus(focused, change), result => \"failure\" in result ? focused : result.success)",
+   "row": "I25"
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "pipe(replaceFocus(focused, tree), replacedOrThrow)",
+   "new": "pipe(replaceFocus(focused, tree), result => \"failure\" in result ? focused : result.success)",
+   "row": "I26"
+  },
+  {
+   "file": "src/facade/zipper/reading.ts",
+   "old": "pipe(zipperOf(whole), treeOrThrow)",
+   "new": "pipe(zipperOf(whole), result => \"failure\" in result ? undefined : result.success)",
+   "row": "I27"
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "kindOf(input).word === kind.word",
+   "new": "true",
+   "row": "I28"
+  },
+  {
+   "file": "src/domain/function-kind.ts",
+   "old": "typeof input === \"function\";",
+   "new": "true;",
+   "row": "I29"
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "pipe(editFocus(focused, change), changedOrThrow)",
+   "new": "{ try { return pipe(editFocus(focused, change), changedOrThrow); } catch { return focused; } }",
+   "row": "H23"
+  }
+ ]
+}

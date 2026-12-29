@@ -1,0 +1,160 @@
+import { pipe } from "./flow.ts";
+import { itemAt } from "./holes.ts";
+import { isNonEmpty, length } from "./list.ts";
+import type { Option } from "./option.ts";
+import {
+  flatMap,
+  fromNullishOr,
+  getOrElse,
+  map,
+  none,
+  some,
+} from "./option.ts";
+import type { Entry } from "./tree.ts";
+import { entriesOf, entryAt, entryOf, refill, sizeOf } from "./tree.ts";
+import { unfold } from "./unfold.ts";
+import type { Place, Zipper } from "./zipper.ts";
+import { atTop, enter, extract, focusOf, placesOf, top } from "./zipper.ts";
+
+/**
+ * An entry of the whole tree, as a zipper that can look around. `order` is
+ * its number in reading order, from 0 at the top: an entry comes before the
+ * entries below it, and those come in their order, as in an indented list.
+ */
+export interface Stop<in out N, out A> {
+  readonly zipper: Zipper<N, A>;
+  readonly order: number;
+}
+
+/** An entry below the top, which has a name. */
+interface NamedStop<in out N, out A> extends Stop<N, A> {
+  readonly name: N;
+}
+
+/** All the entries that are equally far below the top, in order. */
+type Level<N, A> = ReadonlyArray<NamedStop<N, A>>;
+
+/** The next entry of a level to make, and where the entries below it start. */
+interface Cursor {
+  readonly position: number;
+  readonly start: number;
+}
+
+/**
+ * Gives every entry of the whole tree the value that `valueAt` has for it,
+ * and keeps the names, the order, and the focus. It calls `valueAt` once for
+ * each entry.
+ *
+ * It makes the zippers level by level from the top, and then the new trees
+ * from the lowest level up, so that the trees below an entry are there when
+ * the entry is made.
+ */
+export const rebuild =
+  <N, A, B>(valueAt: (stop: Stop<N, A>) => B) =>
+  (zipper: Zipper<N, A>): Zipper<N, B> => {
+    const first = firstStop(zipper);
+    const below = levelsBelow(first);
+    const entries = below.reduceRight(rebuildLevel(valueAt), noEntries<N, B>());
+    const rebuilt = refill(focusOf(first.zipper), valueAt(first), entries);
+    return placesOf(zipper).reduceRight(enterAgain, atTop(rebuilt));
+  };
+
+/** The values of all entries of the whole tree, in reading order. */
+export const valuesOf = <N, A>(zipper: Zipper<N, A>): ReadonlyArray<A> => {
+  const first = firstStop(zipper);
+  const stops: ReadonlyArray<Stop<N, A>> = [
+    first,
+    ...levelsBelow(first).flat(),
+  ];
+  return [...stops].sort(byOrder).map(valueAtStop);
+};
+
+/**
+ * Gives the entries of the whole tree new values, in the order of `valuesOf`.
+ * The caller must pass exactly one for each entry.
+ */
+export const fill = <N, A, B>(
+  zipper: Zipper<N, A>,
+  values: ReadonlyArray<B>,
+): Zipper<N, B> => {
+  const valueAt = ({ order }: Stop<N, A>) => itemAt(values, order);
+  return pipe(zipper, rebuild(valueAt));
+};
+
+const firstStop = <N, A>(zipper: Zipper<N, A>): Stop<N, A> => ({
+  zipper: top(zipper),
+  order: 0,
+});
+
+const valueAtStop = <N, A>({ zipper }: Stop<N, A>): A => extract(zipper);
+
+const byOrder = <N>(left: Stop<N, unknown>, right: Stop<N, unknown>): number =>
+  left.order - right.order;
+
+const levelsBelow = <N, A>(first: Stop<N, A>): ReadonlyArray<Level<N, A>> =>
+  pipe(stopsBelow(first), unfold(nextLevel<N, A>));
+
+/**
+ * The entries just below a stop. The first has the next number, and each
+ * other one the number after everything below the one before it.
+ */
+const stopsBelow = <N, A>({ zipper, order }: Stop<N, A>): Level<N, A> => {
+  const tree = focusOf(zipper);
+  const stopAt = ({ position, start }: Cursor) => {
+    const stop = ({ name, tree: own }: Entry<N, A>) => {
+      const next = { position: position + 1, start: start + sizeOf(own) };
+      const toStop = (below: Zipper<N, A>) =>
+        [{ name, zipper: below, order: start }, next] as const;
+      return pipe(zipper, enter(position), map(toStop));
+    };
+    return pipe(tree, entryAt(position), flatMap(stop));
+  };
+  const cursor: Cursor = { position: 0, start: order + 1 };
+  return isNonEmpty(entriesOf(tree)) ? pipe(cursor, unfold(stopAt)) : [];
+};
+
+/** Gives a level that has entries, and all the entries just below them. */
+const nextLevel = <N, A>(
+  level: Level<N, A>,
+): Option<readonly [Level<N, A>, Level<N, A>]> =>
+  isNonEmpty(level) ? some([level, level.flatMap(stopsBelow)]) : none();
+
+/**
+ * Makes the new entries of a level. `below` has the new entries of the next
+ * level, first those of the first folder, then those of the second. The
+ * cursor counts how many of them the folders before took.
+ */
+const rebuildLevel =
+  <N, A, B>(valueAt: (stop: Stop<N, A>) => B) =>
+  (
+    below: ReadonlyArray<Entry<N, B>>,
+    level: Level<N, A>,
+  ): ReadonlyArray<Entry<N, B>> => {
+    const rebuildAt = ({ position, start }: Cursor) => {
+      const make = (stop: NamedStop<N, A>) => {
+        const old = focusOf(stop.zipper);
+        const end = start + length(entriesOf(old));
+        const tree = refill(old, valueAt(stop), below.slice(start, end));
+        const next: Cursor = { position: position + 1, start: end };
+        return [entryOf(stop.name, tree), next] as const;
+      };
+      return pipe(level[position], fromNullishOr, map(make));
+    };
+    const cursor: Cursor = { position: 0, start: 0 };
+    return pipe(cursor, unfold(rebuildAt));
+  };
+
+const noEntries = <N, B>(): ReadonlyArray<Entry<N, B>> => [];
+
+/**
+ * Goes down by index on the way back to the focus. The new tree has an entry
+ * wherever the old one had, so the way is always there. TypeScript cannot see
+ * that, so for an index with no entry this stays where it is.
+ */
+const enterAgain = <N, B>(
+  above: Zipper<N, B>,
+  { position }: Place<N, unknown>,
+): Zipper<N, B> => {
+  const stay = () => above;
+  return pipe(above, enter(position), getOrElse(stay));
+};

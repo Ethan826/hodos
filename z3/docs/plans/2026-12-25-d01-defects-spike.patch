@@ -1,0 +1,865 @@
+diff --git a/src/domain/constructors.ts b/src/domain/constructors.ts
+index 247f1d1..d622458 100644
+--- a/src/domain/constructors.ts
++++ b/src/domain/constructors.ts
+@@ -29,7 +29,8 @@ export interface Constructors<T extends Target> {
+   /**
+    * Checks each text as `segment` does and makes the relative directory
+    * reached through them, in order. It gives only the first failure. An
+-   * empty list makes `empty`, and an input that is not a list is refused.
++   * empty list makes `empty`, and an input that is not a list, or that
++   * has a hole, is refused.
+    */
+   readonly directoryFrom: (
+     texts: ReadonlyArray<string>,
+diff --git a/src/domain/holes.ts b/src/domain/holes.ts
+index 35256b6..4d4acf6 100644
+--- a/src/domain/holes.ts
++++ b/src/domain/holes.ts
+@@ -1,10 +1,29 @@
++/** A whole number as JavaScript writes the index of an item. */
++const decimal = /^(?:0|[1-9][0-9]*)$/u;
++
++/**
++ * The index of each item that exists, in order. In `["a", , "b"]` they are 0
++ * and 2. An array can also have properties beside its items, such as the
++ * `index` that `text.match(pattern)` adds, and those are left out. The time
++ * is in proportion to what exists, so `new Array(1e8)` costs nothing.
++ */
++const indicesOf = (items: ReadonlyArray<unknown>): ReadonlyArray<number> => {
++  const isIndex = (property: string) =>
++    decimal.test(property) && Number(property) < items.length;
++  return Object.getOwnPropertyNames(items).filter(isIndex).map(Number);
++};
++
+ /**
+- * Copies a list without its holes. A sparse array passes the type checker,
+- * and `filter` visits only the elements that exist.
++ * Whether a list has a hole, which is a place with no item. A sparse array
++ * such as `new Array(3)` has three, and it passes the type checker.
+  */
++export const hasHole = (items: ReadonlyArray<unknown>): boolean =>
++  indicesOf(items).length !== items.length;
++
++/** Copies the items of a list that exist, in order, and nothing else. */
+ export const withoutHoles = <Item>(
+   items: ReadonlyArray<Item>,
+-): ReadonlyArray<Item> => items.filter(isPresent);
+-
+-/** Keeps every element that `filter` visits, which is every one but a hole. */
+-const isPresent = (): boolean => true;
++): ReadonlyArray<Item> => {
++  const itemAt = (index: number) => items.slice(index, index + 1);
++  return indicesOf(items).flatMap(itemAt);
++};
+diff --git a/src/domain/list.ts b/src/domain/list.ts
+index eae4ed8..b57a743 100644
+--- a/src/domain/list.ts
++++ b/src/domain/list.ts
+@@ -3,6 +3,7 @@ import type { TaggedUnion } from "./tagged.ts";
+ /**
+  * The input is not a list. TypeScript refuses such a call, but a value of
+  * type `any`, such as one from `JSON.parse`, can still be a text or a number.
++ * An array with a hole, such as `new Array(3)`, gets this failure as well.
+  */
+ export type NotAList = TaggedUnion<{ NotAList: object }>;
+ 
+diff --git a/src/domain/segments.ts b/src/domain/segments.ts
+index ed12fd9..10d1423 100644
+--- a/src/domain/segments.ts
++++ b/src/domain/segments.ts
+@@ -1,4 +1,4 @@
+-import { withoutHoles } from "./holes.ts";
++import { hasHole } from "./holes.ts";
+ import { pipe } from "./flow.ts";
+ import type { InvalidSegment } from "./invalid-segment.ts";
+ import type { InvalidText } from "./invalid-text.ts";
+@@ -13,8 +13,8 @@ import type { Target } from "./target.ts";
+ /**
+  * Checks every text against a target's rules and makes the names, in order,
+  * or gives the first failure. An input that is not a list is refused before
+- * its texts are read. Holes in a sparse array are skipped, as `directory`
+- * skips them, and still count towards the position of a later text.
++ * its texts are read, and so is a sparse array such as `new Array(3)`, whose
++ * holes are not names.
+  */
+ export const admitAll =
+   <T extends Target>(
+@@ -25,7 +25,7 @@ export const admitAll =
+   ): Result<ReadonlyArray<Segment<T>>, InvalidText<T> | NotAList> => {
+     const admitEach = (text: string, position: number) =>
+       pipe(text, admit, mapError(invalidTextAt<T>(position)));
+-    return isList(texts)
+-      ? pipe(texts.map(admitEach), withoutHoles, all)
++    return isList(texts) && !hasHole(texts)
++      ? pipe(texts.map(admitEach), all)
+       : fail(notAList());
+   };
+diff --git a/src/facade/constructors.ts b/src/facade/constructors.ts
+index f6fc405..8094a8e 100644
+--- a/src/facade/constructors.ts
++++ b/src/facade/constructors.ts
+@@ -65,7 +65,7 @@ interface ExtensionConstructors<T extends Target> {
+  * `safeDirectoryFrom` checks texts in order as `safeSegment` does.
+  * Its first failure has code `InvalidName`, a zero-based name position
+  * and the reason. An empty list makes `empty`. An input that is not a list
+- * gives `NotAList`.
++ * gives `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  */
+ export interface Constructors<T extends Target>
+   extends UploadConstructors<T>, ExtensionConstructors<T> {
+diff --git a/src/facade/effect/native.ts b/src/facade/effect/native.ts
+index d330d02..35ade6c 100644
+--- a/src/facade/effect/native.ts
++++ b/src/facade/effect/native.ts
+@@ -84,7 +84,7 @@ interface NativeDirectories {
+    * reached through them, in order. Returns only the first failure, with
+    * tag `InvalidName`, its zero-based name position and the reason.
+    * An empty list makes `empty`. An input that is not a list gives
+-   * `NotAList`.
++   * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+    *
+    * Reports failures in Effect's `Result` with a `_tag`.
+    */
+diff --git a/src/facade/effect/posix.ts b/src/facade/effect/posix.ts
+index 15c580a..d1d7571 100644
+--- a/src/facade/effect/posix.ts
++++ b/src/facade/effect/posix.ts
+@@ -37,7 +37,7 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
+index 04922a3..1cf22fd 100644
+--- a/src/facade/effect/url.ts
++++ b/src/facade/effect/url.ts
+@@ -37,7 +37,7 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
+  * directory reached through them, in order. Returns only the first failure,
+  * with tag `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+diff --git a/src/facade/effect/win32.ts b/src/facade/effect/win32.ts
+index 09baf77..2108460 100644
+--- a/src/facade/effect/win32.ts
++++ b/src/facade/effect/win32.ts
+@@ -52,7 +52,7 @@ export const segment = /* @__PURE__ */ flow(segmentCore, toResult);
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in Effect's `Result` with `_tag`.
+  */
+diff --git a/src/facade/fp-ts/paths-service.ts b/src/facade/fp-ts/paths-service.ts
+index a12b302..0ddd795 100644
+--- a/src/facade/fp-ts/paths-service.ts
++++ b/src/facade/fp-ts/paths-service.ts
+@@ -193,7 +193,7 @@ export const withExtension: Constructors<"native">["withExtension"] =
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in `Either` with a `_tag` on the left.
+  */
+diff --git a/src/facade/fp-ts/posix.ts b/src/facade/fp-ts/posix.ts
+index 780464a..9678621 100644
+--- a/src/facade/fp-ts/posix.ts
++++ b/src/facade/fp-ts/posix.ts
+@@ -117,7 +117,7 @@ export const withExtension: Constructors<"posix">["withExtension"] =
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+diff --git a/src/facade/fp-ts/url.ts b/src/facade/fp-ts/url.ts
+index 582be30..73f6c60 100644
+--- a/src/facade/fp-ts/url.ts
++++ b/src/facade/fp-ts/url.ts
+@@ -117,7 +117,7 @@ export const withExtension: Constructors<"url">["withExtension"] =
+  * directory reached through them, in order. Returns only the first failure,
+  * with tag `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+diff --git a/src/facade/fp-ts/win32.ts b/src/facade/fp-ts/win32.ts
+index 3f3d37d..0dee322 100644
+--- a/src/facade/fp-ts/win32.ts
++++ b/src/facade/fp-ts/win32.ts
+@@ -133,7 +133,7 @@ export const withExtension: Constructors<"win32">["withExtension"] =
+  * reached through them, in order. Returns only the first failure, with
+  * tag `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in `Either` with `_tag` in its left value.
+  */
+diff --git a/src/facade/neverthrow/native.ts b/src/facade/neverthrow/native.ts
+index 3d53302..345945a 100644
+--- a/src/facade/neverthrow/native.ts
++++ b/src/facade/neverthrow/native.ts
+@@ -68,7 +68,7 @@ interface NativeDirectories {
+    * reached through them, in order. Returns only the first failure, with
+    * code `InvalidName`, its zero-based name position and the reason.
+    * An empty list makes `empty`. An input that is not a list gives
+-   * `NotAList`.
++   * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+    *
+    * Reports failures in neverthrow's `Result` with a `code`.
+    */
+diff --git a/src/facade/neverthrow/posix.ts b/src/facade/neverthrow/posix.ts
+index ab594b6..e993673 100644
+--- a/src/facade/neverthrow/posix.ts
++++ b/src/facade/neverthrow/posix.ts
+@@ -105,7 +105,7 @@ export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
+  * reached through them, in order. Returns only the first failure, with
+  * code `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+diff --git a/src/facade/neverthrow/url.ts b/src/facade/neverthrow/url.ts
+index 852214b..16894a1 100644
+--- a/src/facade/neverthrow/url.ts
++++ b/src/facade/neverthrow/url.ts
+@@ -98,7 +98,7 @@ export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
+  * directory reached through them, in order. Returns only the first failure,
+  * with code `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+diff --git a/src/facade/neverthrow/win32.ts b/src/facade/neverthrow/win32.ts
+index bbf4c5b..866338f 100644
+--- a/src/facade/neverthrow/win32.ts
++++ b/src/facade/neverthrow/win32.ts
+@@ -120,7 +120,7 @@ export const extension = /* @__PURE__ */ flow(core.safeExtension, toResult);
+  * reached through them, in order. Returns only the first failure, with
+  * code `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  *
+  * Reports failures in neverthrow's `Result` with `code`.
+  */
+diff --git a/src/facade/posix.ts b/src/facade/posix.ts
+index 27c1657..c8ece43 100644
+--- a/src/facade/posix.ts
++++ b/src/facade/posix.ts
+@@ -133,7 +133,7 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+  * reached through them, in order. Returns only the first failure, with
+  * code `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  */
+ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+   /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(posixList));
+@@ -141,7 +141,7 @@ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+ /**
+  * Makes a relative directory from texts according to `safeDirectoryFrom`,
+  * retaining `rel` and `dir` in the path type.
+- * An input that is not a list gives `NotAList`.
++ * An input that is not a list, or that has a hole, gives `NotAList`.
+  * On refusal throws a plain Error whose `cause` is the failure returned by
+  * `safeDirectoryFrom` and whose message lists only the failure codes.
+  */
+diff --git a/src/facade/url.ts b/src/facade/url.ts
+index 3bbe030..7386d3f 100644
+--- a/src/facade/url.ts
++++ b/src/facade/url.ts
+@@ -129,7 +129,7 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+  * directory reached through them, in order. Returns only the first failure,
+  * with code `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  */
+ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+   /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(urlList));
+@@ -137,7 +137,7 @@ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+ /**
+  * Makes a relative URL path ending with a slash from decoded texts
+  * according to `safeDirectoryFrom`, retaining `rel` and `trailingSlash`.
+- * An input that is not a list gives `NotAList`.
++ * An input that is not a list, or that has a hole, gives `NotAList`.
+  * On refusal throws a plain Error whose `cause` is the failure returned by
+  * `safeDirectoryFrom` and whose message lists only the failure codes.
+  */
+diff --git a/src/facade/win32.ts b/src/facade/win32.ts
+index b7d988e..35e5a46 100644
+--- a/src/facade/win32.ts
++++ b/src/facade/win32.ts
+@@ -149,7 +149,7 @@ export const uploadSegment: ThisTarget["uploadSegment"] = /* @__PURE__ */ flow(
+  * reached through them, in order. Returns only the first failure, with
+  * code `InvalidName`, its zero-based name position and the reason.
+  * An empty list makes `empty`. An input that is not a list gives
+- * `NotAList`.
++ * `NotAList`, and so does a list with a hole, such as `new Array(3)`.
+  */
+ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+   /* @__PURE__ */ flow(readDirectory, /* @__PURE__ */ toSafe(windowsList));
+@@ -157,7 +157,7 @@ export const safeDirectoryFrom: ThisTarget["safeDirectoryFrom"] =
+ /**
+  * Makes a relative directory from texts according to `safeDirectoryFrom`,
+  * retaining `rel` and `dir` in the path type.
+- * An input that is not a list gives `NotAList`.
++ * An input that is not a list, or that has a hole, gives `NotAList`.
+  * On refusal throws a plain Error whose `cause` is the failure returned by
+  * `safeDirectoryFrom` and whose message lists only the failure codes.
+  */
+diff --git a/src/features/upload-invisible.ts b/src/features/upload-invisible.ts
+index 96ab374..36a68ed 100644
+--- a/src/features/upload-invisible.ts
++++ b/src/features/upload-invisible.ts
+@@ -34,8 +34,17 @@ const joiningScriptCharacter =
+   + "\\p{Script_Extensions=Kannada}\\p{Script_Extensions=Malayalam}"
+   + "\\p{Script_Extensions=Sinhala}]";
+ 
++/**
++ * The end of the text is written `(?![^])`, which means that no character
++ * follows. On Node 26.6.0 and 26.7.0, a class before `$` does not match a
++ * final character of two UTF-16 units, such as U+1EE00, so the usual `$`
++ * refused a joiner after such a letter. Node 24 and Bun match it.
++ * The emoji patterns above end in a property escape and `$`, with no class
++ * around it, which Node 26 matches. `[0-9#]` has characters of one unit only.
++ * The regression test is `test/facade/upload-astral-joiner.test.ts`.
++ */
+ const scriptBeforeJoiner = /* @__PURE__ */ new RegExp(
+-  joiningScriptCharacter + "$",
++  joiningScriptCharacter + "(?![^])",
+   "u",
+ );
+ const scriptAfterJoiner = /* @__PURE__ */ new RegExp(
+diff --git a/src/features/upload-segment.ts b/src/features/upload-segment.ts
+index 2e81c53..ef99426 100644
+--- a/src/features/upload-segment.ts
++++ b/src/features/upload-segment.ts
+@@ -68,16 +68,33 @@ const separatorLookAlike = /[\u2044\u2215\u2216\u00a5\u20a9\uffe5\uffe6]/u;
+ 
+ const percent = "[%\u066a]";
+ const unsafeAscii = "[01][0-9a-f]|25|2[ef]|3[0-9a]|4[1-6]|5c|6[1-6]|7f";
+-const overlongStart = "c[01]|e0" + percent + "[89][0-9a-f]";
++const overlongStart = /* @__PURE__ */ [
++  "c[01]",
++  "e0" + percent + "[89][0-9a-f]",
++  "f0" + percent + "8[0-9a-f]",
++  "f8" + percent + "8[0-7]",
++  "fc" + percent + "8[0-3]",
++  "f[ef]" + percent + "8[0-9a-f]",
++].join("|");
+ const unicodeEscape = "u[0-9a-f]{4}";
+ 
+ /**
+  * Refuse ASCII escapes of dots, separators, colons and controls. Escapes
+  * of percent signs, digits and A–F are also refused, since decoding them
+- * can create another escape. Refuse %c0, %c1 and %e0 followed by %80
+- * through %9f as starts of overly long UTF-8 encodings. Refuse %u plus
+- * four hex digits. Each escape can use an ASCII or Arabic percent sign.
+- * A plain percent sign and an encoded space such as %20 still pass.
++ * can create another escape. Refuse %u plus four hex digits. Each escape
++ * can use an ASCII or Arabic percent sign. A plain percent sign and an
++ * encoded space such as %20 still pass.
++ *
++ * Refuse the start of an overlong UTF-8 encoding too, which writes a
++ * character in more bytes than it needs. A careless decoder reads
++ * `%f0%80%80%af` as a slash. The starts are `%c0` and `%c1` (two bytes),
++ * `%e0` before `%80` to `%9f` (three), `%f0` before `%80` to `%8f` (four),
++ * `%f8` before `%80` to `%87` (five), and `%fc` before `%80` to `%83` (six).
++ * UTF-8 has had no form of five or more bytes since 2003, but old decoders
++ * read them. Some read `%fe` and `%ff` as well, so those are refused before
++ * `%80` to `%8f`. By themselves the last four are only part of a name such
++ * as `50%fat.jpg`, which passes.
++ * @see https://www.rfc-editor.org/rfc/rfc3629#section-10
+  */
+ const unsafeEscape = /* @__PURE__ */ new RegExp(
+   percent
+diff --git a/src/format/coded-failure.ts b/src/format/coded-failure.ts
+index 081baf9..8a2ed25 100644
+--- a/src/format/coded-failure.ts
++++ b/src/format/coded-failure.ts
+@@ -52,7 +52,7 @@ export type InvalidPath<T extends Target> = Coded<PathFault<T>>;
+ /**
+  * Why a list of texts gave no directory. The code is `InvalidName` for the
+  * first refused name, with its zero-based position in the list and the
+- * reason, or `NotAList` when the input is not a list.
++ * reason, or `NotAList` when the input is not a list or has a hole.
+  */
+ export type InvalidText<T extends Target> = Coded<InvalidList<T>>;
+ 
+diff --git a/test/domain/constructors.test.ts b/test/domain/constructors.test.ts
+index 3a23f9d..2bfe6f8 100644
+--- a/test/domain/constructors.test.ts
++++ b/test/domain/constructors.test.ts
+@@ -86,6 +86,23 @@ const suite = async <T extends Target>(
+     assert.notEqual(segmentsOf(path), admitted);
+   });
+ 
++  await test(target + " directory ignores a property beside the names", () => {
++    const names = [name(constructors, "a"), name(constructors, "b")];
++    const extra = name(constructors, "c");
++    const more = Object.assign([...names], { extra, "": extra, "1.5": extra });
++    assert.deepEqual(segmentsOf(constructors.directory(more)), names);
++    Reflect.deleteProperty(more, "0");
++    const rest = segmentsOf(constructors.directory(more));
++    assert.deepEqual(rest, names.slice(1));
++  });
++
++  await test(target + " directory keeps a name that loops do not see", () => {
++    const names = [name(constructors, "a"), name(constructors, "b")];
++    const list = [...names];
++    Object.defineProperty(list, 0, { enumerable: false });
++    assert.deepEqual(segmentsOf(constructors.directory(list)), names);
++  });
++
+   await test(target + " directory skips holes in an ordinary array", () => {
+     const admitted = new Array<Segment<T>>(4);
+     admitted[0] = name(constructors, "a");
+diff --git a/test/domain/directory-from.test.ts b/test/domain/directory-from.test.ts
+index 9b6f22f..4ed829b 100644
+--- a/test/domain/directory-from.test.ts
++++ b/test/domain/directory-from.test.ts
+@@ -3,13 +3,15 @@ import { test } from "node:test";
+ import * as fc from "fast-check";
+ import type { Constructors } from "../../src/domain/constructors.ts";
+ import type { InvalidText } from "../../src/domain/invalid-text.ts";
+-import { equals, segmentsOf } from "../../src/domain/path.ts";
++import { equals } from "../../src/domain/path.ts";
+ import type { Target } from "../../src/domain/target.ts";
+ import * as posix from "../../src/domain/posix.ts";
+ import * as url from "../../src/domain/url.ts";
+ import type { Vocabulary } from "./fixtures.ts";
+ import { partsOf, sameTexts, textsOf, win32 } from "./fixtures.ts";
+ 
++const notAList = { _tag: "Failure", failure: { _tag: "NotAList" } };
++
+ /** Finds the first text that `segment` refuses, one text at a time. */
+ const expectedFailure = <T extends Target>(
+   constructors: Constructors<T>,
+@@ -96,19 +98,11 @@ const suite = async <T extends Target>(
+     },
+   );
+ 
+-  await test(target + " directoryFrom skips holes and counts them", () => {
++  await test(target + " directoryFrom refuses a list with a hole", () => {
+     const texts = new Array<string>(4);
+     texts[0] = "a";
+-    texts[2] = "c";
+-    const makePath = () => madeFrom(texts);
+-    assert.doesNotThrow(makePath);
+-    assert.equal(segmentsOf(madeFrom(texts)).length, 2);
+-    assert.deepEqual(partsOf(madeFrom(texts)), partsWith(["a", "c"]));
+-    texts[3] = "";
+-    assert.deepEqual(constructors.directoryFrom(texts), {
+-      _tag: "Failure",
+-      failure: { position: 3, reason: { _tag: "EmptySegment" } },
+-    });
++    texts[2] = "..";
++    assert.deepEqual(constructors.directoryFrom(texts), notAList);
+   });
+ 
+   await test(target + " directoryFrom leaves the caller's array alone", () => {
+@@ -136,26 +130,13 @@ const suite = async <T extends Target>(
+     assert.doesNotThrow(check);
+   });
+ 
+-  await test(target + " directoryFrom counts holes in 200,000 slots", () => {
++  await test(target + " directoryFrom refuses holes in 200,000 slots", () => {
+     const texts = new Array<string>(200_000);
+     texts[0] = "a";
+     texts[texts.length - 1] = "b";
+-    const check = () => {
+-      const { texts: actual, ...ends } = partsOf(madeFrom(texts));
+-      const { texts: expected, ...expectedEnds } = partsWith(["a", "b"]);
+-      assert.deepEqual(ends, expectedEnds);
+-      assert.equal(sameTexts(actual, expected), true);
+-      assert.equal(Object.isFrozen(texts), false);
+-      assert.equal(1 in texts, false);
+-      texts[texts.length - 1] = "..";
+-      const result = constructors.directoryFrom(texts);
+-      assert.ok("failure" in result);
+-      assert.deepEqual(result.failure, {
+-        position: texts.length - 1,
+-        reason: { _tag: "DotSegment", text: ".." },
+-      });
+-    };
+-    assert.doesNotThrow(check);
++    assert.deepEqual(constructors.directoryFrom(texts), notAList);
++    assert.equal(1 in texts, false);
++    assert.equal(Object.isFrozen(texts), false);
+   });
+ };
+ 
+diff --git a/test/domain/win32-admission.test.ts b/test/domain/win32-admission.test.ts
+index 5eeb1be..eaa87f5 100644
+--- a/test/domain/win32-admission.test.ts
++++ b/test/domain/win32-admission.test.ts
+@@ -168,15 +168,14 @@ await test("all ASCII case mixtures of channel names are reserved", () => {
+   }
+ });
+ 
+-await test("directoryFrom reports the first fault across holes", () => {
++await test("directoryFrom refuses holes before a fault in a name", () => {
+   const texts = new Array<string>(6);
+   texts[1] = "a";
+   texts[3] = "😀. ";
+   texts[5] = "NUL.txt";
+-  const expected = nameFault("😀. ");
+   assert.deepEqual(win32.directoryFrom(texts), {
+     _tag: "Failure",
+-    failure: { position: 3, reason: expected },
++    failure: { _tag: "NotAList" },
+   });
+   assert.equal(0 in texts, false);
+   assert.equal(2 in texts, false);
+diff --git a/test/facade/not-text.test.ts b/test/facade/not-text.test.ts
+index fed370a..212c722 100644
+--- a/test/facade/not-text.test.ts
++++ b/test/facade/not-text.test.ts
+@@ -85,15 +85,12 @@ const inList = refusal(
+   { code: "InvalidName", position: 1, reason: notText },
+   value => [["a", value]],
+ );
+-/** Puts the value after a hole, which counts towards its position. */
+-const afterHole = refusal(
+-  { code: "InvalidName", position: 2, reason: notText },
+-  value => {
+-    const list: Array<unknown> = ["a"];
+-    list[2] = value;
+-    return [list];
+-  },
+-);
++/** Puts the value after a hole, so the list is refused as a whole. */
++const afterHole = refusal({ code: "NotAList" }, value => {
++  const list: Array<unknown> = ["a"];
++  list[2] = value;
++  return [list];
++});
+ /** The first fault wins, whichever of the two kinds it is. */
+ const beforeDots = refusal(
+   { code: "InvalidName", position: 0, reason: notText },
+diff --git a/test/facade/sparse-lists.test.ts b/test/facade/sparse-lists.test.ts
+new file mode 100644
+index 0000000..5040109
+--- /dev/null
++++ b/test/facade/sparse-lists.test.ts
+@@ -0,0 +1,58 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix, segmentsOf, textOf } from "../../src/facade/index.ts";
++
++// A list with a hole is refused as `NotAList`, before it is walked. 1.0.0
++// skipped the holes, so `new Array(3)` gave the empty directory. The time for
++// a long list of holes has its own test, tools/gates/sparse-list-time.test.ts.
++
++await test("safeDirectoryFrom refuses a list with a hole", () => {
++  const texts: Array<string> = ["a", "b", "c"];
++  Reflect.deleteProperty(texts, "1");
++  assert.deepEqual(posix.safeDirectoryFrom(texts), {
++    success: false,
++    error: { code: "NotAList" },
++  });
++});
++
++await test("safeDirectoryFrom refuses a list of holes only", () => {
++  const texts = new Array<string>(3);
++  assert.deepEqual(posix.safeDirectoryFrom(texts), {
++    success: false,
++    error: { code: "NotAList" },
++  });
++});
++
++await test("a property beside the texts does not hide a hole", () => {
++  const texts: Array<string> = ["a", "b", "c"];
++  Reflect.deleteProperty(texts, "1");
++  assert.deepEqual(posix.safeDirectoryFrom(Object.assign(texts, { d: "d" })), {
++    success: false,
++    error: { code: "NotAList" },
++  });
++});
++
++/** Two texts, with something more that a list does not need. */
++const complete: ReadonlyArray<
++  readonly [name: string, texts: ReadonlyArray<string>]
++> = [
++  ["nothing more", ["a", "b"]],
++  ["an added property", Object.assign(["a", "b"], { extra: "c" })],
++  // The greatest index is one less, so this is a property like any other.
++  ["the number 2 ** 32 - 1", Object.assign(["a", "b"], { 4294967295: "c" })],
++  ["a symbol", Object.assign(["a", "b"], { [Symbol("extra")]: "c" })],
++  ["a hidden property", Object.defineProperty(["a", "b"], "c", { value: "c" })],
++  [
++    "a hidden text",
++    Object.defineProperty(["a", "b"], 0, { enumerable: false }),
++  ],
++  ["the match of a pattern", /a(?= (b))/u.exec("a b") ?? []],
++];
++
++for (const [name, texts] of complete) {
++  await test("a list without holes reads, with " + name, () => {
++    const result = posix.safeDirectoryFrom(texts);
++    assert.ok(result.success);
++    assert.deepEqual(segmentsOf(result.data).map(textOf), ["a", "b"]);
++  });
++}
+diff --git a/test/facade/upload-astral-joiner.test.ts b/test/facade/upload-astral-joiner.test.ts
+new file mode 100644
+index 0000000..1074e87
+--- /dev/null
++++ b/test/facade/upload-astral-joiner.test.ts
+@@ -0,0 +1,30 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix } from "../../src/facade/index.ts";
++
++// The design allows U+200C between two characters whose Script_Extensions
++// name Arabic. U+0628 is such a letter in one UTF-16 unit, and U+1EE00
++// (Arabic mathematical alef) is one in two units. On Node 26.6.0 a pattern
++// of the form `[class]$` with the `u` flag does not match a final character
++// of two units, so the second name is refused there and accepted on
++// Node 24.13.0 and Bun 1.5.0.
++
++/** The code of the refusal, or `accepted`. */
++const answer = (name: string): string => {
++  const result = posix.safeUploadSegment(name);
++  return result.success ? "accepted" : result.error.code;
++};
++
++await test("a joiner passes between Arabic letters of one unit", () => {
++  assert.equal(answer("\u0628\u200c\u0628"), "accepted");
++});
++
++await test("a joiner passes between Arabic letters of two units", () => {
++  assert.equal(answer("\u{1ee00}\u200c\u{1ee00}"), "accepted");
++  assert.equal(answer("\u{1ee00}\u200d\u{1ee00}"), "accepted");
++});
++
++await test("a joiner needs such a letter right beside it", () => {
++  assert.equal(answer("\u{1ee00}x\u200c\u{1ee00}"), "InvisibleCharacter");
++  assert.equal(answer("\u{1ee00}\u200cx\u{1ee00}"), "InvisibleCharacter");
++});
+diff --git a/test/facade/upload-escapes.test.ts b/test/facade/upload-escapes.test.ts
+new file mode 100644
+index 0000000..f5a8860
+--- /dev/null
++++ b/test/facade/upload-escapes.test.ts
+@@ -0,0 +1,104 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix, url, win32 } from "../../src/facade/index.ts";
++
++// A careless decoder takes the length of a sequence from its first byte and
++// joins the low six bits of the bytes after it. It never asks whether the
++// character needed so many bytes, so `%f0%80%80%af` gives it a slash. No
++// accepted name may contain a character written in more bytes than it needs.
++
++/** The bytes from the first to the last, both included. */
++const bytesFrom = (first: number, last: number): ReadonlyArray<number> =>
++  Array.from({ length: last - first + 1 }, (_, step) => first + step);
++
++/** How a decoder reads the sequences that some first bytes start. */
++interface Form {
++  readonly leads: ReadonlyArray<number>;
++  readonly length: number;
++  /** The low bits of the first byte that belong to the character. */
++  readonly mask: number;
++  /** The least character that needs so many bytes. */
++  readonly least: number;
++}
++
++const forms: ReadonlyArray<Form> = [
++  { leads: bytesFrom(0xc0, 0xdf), length: 2, mask: 0x1f, least: 0x80 },
++  { leads: bytesFrom(0xe0, 0xef), length: 3, mask: 0x0f, least: 0x800 },
++  { leads: bytesFrom(0xf0, 0xf7), length: 4, mask: 0x07, least: 2 ** 16 },
++  { leads: bytesFrom(0xf8, 0xfb), length: 5, mask: 0x03, least: 2 ** 21 },
++  { leads: [0xfc, 0xfd], length: 6, mask: 0x01, least: 2 ** 26 },
++  // Not a form of UTF-8. Some decoders read these with 7, 8 or 13 bytes.
++  { leads: [0xfe, 0xff], length: 7, mask: 0, least: 2 ** 31 },
++  { leads: [0xfe, 0xff], length: 8, mask: 0, least: 2 ** 31 },
++  { leads: [0xff], length: 13, mask: 0, least: 2 ** 31 },
++];
++
++const followers = bytesFrom(0x80, 0xbf);
++
++/**
++ * The bytes after the first: every second byte, then `%80` as often as the
++ * length needs, then endings that spell every ASCII character.
++ */
++const restsOf = (length: number): ReadonlyArray<ReadonlyArray<number>> => {
++  if (length === 2) return followers.map(last => [last]);
++  const endings = length === 3 ? [[]] : [[0x80], [0x81]];
++  const filled = Array.from({ length: Math.max(0, length - 4) }, () => 0x80);
++  return followers.flatMap(second =>
++    endings.flatMap(ending =>
++      followers.map(last => [second, ...filled, ...ending, last]),
++    ),
++  );
++};
++
++const escapeOf = (byte: number): string => "%" + byte.toString(16);
++
++/** A name with the sequence in it, if the character is written too long. */
++const overlongNames = ({ leads, length, mask, least }: Form) => {
++  const addByte = (sum: number, byte: number) => sum * 64 + (byte & 0x3f);
++  const rests = restsOf(length);
++  return leads.flatMap(lead =>
++    rests
++      .filter(rest => rest.reduce(addByte, lead & mask) < least)
++      .map(rest => "a" + [lead, ...rest].map(escapeOf).join("") + "b"),
++  );
++};
++
++await test("no accepted name has a character in needless bytes", () => {
++  const names = forms.flatMap(overlongNames);
++  assert.equal(names.length, 6656);
++  const inCapitals = names.map(name => name.toUpperCase());
++  const inArabic = [...names, ...inCapitals].map(name =>
++    name.replaceAll("%", "\u066a"),
++  );
++  for (const { safeUploadSegment } of [posix, win32, url]) {
++    const isMissed = (name: string) => {
++      const result = safeUploadSegment(name);
++      return result.success || result.error.code !== "EscapedCharacter";
++    };
++    assert.deepEqual(names.concat(inCapitals, inArabic).filter(isMissed), []);
++  }
++});
++
++await test("an escape that is broken in another way still passes", () => {
++  for (const name of ["a%e1%af", "a%80", "a%c2", "a%f5%80%80%af", "a%f8%88"]) {
++    assert.equal(posix.safeUploadSegment(name).success, true, name);
++  }
++});
++
++await test("a character that needs its bytes is accepted as escapes", () => {
++  const isAccepted = (code: number) => {
++    const escaped = encodeURIComponent(String.fromCodePoint(code));
++    return posix.safeUploadSegment("a" + escaped).success;
++  };
++  // The first and the last character of each length, around the surrogates.
++  const twoOrThree = [0x80, 0x7ff, 0x800, 0xd7ff, 0xe000, 0xffff];
++  const codes = [...twoOrThree, 0x1_0000, 0x10_ffff];
++  assert.deepEqual(codes.filter(isAccepted), codes);
++});
++
++await test("a percentage before a word is an ordinary name", () => {
++  const names = ["50%fat-milk.jpg", "100%fabric.png", "20%fee.pdf"];
++  for (const name of [...names, "50%female.csv", "80%ffmpeg.log"]) {
++    assert.equal(posix.safeUploadSegment(name).success, true, name);
++  }
++});
+diff --git a/test/facade/upload-overlong-escape.test.ts b/test/facade/upload-overlong-escape.test.ts
+new file mode 100644
+index 0000000..e318bda
+--- /dev/null
++++ b/test/facade/upload-overlong-escape.test.ts
+@@ -0,0 +1,25 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix } from "../../src/facade/index.ts";
++
++// Rule 8 of the upload design refuses `%c0`, `%c1` and `%e0%80` to
++// `%e0%9f`, the two- and three-byte overlong forms. A decoder that accepts
++// those also accepts the longer forms below, which carry the same slash
++// and dot.
++
++/** Overlong UTF-8 escapes of `/` or `.` in four, five and six bytes. */
++const overlong = [
++  "a%f0%80%80%afb",
++  "a%F0%80%80%AEb",
++  "a%f8%80%80%80%afb",
++  "a%fc%80%80%80%80%afb",
++  "a\u066af0\u066a80\u066a80\u066aafb",
++];
++
++for (const name of overlong) {
++  await test(`uploadSegment refuses the overlong escape in ${name}`, () => {
++    const result = posix.safeUploadSegment(name);
++    const code = result.success ? "accepted" : result.error.code;
++    assert.equal(code, "EscapedCharacter");
++  });
++}
+diff --git a/tools/gates/sparse-list-time.test.ts b/tools/gates/sparse-list-time.test.ts
+new file mode 100644
+index 0000000..3e762f9
+--- /dev/null
++++ b/tools/gates/sparse-list-time.test.ts
+@@ -0,0 +1,29 @@
++import assert from "node:assert/strict";
++import { execFileSync } from "node:child_process";
++import { test } from "node:test";
++
++/** The longest list that JavaScript allows, with no item in it. */
++const script = [
++  'import { posix, segmentsOf } from "./src/facade/index.ts";',
++  "const holes = new Array(2 ** 32 - 1);",
++  "console.log(posix.safeDirectoryFrom(holes).success);",
++  "console.log(segmentsOf(posix.directory(holes)).length);",
++].join("\n");
++
++/** Far more than a list with no items should need. */
++const limit = 5000;
++
++await test("a list of holes takes time in proportion to its items", () => {
++  const repository = new URL("../../", import.meta.url);
++  const printed = execFileSync(
++    process.execPath,
++    ["--input-type=module-typescript", "-e", script],
++    {
++      cwd: repository,
++      encoding: "utf8",
++      timeout: limit,
++      stdio: ["ignore", "pipe", "ignore"],
++    },
++  );
++  assert.equal(printed, "false\n0\n");
++});
+diff --git a/tools/gates/win32-cost.fixtures.ts b/tools/gates/win32-cost.fixtures.ts
+index 307a7db..42dd001 100644
+--- a/tools/gates/win32-cost.fixtures.ts
++++ b/tools/gates/win32-cost.fixtures.ts
+@@ -48,17 +48,13 @@ const holes = (size: number) => {
+   const texts = new Array<string>(size);
+   texts[0] = "a";
+   texts[size - 1] = "b";
+-  const path = win32.safeDirectoryFrom(texts);
+-  assert.ok(path.success);
+-  assert.equal(segmentsOf(path.data).length, 2);
+-  texts[size - 1] = "?";
+   const result = win32.safeDirectoryFrom(texts);
+   assert.ok(!result.success);
+-  assert.deepEqual(result.error, {
+-    code: "InvalidName",
+-    position: size - 1,
+-    reason: { code: "ForbiddenCharacter", index: 0 },
+-  });
++  assert.deepEqual(result.error, { code: "NotAList" });
++  const name = win32.segment("a");
++  const names = Array<typeof name>(size).fill(name);
++  Reflect.deleteProperty(names, 0);
++  assert.equal(segmentsOf(win32.directory(names)).length, size - 1);
+ };
+ 
+ const join = (size: number) => {

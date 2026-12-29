@@ -1,0 +1,4411 @@
+diff --git a/docs/claims.json b/docs/claims.json
+new file mode 100644
+index 0000000..aba0a29
+--- /dev/null
++++ b/docs/claims.json
+@@ -0,0 +1,1205 @@
++{
++  "sections": [
++    {
++      "document": "README.md",
++      "heading": "`parse` reads a path, and `render` writes it",
++      "claims": [
++        {
++          "sentence": "`parse` turns text into a path, and `render` turns a path into text.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "parse reads the start and end that it is told"
++            }
++          ]
++        },
++        {
++          "sentence": "You tell `parse` where the path should start (`\"abs\"` for absolute, `\"rel\"` for relative) and what it should end at (`\"dir\"` or `\"file\"`).",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "parse reads the start and end that it is told"
++            }
++          ]
++        },
++        {
++          "sentence": "Both become part of the path's type.",
++          "tests": [
++            {
++              "file": "tools/gates/path-types.test.ts",
++              "name": "all composition results have exactly the specified type"
++            }
++          ]
++        },
++        {
++          "sentence": "Every function in this table has two forms.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "every target has both forms of each function"
++            }
++          ]
++        },
++        {
++          "sentence": "The plain one throws.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a plain form throws what its safe form returns"
++            }
++          ]
++        },
++        {
++          "sentence": "The `safe` one returns `{ success: true, data }` or `{ success: false, error }`, as Zod's `safeParse` does.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a plain form throws what its safe form returns"
++            }
++          ]
++        },
++        {
++          "sentence": "| `parse` | `safeParse` | a path, spelled exactly as `render` writes it |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "parse reads the start and end that it is told"
++            },
++            {
++              "file": "tools/gates/posix-oracle.test.ts",
++              "name": "distinct anchors, endpoints and names render distinctly"
++            }
++          ]
++        },
++        {
++          "sentence": "| `parseLenient` | `safeParseLenient` | a path, with a few other spellings |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "only parseLenient reads a directory without a separator"
++            }
++          ]
++        },
++        {
++          "sentence": "| `segment` | `safeSegment` | one name |",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses .htaccess, which segment takes"
++            }
++          ]
++        },
++        {
++          "sentence": "| `uploadSegment` | `safeUploadSegment` | one untrusted filename, with stricter rules |",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses .htaccess, which segment takes"
++            }
++          ]
++        },
++        {
++          "sentence": "| `extension` | `safeExtension` | a file extension of ASCII letters and digits, such as `json` |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "an extension has only ASCII letters and digits"
++            }
++          ]
++        },
++        {
++          "sentence": "| `directoryFrom` | `safeDirectoryFrom` | a list of names, as a relative directory |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "directoryFrom and share read what the table says"
++            }
++          ]
++        },
++        {
++          "sentence": "| `win32.share` | `win32.safeShare` | a Windows server and share |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "directoryFrom and share read what the table says"
++            }
++          ]
++        },
++        {
++          "sentence": "Use `parseLenient` for a directory from `process.cwd()`, `os.tmpdir()` or a settings file.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "only parseLenient reads a directory without a separator"
++            }
++          ]
++        },
++        {
++          "sentence": "Such a directory usually has no separator at the end.",
++          "untested": "It says what other programs usually write."
++        },
++        {
++          "sentence": "`parse` refuses `/srv/data`, for example, because it expects `/srv/data/`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "only parseLenient reads a directory without a separator"
++            }
++          ]
++        },
++        {
++          "sentence": "`posix`, `win32` and `url` each have these functions, and so do `posixPaths` and `win32Paths`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "every target has both forms of each function"
++            }
++          ]
++        },
++        {
++          "sentence": "Only `win32` has `share`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "every target has both forms of each function"
++            }
++          ]
++        },
++        {
++          "sentence": "For writing, `posixPaths` and `win32Paths` have only `safeRender`, because writing can fail when a path starts at a root of the other system.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "the path services write only with safeRender"
++            }
++          ]
++        },
++        {
++          "sentence": "The adapters use the plain names, and return the result type of their library.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "the adapters use the plain names and their results"
++            }
++          ]
++        },
++        {
++          "sentence": "`append`, `file`, `posix.render` and most other functions that take a path or a checked name have no safe form.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "append, file, render and drive have no safe form"
++            }
++          ]
++        },
++        {
++          "sentence": "Neither has `win32.drive`, which takes one capital letter.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "append, file, render and drive have no safe form"
++            }
++          ]
++        },
++        {
++          "sentence": "TypeScript finds most wrong arguments to them before your program runs.",
++          "untested": "It counts the mistakes of a program that nobody has written yet."
++        },
++        {
++          "sentence": "If one arrives anyway, these functions throw, in the adapters too.",
++          "tests": [
++            {
++              "file": "tools/gates/untyped-matrix.test.ts",
++              "name": "every function refuses wrong values with a failure"
++            }
++          ]
++        },
++        {
++          "sentence": "`safeRender` takes a path as well, and returns the failure, as `render` of a path service does in the adapters.",
++          "tests": [
++            {
++              "file": "test/facade/wrong-kinds-of-path.test.ts",
++              "name": "the service writers return the failure, tagged by adapter"
++            }
++          ]
++        },
++        {
++          "sentence": "From the error you can tell what was wrong, and where.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a failure has the index of the bad name and not its text"
++            }
++          ]
++        },
++        {
++          "sentence": "When a web server gets a request for `/photos/../../secret.txt`, the path should lead to a photo, but a server that follows the `..` after `photos` leaves the folder of photos.",
++          "untested": "It describes a server without Hodos."
++        },
++        {
++          "sentence": "Both `safeParse` and `parse` refuse the path:",
++          "tests": [
++            {
++              "file": "tools/gates/readme-example.test.ts",
++              "name": "examples run in a built copy"
++            }
++          ]
++        },
++        {
++          "sentence": "`position` is the index of the bad name, and the first name has index 0.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a failure has the index of the bad name and not its text"
++            }
++          ]
++        },
++        {
++          "sentence": "The thrown `Error` has the same error object as its `cause`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a plain form throws what its safe form returns"
++            }
++          ]
++        },
++        {
++          "sentence": "Hodos keeps your text out of its errors, apart from a `.` or `..`, because filenames can be private and errors often end up in logs.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a failure has the index of the bad name and not its text"
++            },
++            {
++              "file": "tools/gates/runtime-corpus.test.ts",
++              "name": "no failure repeats a refused text, but for the dot names"
++            }
++          ]
++        },
++        {
++          "sentence": "Give a `switch` on `code` a `default` case, because a later 1.x version can add a code.",
++          "untested": "Advice to the reader."
++        },
++        {
++          "sentence": "For example, a newly found attack on filenames may need a new rule in `uploadSegment`, with a code of its own.",
++          "untested": "It gives a reason for the advice before it."
++        },
++        {
++          "sentence": "`JSON.parse` returns `any`, so TypeScript lets you pass a number or a list from it where Hodos expects text or a path.",
++          "tests": [
++            {
++              "file": "tools/gates/untyped-matrix.test.ts",
++              "name": "every function refuses wrong values with a failure"
++            }
++          ]
++        },
++        {
++          "sentence": "Hodos refuses such a value when your program runs.",
++          "tests": [
++            {
++              "file": "tools/gates/untyped-matrix.test.ts",
++              "name": "every function refuses wrong values with a failure"
++            }
++          ]
++        },
++        {
++          "sentence": "The code depends on what belongs there:",
++          "untested": "It begins the list or table below it."
++        },
++        {
++          "sentence": "| text | `NotText` |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "each kind of argument has its code"
++            }
++          ]
++        },
++        {
++          "sentence": "| a path | `NotAPath` |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "each kind of argument has its code"
++            }
++          ]
++        },
++        {
++          "sentence": "| a checked name | `NotAName` |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "each kind of argument has its code"
++            }
++          ]
++        },
++        {
++          "sentence": "| a checked extension | `NotAnExtension` |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "each kind of argument has its code"
++            }
++          ]
++        },
++        {
++          "sentence": "| a list | `NotAList`, also for a list with an empty place, such as `new Array(3)` |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "each kind of argument has its code"
++            }
++          ]
++        },
++        {
++          "sentence": "| a drive letter | `InvalidRoot` |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "each kind of argument has its code"
++            }
++          ]
++        },
++        {
++          "sentence": "| the server or the name of a share | `InvalidServer` or `InvalidShareName` |",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "each kind of argument has its code"
++            }
++          ]
++        },
++        {
++          "sentence": "A valid path in the wrong place also gives `NotAPath`, for example a Windows path that you pass to `posix.render`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "each kind of argument has its code"
++            }
++          ]
++        },
++        {
++          "sentence": "To save a path or send it to another program, write it with `render`, and read the text with `parse` when you need the path again.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a path survives as text and not as a copied object"
++            }
++          ]
++        },
++        {
++          "sentence": "`JSON.stringify` writes a path as `{}`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a path survives as text and not as a copied object"
++            }
++          ]
++        },
++        {
++          "sentence": "`structuredClone`, which copies a value, also gives an empty object.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a path survives as text and not as a copied object"
++            }
++          ]
++        },
++        {
++          "sentence": "Hodos refuses both with `NotAPath`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a path survives as text and not as a copied object"
++            }
++          ]
++        },
++        {
++          "sentence": "To compare two paths of the same kind, such as two `posix` paths, call `equals`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "equals and strict deepEqual compare paths, === does not"
++            }
++          ]
++        },
++        {
++          "sentence": "`===` can give `false` for equal paths, because each call of `parse` makes a new object.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "equals and strict deepEqual compare paths, === does not"
++            }
++          ]
++        },
++        {
++          "sentence": "In a test with Node's `assert`, import `deepEqual` from `node:assert/strict`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "equals and strict deepEqual compare paths, === does not"
++            }
++          ]
++        },
++        {
++          "sentence": "In Node, the one from plain `node:assert` accepts any two paths, so the test passes even when they differ.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "equals and strict deepEqual compare paths, === does not"
++            }
++          ]
++        },
++        {
++          "sentence": "To look at a path while you debug, pass it to `console.log`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-example.test.ts",
++              "name": "examples run in a built copy"
++            }
++          ]
++        },
++        {
++          "sentence": "Node and Bun show where the path starts, how it ends, and its names:",
++          "tests": [
++            {
++              "file": "tools/gates/readme-example.test.ts",
++              "name": "examples run in a built copy"
++            },
++            {
++              "file": "tools/gates/shown-paths.test.ts",
++              "name": "console.log shows what a path is"
++            }
++          ]
++        },
++        {
++          "sentence": "This output contains the names, unlike the errors of Hodos.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "console.log shows the names, and a template does not"
++            }
++          ]
++        },
++        {
++          "sentence": "Remove the line if the names are private and the output goes to a log.",
++          "untested": "Advice to the reader."
++        },
++        {
++          "sentence": "In a template such as `${plan}`, a path becomes `[object Object]`, so call `render` when you want its text.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "console.log shows the names, and a template does not"
++            }
++          ]
++        }
++      ]
++    },
++    {
++      "document": "README.md",
++      "heading": "`url` is for web addresses",
++      "claims": [
++        {
++          "sentence": "`url` reads and writes the path of an HTTP or HTTPS address, which is `/docs/a` in `https://example.test/docs/a?q=1`.",
++          "tests": [
++            {
++              "file": "test/format/url-text.test.ts",
++              "name": "URL strict and lenient reading invert canonical rendering"
++            }
++          ]
++        },
++        {
++          "sentence": "To link to a file called `what now?.pdf`, you have to escape the `?`, because a `?` in a URL starts the query.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "URL reads a plain ? as the start of the query"
++            }
++          ]
++        },
++        {
++          "sentence": "If you put the plain name in the link, the browser asks the server for `what now`.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "URL reads a plain ? as the start of the query"
++            }
++          ]
++        },
++        {
++          "sentence": "Give `url` the plain name, and it writes the `?` as the escape `%3F`:",
++          "tests": [
++            {
++              "file": "test/format/url-text.test.ts",
++              "name": "URL rendering uses the hand-written canonical spellings"
++            }
++          ]
++        },
++        {
++          "sentence": "A URL path ends in `\"trailingSlash\"` or `\"noTrailingSlash\"`, because `/docs/` and `/docs` can be different pages.",
++          "tests": [
++            {
++              "file": "test/format/url-text.test.ts",
++              "name": "distinct URL path examples render distinctly"
++            }
++          ]
++        },
++        {
++          "sentence": "Assign absolute paths to `pathname`, as above.",
++          "untested": "Advice to the reader."
++        },
++        {
++          "sentence": "The standard `URL` adds a `/` in front of a relative one.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "URL resolves escaped dots and adds a slash"
++            }
++          ]
++        },
++        {
++          "sentence": "`URL` resolves `..` and reports no error, so read a path from a request with Hodos before you give it to `URL`.",
++          "tests": [
++            {
++              "file": "test/facade/attack-context.test.ts",
++              "name": "an accepted URL path stays on the same site and folder"
++            }
++          ]
++        },
++        {
++          "sentence": "For example, `URL` turns `/files/%2e%2e/admin` into `/admin`, since `%2e` is an escaped dot.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "URL resolves escaped dots and adds a slash"
++            }
++          ]
++        },
++        {
++          "sentence": "Hodos refuses an escaped `.` or `..` as a name.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "url refuses what URL would resolve or misread"
++            }
++          ]
++        },
++        {
++          "sentence": "It also refuses an escaped slash, an empty name as in `/a//b`, and `//` at the start, where a browser reads a server.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "url refuses what URL would resolve or misread"
++            }
++          ]
++        },
++        {
++          "sentence": "`url.parse` accepts only the spelling that `url.render` writes, such as `/caf%C3%A9` for `/café`.",
++          "tests": [
++            {
++              "file": "test/format/url-text.test.ts",
++              "name": "strict spelling is checked before decoded name admission"
++            },
++            {
++              "file": "test/format/url-grammar.test.ts",
++              "name": "URL readers agree with a separate grammar and fault order"
++            }
++          ]
++        },
++        {
++          "sentence": "`url.parseLenient` also accepts:",
++          "untested": "It begins the list below it."
++        },
++        {
++          "sentence": "escapes in small letters (`%c3%a9`), and escapes that are not needed (`%41` for `A`)",
++          "tests": [
++            {
++              "file": "test/format/url-text.test.ts",
++              "name": "lenient URL spellings canonicalize once"
++            },
++            {
++              "file": "tools/gates/oracles.test.ts",
++              "name": "url.parseLenient decodes as the runtime decodes UTF-8"
++            }
++          ]
++        },
++        {
++          "sentence": "the characters `$&+,;=:@[]^|` as they are, apart from a colon in the first name of a relative path",
++          "tests": [
++            {
++              "file": "test/format/url-standard.test.ts",
++              "name": "each reader takes exactly its own literal characters"
++            },
++            {
++              "file": "test/format/url-scheme.test.ts",
++              "name": "a colon in the first name of a relative text is refused"
++            }
++          ]
++        },
++        {
++          "sentence": "one `./` at the start, if a character other than `/` follows it.",
++          "tests": [
++            {
++              "file": "test/format/url-text.test.ts",
++              "name": "lenient URL reading drops only one eligible dot prefix"
++            }
++          ]
++        },
++        {
++          "sentence": "In a relative path, write a colon in the first name as `%3A`, or put `./` in front.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "url refuses a plain colon first in a relative path"
++            }
++          ]
++        },
++        {
++          "sentence": "For a page called `12:30`, that is `12%3A30` or `./12:30`.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "url refuses a plain colon first in a relative path"
++            }
++          ]
++        },
++        {
++          "sentence": "A browser can take the text before a plain colon for a scheme, the part of an address such as `https` or `mailto`, and the standard for URLs does not allow a colon there.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "url refuses a plain colon first in a relative path"
++            }
++          ]
++        },
++        {
++          "sentence": "`url.parseLenient` refuses `12:30` with the code `InvalidEncoding`, and reads `/12:30`.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "url refuses a plain colon first in a relative path"
++            }
++          ]
++        },
++        {
++          "sentence": "`url.render` writes the `%3A` for you.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "url refuses a plain colon first in a relative path"
++            }
++          ]
++        }
++      ]
++    },
++    {
++      "document": "README.md",
++      "heading": "Valid filenames can still be unsafe",
++      "claims": [
++        {
++          "sentence": "`segment` checks only that a name is valid, and `.htaccess` is a valid name.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses .htaccess, which segment takes"
++            }
++          ]
++        },
++        {
++          "sentence": "The Apache web server reads settings from files with that name, so someone who uploads one could change how the server treats the folder.",
++          "untested": "A fact about Apache, from the page that the sentence links to."
++        },
++        {
++          "sentence": "`uploadSegment` refuses the name, because it starts with a dot.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses .htaccess, which segment takes"
++            }
++          ]
++        },
++        {
++          "sentence": "`posix`, `win32`, `url` and `NativePaths` each have `uploadSegment`, with the same rules, because a file uploaded to one system is often opened on another.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the README's harmless names"
++            }
++          ]
++        },
++        {
++          "sentence": "`uploadSegment` refuses:",
++          "untested": "It begins the list below it."
++        },
++        {
++          "sentence": "every name that `win32.segment` refuses",
++          "tests": [
++            {
++              "file": "tools/gates/runtime-corpus.test.ts",
++              "name": "every name that win32.segment refuses is no upload"
++            }
++          ]
++        },
++        {
++          "sentence": "names over 255 bytes, the most that common file systems store",
++          "tests": [
++            {
++              "file": "tools/gates/oracle-characters.test.ts",
++              "name": "the length of a name is the length that TextEncoder gives"
++            }
++          ]
++        },
++        {
++          "sentence": "a dot, a dash or `~` at the start, and `%2d` and `%7e`, the escapes of a dash and `~`, in the same place",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses a dot, dash, tilde or space first"
++            },
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the examples in the README's list"
++            },
++            {
++              "file": "tools/gates/oracle-characters.test.ts",
++              "name": "leading Unicode dashes and edge or repeated spaces fail"
++            }
++          ]
++        },
++        {
++          "sentence": "white space at the start or the end, and three or more white space characters in a row, which can push an ending such as `.exe` out of view",
++          "tests": [
++            {
++              "file": "test/facade/upload-white-space.test.ts",
++              "name": "white space at either end is refused"
++            },
++            {
++              "file": "test/facade/upload-white-space.test.ts",
++              "name": "three white spaces in a row inside a name are refused"
++            }
++          ]
++        },
++        {
++          "sentence": "characters that reverse the direction of text, which can make a name that ends in `.exe` seem to end in `.jpg`",
++          "tests": [
++            {
++              "file": "tools/gates/oracle-characters.test.ts",
++              "name": "each direction mark of Unicode is refused"
++            }
++          ]
++        },
++        {
++          "sentence": "most characters that you cannot see, such as the zero-width space (U+200B) and the blank braille pattern (U+2800), unless a script such as Persian or an emoji needs them",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the examples in the README's list"
++            },
++            {
++              "file": "tools/gates/oracle-characters.test.ts",
++              "name": "every other invisible character of Unicode is refused"
++            },
++            {
++              "file": "test/facade/upload-astral-joiner.test.ts",
++              "name": "a joiner passes between Arabic letters of one unit"
++            }
++          ]
++        },
++        {
++          "sentence": "characters such as the fullwidth slash `／`, which other programs can turn into `/`, `\\` or `..`",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the examples in the README's list"
++            },
++            {
++              "file": "tools/gates/oracles.test.ts",
++              "name": "no code page of Windows leads an upload out of its folder"
++            },
++            {
++              "file": "tools/gates/oracle-characters.test.ts",
++              "name": "no normal form of an upload leads out of its folder"
++            }
++          ]
++        },
++        {
++          "sentence": "escapes such as `%2f`, which a server may decode to `/`",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the examples in the README's list"
++            },
++            {
++              "file": "tools/gates/oracles.test.ts",
++              "name": "no upload name decodes to path syntax"
++            }
++          ]
++        },
++        {
++          "sentence": "names in the form of a short name, such as `GIT~1.TXT`.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the examples in the README's list"
++            }
++          ]
++        },
++        {
++          "sentence": "Windows can give a file a second, short name of this form, so a program that opens `GIT~1` can get the folder `.git`",
++          "untested": "A fact about Windows. No job asks a real disk for short names yet."
++        },
++        {
++          "sentence": "characters that Unicode leaves for private use, because each program can give them a meaning of its own",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses each character for private use"
++            }
++          ]
++        },
++        {
++          "sentence": "names that an older Windows program could turn into a path out of your folder, into a hidden name such as `.htaccess`, into a short name, or into a name that starts with a dash or `~`, such as `─ notes.txt` and `～root`.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the examples in the README's list"
++            },
++            {
++              "file": "test/facade/upload-converted.test.ts",
++              "name": "names that a code page makes unsafe are refused"
++            },
++            {
++              "file": "test/facade/upload-signs.test.ts",
++              "name": "names that a code page turns into a sign are refused"
++            },
++            {
++              "file": "tools/gates/upload-chains.test.ts",
++              "name": "no chain of steps makes an accepted name unsafe"
++            }
++          ]
++        },
++        {
++          "sentence": "`uploadSegment` accepts most emoji, and letters of every script with a few exceptions, such as `Š` at the start.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment takes the letters of every script"
++            },
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the README's harmless names"
++            },
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment takes most emoji"
++            }
++          ]
++        },
++        {
++          "sentence": "It accepts one or two spaces between words, as in `Invoice 2026.pdf`.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the examples in the README's list"
++            },
++            {
++              "file": "test/facade/upload-white-space.test.ts",
++              "name": "one or two spaces inside a name still pass"
++            }
++          ]
++        },
++        {
++          "sentence": "But it refuses some harmless names, such as `.gitignore`, `Škoda.pdf`, `Q：質問.txt`, `1～3.pdf`, `請求¥5000.pdf` and `50%25%20off.pdf`, because another program could give them a special meaning.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the README's harmless names"
++            }
++          ]
++        },
++        {
++          "sentence": "For example, an older Windows program converts a name to its own character set.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a Windows character set can turn Š into a backslash"
++            }
++          ]
++        },
++        {
++          "sentence": "If that set lacks a character, Windows can write another one in its place, usually a similar one.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a Windows character set can turn Š into a backslash"
++            },
++            {
++              "file": "tools/gates/oracles.test.ts",
++              "name": "a code page of Windows writes ~ for ～"
++            }
++          ]
++        },
++        {
++          "sentence": "So `1～3.pdf` could become `1~3.pdf`, which has the form of a short name.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment refuses the examples in the README's list"
++            },
++            {
++              "file": "tools/gates/oracles.test.ts",
++              "name": "a code page of Windows writes ~ for ～"
++            }
++          ]
++        },
++        {
++          "sentence": "For one character set, Windows even writes a `\\` in place of `Š`.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a Windows character set can turn Š into a backslash"
++            }
++          ]
++        },
++        {
++          "sentence": "A `\\` at the start means the root of the drive, so `Škoda.pdf` could become a path out of your folder.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a Windows character set can turn Š into a backslash"
++            }
++          ]
++        },
++        {
++          "sentence": "If you want to accept a name such as `Škoda.pdf`, put text of your own in front before you check:",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "text in front helps some of the harmless names"
++            }
++          ]
++        },
++        {
++          "sentence": "`uploadSegment` accepts `file-Škoda.pdf`.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "text in front helps some of the harmless names"
++            }
++          ]
++        },
++        {
++          "sentence": "An older program could still turn that name into a path to a subfolder, but the path stays in your folder.",
++          "tests": [
++            {
++              "file": "tools/gates/readme-reading.test.ts",
++              "name": "a Windows character set can turn Š into a backslash"
++            }
++          ]
++        },
++        {
++          "sentence": "For `1～3.pdf`, the text has to be longer.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "text in front helps some of the harmless names"
++            }
++          ]
++        },
++        {
++          "sentence": "A short name has at most eight characters before the ending, so `upload-1～3.pdf` passes, but `file-1～3.pdf` does not.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "text in front helps some of the harmless names"
++            }
++          ]
++        },
++        {
++          "sentence": "Text in front does not help `請求¥5000.pdf` or `50%25%20off.pdf`, because `uploadSegment` refuses `¥` and `%25` anywhere in a name.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "text in front helps some of the harmless names"
++            }
++          ]
++        },
++        {
++          "sentence": "Other programs can turn `¥` into `\\` and `%25` into `%`, which can start a new escape.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "other programs read ¥ and %25 as path syntax"
++            }
++          ]
++        },
++        {
++          "sentence": "Store such a file under a name that you generate, and keep the original name only for display.",
++          "untested": "Advice to the reader."
++        },
++        {
++          "sentence": "If a program converts names to another character set, check each name again after the conversion.",
++          "untested": "Advice to the reader."
++        },
++        {
++          "sentence": "`uploadSegment` can accept a name on one version of Node and refuse it on another, because each version has its own copy of Unicode, the standard that lists characters and says which of them are letters or emoji.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "a star in the emoji style passes until Unicode 17"
++            }
++          ]
++        },
++        {
++          "sentence": "For example, a name can have a star, `★`, followed by U+FE0F, an invisible character that asks for the emoji style.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "a star in the emoji style passes until Unicode 17"
++            }
++          ]
++        },
++        {
++          "sentence": "`uploadSegment` accepts that name on Node 24.13.0, which has Unicode 16, and refuses it on Node 26.6.0, which has Unicode 17.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "a star in the emoji style passes until Unicode 17"
++            }
++          ]
++        },
++        {
++          "sentence": "If you check stored names again after you update Node, decide first what your program does with a name that is now refused.",
++          "untested": "Advice to the reader."
++        },
++        {
++          "sentence": "The check does not look inside the file, so `page.php` and `setup.exe` pass.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment takes names of programs and fractions"
++            }
++          ]
++        },
++        {
++          "sentence": "So does `1½ cups.txt`, although `½` can become `1/2` if one program normalizes the name and another converts it to an old Windows character set.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "uploadSegment takes names of programs and fractions"
++            }
++          ]
++        },
++        {
++          "sentence": "The safest way is to store each upload under a name that you generate, and use the checked name only for display.",
++          "untested": "Advice to the reader."
++        }
++      ]
++    },
++    {
++      "document": "README.md",
++      "heading": "What Hodos does not protect against",
++      "claims": [
++        {
++          "sentence": "Hodos checks only text and never reads the disk or the network, so your program has to deal with these dangers itself:",
++          "tests": [
++            {
++              "file": "tools/gates/platform-independence.test.ts",
++              "name": "source names neither platform globals nor Node modules"
++            }
++          ]
++        },
++        {
++          "sentence": "| A symbolic link that leads out of the folder | Open with an option that refuses links, or open first and check where the open file is. If you resolve and check a path before you open it, someone can replace the link in between. | CWE-59 |",
++          "untested": "Hodos does nothing here, and the row says what to do instead."
++        },
++        {
++          "sentence": "| Someone replaces a file after your program checks it and before your program uses it | Open once and check the open file. | CWE-367 |",
++          "untested": "Hodos does nothing here, and the row says what to do instead."
++        },
++        {
++          "sentence": "| Dangerous contents in a file with a valid name | Check the contents and store uploads where nothing executes them. | CWE-434 |",
++          "untested": "Hodos does nothing here, and the row says what to do instead."
++        },
++        {
++          "sentence": "| A program found through a search path | Start programs by their full path. | CWE-427 |",
++          "untested": "Hodos does nothing here, and the row says what to do instead."
++        },
++        {
++          "sentence": "| A command built from text | Pass arguments as a list. | CWE-78 |",
++          "untested": "Hodos does nothing here, and the row says what to do instead."
++        },
++        {
++          "sentence": "| A server or proxy that decodes a URL twice | Test the whole chain with the double-encoding rows in the attack table. | CWE-174 |",
++          "untested": "Hodos does nothing here, and the row says what to do instead."
++        },
++        {
++          "sentence": "| Two names that a filesystem treats as one, for example by ignoring case or Unicode normalization (`é` can be stored as one character or as two) | Create files so that an existing file is an error. | CWE-178 |",
++          "untested": "Hodos does nothing here, and the row says what to do instead."
++        },
++        {
++          "sentence": "A system can still refuse a long name, because only `uploadSegment` limits the length.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "only uploadSegment limits the length of a name"
++            }
++          ]
++        },
++        {
++          "sentence": "A cast, `any` or untyped JavaScript can get plain text past TypeScript where a path or a name belongs.",
++          "tests": [
++            {
++              "file": "tools/gates/untyped-matrix.test.ts",
++              "name": "every function refuses wrong values with a failure"
++            }
++          ]
++        },
++        {
++          "sentence": "Hodos refuses that text when your program runs.",
++          "tests": [
++            {
++              "file": "tools/gates/untyped-matrix.test.ts",
++              "name": "every function refuses wrong values with a failure"
++            }
++          ]
++        },
++        {
++          "sentence": "The checks do not protect you from code that runs in your own program.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "code in the same program can forge a name"
++            }
++          ]
++        },
++        {
++          "sentence": "Such code can call `Object.getOwnPropertySymbols` on a name to find the hidden property where Hodos keeps the text, and then make a name such as `../../secret.txt`.",
++          "tests": [
++            {
++              "file": "test/facade/readme-claims.test.ts",
++              "name": "code in the same program can forge a name"
++            }
++          ]
++        },
++        {
++          "sentence": "A person who only sends your program a filename cannot do this.",
++          "untested": "It follows from what a text can hold, and it promises nothing that a call could show."
++        }
++      ]
++    }
++  ],
++  "oneSystem": [
++    {
++      "document": "README.md",
++      "line": "const uploads = posixPaths.parse(\"abs\", \"dir\", \"/srv/uploads/\");",
++      "why": "The folder starts at the root of Linux."
++    },
++    {
++      "document": "docs/examples.md",
++      "line": "const good = { dataFolder: \"/srv/data/\", logFile: \"/var/log/app.log\" };",
++      "why": "The settings start at the root of Linux."
++    }
++  ]
++}
+diff --git a/docs/examples.md b/docs/examples.md
+index 2291f6e..4f8fc58 100644
+--- a/docs/examples.md
++++ b/docs/examples.md
+@@ -421,9 +421,9 @@ Ok { value: '/downloads/What%20now%3F%2050%25%20off.pdf' }
+ ## Copy a file to the same place in another folder
+ 
+ A backup has the same folders as the application. We read the file's path relative
+-to the application, and add that path to both folders. On Windows, `paths.parse`
+-needs backslashes between the names. If the text can have slashes instead, use
+-`paths.parseLenient`.
++to the application, and add that path to both folders. We use `parseLenient`,
++because `paths.parse` accepts only backslashes between names on Windows. So the
++text `users/ada.json` works on both systems.
+ 
+ With Effect:
+ 
+@@ -434,7 +434,7 @@ import type { NativePaths } from "hodos-path/effect";
+ 
+ const copyPlan = (paths: NativePaths, text: string) =>
+   Result.gen(function* () {
+-    const file = yield* paths.parse("rel", "file", text);
++    const file = yield* paths.parseLenient("rel", "file", text);
+     const app = yield* paths.directoryFrom(["app"]);
+     const backup = yield* paths.directoryFrom(["backup"]);
+     const from = yield* paths.render(append(app, file));
+@@ -453,7 +453,7 @@ const showPlan = (text: string) =>
+ const onLinux = Effect.provide(Paths.layerPosix);
+ const onWindows = Effect.provide(Paths.layerWin32);
+ await Effect.runPromise(pipe(showPlan("users/ada.json"), onLinux));
+-await Effect.runPromise(pipe(showPlan("users\\ada.json"), onWindows));
++await Effect.runPromise(pipe(showPlan("users/ada.json"), onWindows));
+ ```
+ 
+ ```text
+@@ -471,7 +471,7 @@ import type { NativePaths } from "hodos-path/neverthrow";
+ const pathIn = (paths: NativePaths, folder: string, text: string) =>
+   Result.combine([
+     paths.directoryFrom([folder]),
+-    paths.parse("rel", "file", text),
++    paths.parseLenient("rel", "file", text),
+   ])
+     .map(([directory, file]) => append(directory, file))
+     .andThen(paths.render);
+@@ -483,7 +483,7 @@ const copyPlan = (paths: NativePaths, text: string) =>
+   ]).map(([from, to]) => ({ from, to }));
+ 
+ console.log(copyPlan(posixPaths, "users/ada.json"));
+-console.log(copyPlan(win32Paths, "users\\ada.json"));
++console.log(copyPlan(win32Paths, "users/ada.json"));
+ ```
+ 
+ ```text
+diff --git a/package.json b/package.json
+index 0fdf9f0..7da1d8e 100644
+--- a/package.json
++++ b/package.json
+@@ -52,7 +52,7 @@
+     "format": "prettier --write .",
+     "baseline": "bash tools/agent-baseline/scripts/baseline.sh check AGENTS.md",
+     "prose": "bash tools/prose/check.sh",
+-    "check": "bun run baseline && prettier --check . && bun run prose && tsc --noEmit && tsc -p test/tsconfig.json && tsc -p tools/gates/tsconfig.json && node tools/gates/check-vendor.ts && node tools/gates/check-layers.ts && node tools/gates/check-lint.ts && node tools/gates/check-gate-lint.ts && node tools/gates/check-recursion.ts && node --test \"tools/gates/**/*.test.ts\" \"test/**/*.test.ts\""
++    "check": "bun run baseline && prettier --check . && bun run prose && tsc --noEmit && tsc -p test/tsconfig.json && tsc -p tools/gates/tsconfig.json && node tools/gates/check-vendor.ts && node tools/gates/check-layers.ts && node tools/gates/check-lint.ts && node tools/gates/check-gate-lint.ts && node tools/gates/check-recursion.ts && node --import ./tools/gates/property-seed.ts --test \"tools/gates/**/*.test.ts\" \"test/**/*.test.ts\""
+   },
+   "devDependencies": {
+     "@eslint/js": "10.0.1",
+diff --git a/src/domain/iterable.ts b/src/domain/iterable.ts
+new file mode 100644
+index 0000000..1d3b5d6
+--- /dev/null
++++ b/src/domain/iterable.ts
+@@ -0,0 +1,45 @@
++import { hasHole } from "./holes.ts";
++import type { NotAList } from "./list.ts";
++import { isList, notAList } from "./list.ts";
++import type { Result } from "./result.ts";
++import { fail, succeed } from "./result.ts";
++
++/**
++ * Whether an input can give its items one at a time, as `for (const item of
++ * input)` asks for them. An array, a `Set` and a running generator can. A text
++ * can too, one character at a time, but a text is never a list of paths, so
++ * this check refuses it, also as an object made with `new String("a")`.
++ */
++const isIterable = (input: unknown): input is Iterable<unknown> =>
++  isObject(input)
++  && !isTextObject(input)
++  && Symbol.iterator in input
++  && typeof input[Symbol.iterator] === "function";
++
++/**
++ * Whether an input is a text wrapped in an object, as `new String("a")` makes
++ * it. The built-in `toString` gives its kind, also for an object from another
++ * frame of a page.
++ */
++const isTextObject = (input: object): boolean =>
++  Object.prototype.toString.call(input) === "[object String]";
++
++/** Whether an input can have members of its own. A function can. */
++const isObject = (input: unknown): input is object =>
++  typeof input === "function" || (typeof input === "object" && input !== null);
++
++/**
++ * Gathers the items of an array or of another iterable, in order. It reads the
++ * iterable once, because a generator can run only once. An input that is no
++ * iterable gives `NotAList`, and so do a text and an array with a hole, such as
++ * `new Array(3)`.
++ */
++export const gatherItems = <Item>(
++  input: Iterable<Item>,
++): Result<ReadonlyArray<Item>, NotAList> =>
++  isIterable(input) && !isSparse(input)
++    ? succeed(Array.from(input))
++    : fail(notAList());
++
++/** Whether an input is an array with a hole. Other iterables have none. */
++const isSparse = (input: unknown): boolean => isList(input) && hasHole(input);
+diff --git a/src/facade/checked.ts b/src/facade/checked.ts
+index 3d2b8a3..c43bf21 100644
+--- a/src/facade/checked.ts
++++ b/src/facade/checked.ts
+@@ -1,5 +1,6 @@
+ import type { Extension } from "../domain/extension.ts";
+ import { flow, pipe } from "../domain/flow.ts";
++import { gatherItems } from "../domain/iterable.ts";
+ import { checkAnyName, checkName } from "../domain/name-kind.ts";
+ import type { RelativeDirectory } from "../domain/path-instances.ts";
+ import type { PathKind } from "../domain/path-kind.ts";
+@@ -14,6 +15,7 @@ import {
+ } from "../features/checked-paths.ts";
+ import {
+   extensionKindFailure,
++  listFailure,
+   nameFailure,
+   namesFailure,
+   pathFailure,
+@@ -27,6 +29,7 @@ import { valueOrThrow } from "./throwing.ts";
+ export const pathOrThrow = /* @__PURE__ */ valueOrThrow(pathFailure);
+ const nameOrThrow = /* @__PURE__ */ valueOrThrow(nameFailure);
+ const namesOrThrow = /* @__PURE__ */ valueOrThrow(namesFailure);
++const listOrThrow = /* @__PURE__ */ valueOrThrow(listFailure);
+ const extensionOrThrow = /* @__PURE__ */ valueOrThrow(extensionKindFailure);
+ 
+ /** Requires a path of one kind, such as the relative paths of a target. */
+@@ -47,6 +50,14 @@ export const requireAnyName = /* @__PURE__ */ flow(checkAnyName, nameOrThrow);
+ export const requireNames = <T extends Target>(target: T) =>
+   flow(checkNames(target), namesOrThrow);
+ 
++/**
++ * Requires an array without holes or another iterable, such as a `Set`, and
++ * gives its items. It does not look at the items.
++ */
++export const requireItems = <Item>(
++  input: Iterable<Item>,
++): ReadonlyArray<Item> => pipe(input, gatherItems, listOrThrow);
++
+ /** Makes the `withExtension` of a target, which waits for the name. */
+ export const checkedExtension = <T extends Target>(target: T) => {
+   const extend = extendChecked(target);
+diff --git a/src/facade/effect/native.ts b/src/facade/effect/native.ts
+index 71eec31..6663f5e 100644
+--- a/src/facade/effect/native.ts
++++ b/src/facade/effect/native.ts
+@@ -110,7 +110,9 @@ interface NativeReducer {
+    * Appends relative native directories in order. An empty iterable
+    * gives `empty`, the identity on either side.
+    * A value that is not a relative directory of this target throws a plain
+-   * Error whose `cause` has the code `NotAPath`.
++   * Error whose `cause` has the code `NotAPath`. `combineAll` takes an array,
++   * a `Set` or any other iterable but a text. Another value, or an array with
++   * a hole, such as `new Array(3)`, gives the code `NotAList`.
+    */
+   readonly ReducerAppend: Reducer.Reducer<RelativeDirectory<"native">>;
+ }
+diff --git a/src/facade/effect/posix.ts b/src/facade/effect/posix.ts
+index ed3e5a6..2262330 100644
+--- a/src/facade/effect/posix.ts
++++ b/src/facade/effect/posix.ts
+@@ -109,7 +109,9 @@ export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
+  * Appends relative directories of this target in input order.
+  * An empty iterable produces `empty`, the identity on either side.
+  * A value that is not a relative directory of this target throws a plain
+- * Error whose `cause` has the code `NotAPath`.
++ * Error whose `cause` has the code `NotAPath`. `combineAll` takes an array, a
++ * `Set` or any other iterable but a text. Another value, or an array with a
++ * hole, such as `new Array(3)`, gives the code `NotAList`.
+  */
+ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+   directory,
+diff --git a/src/facade/effect/reducer.ts b/src/facade/effect/reducer.ts
+index 34b49da..7a6a3c2 100644
+--- a/src/facade/effect/reducer.ts
++++ b/src/facade/effect/reducer.ts
+@@ -1,14 +1,19 @@
+ import { Array, Reducer, flow } from "effect";
+ import type { Constructors } from "../../domain/constructors.ts";
+ import { segmentsOf } from "../../domain/path.ts";
+-import { joinDirectoriesOf, requireDirectoryLike } from "../checked.ts";
++import {
++  joinDirectoriesOf,
++  requireDirectoryLike,
++  requireItems,
++} from "../checked.ts";
+ import type { RelativeDirectory } from "../../domain/path-instances.ts";
+ import type { Target } from "../../domain/target.ts";
+ 
+ /**
+  * Makes the reducer that joins the relative directories of a target. Its
+  * `combineAll` gathers the names once, where joining two at a time would copy
+- * every earlier name again at each step.
++ * every earlier name again at each step. It throws `NotAList` for a value that
++ * is no iterable, for a text and for an array with a hole.
+  */
+ export const reducerAppendIn = <T extends Target>({
+   empty,
+@@ -22,6 +27,6 @@ export const reducerAppendIn = <T extends Target>({
+   return Reducer.make<RelativeDirectory<T>>(
+     joinDirectoriesOf(empty),
+     empty,
+-    flow(Array.fromIterable, Array.flatMap(namesOf), directory),
++    flow(requireItems, Array.flatMap(namesOf), directory),
+   );
+ };
+diff --git a/src/facade/effect/url.ts b/src/facade/effect/url.ts
+index fb63fb4..3c92407 100644
+--- a/src/facade/effect/url.ts
++++ b/src/facade/effect/url.ts
+@@ -113,7 +113,9 @@ export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
+  * Appends relative directories of this target in input order.
+  * An empty iterable produces `empty`, the identity on either side.
+  * A value that is not a relative directory of this target throws a plain
+- * Error whose `cause` has the code `NotAPath`.
++ * Error whose `cause` has the code `NotAPath`. `combineAll` takes an array, a
++ * `Set` or any other iterable but a text. Another value, or an array with a
++ * hole, such as `new Array(3)`, gives the code `NotAList`.
+  */
+ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+   directory,
+diff --git a/src/facade/effect/win32.ts b/src/facade/effect/win32.ts
+index aff2d60..bb809ef 100644
+--- a/src/facade/effect/win32.ts
++++ b/src/facade/effect/win32.ts
+@@ -155,7 +155,9 @@ export const SegmentFromString = /* @__PURE__ */ segmentFromStringIn(
+  * Appends relative directories of this target in input order.
+  * An empty iterable produces `empty`, the identity on either side.
+  * A value that is not a relative directory of this target throws a plain
+- * Error whose `cause` has the code `NotAPath`.
++ * Error whose `cause` has the code `NotAPath`. `combineAll` takes an array, a
++ * `Set` or any other iterable but a text. Another value, or an array with a
++ * hole, such as `new Array(3)`, gives the code `NotAList`.
+  */
+ export const ReducerAppend = /* @__PURE__ */ reducerAppendIn({
+   directory,
+diff --git a/test/facade/readme-claims.test.ts b/test/facade/readme-claims.test.ts
+new file mode 100644
+index 0000000..ad19c10
+--- /dev/null
++++ b/test/facade/readme-claims.test.ts
+@@ -0,0 +1,230 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import {
++  posix,
++  posixPaths,
++  segmentsOf,
++  textOf,
++  url,
++  win32,
++  win32Paths,
++} from "../../src/facade/index.ts";
++import { conversions } from "./code-pages.fixtures.ts";
++import { callWith } from "./wrong-kinds.ts";
++
++// Sentences of the README that name an example of their own. The list in
++// `docs/claims.json` ties each sentence to one of these tests.
++
++const targets = [posix, win32, url, posixPaths, win32Paths];
++
++/** The code of a refusal of an upload name, or `accepted` on every target. */
++const uploadAnswer = (name: string): string => {
++  const answerOf = ({ safeUploadSegment }: (typeof targets)[number]) => {
++    const result = safeUploadSegment(name);
++    return result.success ? "accepted" : result.error.code;
++  };
++  const answers = [...new Set(targets.map(answerOf))];
++  assert.equal(answers.length, 1, name);
++  return answers.join();
++};
++
++await test("uploadSegment refuses .htaccess, which segment takes", () => {
++  assert.equal(textOf(posix.segment(".htaccess")), ".htaccess");
++  assert.equal(uploadAnswer(".htaccess"), "LeadingCharacter");
++});
++
++/** The harmless names that the README lists, with the code of each. */
++const harmless: ReadonlyArray<readonly [name: string, code: string]> = [
++  [".gitignore", "LeadingCharacter"],
++  ["\u0160koda.pdf", "LookAlike"],
++  ["Q\uff1a\u8cea\u554f.txt", "LookAlikeName"],
++  ["1\uff5e3.pdf", "LookAlikeName"],
++  ["\u8acb\u6c42\u00a55000.pdf", "LookAlike"],
++  ["50%25%20off.pdf", "EscapedCharacter"],
++];
++
++await test("uploadSegment refuses the README's harmless names", () => {
++  for (const [name, code] of harmless) {
++    assert.equal(uploadAnswer(name), code, name);
++  }
++});
++
++await test("text in front helps some of the harmless names", () => {
++  const passes = (name: string) => uploadAnswer(name) === "accepted";
++  assert.ok(passes("file-\u0160koda.pdf"));
++  assert.ok(passes("upload-1\uff5e3.pdf"));
++  assert.equal(passes("file-1\uff5e3.pdf"), false);
++  assert.equal(passes("upload-\u8acb\u6c42\u00a55000.pdf"), false);
++  assert.equal(passes("upload-50%25%20off.pdf"), false);
++});
++
++await test("uploadSegment refuses the examples in the README's list", () => {
++  const examples: ReadonlyArray<readonly [name: string, code: string]> = [
++    ["%2drf", "LookAlikeName"],
++    ["%7eroot", "LookAlikeName"],
++    ["a   b.exe", "WhiteSpace"],
++    ["a.txt ", "TrailingDotOrSpace"],
++    ["a\u200bb", "InvisibleCharacter"],
++    ["a\u2800b", "InvisibleCharacter"],
++    ["a\uff0fb", "LookAlikeName"],
++    ["a%2fb", "EscapedCharacter"],
++    ["GIT~1", "ShortName"],
++    ["GIT~1.TXT", "ShortName"],
++    ["\u2500 notes.txt", "LookAlikeName"],
++    ["\uff5eroot", "LookAlikeName"],
++  ];
++  for (const [name, code] of examples) {
++    assert.equal(uploadAnswer(name), code, name);
++  }
++  assert.equal(uploadAnswer("Invoice 2026.pdf"), "accepted");
++  assert.equal(uploadAnswer("Invoice  2026.pdf"), "accepted");
++});
++
++await test("uploadSegment refuses each character for private use", () => {
++  const characterAt = (_: unknown, point: number) =>
++    String.fromCodePoint(point);
++  const isPrivate = (character: string) => /^\p{Co}$/u.test(character);
++  const characters = Array.from({ length: 0x11_0000 }, characterAt);
++  const privateUse = characters.filter(isPrivate);
++  assert.ok(privateUse.length > 130_000);
++  const passes = (character: string) =>
++    posix.safeUploadSegment(`a${character}b`).success;
++  assert.deepEqual(privateUse.filter(passes), []);
++});
++
++await test("a star in the emoji style passes until Unicode 17", () => {
++  const isOlder = Number(process.versions["unicode"]) < 17;
++  const answer = isOlder ? "accepted" : "InvisibleCharacter";
++  assert.equal(uploadAnswer("\u2605\ufe0f"), answer);
++});
++
++await test("uploadSegment takes names of programs and fractions", () => {
++  for (const name of ["page.php", "setup.exe", "1\u00bd cups.txt"]) {
++    assert.equal(uploadAnswer(name), "accepted", name);
++  }
++});
++
++await test("uploadSegment refuses a dot, dash, tilde or space first", () => {
++  for (const first of [".", "-", "\u2013", "\u2212", "~", " "]) {
++    assert.equal(uploadAnswer(first + "a.txt"), "LeadingCharacter", first);
++  }
++});
++
++await test("uploadSegment takes the letters of every script", () => {
++  const characterAt = (_: unknown, point: number) =>
++    String.fromCodePoint(point);
++  const isLetter = (character: string) => /^\p{L}$/u.test(character);
++  const isRefused = (character: string) =>
++    !posix.safeUploadSegment(`ab${character}c`).success;
++  const letters = Array.from({ length: 0x11_0000 }, characterAt).filter(
++    isLetter,
++  );
++  assert.ok(letters.length > 130_000);
++  // U+02CA looks like an acute accent. The other four draw nothing.
++  assert.deepEqual(letters.filter(isRefused), [
++    "\u02ca",
++    "\u115f",
++    "\u1160",
++    "\u3164",
++    "\uffa0",
++  ]);
++});
++
++const lenientNames = (pathname: string) => {
++  const read = url.safeParseLenient("abs", "noTrailingSlash", pathname);
++  return read.success ? segmentsOf(read.data).map(textOf) : read.error;
++};
++
++await test("url refuses what URL would resolve or misread", () => {
++  const dot = { code: "DotSegment", text: ".." };
++  assert.deepEqual(lenientNames("/files/%2e%2e/admin"), {
++    code: "InvalidName",
++    position: 1,
++    reason: dot,
++  });
++  assert.deepEqual(lenientNames("/a%2Fb"), {
++    code: "InvalidName",
++    position: 0,
++    reason: { code: "ForbiddenCharacter", index: 1 },
++  });
++  assert.deepEqual(lenientNames("/a//b"), {
++    code: "InvalidName",
++    position: 1,
++    reason: { code: "EmptySegment" },
++  });
++  assert.deepEqual(lenientNames("//a"), { code: "InvalidRoot" });
++});
++
++await test("URL reads a plain ? as the start of the query", () => {
++  const address = new URL("/what now?.pdf", "https://example.test/");
++  assert.equal(address.pathname, "/what%20now");
++  assert.equal(address.search, "?.pdf");
++});
++
++await test("url refuses a plain colon first in a relative path", () => {
++  const read = (text: string) =>
++    url.safeParseLenient("rel", "noTrailingSlash", text);
++  const refused = read("12:30");
++  assert.ok(!refused.success && refused.error.code === "InvalidEncoding");
++  for (const text of ["12%3A30", "./12:30"]) {
++    const page = read(text);
++    assert.ok(page.success && url.render(page.data) === "12%3A30", text);
++  }
++  assert.deepEqual(lenientNames("/12:30"), ["12:30"]);
++  // The standard reads the text before a plain colon as a scheme.
++  const base = "https://example.test/";
++  assert.equal(new URL("mailto:30", base).protocol, "mailto:");
++  assert.equal(new URL("mailto%3A30", base).protocol, "https:");
++});
++
++await test("code in the same program can forge a name", () => {
++  const name = posix.segment("a");
++  const [hidden] = Object.getOwnPropertySymbols(name);
++  assert.ok(hidden !== undefined);
++  const secret = "../../secret.txt";
++  const property: unknown = Reflect.get(name, hidden);
++  assert.ok(typeof property === "object" && property !== null);
++  const forged = { [hidden]: { ...property, text: secret } };
++  assert.equal(callWith(textOf, forged)(), secret);
++});
++
++await test("URL resolves escaped dots and adds a slash", () => {
++  const address = new URL("https://example.test/files/%2e%2e/admin");
++  assert.equal(address.pathname, "/admin");
++  address.pathname = "docs/a";
++  assert.equal(address.pathname, "/docs/a");
++});
++
++await test("only uploadSegment limits the length of a name", () => {
++  const long = "a".repeat(10_000);
++  assert.equal(uploadAnswer(long), "NameTooLong");
++  for (const { safeSegment } of targets) {
++    assert.equal(safeSegment(long).success, true);
++  }
++});
++
++await test("uploadSegment takes most emoji", () => {
++  const characterAt = (_: unknown, point: number) =>
++    String.fromCodePoint(point);
++  const isEmoji = (character: string) =>
++    /^\p{Emoji_Presentation}$/u.test(character);
++  const passes = (character: string) =>
++    posix.safeUploadSegment(`a${character}.png`).success;
++  const emoji = Array.from({ length: 0x11_0000 }, characterAt).filter(isEmoji);
++  assert.ok(emoji.length > 1_000);
++  assert.ok(emoji.filter(passes).length > emoji.length / 2);
++});
++
++await test("other programs read \u00a5 and %25 as path syntax", () => {
++  const isBackslash = ({ character, result }: (typeof conversions)[number]) =>
++    character === "\u00a5" && result === "\\";
++  assert.ok(conversions.some(isBackslash));
++  assert.equal(decodeURIComponent("%252f"), "%2f");
++  assert.equal(decodeURIComponent("%2f"), "/");
++  for (const place of ["%25a", "a%25", "a%25b"]) {
++    assert.equal(uploadAnswer(place), "EscapedCharacter", place);
++  }
++  for (const place of ["\u00a5a", "a\u00a5", "a\u00a5b"]) {
++    assert.equal(uploadAnswer(place), "LookAlike", place);
++  }
++});
+diff --git a/test/facade/wrong-kinds-in-instances.test.ts b/test/facade/wrong-kinds-in-instances.test.ts
+index c7342fd..2272fd9 100644
+--- a/test/facade/wrong-kinds-in-instances.test.ts
++++ b/test/facade/wrong-kinds-in-instances.test.ts
+@@ -10,6 +10,7 @@ import { callWith, errorWith, samples, strangers } from "./wrong-kinds.ts";
+ 
+ const expected = { target: "posix", anchor: "rel", endpoint: "dir" };
+ const right = posix.directoryFrom(["a"]);
++const second = posix.directoryFrom(["b"]);
+ const isRight = ({ kind }: (typeof samples)[number]) =>
+   JSON.stringify(kind) === JSON.stringify(expected);
+ const rows = [
+@@ -42,3 +43,69 @@ await test("the equality of a target refuses other values", () => {
+   const other = { code: "NotAPath", ...{ expected: { target: "posix" } } };
+   assert.throws(callWith(equals, right, win32.empty), errorWith(other));
+ });
++
++/** A collection that is no array, as a program of its own can have one. */
++const ownCollection = {
++  *[Symbol.iterator]() {
++    yield right;
++    yield second;
++  },
++};
++
++const reducers = Object.entries({
++  posix: forEffect.posix,
++  win32: forEffect.win32,
++  url: forEffect.url,
++  posixPaths: forEffect.posixPaths,
++  win32Paths: forEffect.win32Paths,
++});
++const holed = new Array<unknown>(3);
++const notLists: ReadonlyArray<unknown> = [
++  undefined,
++  null,
++  "",
++  "a/b",
++  new String(""),
++  new String("a"),
++  0,
++  true,
++  {},
++  posix.root,
++  { [Symbol.iterator]: "a" },
++  () => [],
++  holed,
++];
++
++for (const [name, { ReducerAppend }] of reducers) {
++  await test(name + " combines nothing but a list or another iterable", () => {
++    const { combineAll } = ReducerAppend;
++    for (const value of notLists) {
++      const refusal = errorWith({ code: "NotAList" });
++      assert.throws(callWith(combineAll, value), refusal);
++    }
++    const { initialValue } = ReducerAppend;
++    for (const none of [[], new Set(), new Map(), [].values()]) {
++      assert.deepEqual(callWith(combineAll, none)(), initialValue);
++    }
++  });
++}
++
++await test("combineAll reads any iterable once and in order", () => {
++  const { combine, combineAll } = forEffect.posix.ReducerAppend;
++  const both = combine(right, second);
++  assert.equal(posix.render(both), "a/b/");
++  const collections = [
++    [right, second],
++    [right, second].values(),
++    new Map([
++      ["a", right],
++      ["b", second],
++    ]).values(),
++    ownCollection,
++    ownCollection[Symbol.iterator](),
++  ];
++  for (const collection of collections) {
++    assert.deepEqual(combineAll(collection), both);
++  }
++  assert.deepEqual(combineAll(new Set([right])), right);
++});
+diff --git a/tools/gates/claims-documents.fixtures.ts b/tools/gates/claims-documents.fixtures.ts
+new file mode 100644
+index 0000000..ebf9c1c
+--- /dev/null
++++ b/tools/gates/claims-documents.fixtures.ts
+@@ -0,0 +1,126 @@
++import ts from "typescript";
++
++const fencedCode = /^```[\s\S]*?^```$/gm;
++const link = /!?\[([^\]]*)\]\([^)]*\)/gu;
++const whiteSpace = /\s+/gu;
++const headingLine = /^(#+) (.*)$/u;
++
++/** A sentence ends before a space and a capital or a code word. */
++const sentenceEnd = /(?<=[.?!:]) (?=[A-Z`"])/u;
++const startsItem = /^(?:- |\|)/u;
++const isTableRule = (line: string): boolean => /^\|[ |:-]+\|$/u.test(line);
++
++/** One line of text, with the words of a link and without its address. */
++export const plainText = (text: string): string =>
++  text.replace(link, "$1").replace(whiteSpace, " ").trim();
++
++/**
++ * The text below a heading, up to the next heading of its level or above, or
++ * `undefined` when the document does not have the heading.
++ */
++const sectionLines = (
++  document: string,
++  heading: string,
++): ReadonlyArray<string> | undefined => {
++  const lines = document.replace(fencedCode, "").split("\n");
++  const levelOf = (line: string) => headingLine.exec(line)?.[1]?.length ?? 0;
++  const isHeading = (line: string) => headingLine.exec(line)?.[2] === heading;
++  const start = lines.findIndex(isHeading);
++  if (start < 0) return undefined;
++  const level = levelOf(lines[start] ?? "");
++  const rest = lines.slice(start + 1);
++  const isNext = (line: string) => levelOf(line) > 0 && levelOf(line) <= level;
++  const end = rest.findIndex(isNext);
++  return end < 0 ? rest : rest.slice(0, end);
++};
++
++/** Puts the lines of each paragraph, list item and table row together. */
++const blocksOf = (lines: ReadonlyArray<string>): ReadonlyArray<string> => {
++  const blocks: Array<string> = [];
++  let isOpen = false;
++  for (const line of lines) {
++    const isText = line.trim() !== "" && !headingLine.test(line);
++    if (isText && isOpen && !startsItem.test(line)) {
++      blocks.push([blocks.pop() ?? "", line].join(" "));
++    } else if (isText) blocks.push(line);
++    isOpen = isText;
++  }
++  return blocks;
++};
++
++/** Leaves out the head of each table, which is the row before the rule. */
++const withoutTableHeads = (
++  blocks: ReadonlyArray<string>,
++): ReadonlyArray<string> => {
++  const isRow = (block: string, index: number) =>
++    !isTableRule(block) && !isTableRule(blocks[index + 1] ?? "");
++  return blocks.filter(isRow);
++};
++
++/**
++ * Every sentence of a section, each list item split like a paragraph, and each
++ * row of a table as one sentence. `undefined` when the heading is not there.
++ */
++export const sentencesOf = (
++  document: string,
++  heading: string,
++): ReadonlyArray<string> | undefined => {
++  const lines = sectionLines(document, heading);
++  const split = (block: string) =>
++    block.startsWith("|")
++      ? [plainText(block)]
++      : plainText(block.replace(/^- /u, "")).split(sentenceEnd);
++  return lines === undefined
++    ? undefined
++    : withoutTableHeads(blocksOf(lines)).flatMap(split);
++};
++
++/** The text of an expression with only texts in it, joined by `+`. */
++const staticText = (node: ts.Expression): string | undefined => {
++  if (ts.isStringLiteralLike(node)) return node.text;
++  if (!ts.isBinaryExpression(node)) return undefined;
++  const parts = [staticText(node.left), staticText(node.right)];
++  const isKnown = (part: string | undefined) => part !== undefined;
++  const isSum = node.operatorToken.kind === ts.SyntaxKind.PlusToken;
++  return isSum && parts.every(isKnown) ? parts.join("") : undefined;
++};
++
++/** Whether a call is `test(...)` or, inside a test, `context.test(...)`. */
++const isTestCall = ({ expression }: ts.CallExpression): boolean =>
++  (ts.isIdentifier(expression) && expression.text === "test")
++  || (ts.isPropertyAccessExpression(expression)
++    && expression.name.text === "test");
++
++const ignoring = new Set(["skip", "todo", "only"]);
++
++/** Whether an argument is an object with an option that ignores the test. */
++const ignoresTest = (argument: ts.Expression): boolean => {
++  const isIgnoring = ({ name }: ts.ObjectLiteralElementLike) =>
++    name !== undefined && ts.isIdentifier(name) && ignoring.has(name.text);
++  return (
++    ts.isObjectLiteralExpression(argument)
++    && argument.properties.some(isIgnoring)
++  );
++};
++
++/**
++ * The names of the tests in a file, read from its syntax. A name that the
++ * file computes, such as `target + " refuses"`, is not among them.
++ */
++export const testNames = (code: string): ReadonlySet<string> => {
++  const source = ts.createSourceFile("tests.ts", code, ts.ScriptTarget.Latest);
++  const names = new Set<string>();
++  const nodes: Array<ts.Node> = [source];
++  const collect = (node: ts.Node): void => {
++    nodes.push(node);
++  };
++  for (const node of nodes) {
++    if (ts.isCallExpression(node) && isTestCall(node)) {
++      const [title, ...others] = node.arguments;
++      const name = title === undefined ? undefined : staticText(title);
++      if (name !== undefined && !others.some(ignoresTest)) names.add(name);
++    }
++    ts.forEachChild(node, collect);
++  }
++  return names;
++};
+diff --git a/tools/gates/claims-examples.fixtures.ts b/tools/gates/claims-examples.fixtures.ts
+new file mode 100644
+index 0000000..e9027ec
+--- /dev/null
++++ b/tools/gates/claims-examples.fixtures.ts
+@@ -0,0 +1,90 @@
++import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import type { TestContext } from "node:test";
++import { run } from "./package.fixtures.ts";
++
++/** A program of a document and what the document says that it prints. */
++export interface Example {
++  readonly code: string;
++  readonly output: string;
++}
++
++const programWithOutput =
++  /^```ts\n([\s\S]*?)^```\n\n```text\n([\s\S]*?)^```$/gm;
++
++/** The programs of a document that have an output, in order. */
++export const examplesIn = (document: string): ReadonlyArray<Example> => {
++  const exampleOf = ([, code = "", output = ""]: RegExpExecArray) => ({
++    code,
++    output,
++  });
++  return [...document.matchAll(programWithOutput)].map(exampleOf);
++};
++
++/** The names of the POSIX service in the four entries, and their partners. */
++const partners: ReadonlyArray<readonly [posix: string, windows: string]> = [
++  ["posixPaths", "win32Paths"],
++  ["layerPosix", "layerWin32"],
++  ["PosixPathsProvider", "Win32PathsProvider"],
++];
++
++/**
++ * Whether a program uses a service of POSIX and none of Windows. A program with
++ * both already prints what it does on Windows, and its output is tested.
++ */
++export const hasOneService = ({ code }: Example): boolean => {
++  const usesPosix = ([posix]: readonly [string, string]) =>
++    code.includes(posix);
++  const usesWindows = ([, windows]: readonly [string, string]) =>
++    code.includes(windows);
++  return partners.some(usesPosix) && !partners.some(usesWindows);
++};
++
++/** The same program with the service of Windows. */
++export const withWindowsService = ({ code, output }: Example): Example => {
++  const swap = (text: string, [posix, windows]: readonly [string, string]) =>
++    text.replaceAll(posix, windows);
++  return { code: partners.reduce(swap, code), output };
++};
++
++const entries: Readonly<Record<string, string>> = {
++  "hodos-path": "../../src/facade/index.ts",
++  "hodos-path/effect": "../../src/facade/effect/index.ts",
++  "hodos-path/fp-ts": "../../src/facade/fp-ts/index.ts",
++  "hodos-path/neverthrow": "../../src/facade/neverthrow/index.ts",
++};
++const importedName = /(?<= from )"([^"]+)"/gu;
++
++/** Names each imported module by its address, so any folder can run it. */
++const withAddresses = (code: string): string => {
++  const addressOf = (_: string, name: string) => {
++    const entry = entries[name];
++    const address =
++      entry === undefined
++        ? import.meta.resolve(name)
++        : new URL(entry, import.meta.url).href;
++    return JSON.stringify(address);
++  };
++  return code.replace(importedName, addressOf);
++};
++
++/** Runs a program and gives what it printed. */
++export const outputOf = (context: TestContext, { code }: Example): string => {
++  const folder = realpathSync.native(
++    mkdtempSync(join(tmpdir(), "hodos-claims-")),
++  );
++  context.after(() => {
++    rmSync(folder, { recursive: true, force: true });
++  });
++  const file = join(folder, "example.mts");
++  writeFileSync(file, withAddresses(code));
++  return run(process.execPath, [file], folder);
++};
++
++/**
++ * The output with `/` for each separator of Windows, which `console.log`
++ * writes as two backslashes inside a list or an object.
++ */
++export const withSlashes = (output: string): string =>
++  output.replace(/\\{1,2}/gu, "/");
+diff --git a/tools/gates/claims.fixtures.ts b/tools/gates/claims.fixtures.ts
+new file mode 100644
+index 0000000..075f70b
+--- /dev/null
++++ b/tools/gates/claims.fixtures.ts
+@@ -0,0 +1,142 @@
++import { Schema } from "effect";
++import { sentencesOf, testNames } from "./claims-documents.fixtures.ts";
++import type { Example } from "./claims-examples.fixtures.ts";
++import {
++  examplesIn,
++  hasOneService,
++  withSlashes,
++  withWindowsService,
++} from "./claims-examples.fixtures.ts";
++
++const NamedTest = Schema.Struct({ file: Schema.String, name: Schema.String });
++
++/** A sentence that tests show to be true. */
++const Tested = Schema.Struct({
++  sentence: Schema.String,
++  tests: Schema.NonEmptyArray(NamedTest),
++});
++
++/** A sentence that no test can show, such as advice, with the reason. */
++const Untested = Schema.Struct({
++  sentence: Schema.String,
++  untested: Schema.NonEmptyString,
++});
++type Claim = typeof Tested.Type | typeof Untested.Type;
++
++/** An example that does not work with the service of Windows. */
++const Exception = Schema.Struct({
++  document: Schema.String,
++  /** A line that only this example has. */
++  line: Schema.NonEmptyString,
++  why: Schema.NonEmptyString,
++});
++type Exception = typeof Exception.Type;
++
++/** The content of `docs/claims.json`. */
++export const Ledger = Schema.Struct({
++  sections: Schema.Array(
++    Schema.Struct({
++      document: Schema.String,
++      heading: Schema.String,
++      claims: Schema.Array(Schema.Union([Tested, Untested])),
++    }),
++  ),
++  /** Examples that are meant for one system. */
++  oneSystem: Schema.Array(Exception),
++});
++export type Ledger = typeof Ledger.Type;
++type Section = Ledger["sections"][number];
++
++/** Gives the content of a file of the repository, if it is there. */
++type Read = (file: string) => string | undefined;
++
++/** The files that the check runs. A test in another file shows nothing. */
++const runsInCheck = /^(?:test|tools\/gates)\/.*\.test\.ts$/u;
++
++const checkClaim =
++  (read: Read) =>
++  (claim: Claim): ReadonlyArray<string> => {
++    if (!("tests" in claim)) return [];
++    const isGone = ({ file, name }: typeof NamedTest.Type) =>
++      !runsInCheck.test(file) || !testNames(read(file) ?? "").has(name);
++    const report = ({ file, name }: typeof NamedTest.Type) =>
++      `${file} has no test "${name}"`;
++    return claim.tests.filter(isGone).map(report);
++  };
++
++const checkSection =
++  (read: Read) =>
++  ({ document, heading, claims }: Section): ReadonlyArray<string> => {
++    const sentences = sentencesOf(read(document) ?? "", heading);
++    const place = `${document}, ${heading}: `;
++    if (sentences === undefined) return [place + "no such section"];
++    const claimed = claims.map(({ sentence }) => sentence);
++    const isNew = (sentence: string) => !claimed.includes(sentence);
++    const isGone = (sentence: string) => !sentences.includes(sentence);
++    return [
++      ...(sentences.length === 0 ? [place + "no sentences"] : []),
++      ...sentences
++        .filter(isNew)
++        .map(text => `${place}not in the list: ${text}`),
++      ...claimed.filter(isGone).map(text => `${place}no longer there: ${text}`),
++      ...claims.flatMap(checkClaim(read)),
++    ];
++  };
++
++/**
++ * Compares the list with the documents and the tests. Every sentence of a
++ * section in the list has to be there, so a new promise needs a test too.
++ */
++export const checkClaims = (
++  { sections }: Ledger,
++  read: Read,
++): ReadonlyArray<string> =>
++  sections.length === 0
++    ? ["the list has no sections"]
++    : sections.flatMap(checkSection(read));
++
++/** The first line of an example that is no import, to name it in a report. */
++const titleOf = ({ code }: Example): string => {
++  const isStatement = (line: string) => line.startsWith("const ");
++  return code.split("\n").find(isStatement) ?? code;
++};
++
++/**
++ * Runs each example of a document that has only the service of POSIX with
++ * that of Windows. It has to print the same with other separators, unless the
++ * list has a line of it. `outputOf` runs a program and gives what it printed,
++ * or `undefined` when it fails.
++ */
++export const checkExamples = (
++  document: string,
++  text: string,
++  exceptions: ReadonlyArray<Exception>,
++  outputOf: (example: Example) => string | undefined,
++): ReadonlyArray<string> => {
++  const examples = examplesIn(text).filter(hasOneService);
++  const hasLine = (example: Example) => (exception: Exception) =>
++    exception.document === document
++    && example.code.split("\n").includes(exception.line);
++  const check = (example: Example): ReadonlyArray<string> => {
++    const written = outputOf(withWindowsService(example)) ?? "";
++    const works = withSlashes(written) === withSlashes(example.output);
++    const isListed = exceptions.some(hasLine(example));
++    if (works !== isListed) return [];
++    const problem = works
++      ? "works on Windows, so it has no place in the list: "
++      : "fails with the service of Windows: ";
++    return [`${document}, ${problem}${titleOf(example)}`];
++  };
++  const isUnused = (exception: Exception) => {
++    const isMeant = (example: Example) => hasLine(example)(exception);
++    return (
++      exception.document === document && examples.filter(isMeant).length !== 1
++    );
++  };
++  const reportUnused = ({ line }: Exception) =>
++    `${document}, not in exactly one example: ${line}`;
++  return [
++    ...examples.flatMap(check),
++    ...exceptions.filter(isUnused).map(reportUnused),
++  ];
++};
+diff --git a/tools/gates/claims.test.ts b/tools/gates/claims.test.ts
+new file mode 100644
+index 0000000..9560bda
+--- /dev/null
++++ b/tools/gates/claims.test.ts
+@@ -0,0 +1,220 @@
++import assert from "node:assert/strict";
++import { existsSync, readFileSync } from "node:fs";
++import { join } from "node:path";
++import { test } from "node:test";
++import { Result, Schema } from "effect";
++import { attempt } from "../../test/format/returns.ts";
++import type { Ledger as Claims } from "./claims.fixtures.ts";
++import { checkClaims, checkExamples, Ledger } from "./claims.fixtures.ts";
++import { sentencesOf, testNames } from "./claims-documents.fixtures.ts";
++import type { Example } from "./claims-examples.fixtures.ts";
++import {
++  examplesIn,
++  hasOneService,
++  outputOf,
++} from "./claims-examples.fixtures.ts";
++import { repository } from "./lint-fixtures.ts";
++
++// `docs/claims.json` has every sentence of some sections of the documents.
++// Beside each one it names the tests that show the sentence to be true, or
++// says why no test can. So nobody can change a promise, add one or delete its
++// test without looking at the list.
++//
++// The gate cannot tell whether a test shows what its sentence says. A person
++// has to compare the two. It also does not read sections outside the list, and
++// it does not notice a test that is skipped through a variable or from inside.
++
++const read = (file: string): string | undefined => {
++  const path = join(repository, file);
++  return existsSync(path) ? readFileSync(path, "utf8") : undefined;
++};
++const readLedger = (): Claims => {
++  const decode = Schema.decodeUnknownResult(Schema.fromJsonString(Ledger));
++  const ledger = decode(read("docs/claims.json"));
++  assert.ok(Result.isSuccess(ledger), JSON.stringify(ledger));
++  return ledger.success;
++};
++const ledger = readLedger();
++
++await test("each sentence in the list has its place and its tests", () => {
++  assert.deepEqual(checkClaims(ledger, read), []);
++  const claims = ledger.sections.flatMap(section => section.claims);
++  const isTested = (claim: (typeof claims)[number]) => "tests" in claim;
++  assert.ok(claims.length >= 133, String(claims.length));
++  assert.ok(claims.filter(isTested).length >= 109);
++});
++
++const documents = ["README.md", "docs/examples.md"];
++
++for (const document of documents) {
++  const title = "the examples run with both path services: " + document;
++  await test(title, context => {
++    const text = read(document) ?? "";
++    const run = (example: Example) => {
++      const outcome = attempt(() => outputOf(context, example));
++      return "success" in outcome ? outcome.success : undefined;
++    };
++    assert.ok(examplesIn(text).filter(hasOneService).length >= 3);
++    assert.deepEqual(checkExamples(document, text, ledger.oneSystem, run), []);
++  });
++}
++
++const page = [
++  "# Page",
++  "Not in the section.",
++  "## Names",
++  "Hodos refuses `..`. It keeps",
++  "[case](https://example.test/a_b).",
++  "",
++  "It refuses:",
++  "",
++  "- a slash. Both kinds",
++  "  count",
++  "- NUL",
++  "",
++  "| Name | Answer |",
++  "| --- | --- |",
++  "| `a` | taken |",
++  "",
++  "```ts",
++  "const code = 1;",
++  "```",
++  "### Below",
++  "Also here.",
++  "## Next",
++  "Not here.",
++].join("\n");
++
++await test("a section gives each sentence, list item and table row", () => {
++  assert.deepEqual(sentencesOf(page, "Names"), [
++    "Hodos refuses `..`.",
++    "It keeps case.",
++    "It refuses:",
++    "a slash.",
++    "Both kinds count",
++    "NUL",
++    "| `a` | taken |",
++    "Also here.",
++  ]);
++  assert.deepEqual(sentencesOf(page, "Next"), ["Not here."]);
++  assert.equal(sentencesOf(page, "Nam"), undefined);
++});
++
++const testFile = [
++  'test("a slash fails", () => {});',
++  'await test("two " + "parts", { concurrency: 2 }, () => {});',
++  "context.test(`inside`, () => {});",
++  'test("skipped", { skip: true }, () => {});',
++  'test("later", { todo: "x" }, () => {});',
++  'test(target + " computed", () => {});',
++  '// test("in a comment", () => {});',
++  "const text = 'test(\"in a text\", () => {})';",
++  'other("not a test", () => {});',
++].join("\n");
++
++await test("only tests that run, with a written name, are found", () => {
++  const names = new Set(["a slash fails", "two parts", "inside"]);
++  assert.deepEqual(testNames(testFile), names);
++});
++
++const files: Readonly<Record<string, string>> = {
++  "page.md": "## Names\nA slash fails. Ask us.",
++  "test/a.test.ts": testFile,
++  // The check runs only files that end in `.test.ts`.
++  "test/a.fixtures.ts": testFile,
++  "docs/a.test.ts": testFile,
++};
++const readFixture = (file: string) => files[file];
++const claimOf = (name: string) => ({
++  sentence: "A slash fails.",
++  tests: [{ file: "test/a.test.ts", name }] as const,
++});
++const advice = { sentence: "Ask us.", untested: "Advice." };
++const problemsWith = (
++  claims: Claims["sections"][number]["claims"],
++  heading = "Names",
++) => {
++  const section = { document: "page.md", heading, claims };
++  return checkClaims({ ...ledger, sections: [section] }, readFixture);
++};
++
++await test("the gate refuses each way to break the list", () => {
++  const right = claimOf("a slash fails");
++  assert.deepEqual(problemsWith([right, advice]), []);
++  assert.deepEqual(problemsWith([claimOf("a slash"), advice]), [
++    'test/a.test.ts has no test "a slash"',
++  ]);
++  assert.deepEqual(problemsWith([claimOf("skipped"), advice]), [
++    'test/a.test.ts has no test "skipped"',
++  ]);
++  const elsewhere = { file: "test/a.fixtures.ts", name: "a slash fails" };
++  const unrun = { sentence: "A slash fails.", tests: [elsewhere] as const };
++  assert.deepEqual(problemsWith([unrun, advice]), [
++    'test/a.fixtures.ts has no test "a slash fails"',
++  ]);
++  const beside = { file: "docs/a.test.ts", name: "a slash fails" };
++  const outside = { sentence: "A slash fails.", tests: [beside] as const };
++  assert.deepEqual(problemsWith([outside, advice]), [
++    'docs/a.test.ts has no test "a slash fails"',
++  ]);
++  assert.deepEqual(problemsWith([right]), [
++    "page.md, Names: not in the list: Ask us.",
++  ]);
++  const old = { sentence: "A slash passes.", untested: "Old." };
++  assert.deepEqual(problemsWith([right, advice, old]), [
++    "page.md, Names: no longer there: A slash passes.",
++  ]);
++  assert.deepEqual(problemsWith([right, advice], "Paths"), [
++    "page.md, Paths: no such section",
++  ]);
++  assert.deepEqual(checkClaims({ ...ledger, sections: [] }, readFixture), [
++    "the list has no sections",
++  ]);
++});
++
++const exampleLine = "const name = posixPaths.segment(text);";
++const examplePage = [
++  "```ts",
++  exampleLine,
++  "```",
++  "",
++  "```text",
++  "{ data: 'a/b' }",
++  "```",
++].join("\n");
++const listed = { document: "page.md", line: exampleLine, why: "A reason." };
++
++await test("the gate refuses an example that fails with one service", () => {
++  const check = (
++    printed: string | undefined,
++    list: ReadonlyArray<typeof listed> = [],
++  ) =>
++    checkExamples("page.md", examplePage, list, ({ code }) => {
++      assert.ok(code.includes("win32Paths.segment"));
++      return printed;
++    });
++  const right = "{ data: 'a\\\\b' }\n";
++  assert.deepEqual(check(right), []);
++  const failure = "page.md, fails with the service of Windows: " + exampleLine;
++  assert.deepEqual(check("{ data: 'a\\\\c' }\n"), [failure]);
++  assert.deepEqual(check(undefined), [failure]);
++  assert.deepEqual(check(undefined, [listed]), []);
++  assert.deepEqual(check(right, [listed]), [
++    "page.md, works on Windows, so it has no place in the list: " + exampleLine,
++  ]);
++  assert.deepEqual(check(right, [{ ...listed, line: "gone" }]), [
++    "page.md, not in exactly one example: gone",
++  ]);
++});
++
++await test("an example that shows a Windows service is not run again", () => {
++  const isAlone = (code: string) => hasOneService({ code, output: "" });
++  assert.equal(isAlone("posixPaths.segment(text)"), true);
++  assert.equal(isAlone("posixPaths, win32Paths"), false);
++  // It reads an archive with `posixPaths` and writes for either system.
++  assert.equal(
++    isAlone("posixPaths, Paths.layerPosix, Paths.layerWin32"),
++    false,
++  );
++  assert.equal(isAlone("win32Paths.segment(text)"), false);
++});
+diff --git a/tools/gates/disk-files.fixtures.ts b/tools/gates/disk-files.fixtures.ts
+new file mode 100644
+index 0000000..0b08121
+--- /dev/null
++++ b/tools/gates/disk-files.fixtures.ts
+@@ -0,0 +1,155 @@
++import assert from "node:assert/strict";
++import {
++  mkdirSync,
++  mkdtempSync,
++  readFileSync,
++  readdirSync,
++  realpathSync,
++  rmSync,
++  writeFileSync,
++} from "node:fs";
++import { tmpdir } from "node:os";
++import { join, sep } from "node:path";
++import type { TestContext } from "node:test";
++import { append, posix, win32 } from "../../src/facade/index.ts";
++import { attempt } from "../../test/format/returns.ts";
++import type { Asked } from "./disk-names.fixtures.ts";
++
++/** What the disk has after one attempt to create a file. */
++export interface Observed {
++  /** The code with which the system refused, such as `ENOENT`, or `none`. */
++  readonly refusal: string;
++  /**
++   * The names on the way down, read from the disk. Each folder must have one
++   * entry. Another number of entries stops the walk and is noted.
++   */
++  readonly listed: ReadonlyArray<string>;
++  /** What the path of Hodos reads afterwards. */
++  readonly content: string;
++}
++
++/** Makes an empty folder that the test removes at its end. */
++export const temporaryFolder = (context: TestContext): string => {
++  const made = mkdtempSync(join(tmpdir(), "hodos-disk-"));
++  const folder = realpathSync.native(made);
++  context.after(() => {
++    rmSync(folder, { recursive: true });
++  });
++  return folder;
++};
++
++/** The path of an asked file, and of its folder, as Hodos writes them. */
++const written = (root: string, { folders, name, check }: Asked) => {
++  if (process.platform === "win32") {
++    const base = win32.parseLenient("abs", "dir", root);
++    const folder = append(base, win32.directoryFrom(folders));
++    const file = append(folder, win32.file(win32[check](name)));
++    return { folder: win32.render(folder), file: win32.render(file) };
++  }
++  const base = posix.parseLenient("abs", "dir", root);
++  const folder = append(base, posix.directoryFrom(folders));
++  const file = append(folder, posix.file(posix[check](name)));
++  return { folder: posix.render(folder), file: posix.render(file) };
++};
++
++/** The code of an error of the file system. */
++const codeOf = (error: unknown): string => {
++  assert.ok(typeof error === "object" && error !== null && "code" in error);
++  assert.ok(typeof error.code === "string");
++  return error.code;
++};
++
++/**
++ * Creates the folders one by one and then the file. Each of them must be new.
++ * Gives `none`, or the code with which the system refused.
++ */
++export const createFile = (
++  root: string,
++  asked: Asked,
++  content: string,
++): string => {
++  const { folders } = asked;
++  const folderAt = (_: string, index: number) =>
++    written(root, { ...asked, folders: folders.slice(0, index + 1) }).folder;
++  const made = folders.map(folderAt);
++  const { file } = written(root, asked);
++  const create = () => {
++    for (const folder of made) mkdirSync(folder);
++    writeFileSync(file, content, { flag: "wx" });
++  };
++  const outcome = attempt(create);
++  return "failure" in outcome ? codeOf(outcome.failure) : "none";
++};
++
++/** Follows the only entry of each folder, down to a file. */
++const walk = (root: string): ReadonlyArray<string> => {
++  const listed: Array<string> = [];
++  let folder = root;
++  for (;;) {
++    const entries = readdirSync(folder, { withFileTypes: true });
++    const [entry] = entries;
++    if (entry === undefined || entries.length > 1) {
++      return [...listed, `(${String(entries.length)} entries)`];
++    }
++    listed.push(entry.name);
++    if (!entry.isDirectory()) return listed;
++    folder += sep + entry.name;
++  }
++};
++
++/** Creates one file in a new folder, and reads back what the disk then has. */
++export const observe = (
++  root: string,
++  asked: Asked,
++  content: string,
++): Observed => {
++  mkdirSync(root);
++  const refusal = createFile(root, asked, content);
++  if (refusal !== "none") return { refusal, listed: [], content: "" };
++  const read = readFileSync(written(root, asked).file, "utf8");
++  return { refusal, listed: walk(root), content: read };
++};
++
++/** The rules of a disk that decide what the right name is. */
++export type System = NodeJS.Platform;
++
++/**
++ * macOS refuses a name with a character that Unicode has not assigned, such as
++ * `unassigned`. No other refusal is expected on any system.
++ */
++const isKnownRefusal = (
++  system: System,
++  refusal: string,
++  { folders, name }: Asked,
++): boolean =>
++  system === "darwin"
++  && refusal === "EILSEQ"
++  && /\p{Cn}/u.test([...folders, name].join(""));
++
++/**
++ * Whether the listed name is the asked one. Linux and Windows keep each unit.
++ * An older disk of macOS (HFS+) stores `é` as `e` and an accent, which is
++ * the normal form NFD, so on macOS that one other spelling is right too.
++ */
++const isSameName = (system: System, listed: string, asked: string): boolean =>
++  listed === asked
++  || (system === "darwin" && listed === asked.normalize("NFD"));
++
++/** Says what is wrong with what the disk has, or nothing. */
++export const problemsOf = (
++  system: System,
++  asked: Asked,
++  content: string,
++  { refusal, listed, content: read }: Observed,
++): ReadonlyArray<string> => {
++  if (isKnownRefusal(system, refusal, asked)) return [];
++  if (refusal !== "none") return ["the disk refused it: " + refusal];
++  const expected = [...asked.folders, asked.name];
++  const isRight = (name: string, index: number) =>
++    isSameName(system, listed[index] ?? "", name);
++  const hasNames = listed.length === expected.length && expected.every(isRight);
++  return [
++    ...(hasNames ? [] : ["the disk has " + JSON.stringify(listed)]),
++    ...(read === content ? [] : ["the path reads another file"]),
++  ];
++};
+diff --git a/tools/gates/disk-names.fixtures.ts b/tools/gates/disk-names.fixtures.ts
+new file mode 100644
+index 0000000..3cd04c1
+--- /dev/null
++++ b/tools/gates/disk-names.fixtures.ts
+@@ -0,0 +1,133 @@
++import * as fc from "fast-check";
++import { posix, win32 } from "../../src/facade/index.ts";
++import { sample } from "./property-seed.ts";
++
++/** A file to create, below folders of its own. */
++export interface Asked {
++  readonly folders: ReadonlyArray<string>;
++  readonly name: string;
++  /** The function of Hodos that checks the name of the file. */
++  readonly check: "segment" | "uploadSegment";
++}
++
++type Accepts = (name: string) => boolean;
++const onPosix: Accepts = name => posix.safeSegment(name).success;
++const onWindows: Accepts = name => win32.safeSegment(name).success;
++
++/** The rule for names of the system that runs the test. */
++export const accepts = process.platform === "win32" ? onWindows : onPosix;
++
++/**
++ * A name with U+0378, which Unicode has not assigned. The disk of macOS refuses
++ * such a character. So the generated names have none on macOS, and this name
++ * shows the refusal.
++ */
++export const unassigned = "n\u0378z";
++const isKnownToDisk: Accepts = text =>
++  process.platform !== "darwin" || !/\p{Cn}/u.test(text);
++
++const surrogateStart = 0xd800;
++const surrogateCount = 0x800;
++const lastPoint = 0x10_ffff - surrogateCount;
++/** Skips the surrogates, which are halves of a character and no text. */
++const characterAt = (index: number): string =>
++  String.fromCodePoint(index < surrogateStart ? index : index + surrogateCount);
++
++/** Ordinary parts of a name, such as `e` with a separate accent. */
++const parts = Array.from("aZ09-_(' .\u00e9\u8acb\u{1f600}\u0131").concat(
++  "e\u0301",
++);
++
++/**
++ * Builds names that a rule accepts. A character that the rule refuses between
++ * two letters becomes an `x`. The first letter `n` and the last letter `z` keep
++ * the name from being a device, a dot name or a name that ends in a dot. The
++ * pieces do not make the names that `uploadSegment` refuses for their form, so
++ * the test can require that it takes them.
++ */
++const nameFrom = (
++  piece: fc.Arbitrary<string>,
++  isAccepted: Accepts,
++): fc.Arbitrary<string> => {
++  const isUsable = (text: string) =>
++    isAccepted(`a${text}b`) && isKnownToDisk(text);
++  const admit = (text: string) => (isUsable(text) ? text : "x");
++  const build = (pieces: ReadonlyArray<string>) =>
++    `n${pieces.map(admit).join("")}z`;
++  return fc.array(piece, { maxLength: 20 }).map(build);
++};
++
++const anyCharacter = fc.integer({ min: 1, max: lastPoint }).map(characterAt);
++const lowCharacter = fc.integer({ min: 1, max: 0x2fff }).map(characterAt);
++const ordinary = fc.constantFrom(...parts);
++
++/** Names of every character that the rule of the system accepts. */
++export const segmentNames = nameFrom(
++  fc.oneof(ordinary, lowCharacter, anyCharacter),
++  accepts,
++);
++const letterThen = (piece: string): string => piece + "m";
++/** Names for `uploadSegment`. A letter follows each piece. */
++export const uploadNames = nameFrom(ordinary.map(letterThen), onWindows);
++
++const askedFrom = (
++  name: fc.Arbitrary<string>,
++  check: Asked["check"],
++): fc.Arbitrary<Asked> =>
++  fc.record({
++    folders: fc.array(segmentNames, { maxLength: 3 }),
++    name,
++    check: fc.constant(check),
++  });
++
++const limit = 255;
++/** Names at the limit of 255 bytes, in units of one, two, three and four. */
++export const longest = [
++  "a".repeat(limit),
++  "\u00e9".repeat(127) + "a",
++  "\u8acb".repeat(85),
++  "\u{1f600}".repeat(63) + "abc",
++];
++
++/** Names that Windows drops the end of, or takes for a device. */
++export const posixOnly = ["a.", "a ", "a. .", "NUL", "nul.txt", "COM1.log"];
++
++/** Names close to a rule that both systems accept. */
++const nearRules = [
++  unassigned,
++  ".temp",
++  " lead",
++  "-rf",
++  "COM0",
++  "COM10",
++  "conx.txt",
++  "NULL",
++  "GIT~1",
++  "LONGFI~1.TXT",
++  "%2e%2e",
++  "..a",
++];
++
++const inFolder = (name: string): Asked => ({
++  folders: [],
++  name,
++  check: "segment",
++});
++/** Fixed names, and a folder and a file that both have the longest name. */
++const fixed: ReadonlyArray<Asked> = [
++  ...[...longest, ...nearRules, ...posixOnly.filter(accepts)].map(inFolder),
++  ...longest.map(name => ({ ...inFolder(name), folders: [name] })),
++];
++
++/** Generated and fixed files. The seed decides the generated ones. */
++export const askedFiles: ReadonlyArray<Asked> = [
++  ...fixed,
++  ...(await fc.sample(askedFrom(segmentNames, "segment"), sample)),
++  ...(await fc.sample(askedFrom(uploadNames, "uploadSegment"), sample)),
++];
++
++/** Different names that some systems store as one: letter case and accents. */
++export const twins = [
++  { kind: "case", first: "Report.txt", second: "report.TXT" },
++  { kind: "accent", first: "caf\u00e9.txt", second: "cafe\u0301.txt" },
++] as const;
+diff --git a/tools/gates/disk-names.test.ts b/tools/gates/disk-names.test.ts
+new file mode 100644
+index 0000000..7a654a9
+--- /dev/null
++++ b/tools/gates/disk-names.test.ts
+@@ -0,0 +1,159 @@
++import assert from "node:assert/strict";
++import { mkdirSync, readFileSync, readdirSync } from "node:fs";
++import { join } from "node:path";
++import { test } from "node:test";
++import * as fc from "fast-check";
++import { posix, win32 } from "../../src/facade/index.ts";
++import type { Observed, System } from "./disk-files.fixtures.ts";
++import {
++  createFile,
++  observe,
++  problemsOf,
++  temporaryFolder,
++} from "./disk-files.fixtures.ts";
++import type { Asked } from "./disk-names.fixtures.ts";
++import {
++  askedFiles,
++  longest,
++  posixOnly,
++  twins,
++  unassigned,
++  uploadNames,
++} from "./disk-names.fixtures.ts";
++import { sample } from "./property-seed.ts";
++
++// Creates files under the names that Hodos accepts, and compares what the disk
++// lists with what was asked for. Each file has an empty folder of its own, so
++// a wrong name, a second file and a file in another place all show. Everything
++// is below one temporary folder.
++//
++// The test uses the system that it runs on. It asks only Node, and
++// `real-windows.fixtures.ts` asks .NET too.
++
++const system = process.platform;
++
++await test("the disk has each file under the name that was asked", context => {
++  const root = temporaryFolder(context);
++  const refusals: Array<string> = [];
++  const check = (asked: Asked, index: number): ReadonlyArray<string> => {
++    const content = "file " + String(index);
++    const observed = observe(join(root, String(index)), asked, content);
++    if (observed.refusal !== "none") refusals.push(observed.refusal);
++    const label = `${JSON.stringify(asked)}, seed ${String(sample.seed)}: `;
++    return problemsOf(system, asked, content, observed).map(
++      problem => label + problem,
++    );
++  };
++  assert.deepEqual(askedFiles.flatMap(check), []);
++  // A file outside its own folder would be one more entry here.
++  assert.equal(readdirSync(root).length, askedFiles.length);
++  assert.ok(askedFiles.length >= 2 * sample.numRuns + 20);
++  const refused = system === "darwin" ? ["EILSEQ"] : [];
++  assert.deepEqual(refusals, refused);
++  const files = String(askedFiles.length - refusals.length);
++  context.diagnostic(`seed ${String(sample.seed)}: ${files} files`);
++});
++
++await test("a second name for one file never replaces the first", context => {
++  const root = temporaryFolder(context);
++  const inFolder = (kind: string, name: string): Asked => ({
++    folders: [],
++    name,
++    check: kind === "case" ? "uploadSegment" : "segment",
++  });
++  for (const { kind, first, second } of twins) {
++    const folder = join(root, kind);
++    mkdirSync(folder);
++    assert.equal(createFile(folder, inFolder(kind, first), "first"), "none");
++    const refusal = createFile(folder, inFolder(kind, second), "second");
++    assert.equal(readFileSync(join(folder, first), "utf8"), "first");
++    const listed = readdirSync(folder);
++    // One file and a refusal, or two files.
++    assert.equal(listed.length, refusal === "none" ? 2 : 1, kind);
++    assert.ok(["none", "EEXIST"].includes(refusal), refusal);
++    if (system === "linux") assert.equal(refusal, "none", kind);
++    if (system === "win32") {
++      assert.equal(refusal, kind === "case" ? "EEXIST" : "none", kind);
++    }
++  }
++});
++
++await test("the disk refuses 256 bytes, and nothing is left", context => {
++  const root = temporaryFolder(context);
++  const name = "a".repeat(256);
++  assert.equal(posix.safeUploadSegment(name).success, false);
++  const asked: Asked = { folders: [], name, check: "segment" };
++  // Windows gives ENOENT for a name that is too long.
++  const codes = ["ENAMETOOLONG", "ENOENT"];
++  assert.ok(codes.includes(createFile(root, asked, "")));
++  assert.deepEqual(readdirSync(root), []);
++});
++
++await test("the names of the test reach every rule", async () => {
++  const names = askedFiles.map(({ name }) => name);
++  for (const name of longest) {
++    assert.equal(Buffer.byteLength(name), 255);
++    assert.ok(posix.safeUploadSegment(name).success, name);
++    assert.ok(names.includes(name));
++  }
++  // Windows would drop the end of these, or open a device.
++  for (const name of posixOnly) {
++    assert.equal(win32.safeSegment(name).success, false, name);
++    assert.equal(names.includes(name), system !== "win32", name);
++  }
++  const uploads = await fc.sample(uploadNames, sample);
++  const isRefused = (name: string) => !posix.safeUploadSegment(name).success;
++  assert.deepEqual(uploads.filter(isRefused), []);
++  assert.ok(new Set(uploads).size > uploads.length / 2);
++  assert.ok(askedFiles.some(({ folders }) => folders.length === 3));
++});
++
++const example: Asked = {
++  folders: ["b"],
++  name: "caf\u00e9.",
++  check: "segment",
++};
++const right: Observed = {
++  refusal: "none",
++  listed: ["b", "caf\u00e9."],
++  content: "1",
++};
++const problems = (on: System, change: Partial<Observed>, asked = example) =>
++  problemsOf(on, asked, "1", { ...right, ...change });
++
++await test("the comparison refuses each wrong answer of a disk", () => {
++  for (const on of ["linux", "win32", "darwin"] as const) {
++    assert.deepEqual(problems(on, {}), []);
++    for (const listed of [
++      [],
++      ["(0 entries)"],
++      ["b", "(2 entries)"],
++      ["b"],
++      ["b", "caf\u00e9"],
++      ["b", "CAF\u00c9."],
++      ["b", "caf\u00e9.", "c"],
++      ["caf\u00e9.", "b"],
++    ]) {
++      assert.equal(problems(on, { listed }).length, 1, listed.join());
++    }
++    assert.equal(problems(on, { content: "2" }).length, 1);
++    assert.equal(problems(on, { refusal: "EINVAL" }).length, 1);
++    assert.equal(problems(on, { refusal: "EILSEQ" }).length, 1);
++  }
++});
++
++await test("only macOS may change a form or refuse a character", () => {
++  const listed = ["b", "cafe\u0301."];
++  const unknown = { ...example, name: unassigned };
++  for (const on of ["linux", "win32"] as const) {
++    assert.equal(problems(on, { listed }).length, 1);
++    assert.equal(problems(on, { refusal: "EILSEQ" }, unknown).length, 1);
++  }
++  assert.deepEqual(problems("darwin", { listed }), []);
++  assert.deepEqual(problems("darwin", { refusal: "EILSEQ" }, unknown), []);
++  const denied = problems("darwin", { refusal: "EACCES" }, unknown);
++  assert.equal(denied.length, 1);
++  // It never composes: an asked accent stays apart.
++  const apart = { ...example, name: "cafe\u0301." };
++  assert.equal(problems("darwin", {}, apart).length, 1);
++});
+diff --git a/tools/gates/gate-lint.test.ts b/tools/gates/gate-lint.test.ts
+index c5d68d0..8d3e162 100644
+--- a/tools/gates/gate-lint.test.ts
++++ b/tools/gates/gate-lint.test.ts
+@@ -138,7 +138,7 @@ await test("gate lint refuses a link to a clean file", context => {
+ const testCommand = () => {
+   const text = readFileSync(join(repository, "package.json"), "utf8");
+   const script = /"check": "(?<script>.*)"/u.exec(text)?.groups?.["script"];
+-  const globs = script?.split("node --test ")[1];
++  const globs = script?.split(" --test ")[1];
+   assert.ok(globs !== undefined);
+   return "node --test " + globs.replaceAll('\\"', '"');
+ };
+diff --git a/tools/gates/property-seed.ts b/tools/gates/property-seed.ts
+new file mode 100644
+index 0000000..6bb6996
+--- /dev/null
++++ b/tools/gates/property-seed.ts
+@@ -0,0 +1,26 @@
++import * as fc from "fast-check";
++
++/** The seed of every ordinary run, so that its cases never change. */
++const fixedSeed = 20_261_227;
++
++/** Reads a whole number from the environment, or gives the usual one. */
++const numberFrom = (name: string, usual: number): number => {
++  const text = process.env[name];
++  if (text === undefined) return usual;
++  if (!/^\d{1,9}$/u.test(text)) throw new Error(`${name} is no whole number`);
++  return Number(text);
++};
++
++/**
++ * The seed and the number of cases of the generated tests. `random-run.ts`
++ * sets both variables. Without them, every run has the same cases.
++ */
++export const sample = {
++  seed: numberFrom("HODOS_SEED", fixedSeed),
++  numRuns: numberFrom("HODOS_RUNS", 100),
++};
++
++// Node runs this file before each test file when it is given to `--import`.
++// fast-check would take a new seed for each run. A test with a seed or a
++// number of cases of its own keeps them.
++fc.configureGlobal(sample);
+diff --git a/tools/gates/random-run.fixtures.ts b/tools/gates/random-run.fixtures.ts
+new file mode 100644
+index 0000000..ee4ff5b
+--- /dev/null
++++ b/tools/gates/random-run.fixtures.ts
+@@ -0,0 +1,68 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { readdirSync, readFileSync } from "node:fs";
++import { join } from "node:path";
++import { repository } from "./lint-fixtures.ts";
++
++/** What one run of the generated tests needs. */
++export interface RandomRun {
++  readonly files: ReadonlyArray<string>;
++  /** The seed of the first round. Each later round adds one to it. */
++  readonly seed: number;
++  readonly rounds: number;
++  /** The number of cases of each test that does not choose its own number. */
++  readonly cases: number;
++  readonly print: (line: string) => void;
++}
++
++const generates = /from "fast-check"|law-suite\.ts"/u;
++const diskTest = "tools/gates/disk-names.test.ts";
++
++/** The tests that generate their cases, found by what they import. */
++export const generatedTests = (): ReadonlyArray<string> => {
++  const inTests = readdirSync(join(repository, "test"), { recursive: true });
++  const isGenerated = (file: string) =>
++    file.endsWith(".test.ts")
++    && generates.test(readFileSync(join(repository, "test", file), "utf8"));
++  const inFolder = (file: string) => join("test", file);
++  const found = inTests.map(String).filter(isGenerated).map(inFolder);
++  assert.ok(found.length >= 14, `only ${String(found.length)} files`);
++  return [...found.sort(), diskTest];
++};
++
++/** Without the mark of a test's own process, Node runs the files as usual. */
++const environment = (seed: number, cases: number): NodeJS.ProcessEnv => ({
++  ...process.env,
++  NODE_TEST_CONTEXT: undefined,
++  HODOS_SEED: String(seed),
++  HODOS_RUNS: String(cases),
++});
++
++const seedModule = new URL("./property-seed.ts", import.meta.url).href;
++
++/**
++ * Prints the seed, then runs the tests once for each round, and gives the exit
++ * code: 0 when every round passed, and 1 otherwise. A round that fails prints
++ * its report and the command that repeats it.
++ */
++export const randomRun = (run: RandomRun): 0 | 1 => {
++  const { files, seed, rounds, cases, print } = run;
++  print(`seed ${String(seed)}, ${String(rounds)} rounds`);
++  assert.ok(files.length > 0 && rounds > 0, "nothing to run");
++  const passes = (_: unknown, round: number): boolean => {
++    const own = seed + round;
++    const arguments_ = ["--import", seedModule, "--test", ...files];
++    const { status, stdout, stderr } = spawnSync(process.execPath, arguments_, {
++      cwd: repository,
++      env: environment(own, cases),
++      encoding: "utf8",
++      maxBuffer: 2 ** 28,
++    });
++    if (status === 0) return true;
++    // Node writes its own errors, such as a missing file, to `stderr`.
++    print(stdout + stderr);
++    print(`failed: node tools/gates/random-run.ts ${String(own)}`);
++    return false;
++  };
++  return Array.from({ length: rounds }, passes).every(Boolean) ? 0 : 1;
++};
+diff --git a/tools/gates/random-run.test.ts b/tools/gates/random-run.test.ts
+new file mode 100644
+index 0000000..2cb3940
+--- /dev/null
++++ b/tools/gates/random-run.test.ts
+@@ -0,0 +1,128 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { readFileSync, writeFileSync } from "node:fs";
++import { join } from "node:path";
++import type { TestContext } from "node:test";
++import { test } from "node:test";
++import { temporaryFolder } from "./disk-files.fixtures.ts";
++import { repository } from "./lint-fixtures.ts";
++import type { RandomRun } from "./random-run.fixtures.ts";
++import { generatedTests, randomRun } from "./random-run.fixtures.ts";
++
++/** A test file that adds the numbers it was given to `cases.txt`. */
++const probe = (output: string) => `
++import { appendFileSync } from "node:fs";
++import { test } from "node:test";
++import * as fc from ${JSON.stringify(import.meta.resolve("fast-check"))};
++test("collects", () => {
++  const cases = [];
++  fc.assert(fc.property(fc.integer(), number => { cases.push(number); }));
++  appendFileSync(${JSON.stringify(output)}, cases.join() + "\\n");
++});
++`;
++const failing = `
++import { test } from "node:test";
++test("fails", () => { if (process.env.HODOS_SEED === "8") throw new Error(); });
++`;
++
++/** Runs one probe and gives the exit code, the prints and the cases. */
++const observe = (
++  context: TestContext,
++  change: Partial<RandomRun>,
++  code = probe,
++) => {
++  const folder = temporaryFolder(context);
++  const output = join(folder, "cases.txt");
++  const file = join(folder, "probe.test.mjs");
++  writeFileSync(output, "");
++  writeFileSync(file, code(output));
++  const printed: Array<string> = [];
++  const print = (line: string) => {
++    printed.push(line);
++    // The seed has to be there before any test starts.
++    if (printed.length === 1) assert.equal(readFileSync(output, "utf8"), "");
++  };
++  const usual = { files: [file], seed: 7, rounds: 1, cases: 150, print };
++  const status = randomRun({ ...usual, ...change });
++  const rounds = readFileSync(output, "utf8").trim().split("\n");
++  return { status, printed, rounds };
++};
++
++await test("a seed gives the same cases again, and another others", context => {
++  const first = observe(context, {});
++  assert.equal(first.status, 0);
++  assert.deepEqual(first.printed, ["seed 7, 1 rounds"]);
++  assert.equal(first.rounds.length, 1);
++  assert.equal(first.rounds[0]?.split(",").length, 150);
++  const more = observe(context, { rounds: 2 });
++  assert.equal(more.rounds.length, 2);
++  assert.equal(more.rounds[0], first.rounds[0]);
++  assert.notEqual(more.rounds[1], first.rounds[0]);
++  assert.deepEqual(observe(context, { seed: 8 }).rounds, [more.rounds[1]]);
++});
++
++await test("one round that fails gives 1 and its own seed", context => {
++  const run = observe(context, { rounds: 3 }, () => failing);
++  assert.equal(run.status, 1);
++  const [first, report, last, ...others] = run.printed;
++  assert.equal(first, "seed 7, 3 rounds");
++  assert.match(report ?? "", /fails/u);
++  assert.equal(last, "failed: node tools/gates/random-run.ts 8");
++  assert.deepEqual(others, []);
++});
++
++await test("a failure shows what a test file wrote as an error", context => {
++  const crash = () => 'console.error("why it stopped"); process.exit(3);';
++  const { status, printed } = observe(context, {}, crash);
++  assert.equal(status, 1);
++  assert.match(printed.join("\n"), /why it stopped/u);
++});
++
++await test("Node's own error is shown when no test can start", context => {
++  const files = [join(temporaryFolder(context), "missing.test.mjs")];
++  const { status, printed } = observe(context, { files });
++  assert.equal(status, 1);
++  assert.match(printed.join("\n"), /missing\.test\.mjs/u);
++});
++
++await test("a run without tests is refused", context => {
++  assert.throws(() => observe(context, { files: [] }), /nothing to run/u);
++});
++
++await test("the run has the laws, the readers and the disk", () => {
++  const files = generatedTests().map(file => file.replaceAll("\\", "/"));
++  for (const name of [
++    "test/domain/compose.test.ts",
++    "test/format/url-grammar.test.ts",
++    "test/facade/adapters.test.ts",
++    "tools/gates/disk-names.test.ts",
++  ]) {
++    assert.ok(files.includes(name), name);
++  }
++});
++
++await test("without a seed, every run has the same cases", context => {
++  const folder = temporaryFolder(context);
++  const output = join(folder, "cases.txt");
++  const file = join(folder, "probe.test.mjs");
++  writeFileSync(file, probe(output));
++  const preload = import.meta.resolve("./property-seed.ts");
++  const env = {
++    ...process.env,
++    NODE_TEST_CONTEXT: undefined,
++    HODOS_SEED: undefined,
++    HODOS_RUNS: undefined,
++  };
++  const command = ["--import", preload, "--test", file];
++  const runOnce = () => spawnSync(process.execPath, command, { env }).status;
++  assert.deepEqual([runOnce(), runOnce()], [0, 0]);
++  const [first, again] = readFileSync(output, "utf8").trim().split("\n");
++  assert.equal(first?.split(",").length, 100);
++  assert.equal(again, first);
++});
++
++await test("the check gives every test file the fixed seed", () => {
++  const text = readFileSync(join(repository, "package.json"), "utf8");
++  const command = "node --import ./tools/gates/property-seed.ts --test ";
++  assert.ok(text.includes(command));
++});
+diff --git a/tools/gates/random-run.ts b/tools/gates/random-run.ts
+new file mode 100644
+index 0000000..5516280
+--- /dev/null
++++ b/tools/gates/random-run.ts
+@@ -0,0 +1,20 @@
++import assert from "node:assert/strict";
++import { randomInt } from "node:crypto";
++import { generatedTests, randomRun } from "./random-run.fixtures.ts";
++
++// node tools/gates/random-run.ts [seed]
++//
++// Runs the tests that generate their cases, with new cases. Without a seed it
++// takes a new one. It prints the seed first, so that a failure can be repeated.
++
++const [given = String(randomInt(900_000_000))] = process.argv.slice(2);
++assert.match(given, /^\d{1,9}$/u, "the seed is a whole number below 10^9");
++process.exitCode = randomRun({
++  files: generatedTests(),
++  seed: Number(given),
++  rounds: 5,
++  cases: 2_000,
++  print: line => {
++    console.log(line);
++  },
++});
+diff --git a/tools/gates/readme-reading.test.ts b/tools/gates/readme-reading.test.ts
+new file mode 100644
+index 0000000..fc011dd
+--- /dev/null
++++ b/tools/gates/readme-reading.test.ts
+@@ -0,0 +1,236 @@
++import assert from "node:assert/strict";
++import * as loose from "node:assert";
++import { tmpdir } from "node:os";
++import { win32 as win32Rules } from "node:path";
++import { test } from "node:test";
++import { inspect } from "node:util";
++import { Result } from "effect";
++import { right } from "fp-ts/lib/Either.js";
++import { ok } from "neverthrow";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import {
++  equals,
++  posix,
++  posixPaths,
++  segmentsOf,
++  textOf,
++  url,
++  win32,
++  win32Paths,
++} from "../../src/facade/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++import { conversions } from "../../test/facade/code-pages.fixtures.ts";
++import { callWith, errorWith } from "../../test/facade/wrong-kinds.ts";
++
++// Sentences of the README, most of them from the section on `parse` and
++// `render`. The list in `docs/claims.json` ties each sentence to a test. These
++// tests need more modules of Node than a test in `test/facade` may import.
++
++const targets = { posix, win32, url, posixPaths, win32Paths };
++const table = [
++  ["parse", "safeParse"],
++  ["parseLenient", "safeParseLenient"],
++  ["segment", "safeSegment"],
++  ["uploadSegment", "safeUploadSegment"],
++  ["extension", "safeExtension"],
++  ["directoryFrom", "safeDirectoryFrom"],
++] as const;
++const isFunction = (owner: object, name: string): boolean =>
++  typeof Reflect.get(owner, name) === "function";
++
++await test("every target has both forms of each function", () => {
++  for (const [name, target] of Object.entries(targets)) {
++    for (const form of table.flat()) {
++      assert.ok(isFunction(target, form), `${name}.${form}`);
++    }
++    const isWindows = target === win32;
++    assert.equal(isFunction(target, "share"), isWindows, name);
++    assert.equal(isFunction(target, "safeShare"), isWindows, name);
++  }
++});
++
++await test("a plain form throws what its safe form returns", () => {
++  const wrongInputs = {
++    parse: ["abs", "dir", "a"],
++    parseLenient: ["abs", "dir", "a"],
++    segment: [""],
++    uploadSegment: [".a"],
++    extension: ["a.b"],
++    directoryFrom: [[""]],
++  };
++  for (const [plain, safe] of table) {
++    const input = wrongInputs[plain];
++    const refused = callWith(posix[safe], ...input)();
++    assert.ok(typeof refused === "object" && refused !== null);
++    assert.equal(Reflect.get(refused, "success"), false, safe);
++    const cause: unknown = Reflect.get(refused, "error");
++    assert.throws(callWith(posix[plain], ...input), { name: "Error", cause });
++  }
++  const read = posix.safeSegment("a");
++  assert.deepEqual(read, { success: true, data: posix.segment("a") });
++});
++
++await test("parse reads the start and end that it is told", () => {
++  const file = posix.parse("rel", "file", "docs/a");
++  assert.equal(posix.render(file), "docs/a");
++  assert.throws(() => posix.parse("abs", "file", "docs/a"));
++  assert.throws(() => posix.parse("rel", "dir", "docs/a"));
++});
++
++await test("only parseLenient reads a directory without a separator", () => {
++  const expected = posix.parse("abs", "dir", "/srv/data/");
++  const read = posix.parseLenient("abs", "dir", "/srv/data");
++  assert.ok(equals(read, expected));
++  assert.equal(posix.safeParse("abs", "dir", "/srv/data").success, false);
++  const paths = process.platform === "win32" ? win32Paths : posixPaths;
++  for (const folder of [process.cwd(), tmpdir()]) {
++    assert.ok(paths.safeParseLenient("abs", "dir", folder).success, folder);
++  }
++});
++
++await test("the path services write only with safeRender", () => {
++  for (const service of [posixPaths, win32Paths]) {
++    assert.ok(isFunction(service, "safeRender"));
++    assert.equal(isFunction(service, "render"), false);
++  }
++  const other = win32Paths.parse("abs", "file", "C:\\a");
++  assert.equal(posixPaths.safeRender(other).success, false);
++});
++
++await test("the adapters use the plain names and their results", () => {
++  const name = posix.segment("a");
++  assert.deepEqual(forEffect.posix.segment("a"), Result.succeed(name));
++  assert.deepEqual(forNeverthrow.posix.segment("a"), ok(name));
++  assert.deepEqual(forFpTs.posix.segment("a"), right(name));
++  for (const entry of [forEffect, forFpTs, forNeverthrow]) {
++    for (const target of [entry.posix, entry.win32, entry.url]) {
++      for (const [plain, safe] of table) {
++        assert.ok(isFunction(target, plain), plain);
++        assert.equal(isFunction(target, safe), false, safe);
++      }
++    }
++  }
++});
++
++await test("append, file, render and drive have no safe form", () => {
++  for (const target of [posix, win32, url]) {
++    assert.equal(isFunction(target, "safeFile"), false);
++    assert.equal(isFunction(target, "safeRender"), false);
++    assert.equal(isFunction(target, "safeDrive"), false);
++  }
++  assert.equal(win32.render(win32.drive("C")), "C:\\");
++  const refusal = errorWith({ code: "InvalidRoot" });
++  assert.throws(callWith(win32.drive, "c"), refusal);
++  assert.throws(callWith(win32.drive, "CD"), refusal);
++});
++
++await test("a failure has the index of the bad name and not its text", () => {
++  const text = "/private-name/other/bad\0name";
++  const read = posix.safeParse("abs", "file", text);
++  assert.deepEqual(read, {
++    success: false,
++    error: {
++      code: "InvalidName",
++      position: 2,
++      reason: { code: "ForbiddenCharacter", index: 3 },
++    },
++  });
++});
++
++await test("each kind of argument has its code", () => {
++  const wrong: unknown = JSON.parse("7");
++  const { file, withExtension } = posix;
++  const extend = (extension: unknown) => {
++    const withWrong = callWith(withExtension, extension)();
++    return callWith(withWrong, posix.segment("a"))();
++  };
++  const rows = [
++    [posix.segment, [wrong], "NotText"],
++    [posix.render, [wrong], "NotAPath"],
++    [posix.render, [win32.drive("C")], "NotAPath"],
++    [file, [wrong], "NotAName"],
++    [extend, [wrong], "NotAnExtension"],
++    [posix.directory, [wrong], "NotAList"],
++    [posix.directory, [new Array(3)], "NotAList"],
++    [win32.drive, [wrong], "InvalidRoot"],
++    [win32.share, [wrong, "docs"], "InvalidServer"],
++    [win32.share, ["server", wrong], "InvalidShareName, NotText"],
++  ] as const;
++  for (const [called, input, code] of rows) {
++    const refusal = { message: "Hodos refused the input: " + code };
++    assert.throws(callWith(called, ...input), refusal, code);
++  }
++});
++
++const saved = posix.parse("abs", "file", "/docs/plan.txt");
++
++await test("a path survives as text and not as a copied object", () => {
++  const again = posix.parse("abs", "file", posix.render(saved));
++  assert.ok(equals(again, saved));
++  assert.equal(JSON.stringify(saved), "{}");
++  assert.deepEqual(Object.keys(structuredClone(saved)), []);
++  const copies: ReadonlyArray<unknown> = [
++    JSON.parse(JSON.stringify(saved)),
++    structuredClone(saved),
++  ];
++  for (const copy of copies) {
++    const refusal = { message: "Hodos refused the input: NotAPath" };
++    assert.throws(callWith(posix.render, copy), refusal);
++  }
++});
++
++await test("equals and strict deepEqual compare paths, === does not", () => {
++  const again = posix.parse("abs", "file", "/docs/plan.txt");
++  const other = posix.parse("abs", "file", "/docs/other.txt");
++  assert.ok(equals(saved, again));
++  assert.equal(equals(saved, other), false);
++  assert.notEqual(saved, again);
++  assert.deepEqual(saved, again);
++  assert.throws(() => {
++    assert.deepEqual(saved, other);
++  });
++  const directory = win32.parse("rel", "dir", "docs\\");
++  loose.deepEqual(saved, other);
++  loose.deepEqual(saved, directory);
++});
++
++await test("console.log shows the names, and a template does not", () => {
++  const shown = inspect(saved);
++  for (const word of ["abs", "file", "docs", "plan.txt"]) {
++    assert.ok(shown.includes(`'${word}'`), shown);
++  }
++  assert.equal(callWith(String, saved)(), "[object Object]");
++  assert.deepEqual(segmentsOf(saved).map(textOf), ["docs", "plan.txt"]);
++});
++
++await test("an extension has only ASCII letters and digits", () => {
++  const passes = (code: number) =>
++    posix.safeExtension(String.fromCharCode(code)).success;
++  const codes = Array.from({ length: 0x1_0000 }, (_, code) => code);
++  const passing = codes.filter(passes).map(code => String.fromCharCode(code));
++  const digits = "0123456789";
++  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
++  const expected = digits + letters + letters.toLowerCase();
++  assert.equal(passing.join(""), expected);
++  assert.ok(posix.safeExtension("json").success);
++});
++
++await test("directoryFrom and share read what the table says", () => {
++  const folder = posix.directoryFrom(["docs", "a"]);
++  assert.equal(posix.render(folder), "docs/a/");
++  const share = win32.share("server", "docs");
++  assert.equal(win32.render(share), "\\\\server\\docs\\");
++});
++
++await test("a Windows character set can turn \u0160 into a backslash", () => {
++  const isBackslash = ({ character, result }: (typeof conversions)[number]) =>
++    character === "\u0160" && result === "\\";
++  assert.deepEqual(conversions.filter(isBackslash).length, 1);
++  // At the start it leads to the root of the drive. After other text it is
++  // only one more folder inside the first one.
++  const folder = "C:\\uploads";
++  assert.equal(win32Rules.resolve(folder, "\\koda.pdf"), "C:\\koda.pdf");
++  const inside = win32Rules.resolve(folder, "file-\\koda.pdf");
++  assert.equal(inside, "C:\\uploads\\file-\\koda.pdf");
++});
+diff --git a/tools/gates/untyped-calls.fixtures.ts b/tools/gates/untyped-calls.fixtures.ts
+new file mode 100644
+index 0000000..ff527ff
+--- /dev/null
++++ b/tools/gates/untyped-calls.fixtures.ts
+@@ -0,0 +1,327 @@
++import { inspect } from "node:util";
++import { Schema } from "effect";
++import { attempt } from "../../test/format/returns.ts";
++import type { Values } from "./untyped-values.fixtures.ts";
++
++/** One argument of a function. */
++export interface Parameter {
++  readonly name: string;
++  /** A value that the function takes. */
++  readonly right: unknown;
++  /** The codes that the refusal of a wrong value can have. */
++  readonly codesFor: (value: unknown) => ReadonlyArray<string>;
++  /** Whether a value is right here, so that the gate leaves it out. */
++  readonly isRight: (value: unknown) => boolean;
++}
++
++/** What counts as a list, and the code for a wrong item in it. */
++interface ListRule {
++  readonly isList: (value: unknown) => boolean;
++  readonly itemCode: string;
++}
++
++/** The arguments of the first call, then those of the function it gives. */
++type Steps = ReadonlyArray<ReadonlyArray<Parameter>>;
++
++/** An export that is no function, such as `posix.root`. */
++interface Constant {
++  readonly kind: "constant";
++}
++
++/** An export with functions of its own, such as `win32` or `EqPath`. */
++export interface Table {
++  readonly [name: string]: Row | Table;
++}
++
++/** An export that another library defines, such as an Effect service. */
++interface Foreign {
++  readonly kind: "foreign";
++  /** Whether the export is what the row says, by the library's own check. */
++  readonly recognize: (exported: unknown) => boolean;
++}
++
++/** What the gate knows about one function. */
++interface Callable {
++  readonly kind: "function";
++  /** The ways to call it. `append` has two. */
++  readonly styles: ReadonlyArray<Steps>;
++  /** Turns the export into a function, for a schema. */
++  readonly prepare: (exported: unknown) => unknown;
++}
++
++type Row = Constant | Foreign | Callable;
++
++/** What the gate found in one entry, and how much it looked at. */
++export interface Report {
++  readonly findings: ReadonlyArray<string>;
++  readonly functions: number;
++  readonly calls: number;
++}
++
++export const constant: Constant = { kind: "constant" };
++
++export const foreign = (recognize: Foreign["recognize"]): Foreign => ({
++  kind: "foreign",
++  recognize,
++});
++
++export const parameter = (
++  name: string,
++  right: unknown,
++  codes: ReadonlyArray<string>,
++  isRight: (value: unknown) => boolean,
++): Parameter => ({ name, right, codesFor: () => codes, isRight });
++
++/** An argument that is a list, with one code for the list and one for items. */
++export const listParameter = (
++  name: string,
++  right: unknown,
++  { isList, itemCode }: ListRule,
++  isRight: (value: unknown) => boolean,
++): Parameter => {
++  const codesFor = (value: unknown) => [isList(value) ? itemCode : "NotAList"];
++  return { name, right, codesFor, isRight };
++};
++
++const unchanged = (exported: unknown): unknown => exported;
++
++/** A function with one way to call it, a list of arguments for each call. */
++export const takes = (...steps: Steps): Callable => takesAny([steps]);
++
++/** A function with several ways to call it. */
++export const takesAny = (
++  styles: ReadonlyArray<Steps>,
++  prepare = unchanged,
++): Callable => ({ kind: "function", styles, prepare });
++
++const isRow = (entry: Row | Table): entry is Row =>
++  typeof entry.kind === "string";
++
++const isObject = (value: unknown): value is object =>
++  typeof value === "object" && value !== null;
++
++/** Whether a value is a function or has one, as an fp-ts `Eq` does. */
++const hasFunctions = (value: unknown): boolean => {
++  const isFunction = (member: unknown) => typeof member === "function";
++  return (
++    isFunction(value)
++    || (isObject(value) && Object.values(value).some(isFunction))
++  );
++};
++
++const sum = (left: number, right: number) => left + right;
++
++const merge = (reports: ReadonlyArray<Report>): Report => ({
++  findings: reports.flatMap(({ findings }) => findings),
++  functions: reports.map(({ functions }) => functions).reduce(sum, 0),
++  calls: reports.map(({ calls }) => calls).reduce(sum, 0),
++});
++
++const found = (...findings: ReadonlyArray<string>): Report => ({
++  findings,
++  functions: 0,
++  calls: 0,
++});
++
++/**
++ * Compares the exports of an entry with its table, in both directions, and
++ * calls each function with every value in each argument. A finding names the
++ * export, the argument and the label of the value.
++ */
++export const inspectEntry = (
++  path: string,
++  exported: object,
++  table: Table,
++  values: Values,
++): Report => {
++  const inspectExport = (name: string): Report => {
++    const entry = table[name];
++    const place = path + "." + name;
++    if (entry === undefined) return found(place + ": no row in the table");
++    const value: unknown = Reflect.get(exported, name);
++    if (isRow(entry)) return inspectRow(place, value, entry, values);
++    return isObject(value)
++      ? inspectEntry(place, value, entry, values)
++      : found(place + ": not a group");
++  };
++  const names = Object.keys(exported);
++  const isGone = (name: string) => !names.includes(name);
++  const reportGone = (name: string) => found(`${path}.${name}: no such export`);
++  return merge([
++    ...(names.length === 0 ? [found(path + ": no exports")] : []),
++    ...names.map(inspectExport),
++    ...Object.keys(table).filter(isGone).map(reportGone),
++  ]);
++};
++
++/** The row of an export that has no call for the gate to make. */
++const inspectOther = (
++  place: string,
++  exported: unknown,
++  row: Constant | Foreign,
++): Report => {
++  if (row.kind === "foreign") {
++    return row.recognize(exported)
++      ? found()
++      : found(place + ": not what the table says");
++  }
++  return hasFunctions(exported)
++    ? found(place + ": a function in the row of a constant")
++    : found();
++};
++
++const inspectRow = (
++  place: string,
++  exported: unknown,
++  row: Row,
++  values: Values,
++): Report => {
++  if (row.kind !== "function") return inspectOther(place, exported, row);
++  const called = row.prepare(exported);
++  const inspectStyle = (steps: Steps) =>
++    inspectCalls(place, called, steps, values);
++  return merge([
++    { findings: [], functions: 1, calls: 0 },
++    ...row.styles.map(inspectStyle),
++  ]);
++};
++
++/** One series of calls in which a single argument is wrong. */
++interface Trial {
++  readonly argument: string;
++  readonly label: string;
++  readonly codes: ReadonlyArray<string>;
++  readonly calls: ReadonlyArray<ReadonlyArray<unknown>>;
++}
++
++const rightOf = ({ right }: Parameter): unknown => right;
++const rightCall = (step: ReadonlyArray<Parameter>) => step.map(rightOf);
++
++/** The trials of a function: each argument with each of its wrong values. */
++const trialsOf = (steps: Steps, values: Values): ReadonlyArray<Trial> => {
++  const trialsOfArgument = (wrong: Parameter): ReadonlyArray<Trial> => {
++    const isWrong = ([, value]: readonly [string, unknown]) =>
++      !wrong.isRight(value);
++    const trialOf = ([label, value]: readonly [string, unknown]): Trial => {
++      const inputOf = (given: Parameter) =>
++        given === wrong ? value : given.right;
++      const callOf = (step: ReadonlyArray<Parameter>) => step.map(inputOf);
++      return {
++        argument: wrong.name,
++        label,
++        codes: wrong.codesFor(value),
++        calls: steps.map(callOf),
++      };
++    };
++    return Object.entries(values).filter(isWrong).map(trialOf);
++  };
++  return steps.flat().flatMap(trialsOfArgument);
++};
++
++/** Names one or two values, or counts them and names the first. */
++const summarize = (labels: ReadonlyArray<string>): string =>
++  labels.length > 2
++    ? `${String(labels.length)} values, such as ${labels.slice(0, 1).join()}`
++    : labels.join(" and ");
++
++/** One line for each argument and wrong answer, with the values behind it. */
++const problemsOf = (
++  called: unknown,
++  trials: ReadonlyArray<Trial>,
++): ReadonlyArray<string> => {
++  const labelsOf = new Map<string, ReadonlyArray<string>>();
++  for (const { argument, label, codes, calls } of trials) {
++    const problem = problemOf(outcomeOf(called, calls), codes);
++    if (problem !== undefined) {
++      const key = `${argument}: ${problem}`;
++      labelsOf.set(key, [...(labelsOf.get(key) ?? []), label]);
++    }
++  }
++  const lineOf = ([key, labels]: readonly [string, ReadonlyArray<string>]) =>
++    `${key} for ${summarize(labels)}`;
++  return [...labelsOf].map(lineOf);
++};
++
++/** Makes the right call once, and then every trial. */
++const inspectCalls = (
++  place: string,
++  called: unknown,
++  steps: Steps,
++  values: Values,
++): Report => {
++  const control = outcomeOf(called, steps.map(rightCall));
++  const controlProblems = isRefusal(control)
++    ? ["the right values: " + describe(control)]
++    : [];
++  const trials = trialsOf(steps, values);
++  const inPlace = (problem: string) => `${place}, ${problem}`;
++  return {
++    findings: [...controlProblems, ...problemsOf(called, trials)].map(inPlace),
++    functions: 0,
++    calls: trials.length + 1,
++  };
++};
++
++/** How a call ended: with a value, or with something that it threw. */
++type Outcome = ReturnType<typeof attempt<unknown>>;
++
++/** Makes the calls one after another, until one of them gives a failure. */
++const outcomeOf = (
++  called: unknown,
++  calls: ReadonlyArray<ReadonlyArray<unknown>>,
++): Outcome => {
++  const callNext = (
++    current: unknown,
++    input: ReadonlyArray<unknown>,
++  ): unknown =>
++    typeof current === "function"
++      ? Reflect.apply(current, undefined, input)
++      : current;
++  return attempt(() => calls.reduce(callNext, called));
++};
++
++/**
++ * The failure in a result of any of the four libraries. The main entry and
++ * neverthrow call it `error`, Effect `failure` and fp-ts `left`.
++ */
++const failureOf = (value: unknown): unknown => {
++  if (!isObject(value)) return undefined;
++  if ("error" in value) return value.error;
++  if ("failure" in value) return value.failure;
++  return "left" in value ? value.left : undefined;
++};
++
++const isError = Schema.is(Schema.instanceOf(Error));
++
++/** A plain `Error` of JavaScript, and none of the classes made from it. */
++const isPlainError = (error: unknown): error is Error =>
++  isError(error) && Object.getPrototypeOf(error) === Error.prototype;
++
++const isRefusal = (outcome: Outcome): boolean =>
++  "failure" in outcome || failureOf(outcome.success) !== undefined;
++
++const describe = (outcome: Outcome): string => {
++  if ("success" in outcome) {
++    return "gave " + inspect(outcome.success, { breakLength: Infinity });
++  }
++  const { failure } = outcome;
++  return "threw " + (isError(failure) ? failure.name : inspect(failure));
++};
++
++/** What is wrong with the answer to a wrong value, if anything is. */
++const problemOf = (
++  outcome: Outcome,
++  codes: ReadonlyArray<string>,
++): string | undefined => {
++  const isCoded = Schema.is(
++    Schema.Union([
++      Schema.Struct({ code: Schema.Literals(codes) }),
++      Schema.Struct({ _tag: Schema.Literals(codes) }),
++    ]),
++  );
++  const isRight =
++    "success" in outcome
++      ? isCoded(failureOf(outcome.success))
++      : isPlainError(outcome.failure) && isCoded(outcome.failure.cause);
++  return isRight ? undefined : describe(outcome);
++};
+diff --git a/tools/gates/untyped-faults.fixtures.ts b/tools/gates/untyped-faults.fixtures.ts
+new file mode 100644
+index 0000000..c705d20
+--- /dev/null
++++ b/tools/gates/untyped-faults.fixtures.ts
+@@ -0,0 +1,18 @@
++/**
++ * The findings that stay. The provider of the fp-ts entry gives the path
++ * functions to a `Reader`, a program that waits for its environment. An
++ * application passes it once, where the program starts, and it is no path,
++ * name or text. So a wrong provider is a mistake in the setup, like a missing
++ * layer of Effect, and it has no failure code.
++ *
++ * The gate also fails when one of these findings no longer occurs.
++ */
++export const permanentExceptions: ReadonlyArray<string> = [
++  "parse",
++  "parseLenient",
++  "render",
++].map(
++  name =>
++    `./fp-ts.native.${name}, provider: threw TypeError for 47 values, `
++    + "such as value 0 (undefined)",
++);
+diff --git a/tools/gates/untyped-matrix.test.ts b/tools/gates/untyped-matrix.test.ts
+new file mode 100644
+index 0000000..aa4345b
+--- /dev/null
++++ b/tools/gates/untyped-matrix.test.ts
+@@ -0,0 +1,210 @@
++import assert from "node:assert/strict";
++import { readFileSync } from "node:fs";
++import { join } from "node:path";
++import { test } from "node:test";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import type { SafeResult } from "../../src/facade/index.ts";
++import * as main from "../../src/facade/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++import { dataOrThrow } from "../../src/facade/throwing.ts";
++import { repository } from "./lint-fixtures.ts";
++import type { Table } from "./untyped-calls.fixtures.ts";
++import {
++  constant,
++  foreign,
++  inspectEntry,
++  parameter,
++  takes,
++} from "./untyped-calls.fixtures.ts";
++import { permanentExceptions } from "./untyped-faults.fixtures.ts";
++import { tables } from "./untyped-tables.fixtures.ts";
++import { wrongValues } from "./untyped-values.fixtures.ts";
++
++// TypeScript refuses the calls that this gate makes. A program can still make
++// them with a value of type `any`, such as a part of `JSON.parse(body)`. The
++// gate calls every function of the four entries with a wrong value in each
++// argument. Hodos has to answer with one of its failures each time.
++//
++// The gate cannot find a wrong value that the list in
++// `untyped-values.fixtures.ts` lacks, or two arguments that are only wrong
++// together. It does not run values with code of their own, such as a `Proxy`.
++
++const entries = {
++  ".": main,
++  "./effect": forEffect,
++  "./fp-ts": forFpTs,
++  "./neverthrow": forNeverthrow,
++};
++
++/** The names under `exports` in package.json. */
++const packageEntries = (): ReadonlyArray<string> => {
++  const text = readFileSync(join(repository, "package.json"), "utf8");
++  const manifest: unknown = JSON.parse(text);
++  assert.ok(typeof manifest === "object" && manifest !== null);
++  const listed: unknown = Reflect.get(manifest, "exports");
++  assert.ok(typeof listed === "object" && listed !== null);
++  return Object.keys(listed);
++};
++
++await test("the gate reads every entry of the package", () => {
++  assert.deepEqual(packageEntries(), Object.keys(entries));
++  assert.deepEqual(Object.keys(tables), Object.keys(entries));
++});
++
++await test("every function refuses wrong values with a failure", () => {
++  const inspect = (entry: keyof typeof entries) =>
++    inspectEntry(entry, entries[entry], tables[entry], wrongValues);
++  const reports = [
++    inspect("."),
++    inspect("./effect"),
++    inspect("./fp-ts"),
++    inspect("./neverthrow"),
++  ];
++  const findings = reports.flatMap(report => report.findings);
++  assert.deepEqual([...findings].sort(), [...permanentExceptions].sort());
++  const functions = reports.map(report => report.functions);
++  assert.deepEqual(functions, [94, 81, 60, 63]);
++  const calls = reports.reduce((sum, report) => sum + report.calls, 0);
++  assert.ok(calls > 15_000, `only ${String(calls)} calls`);
++});
++
++const isText = (value: unknown) => typeof value === "string";
++const text = parameter("text", "a", ["NotText"], isText);
++const refuse = (code: "NotText" | "NotAName") =>
++  ({ success: false, error: { code } }) as const;
++type Refusal = ReturnType<typeof refuse>["error"];
++const readText = (input: unknown): SafeResult<string, Refusal> =>
++  typeof input === "string"
++    ? { success: true, data: input }
++    : refuse("NotText");
++
++/** The findings for one export called `read`. */
++const findingsFor = (read: unknown, table: Table = { read: takes([text]) }) =>
++  inspectEntry("fixture", { read }, table, { undefined, seven: 7 }).findings;
++
++await test("a function that refuses wrong values has no finding", () => {
++  assert.deepEqual(findingsFor(readText), []);
++  const throwing = (input: unknown) => dataOrThrow(readText(input));
++  assert.deepEqual(findingsFor(throwing), []);
++});
++
++/** Each function answers a wrong value in a way that the gate refuses. */
++const badAnswers: ReadonlyArray<
++  readonly [title: string, wrong: (input: unknown) => unknown, answer: RegExp]
++> = [
++  [
++    "a TypeError",
++    () => Object.defineProperty(Object.freeze({}), "a", {}),
++    /text: threw TypeError for undefined and seven/u,
++  ],
++  [
++    "an Error without a failure",
++    () => readFileSync(join(repository, "no such file")),
++    /text: threw Error for undefined and seven/u,
++  ],
++  [
++    "a TypeError that has a failure as its cause",
++    () => assert.fail(new TypeError("no", { cause: { code: "NotText" } })),
++    /text: threw TypeError for undefined and seven/u,
++  ],
++  ["a text", String, /text: gave '7' for seven/u],
++  [
++    "a success",
++    data => ({ success: true, data }),
++    /text: gave \{ success: true, data: 7 \} for seven/u,
++  ],
++  [
++    "a failure with another code",
++    () => refuse("NotAName"),
++    /text: gave .*NotAName/u,
++  ],
++  [
++    "a failure without a code",
++    () => ({ success: false, error: "NotText" }),
++    /text: gave/u,
++  ],
++];
++
++for (const [title, wrong, answer] of badAnswers) {
++  await test("the gate refuses " + title, () => {
++    const read = (input: unknown) =>
++      typeof input === "string" ? input : wrong(input);
++    assert.match(findingsFor(read).join("\n"), answer);
++  });
++}
++
++await test("the gate refuses a function whose right call fails", () => {
++  const always = () => refuse("NotText");
++  assert.match(findingsFor(always).join("\n"), /the right values: gave/u);
++});
++
++await test("the gate refuses an export that the table lacks", () => {
++  const table = { read: takes([text]) };
++  const module = { read: readText, added: readText };
++  const { findings } = inspectEntry("fixture", module, table, {});
++  assert.deepEqual(findings, ["fixture.added: no row in the table"]);
++  const nested = { group: { read: readText, added: 1 } };
++  assert.deepEqual(
++    inspectEntry("fixture", nested, { group: table }, {}).findings,
++    ["fixture.group.added: no row in the table"],
++  );
++});
++
++await test("the gate refuses a row whose export is gone", () => {
++  assert.deepEqual(
++    inspectEntry(
++      "fixture",
++      { a: 1 },
++      {
++        a: constant,
++        read: takes([text]),
++      },
++      {},
++    ).findings,
++    ["fixture.read: no such export"],
++  );
++});
++
++await test("the gate refuses an entry with no exports", () => {
++  assert.deepEqual(inspectEntry("fixture", {}, {}, {}).findings, [
++    "fixture: no exports",
++  ]);
++  assert.deepEqual(
++    inspectEntry("fixture", { group: {} }, { group: {} }, {}).findings,
++    ["fixture.group: no exports"],
++  );
++});
++
++await test("a function cannot pass as a constant", () => {
++  const table = { read: constant };
++  const found = ["fixture.read: a function in the row of a constant"];
++  assert.deepEqual(findingsFor(readText, table), found);
++  assert.deepEqual(findingsFor({ equals: readText }, table), found);
++  assert.deepEqual(findingsFor("a", table), []);
++});
++
++await test("an export of another library is what its row says", () => {
++  const isSeven = (value: unknown) => value === 7;
++  const table = { read: foreign(isSeven) };
++  assert.deepEqual(findingsFor(7, table), []);
++  assert.deepEqual(findingsFor(readText, table), [
++    "fixture.read: not what the table says",
++  ]);
++});
++
++await test("each later call of a curried function is checked", () => {
++  const name = parameter("name", "b", ["NotAName"], value => value === "b");
++  const table = { read: takes([text], [name]) };
++  const careless = (first: unknown) =>
++    typeof first === "string" ? String : refuse("NotText");
++  assert.match(
++    findingsFor(careless, table).join("\n"),
++    /name: gave '7' for seven/u,
++  );
++  const careful = (first: unknown) =>
++    typeof first === "string"
++      ? (second: unknown) => (second === "b" ? second : refuse("NotAName"))
++      : refuse("NotText");
++  assert.deepEqual(findingsFor(careful, table), []);
++});
+diff --git a/tools/gates/untyped-parameters.fixtures.ts b/tools/gates/untyped-parameters.fixtures.ts
+new file mode 100644
+index 0000000..9ee749a
+--- /dev/null
++++ b/tools/gates/untyped-parameters.fixtures.ts
+@@ -0,0 +1,108 @@
++import { types } from "node:util";
++import type { Target } from "../../src/facade/index.ts";
++import { posix } from "../../src/facade/index.ts";
++import type { Kind } from "../../test/facade/wrong-kinds.ts";
++import { samples } from "../../test/facade/wrong-kinds.ts";
++import type { Parameter } from "./untyped-calls.fixtures.ts";
++import { listParameter, parameter } from "./untyped-calls.fixtures.ts";
++
++export const never = (): boolean => false;
++const isText = (value: unknown): boolean => typeof value === "string";
++export const isOneOf =
++  (rights: ReadonlyArray<unknown>) =>
++  (value: unknown): boolean =>
++    rights.includes(value);
++
++const extension = posix.extension("json");
++export const text = parameter("text", "a", ["NotText"], isText);
++export const suffix = parameter("text", "json", ["NotText"], isText);
++export const added = parameter(
++  "extension",
++  extension,
++  ["NotAnExtension"],
++  value => {
++    return typeof value === "object" && value !== null && isExtension(value);
++  },
++);
++
++/** Whether `withExtension` takes the value, which has the private key. */
++const isExtension = (value: object): boolean =>
++  Object.getOwnPropertySymbols(value).some(
++    key => key.description === "hodos/Extension",
++  );
++
++/** An array with an item at every index. */
++export const isWholeList = (value: unknown): boolean =>
++  Array.isArray(value) && Object.keys(value).length === value.length;
++
++/** What `combineAll` goes through: a whole list or another iterable object. */
++export const isCollection = (value: unknown): boolean =>
++  Array.isArray(value)
++    ? isWholeList(value)
++    : typeof value === "object"
++      && value !== null
++      && !types.isStringObject(value)
++      && Symbol.iterator in value;
++
++/**
++ * A list of texts. `["a"]` and `[]` are right, and both are made anew, so a
++ * comparison by identity cannot find them.
++ */
++const isTextList = (value: unknown): boolean =>
++  Array.isArray(value)
++  && !(1 in value)
++  && value.length < 2
++  && value.every(isText);
++export const texts = listParameter(
++  "texts",
++  ["a"],
++  { isList: isWholeList, itemCode: "InvalidName" },
++  isTextList,
++);
++
++/** The paths of the given kinds. A field that is left out can be any. */
++const pathsOf = (needed: Partial<Kind>): ReadonlyArray<object> => {
++  const fits = ({ kind }: (typeof samples)[number]) =>
++    (needed.target ?? kind.target) === kind.target
++    && (needed.anchor ?? kind.anchor) === kind.anchor
++    && (needed.endpoint ?? kind.endpoint) === kind.endpoint;
++  return samples.filter(fits).map(({ path }) => path);
++};
++
++/**
++ * A path of a kind, as the argument of the given name. The right one is
++ * relative if it can be, because both path services can write that.
++ */
++export const path = (name: string, needed: Partial<Kind>): Parameter => {
++  const rights = pathsOf(needed);
++  const [relative] = pathsOf({ anchor: "rel", ...needed });
++  return parameter(name, relative, ["NotAPath"], isOneOf(rights));
++};
++
++export const isEmptyList = (value: unknown): boolean =>
++  Array.isArray(value) && value.length === 0;
++
++export const wordsOf = (target: Target): readonly [string, string] =>
++  target === "url" ? ["trailingSlash", "noTrailingSlash"] : ["dir", "file"];
++
++export const anchor = parameter(
++  "anchor",
++  "rel",
++  ["WrongAnchor"],
++  isOneOf(["abs", "rel"]),
++);
++export const endpointOf = (target: Target): Parameter => {
++  const words = wordsOf(target);
++  return parameter("endpoint", words[1], ["WrongEndpoint"], isOneOf(words));
++};
++
++export const server = parameter("server", "server", ["InvalidServer"], never);
++export const shareName = parameter("name", "docs", ["InvalidShareName"], never);
++export const letter = parameter("letter", "C", ["InvalidRoot"], never);
++
++export const directoryPath = (name: string, target: Target): Parameter =>
++  path(name, { target, anchor: "rel", endpoint: wordsOf(target)[0] });
++
++/** An empty list or `Map` has no item that could be wrong. */
++export const isEmptyIterable = (value: unknown): boolean =>
++  isEmptyList(value) || (types.isMap(value) && value.size === 0);
+diff --git a/tools/gates/untyped-tables.fixtures.ts b/tools/gates/untyped-tables.fixtures.ts
+new file mode 100644
+index 0000000..bba7a94
+--- /dev/null
++++ b/tools/gates/untyped-tables.fixtures.ts
+@@ -0,0 +1,294 @@
++import { Context, Effect, ManagedRuntime, Schema, pipe } from "effect";
++import * as forEffect from "../../src/facade/effect/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import type { Target } from "../../src/facade/index.ts";
++import { names } from "../../test/facade/wrong-kinds.ts";
++import type { Parameter, Table } from "./untyped-calls.fixtures.ts";
++import {
++  constant,
++  foreign,
++  listParameter,
++  parameter,
++  takes,
++  takesAny,
++} from "./untyped-calls.fixtures.ts";
++import {
++  added,
++  anchor,
++  directoryPath,
++  endpointOf,
++  isCollection,
++  isEmptyIterable,
++  isEmptyList,
++  isOneOf,
++  isWholeList,
++  letter,
++  never,
++  path,
++  server,
++  shareName,
++  suffix,
++  text,
++  texts,
++} from "./untyped-parameters.fixtures.ts";
++
++/** The functions with the same arguments in every entry. */
++const commonOf = (target: Target): Table => {
++  const name = parameter(
++    "name",
++    names[target],
++    ["NotAName"],
++    isOneOf([names[target]]),
++  );
++  const list = listParameter(
++    "names",
++    [names[target]],
++    { isList: isWholeList, itemCode: "NotAName" },
++    isEmptyList,
++  );
++  return {
++    segment: takes([text]),
++    uploadSegment: takes([text]),
++    extension: takes([suffix]),
++    directoryFrom: takes([texts]),
++    directory: takes([list]),
++    file: takes([name]),
++    withExtension: takes([added], [name]),
++    empty: constant,
++  };
++};
++
++const readerOf = (target: Target) => takes([anchor, endpointOf(target), text]);
++const laterReaderOf = (target: Target) =>
++  takes([anchor, endpointOf(target)], [text]);
++
++const share = takes([server, shareName]);
++/** The functions that only one of the targets has. */
++const ownOf = (target: Exclude<Target, "native">): Table => {
++  const render = takes([path("path", { target })]);
++  if (target === "url") return { render, root: constant };
++  if (target === "win32") {
++    const rootOf = takes([path("path", { target })]);
++    return { render, drive: takes([letter]), share, rootOf };
++  }
++  const relative = path("path", { target: "win32", anchor: "rel" });
++  return { render, root: constant, fromWin32: takes([relative]) };
++};
++
++const nativePath = path("path", { target: "native" });
++const rootOf = takes([nativePath]);
++
++/** The safe forms take what the plain forms take. */
++const withSafeForms = (table: Table, plain: ReadonlyArray<string>): Table => {
++  const safeForm = (name: string) => {
++    const row = table[name];
++    const safeName = "safe" + name.charAt(0).toUpperCase() + name.slice(1);
++    return row === undefined ? [] : [[safeName, row] as const];
++  };
++  return { ...table, ...Object.fromEntries(plain.flatMap(safeForm)) };
++};
++
++const fallible = [
++  "segment",
++  "uploadSegment",
++  "extension",
++  "directoryFrom",
++  "parse",
++  "parseLenient",
++  "share",
++];
++
++const readersOf = (target: Target): Table => ({
++  parse: readerOf(target),
++  parseLenient: readerOf(target),
++});
++const laterReadersOf = (target: Target): Table => ({
++  parse: laterReaderOf(target),
++  parseLenient: laterReaderOf(target),
++});
++
++type Concrete = Exclude<Target, "native">;
++const mainTarget = (target: Concrete) =>
++  withSafeForms(
++    { ...commonOf(target), ...ownOf(target), ...readersOf(target) },
++    fallible,
++  );
++const mainService = withSafeForms(
++  { ...commonOf("native"), ...readersOf("native"), rootOf },
++  fallible,
++);
++
++const child = path("child", { target: "posix", anchor: "rel" });
++const base = path("base", { target: "posix", endpoint: "dir" });
++const anyPath = takes([path("path", {})]);
++const anyName = parameter(
++  "name",
++  names.posix,
++  ["NotAName"],
++  isOneOf(Object.values(names)),
++);
++const left = path("left", { target: "posix" });
++const right = path("right", { target: "posix" });
++
++/** What every entry exports beside its targets. */
++const shared: Table = {
++  anchorOf: anyPath,
++  endpointOf: anyPath,
++  segmentsOf: anyPath,
++  targetOf: anyPath,
++  textOf: takes([anyName]),
++  equals: takes([left, right]),
++  append: takesAny([[[base, child]], [[child], [base]]]),
++};
++
++/** Effect's name for a monoid, with a function for a whole list. */
++const reducerOf = (target: Target): Table => {
++  const item = directoryPath("left", target);
++  const collection = listParameter(
++    "collection",
++    [item.right],
++    { isList: isCollection, itemCode: "NotAPath" },
++    isEmptyIterable,
++  );
++  return {
++    initialValue: constant,
++    combine: takes([item, directoryPath("right", target)]),
++    combineAll: takes([collection]),
++  };
++};
++
++type AnySchema = Schema.Codec<unknown, unknown, forEffect.Paths>;
++
++/** The one place where this gate runs an Effect, on a POSIX system. */
++const runtime = ManagedRuntime.make(forEffect.Paths.layerPosix);
++
++/** Reads a value with a schema, and gives the answer as a `Result`. */
++const decodeWith =
++  (schema: AnySchema) =>
++  (value: unknown): unknown =>
++    runtime.runSync(
++      pipe(Schema.decodeUnknownEffect(schema)(value), Effect.result),
++    );
++
++const isSchema = (value: unknown): value is AnySchema => Schema.isSchema(value);
++const decodeName = (exported: unknown): unknown =>
++  isSchema(exported) ? decodeWith(exported) : exported;
++
++/** Makes the schema of the two words, and then reads the text with it. */
++const decodePath =
++  (exported: unknown) =>
++  (...words: ReadonlyArray<unknown>): unknown =>
++    typeof exported === "function"
++      ? decodeName(Reflect.apply(exported, undefined, words))
++      : exported;
++
++const refusedBySchema = ({ name, right, isRight }: Parameter) =>
++  parameter(name, right, ["SchemaError"], isRight);
++const schemaText = refusedBySchema(text);
++const schemasOf = (target: Target): Table => {
++  const words = [anchor, endpointOf(target)].map(refusedBySchema);
++  return {
++    SegmentFromString: takesAny([[[schemaText]]], decodeName),
++    PathFromString: takesAny([[words, [schemaText]]], decodePath),
++  };
++};
++
++const effectTarget = (target: Concrete): Table => ({
++  ...commonOf(target),
++  ...ownOf(target),
++  ...readersOf(target),
++  ...schemasOf(target),
++  ReducerAppend: reducerOf(target),
++});
++
++/** A path service of the Effect or neverthrow entry. */
++const service: Table = {
++  ...commonOf("native"),
++  ...readersOf("native"),
++  render: takes([nativePath]),
++  rootOf,
++};
++const effectService: Table = {
++  ...service,
++  ReducerAppend: reducerOf("native"),
++};
++
++const instancesOf = (target: Target): Table => ({
++  EqPath: {
++    equals: takes([path("left", { target }), path("right", { target })]),
++  },
++  MonoidDirectory: {
++    empty: constant,
++    concat: takes([
++      directoryPath("left", target),
++      directoryPath("right", target),
++    ]),
++  },
++});
++
++const fpTsTarget = (target: Concrete): Table => ({
++  ...commonOf(target),
++  ...ownOf(target),
++  ...laterReadersOf(target),
++  ...instancesOf(target),
++});
++
++/** The environment of an fp-ts `Reader`, which each native call needs. */
++const provider = parameter(
++  "provider",
++  forFpTs.PosixPathsProvider,
++  ["NotAPathsService"],
++  never,
++);
++const nativeReader = takes([anchor, endpointOf("native")], [text], [provider]);
++const fpTsNative: Table = {
++  ...commonOf("native"),
++  ...instancesOf("native"),
++  parse: nativeReader,
++  parseLenient: nativeReader,
++  render: takes([nativePath], [provider]),
++  rootOf,
++};
++
++const targetsWith = (tableOf: (target: Concrete) => Table): Table => ({
++  posix: tableOf("posix"),
++  win32: tableOf("win32"),
++  url: tableOf("url"),
++});
++
++const neverthrowTarget = (target: Concrete): Table => ({
++  ...commonOf(target),
++  ...ownOf(target),
++  ...readersOf(target),
++});
++
++/** The table of each entry, by its name under `exports` in package.json. */
++export const tables = {
++  ".": {
++    ...shared,
++    ...targetsWith(mainTarget),
++    posixPaths: { ...mainService, safeRender: takes([nativePath]) },
++    win32Paths: { ...mainService, safeRender: takes([nativePath]) },
++  },
++  "./effect": {
++    ...shared,
++    ...targetsWith(effectTarget),
++    native: schemasOf("native"),
++    posixPaths: effectService,
++    win32Paths: effectService,
++    Paths: foreign(Context.isKey),
++  },
++  "./fp-ts": {
++    ...shared,
++    ...targetsWith(fpTsTarget),
++    native: fpTsNative,
++    PosixPathsProvider: constant,
++    Win32PathsProvider: constant,
++  },
++  "./neverthrow": {
++    ...shared,
++    ...targetsWith(neverthrowTarget),
++    posixPaths: service,
++    win32Paths: service,
++  },
++} satisfies Readonly<Record<string, Table>>;
+diff --git a/tools/gates/untyped-values.fixtures.ts b/tools/gates/untyped-values.fixtures.ts
+new file mode 100644
+index 0000000..446252e
+--- /dev/null
++++ b/tools/gates/untyped-values.fixtures.ts
+@@ -0,0 +1,48 @@
++import { inspect } from "node:util";
++import { posix } from "../../src/facade/index.ts";
++import type { Sample } from "../../test/facade/wrong-kinds.ts";
++import { names, samples, strangers } from "../../test/facade/wrong-kinds.ts";
++
++/** Every value that the gate passes, by the label that a finding shows. */
++export type Values = Readonly<Record<string, unknown>>;
++
++const labelOfPath = ({ kind }: Sample): string =>
++  ["path", kind.target, kind.anchor, kind.endpoint].join(" ");
++
++const pathEntry = (sample: Sample): readonly [string, object] => [
++  labelOfPath(sample),
++  sample.path,
++];
++
++const strangerEntry = (
++  value: unknown,
++  index: number,
++): readonly [string, unknown] => [
++  `value ${String(index)} (${inspect(value, { breakLength: Infinity })})`,
++  value,
++];
++
++const nameEntry = ([target, name]: readonly [string, object]): readonly [
++  string,
++  object,
++] => ["name " + target, name];
++
++/** A list with a hole, which TypeScript accepts as a list of anything. */
++const holed: Array<unknown> = ["a"];
++holed[2] = "b";
++
++/**
++ * Values of every kind: 22 that no function takes for a path or a name, one
++ * name of each target, one path of each of the 16 kinds, and five more. A
++ * function takes some of them, which each parameter says for itself.
++ */
++export const wrongValues: Values = {
++  ...Object.fromEntries(strangers.map(strangerEntry)),
++  ...Object.fromEntries(Object.entries(names).map(nameEntry)),
++  ...Object.fromEntries(samples.map(pathEntry)),
++  extension: posix.extension("json"),
++  "boxed text": new String("a"),
++  pattern: /a/u,
++  "list with a hole": holed,
++  "list of a number": [7],
++};

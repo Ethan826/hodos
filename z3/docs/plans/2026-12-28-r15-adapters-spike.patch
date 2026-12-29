@@ -1,0 +1,2985 @@
+diff --git a/package.json b/package.json
+index 9e83409..d2009fb 100644
+--- a/package.json
++++ b/package.json
+@@ -36,6 +36,22 @@
+     "./neverthrow": {
+       "types": "./dist/facade/neverthrow/index.d.ts",
+       "default": "./dist/facade/neverthrow/index.js"
++    },
++    "./effect/routes": {
++      "types": "./dist/facade/effect/routes/index.d.ts",
++      "default": "./dist/facade/effect/routes/index.js"
++    },
++    "./fp-ts/routes": {
++      "types": "./dist/facade/fp-ts/routes/index.d.ts",
++      "default": "./dist/facade/fp-ts/routes/index.js"
++    },
++    "./neverthrow/routes": {
++      "types": "./dist/facade/neverthrow/routes/index.d.ts",
++      "default": "./dist/facade/neverthrow/routes/index.js"
++    },
++    "./routes": {
++      "types": "./dist/facade/routes/index.d.ts",
++      "default": "./dist/facade/routes/index.js"
+     }
+   },
+   "files": [
+diff --git a/src/facade/effect/routes/index.ts b/src/facade/effect/routes/index.ts
+new file mode 100644
+index 0000000..4df7448
+--- /dev/null
++++ b/src/facade/effect/routes/index.ts
+@@ -0,0 +1,16 @@
++export * from "../../routes/for-adapters.ts";
++export type {
++  InvalidPath,
++  InvalidRoute,
++  InvalidSegment,
++  NoCommonPattern,
++  NotAFunction,
++  NotARoute,
++  RouteFailure,
++  UnreadableParameter,
++  UnreadableRoute,
++  UnwritableParameter,
++  UnwritableRoute,
++} from "../../tagged-routes.ts";
++export { describeFailure } from "../../tagged-routes.ts";
++export { parse, parseLenient, render, renderUrl } from "./reading.ts";
+diff --git a/src/facade/effect/routes/reading.ts b/src/facade/effect/routes/reading.ts
+new file mode 100644
+index 0000000..d3f085b
+--- /dev/null
++++ b/src/facade/effect/routes/reading.ts
+@@ -0,0 +1,108 @@
++import type { Result } from "effect";
++import type { AnyRoute } from "../../../domain/route.ts";
++import type { RouteValues } from "../../../domain/route-types.ts";
++import type {
++  UnreadableRoute,
++  UnwritableRoute,
++} from "../../../format/invalid-route-values.ts";
++import type { RouteInput } from "../../../format/route-input.ts";
++import { renderRoute } from "../../../format/route-render.ts";
++import type { RouteUrl } from "../../../format/route-url-type.ts";
++import type { LenientRouteValues } from "../../routes/typed.ts";
++import { read, readLenient, writeUrl } from "../../routes/typed.ts";
++import { toResult } from "../result.ts";
++
++/**
++ * Writes the URL of a route from its values, or says why it cannot. The result
++ * is a path and a query, such as `/users/7?page=2`, with no server before it.
++ * Hodos does all the escaping, so pass each value as it is: `"a b"` and not
++ * `"a%20b"`.
++ *
++ * `path` or `query` can be left out if nothing in it is required, and an
++ * optional value can be left out or be `undefined`. A value for a name that the
++ * route does not declare is refused, so a misspelled name cannot disappear.
++ * Values belong in plain objects, as `{}` makes them. An instance of a class is
++ * refused.
++ *
++ * Whatever this writes, `parse` reads back as the same values. A conversion of
++ * your own has to undo what it writes for that. See `conversionFaults`.
++ *
++ * Reports failures in Effect's `Result` with `_tag`.
++ */
++export const render = <R extends AnyRoute>(
++  described: R,
++  values: RouteInput<NoInfer<R>>,
++): Result.Result<string, UnwritableRoute> =>
++  toResult(renderRoute(described, values));
++
++/**
++ * Writes the URL of a route from its values, or says why it cannot. The result
++ * is a path and a query, such as `/users/7?page=2`, with no server before it.
++ * Pass each value as it is. For example, Hodos escapes `"a b"` to `"a%20b"`.
++ *
++ * `path` or `query` can be left out if nothing in it is required, and an
++ * optional value can be left out or be `undefined`. A value for a name that the
++ * route does not declare is refused, so a misspelled name cannot disappear.
++ * Values belong in plain objects, as `{}` makes them. An instance of a class is
++ * refused.
++ *
++ * A refusal gives the same failure as `render`. Whatever this writes,
++ * `parse` reads back as the same values when each conversion undoes what
++ * it writes. See `conversionFaults` for testing your own conversions.
++ *
++ * With `route(["users", param("id", integer)])`, a successful result has the
++ * type `/users/${number}`. See `RouteUrl` for cases where the type is wider
++ * than the URLs the route writes.
++ *
++ * Reports failures in Effect's `Result` with `_tag`.
++ */
++export const renderUrl = <R extends AnyRoute>(
++  described: R,
++  values: RouteInput<NoInfer<R>>,
++): Result.Result<RouteUrl<R>, UnwritableRoute> =>
++  toResult(writeUrl(described, values));
++
++/**
++ * Reads exactly the URL that `render` writes for some values, and gives the
++ * values. Pass the path and the query, such as `/users/7?page=2`, with no
++ * server before them and no `#` after them. An absent optional value has no
++ * key.
++ *
++ * Every other spelling is refused: parameters in another order, a parameter
++ * that the route does not declare, such as `utm_source`, a `+` for a space, or
++ * `%61` for `a`. So one page has one URL. Use the result for a decision about
++ * access. For links from other places use `parseLenient`.
++ *
++ * Reports failures in Effect's `Result` with `_tag`.
++ */
++export const parse = <R extends AnyRoute>(
++  described: R,
++  url: string,
++): Result.Result<RouteValues<R>, UnreadableRoute> =>
++  toResult(read(described, url));
++
++/**
++ * Reads a URL that something else may have written, such as a form or a link in
++ * a mail. It takes the parameters of the query in any order, needless and
++ * lowercase escapes, a `+` or `%20` for a space, `?a` for an empty text, and
++ * empty pieces such as `&&`.
++ *
++ * Parameters that the route does not declare come back in `unknown`, as pairs
++ * in the order of the URL. Some names mean something special as the key of an
++ * object, such as `__proto__`, so look before you make an object of them.
++ *
++ * It still refuses a parameter that occurs twice and is no list, a bad value of
++ * an optional parameter, a broken escape, a `#`, and another path or another
++ * end of the path. For a decision about access use the values that this gives,
++ * and never the text of the URL.
++ *
++ * To send a visitor to the exact URL, pass `path` and `query` of the result to
++ * `render`.
++ *
++ * Reports failures in Effect's `Result` with `_tag`.
++ */
++export const parseLenient = <R extends AnyRoute>(
++  described: R,
++  url: string,
++): Result.Result<LenientRouteValues<R>, UnreadableRoute> =>
++  toResult(readLenient(described, url));
+diff --git a/src/facade/fp-ts/routes/index.ts b/src/facade/fp-ts/routes/index.ts
+new file mode 100644
+index 0000000..4df7448
+--- /dev/null
++++ b/src/facade/fp-ts/routes/index.ts
+@@ -0,0 +1,16 @@
++export * from "../../routes/for-adapters.ts";
++export type {
++  InvalidPath,
++  InvalidRoute,
++  InvalidSegment,
++  NoCommonPattern,
++  NotAFunction,
++  NotARoute,
++  RouteFailure,
++  UnreadableParameter,
++  UnreadableRoute,
++  UnwritableParameter,
++  UnwritableRoute,
++} from "../../tagged-routes.ts";
++export { describeFailure } from "../../tagged-routes.ts";
++export { parse, parseLenient, render, renderUrl } from "./reading.ts";
+diff --git a/src/facade/fp-ts/routes/reading.ts b/src/facade/fp-ts/routes/reading.ts
+new file mode 100644
+index 0000000..44bfbe6
+--- /dev/null
++++ b/src/facade/fp-ts/routes/reading.ts
+@@ -0,0 +1,111 @@
++import type { Either } from "fp-ts/lib/Either.js";
++import type { AnyRoute } from "../../../domain/route.ts";
++import type { RouteValues } from "../../../domain/route-types.ts";
++import type {
++  UnreadableRoute,
++  UnwritableRoute,
++} from "../../../format/invalid-route-values.ts";
++import type { RouteInput } from "../../../format/route-input.ts";
++import { renderRoute } from "../../../format/route-render.ts";
++import type { RouteUrl } from "../../../format/route-url-type.ts";
++import type { LenientRouteValues } from "../../routes/typed.ts";
++import { read, readLenient, writeUrl } from "../../routes/typed.ts";
++import { toEither } from "../either.ts";
++
++/**
++ * Writes the URL of a route from its values, or says why it cannot. The result
++ * is a path and a query, such as `/users/7?page=2`, with no server before it.
++ * Hodos does all the escaping, so pass each value as it is: `"a b"` and not
++ * `"a%20b"`.
++ *
++ * It takes the route first and waits for the values.
++ *
++ * `path` or `query` can be left out if nothing in it is required, and an
++ * optional value can be left out or be `undefined`. A value for a name that the
++ * route does not declare is refused, so a misspelled name cannot disappear.
++ * Values belong in plain objects, as `{}` makes them. An instance of a class is
++ * refused.
++ *
++ * Whatever this writes, `parse` reads back as the same values. A conversion of
++ * your own has to undo what it writes for that. See `conversionFaults`.
++ *
++ * Reports failures in fp-ts's `Either` with `_tag`.
++ */
++export const render =
++  <R extends AnyRoute>(described: R) =>
++  (values: RouteInput<R>): Either<UnwritableRoute, string> =>
++    toEither(renderRoute(described, values));
++
++/**
++ * Writes the URL of a route from its values, or says why it cannot. The result
++ * is a path and a query, such as `/users/7?page=2`, with no server before it.
++ * Pass each value as it is. For example, Hodos escapes `"a b"` to `"a%20b"`.
++ *
++ * It takes the route first and waits for the values.
++ *
++ * `path` or `query` can be left out if nothing in it is required, and an
++ * optional value can be left out or be `undefined`. A value for a name that the
++ * route does not declare is refused, so a misspelled name cannot disappear.
++ * Values belong in plain objects, as `{}` makes them. An instance of a class is
++ * refused.
++ *
++ * A refusal gives the same failure as `render`. Whatever this writes,
++ * `parse` reads back as the same values when each conversion undoes what
++ * it writes. See `conversionFaults` for testing your own conversions.
++ *
++ * With `route(["users", param("id", integer)])`, a successful result has the
++ * type `/users/${number}`. See `RouteUrl` for cases where the type is wider
++ * than the URLs the route writes.
++ *
++ * Reports failures in fp-ts's `Either` with `_tag`.
++ */
++export const renderUrl =
++  <R extends AnyRoute>(described: R) =>
++  (values: RouteInput<R>): Either<UnwritableRoute, RouteUrl<R>> =>
++    toEither(writeUrl(described, values));
++
++/**
++ * Reads exactly the URL that `render` writes for some values, and gives the
++ * values. Pass the path and the query, such as `/users/7?page=2`, with no
++ * server before them and no `#` after them. An absent optional value has no
++ * key.
++ *
++ * It takes the route first and waits for the URL, for use in a pipe:
++ * `pipe(url, parse(user))`.
++ *
++ * Every other spelling is refused: parameters in another order, a parameter
++ * that the route does not declare, such as `utm_source`, a `+` for a space, or
++ * `%61` for `a`. So one page has one URL. Use the result for a decision about
++ * access. For links from other places use `parseLenient`.
++ *
++ * Reports failures in fp-ts's `Either` with `_tag`.
++ */
++export const parse =
++  <R extends AnyRoute>(described: R) =>
++  (url: string): Either<UnreadableRoute, RouteValues<R>> =>
++    toEither(read(described, url));
++
++/**
++ * Reads a URL that something else may have written, such as a form or a link in
++ * a mail. It takes the parameters of the query in any order, needless and
++ * lowercase escapes, a `+` or `%20` for a space, `?a` for an empty text, and
++ * empty pieces such as `&&`.
++ *
++ * Parameters that the route does not declare come back in `unknown`, as pairs
++ * in the order of the URL. Some names mean something special as the key of an
++ * object, such as `__proto__`, so look before you make an object of them.
++ *
++ * It still refuses a parameter that occurs twice and is no list, a bad value of
++ * an optional parameter, a broken escape, a `#`, and another path or another
++ * end of the path. For a decision about access use the values that this gives,
++ * and never the text of the URL.
++ *
++ * To send a visitor to the exact URL, pass `path` and `query` of the result to
++ * `render`.
++ *
++ * Reports failures in fp-ts's `Either` with `_tag`.
++ */
++export const parseLenient =
++  <R extends AnyRoute>(described: R) =>
++  (url: string): Either<UnreadableRoute, LenientRouteValues<R>> =>
++    toEither(readLenient(described, url));
+diff --git a/src/facade/neverthrow/routes/index.ts b/src/facade/neverthrow/routes/index.ts
+new file mode 100644
+index 0000000..454c1fe
+--- /dev/null
++++ b/src/facade/neverthrow/routes/index.ts
+@@ -0,0 +1,14 @@
++export * from "../../routes/for-adapters.ts";
++export type {
++  InvalidRoute,
++  NoCommonPattern,
++  NotAFunction,
++  NotARoute,
++  RouteFailure,
++  UnreadableParameter,
++  UnreadableRoute,
++  UnwritableParameter,
++  UnwritableRoute,
++} from "../../../format/coded-route-failure.ts";
++export { describeFailure } from "../../../format/describe-route-failure.ts";
++export { parse, parseLenient, render, renderUrl } from "./reading.ts";
+diff --git a/src/facade/neverthrow/routes/reading.ts b/src/facade/neverthrow/routes/reading.ts
+new file mode 100644
+index 0000000..d00e1dc
+--- /dev/null
++++ b/src/facade/neverthrow/routes/reading.ts
+@@ -0,0 +1,111 @@
++import type { Result } from "neverthrow";
++import type { AnyRoute } from "../../../domain/route.ts";
++import type { RouteValues } from "../../../domain/route-types.ts";
++import type {
++  UnreadableRoute,
++  UnwritableRoute,
++} from "../../../format/coded-route-failure.ts";
++import type { RouteInput } from "../../../format/route-input.ts";
++import type { RouteUrl } from "../../../format/route-url-type.ts";
++import {
++  safeParse,
++  safeParseLenient,
++  safeRender,
++  safeRenderUrl,
++} from "../../routes/reading.ts";
++import type { LenientRouteValues } from "../../routes/typed.ts";
++import { toResult } from "../result.ts";
++
++/**
++ * Writes the URL of a route from its values, or says why it cannot. The result
++ * is a path and a query, such as `/users/7?page=2`, with no server before it.
++ * Hodos does all the escaping, so pass each value as it is: `"a b"` and not
++ * `"a%20b"`.
++ *
++ * `path` or `query` can be left out if nothing in it is required, and an
++ * optional value can be left out or be `undefined`. A value for a name that the
++ * route does not declare is refused, so a misspelled name cannot disappear.
++ * Values belong in plain objects, as `{}` makes them. An instance of a class is
++ * refused.
++ *
++ * Whatever this writes, `parse` reads back as the same values. A conversion of
++ * your own has to undo what it writes for that. See `conversionFaults`.
++ *
++ * Reports failures in neverthrow's `Result` with `code`.
++ */
++export const render = <R extends AnyRoute>(
++  described: R,
++  values: RouteInput<NoInfer<R>>,
++): Result<string, UnwritableRoute> => toResult(safeRender(described, values));
++
++/**
++ * Writes the URL of a route from its values, or says why it cannot. The result
++ * is a path and a query, such as `/users/7?page=2`, with no server before it.
++ * Pass each value as it is. For example, Hodos escapes `"a b"` to `"a%20b"`.
++ *
++ * `path` or `query` can be left out if nothing in it is required, and an
++ * optional value can be left out or be `undefined`. A value for a name that the
++ * route does not declare is refused, so a misspelled name cannot disappear.
++ * Values belong in plain objects, as `{}` makes them. An instance of a class is
++ * refused.
++ *
++ * A refusal gives the same failure as `render`. Whatever this writes,
++ * `parse` reads back as the same values when each conversion undoes what
++ * it writes. See `conversionFaults` for testing your own conversions.
++ *
++ * With `route(["users", param("id", integer)])`, a successful result has the
++ * type `/users/${number}`. See `RouteUrl` for cases where the type is wider
++ * than the URLs the route writes.
++ *
++ * Reports failures in neverthrow's `Result` with `code`.
++ */
++export const renderUrl = <R extends AnyRoute>(
++  described: R,
++  values: RouteInput<NoInfer<R>>,
++): Result<RouteUrl<R>, UnwritableRoute> =>
++  toResult(safeRenderUrl(described, values));
++
++/**
++ * Reads exactly the URL that `render` writes for some values, and gives the
++ * values. Pass the path and the query, such as `/users/7?page=2`, with no
++ * server before them and no `#` after them. An absent optional value has no
++ * key.
++ *
++ * Every other spelling is refused: parameters in another order, a parameter
++ * that the route does not declare, such as `utm_source`, a `+` for a space, or
++ * `%61` for `a`. So one page has one URL. Use the result for a decision about
++ * access. For links from other places use `parseLenient`.
++ *
++ * Reports failures in neverthrow's `Result` with `code`.
++ */
++export const parse = <R extends AnyRoute>(
++  described: R,
++  url: string,
++): Result<RouteValues<R>, UnreadableRoute> =>
++  toResult(safeParse(described, url));
++
++/**
++ * Reads a URL that something else may have written, such as a form or a link in
++ * a mail. It takes the parameters of the query in any order, needless and
++ * lowercase escapes, a `+` or `%20` for a space, `?a` for an empty text, and
++ * empty pieces such as `&&`.
++ *
++ * Parameters that the route does not declare come back in `unknown`, as pairs
++ * in the order of the URL. Some names mean something special as the key of an
++ * object, such as `__proto__`, so look before you make an object of them.
++ *
++ * It still refuses a parameter that occurs twice and is no list, a bad value of
++ * an optional parameter, a broken escape, a `#`, and another path or another
++ * end of the path. For a decision about access use the values that this gives,
++ * and never the text of the URL.
++ *
++ * To send a visitor to the exact URL, pass `path` and `query` of the result to
++ * `render`.
++ *
++ * Reports failures in neverthrow's `Result` with `code`.
++ */
++export const parseLenient = <R extends AnyRoute>(
++  described: R,
++  url: string,
++): Result<LenientRouteValues<R>, UnreadableRoute> =>
++  toResult(safeParseLenient(described, url));
+diff --git a/src/facade/routes/for-adapters.ts b/src/facade/routes/for-adapters.ts
+new file mode 100644
+index 0000000..30055ea
+--- /dev/null
++++ b/src/facade/routes/for-adapters.ts
+@@ -0,0 +1,9 @@
++// What the entries for Effect, neverthrow and fp-ts export unchanged. A wrong
++// description of a route is a mistake in the program, so the functions that
++// take one throw in every entry, and the cause has a `code`. A program whose
++// names come from a file can use the entry
++// `hodos-path/routes`, which also gives that failure as a value.
++
++export type * from "./named-types.ts";
++export * from "./shared.ts";
++export { append, pattern, route } from "./describing.ts";
+diff --git a/src/facade/routes/named-types.ts b/src/facade/routes/named-types.ts
+index 47237c3..b8adc82 100644
+--- a/src/facade/routes/named-types.ts
++++ b/src/facade/routes/named-types.ts
+@@ -17,6 +17,7 @@ export type {
+   PathValues,
+   RequiredValues,
+   ValueOf,
++  WithDescription,
+ } from "../../domain/route-types.ts";
+ export type {
+   InvalidPath,
+diff --git a/src/facade/tagged-routes.ts b/src/facade/tagged-routes.ts
+new file mode 100644
+index 0000000..53a7ea4
+--- /dev/null
++++ b/src/facade/tagged-routes.ts
+@@ -0,0 +1,47 @@
++import { flow } from "../domain/flow.ts";
++import * as sentences from "../format/describe-route-failure.ts";
++import { codedFailure } from "../format/tagged-route-failure.ts";
++
++// What the entries for routes share if the failures in their results have a
++// `_tag`. The failures of a description are thrown, and have a `code`.
++
++export type { NotARoute } from "../domain/invalid-route.ts";
++export type { InvalidSegment } from "../domain/invalid-segment.ts";
++export type {
++  InvalidRoute,
++  NoCommonPattern,
++  NotAFunction,
++} from "../format/coded-route-failure.ts";
++export type { InvalidPath } from "../format/invalid-path.ts";
++export type {
++  UnreadableParameter,
++  UnreadableRoute,
++  UnwritableParameter,
++  UnwritableRoute,
++} from "../format/invalid-route-values.ts";
++export type { RouteFailure } from "../format/tagged-route-failure.ts";
++
++/**
++ * Says in English why something about a route was refused, for a person who
++ * reads a log. A sentence can change in any version, so a program should look
++ * at `_tag` instead. A name that the route declares stands in quotes, and one
++ * with a new line stays on one line. A refused name has only its place. A
++ * sentence can repeat `.` or `..` from a URL, and anything the program's own
++ * conversion put in `expected`.
++ *
++ * Names, items and values are counted from 1 in a sentence, and from 0 in the
++ * `position` of the failure. An index of a character counts from 0 in both, as
++ * in `text[index]`.
++ *
++ * It takes the failure of a result, which has a `_tag`, and also the `cause`
++ * of an Error that a function of this entry throws, such as `route` or `parts`.
++ * That one has a `code`.
++ * A program without types can pass anything. For something that is not an
++ * object, or has a `_tag` or `code` that this version does not know, the
++ * sentence says that. An object with a known one must have the fields of that
++ * failure.
++ */
++export const describeFailure = /* @__PURE__ */ flow(
++  codedFailure,
++  sentences.describeFailure,
++);
+diff --git a/src/format/tagged-route-failure.ts b/src/format/tagged-route-failure.ts
+new file mode 100644
+index 0000000..53db608
+--- /dev/null
++++ b/src/format/tagged-route-failure.ts
+@@ -0,0 +1,85 @@
++import { identity } from "../domain/flow.ts";
++import { isList } from "../domain/list.ts";
++import { isObject } from "../domain/plain-object.ts";
++import type {
++  InvalidRoute,
++  NoCommonPattern,
++  NotAFunction,
++  NotARoute,
++  RouteFailure as CodedFailure,
++} from "./coded-route-failure.ts";
++import type { ListRefusal } from "./coded-failure.ts";
++import type {
++  UnreadableRoute,
++  UnwritableRoute,
++} from "./invalid-route-values.ts";
++
++/** Changes a value of any kind. */
++type Change = (value: unknown) => unknown;
++
++/** A property of a failure, with its name. */
++type Field = readonly [name: string, value: unknown];
++
++/**
++ * Every failure of a route in an entry whose results have failures with a
++ * `_tag`. Reading and writing a URL give those. What a function throws for a
++ * wrong description has `code` in every entry, so those failures keep it here.
++ */
++export type RouteFailure =
++  | UnreadableRoute
++  | UnwritableRoute
++  | InvalidRoute
++  | NoCommonPattern
++  | ListRefusal
++  | NotAFunction
++  | NotARoute;
++
++/**
++ * Gives a failure with a `_tag` the form with a `code`, so that the sentences
++ * about failures are written only once. For example,
++ * `{ _tag: "Fragment", index: 2 }` becomes `{ code: "Fragment", index: 2 }`.
++ * It also changes the failures inside `reason` and `failures`. A failure that
++ * has a `code` already comes back equal, and so does a value of another kind.
++ *
++ * TypeScript compares the two signatures only loosely. The tests compare the
++ * outcome with the failures of the main entry.
++ */
++export function codedFailure(failure: RouteFailure): CodedFailure;
++/** Writes `code` for `_tag` in a value of any kind. */
++export function codedFailure(failure: unknown): unknown {
++  return codedRoute(failure);
++}
++
++/** Writes `code` for `_tag`, and changes a failure inside with `inside`. */
++const codedField =
++  (inside: Change) =>
++  ([name, value]: Field): Field => {
++    switch (name) {
++      case "_tag":
++        return ["code", value];
++      case "reason":
++      case "failures":
++        return [name, inside(value)];
++      default:
++        return [name, value];
++    }
++  };
++
++const codedWith =
++  (inside: Change): Change =>
++  value =>
++    isObject(value)
++      ? Object.fromEntries(Object.entries(value).map(codedField(inside)))
++      : value;
++
++/** A failure with no other inside, such as that of a name or a parameter. */
++const codedInnermost = /* @__PURE__ */ codedWith(identity);
++
++/** The failure of a path can have that of a name inside. */
++const codedReason = /* @__PURE__ */ codedWith(codedInnermost);
++
++/** `reason` is one failure, and `failures` is a list of them. */
++const codedInside: Change = value =>
++  isList(value) ? value.map(codedInnermost) : codedReason(value);
++
++const codedRoute = /* @__PURE__ */ codedWith(codedInside);
+diff --git a/test/facade/route-adapter-exports.test.ts b/test/facade/route-adapter-exports.test.ts
+new file mode 100644
+index 0000000..d79b136
+--- /dev/null
++++ b/test/facade/route-adapter-exports.test.ts
+@@ -0,0 +1,101 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as forEffect from "../../src/facade/effect/routes/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/routes/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/routes/index.ts";
++import * as main from "../../src/facade/routes/index.ts";
++import { untyped } from "../format/returns.ts";
++import { retagged } from "./route-adapter-results.ts";
++import { descriptionRefusals } from "./route-description-failures.ts";
++import { refusals } from "./route-failures.ts";
++import { odd } from "./route-odd-values.ts";
++import { thrownBy } from "./thrown.ts";
++
++// The adapters have few lines of their own, so nothing generates them. This
++// file compares them instead. If the main entry gets a function, or an adapter
++// loses one, a test here fails until all of the entries agree.
++
++const adapters = { forEffect, forFpTs, forNeverthrow };
++/** What an adapter writes for its library. Every other export is shared. */
++const own = ["parse", "parseLenient", "render", "renderUrl"];
++
++/** The name without `safe`, so `safeRender` gives `render`. */
++const plainName = (name: string) =>
++  name.replace(/^safe(.)/u, (_, first: string) => first.toLowerCase());
++
++const names = [...new Set(Object.keys(main).map(plainName))].sort();
++
++for (const [adapter, entry] of Object.entries(adapters)) {
++  await test(`${adapter} has every function under its plain name`, () => {
++    assert.deepEqual(Object.keys(entry).sort(), names);
++  });
++
++  await test(`${adapter} shares all but its own functions`, () => {
++    const exported = new Map<string, unknown>(Object.entries(main));
++    const differing = Object.entries(entry)
++      .filter(([name, value]) => !Object.is(value, exported.get(name)))
++      .map(([name]) => name);
++    const expected =
++      entry === forNeverthrow ? own : ["describeFailure", ...own];
++    assert.deepEqual(differing.sort(), expected);
++  });
++
++  await test(`${adapter} throws a wrong description with its code`, () => {
++    const { append, integer, param, pattern, route } = entry;
++    const { conversionFaults, parts, withTrailingSlash, withoutQuery } = entry;
++    const user = route([param("id", integer)]);
++    const notARoute = { code: "NotARoute" };
++    const rows: ReadonlyArray<readonly [() => unknown, object]> = [
++      [
++        () => untyped(route, [".."]),
++        {
++          code: "InvalidFixedName",
++          position: 0,
++          reason: { code: "DotSegment", text: ".." },
++        },
++      ],
++      [() => untyped(append, user, user), { code: "RepeatedName", name: "id" }],
++      [() => pattern(route(["a b"])), { code: "NoCommonPattern" }],
++      [() => untyped(parts, {}), notARoute],
++      [() => untyped(withoutQuery, {}), notARoute],
++      [() => untyped(withTrailingSlash, {}), notARoute],
++      [() => untyped(conversionFaults, integer, 7), { code: "NotAList" }],
++    ];
++    for (const [call, cause] of rows)
++      assert.deepEqual(thrownBy(call).cause, cause);
++  });
++}
++
++await test("Effect and fp-ts describe a failure with the same function", () => {
++  assert.equal(forEffect.describeFailure, forFpTs.describeFailure);
++});
++
++for (const { error, sentence } of [...refusals, ...descriptionRefusals]) {
++  await test("a tagged failure says: " + sentence, () => {
++    const { describeFailure } = forEffect;
++    assert.equal(untyped(describeFailure, retagged(error)), sentence);
++    // The cause of what `route` throws has `code`, and gets its sentence too.
++    assert.equal(untyped(describeFailure, error), sentence);
++  });
++}
++
++await test("describeFailure answers what is no failure", () => {
++  const unknown = "This is not a failure that this version of Hodos knows.";
++  const later = [{ _tag: "Later" }, { _tag: "toString" }, { _tag: 7 }];
++  for (const value of [...odd, ...later])
++    assert.equal(untyped(forEffect.describeFailure, value), unknown);
++});
++
++await test("describeFailure leaves its failure as it was", () => {
++  const failure = Object.freeze({
++    _tag: "InvalidPath",
++    reason: Object.freeze({ _tag: "InvalidRoot" }),
++  });
++  assert.equal(
++    untyped(forFpTs.describeFailure, failure),
++    untyped(main.describeFailure, {
++      code: "InvalidPath",
++      reason: { code: "InvalidRoot" },
++    }),
++  );
++});
+diff --git a/test/facade/route-adapter-results.ts b/test/facade/route-adapter-results.ts
+new file mode 100644
+index 0000000..2980da3
+--- /dev/null
++++ b/test/facade/route-adapter-results.ts
+@@ -0,0 +1,70 @@
++import assert from "node:assert/strict";
++import { pipe } from "effect";
++import * as forEffect from "../../src/facade/effect/routes/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/routes/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/routes/index.ts";
++import * as main from "../../src/facade/routes/index.ts";
++import { untyped } from "../format/returns.ts";
++import {
++  fromEffect,
++  fromFpTs,
++  fromMain,
++  fromNeverthrow,
++} from "./adapter-results.ts";
++
++/** The functions that each adapter writes for its library, and the safe one. */
++export const readers = [
++  ["parse", "safeParse"],
++  ["parseLenient", "safeParseLenient"],
++] as const;
++export const writers = [
++  ["render", "safeRender"],
++  ["renderUrl", "safeRenderUrl"],
++] as const;
++export const pairs = [...readers, ...writers];
++
++/**
++ * Writes `_tag` in place of every `code`. It changes the JSON text and shares
++ * nothing with the library. A `"code":` inside a value has escaped quotes in
++ * JSON, so it stays.
++ */
++export const retagged = (failure: unknown): unknown =>
++  JSON.parse(JSON.stringify(failure).replaceAll('"code":', '"_tag":'));
++
++const isObject = (value: unknown): value is object =>
++  typeof value === "object" && value !== null;
++
++const answerOf = (read: (result: object) => object, result: unknown) => {
++  assert.ok(isObject(result));
++  return read(result);
++};
++
++const isResult = (value: unknown): value is main.SafeResult<unknown, unknown> =>
++  isObject(value) && "success" in value;
++
++/**
++ * Checks that the three adapters answer a call as the main entry does, with
++ * `_tag` in Effect and fp-ts. Gives the answer of the main entry.
++ */
++export const agreeOn = (
++  [plain, safe]: (typeof pairs)[number],
++  described: unknown,
++  input: unknown,
++) => {
++  const result = untyped(main[safe], described, input);
++  assert.ok(isResult(result));
++  const expected = fromMain(result);
++  const tagged =
++    "error" in expected ? { error: retagged(expected.error) } : expected;
++  const waiting = untyped(forFpTs[plain], described);
++  assert.ok(typeof waiting === "function");
++  const inEffect = untyped(forEffect[plain], described, input);
++  const inNeverthrow = untyped(forNeverthrow[plain], described, input);
++  assert.deepEqual(answerOf(fromEffect, inEffect), tagged, "Effect");
++  const inFpTs = pipe(untyped(waiting, input), value =>
++    answerOf(fromFpTs, value),
++  );
++  assert.deepEqual(inFpTs, tagged, "fp-ts");
++  assert.deepEqual(answerOf(fromNeverthrow, inNeverthrow), expected);
++  return expected;
++};
+diff --git a/test/facade/route-adapters.test.ts b/test/facade/route-adapters.test.ts
+new file mode 100644
+index 0000000..5c54e83
+--- /dev/null
++++ b/test/facade/route-adapters.test.ts
+@@ -0,0 +1,210 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { Result } from "effect";
++import * as fc from "fast-check";
++import { isLeft } from "fp-ts/lib/Either.js";
++import { err } from "neverthrow";
++import * as forEffect from "../../src/facade/effect/routes/index.ts";
++import * as forFpTs from "../../src/facade/fp-ts/routes/index.ts";
++import * as forNeverthrow from "../../src/facade/neverthrow/routes/index.ts";
++import * as main from "../../src/facade/routes/index.ts";
++import {
++  agreeOn,
++  pairs,
++  readers,
++  retagged,
++  writers,
++} from "./route-adapter-results.ts";
++import { odd } from "./route-odd-values.ts";
++
++const { conversion, instant, integer, list, oneOf, optional } = main;
++const { param, route, text, withTrailingSlash } = main;
++
++const user = route(["users", param("id", integer), "edit"], {
++  tag: optional(list(text)),
++  q: text,
++  at: optional(instant),
++});
++const page = route([param("name", text)], { on: list(integer) });
++const closed = withTrailingSlash(route(["é", param("size", oneOf(10, 25))]));
++const root = route([]);
++
++const urls: ReadonlyArray<readonly [described: object, url: unknown]> = [
++  [user, "/users/7/edit?q="],
++  [user, "/users/7/edit?tag=a&tag=b&q=x%20y&at=1970-01-01T00%3A00%3A00.000Z"],
++  [user, "/users/7/edit?q=a+b&utm=1"],
++  [user, "/users/7/edit?tag=&tag=a&q=1&q=2&at=x"],
++  [user, "/users/7/edit"],
++  [user, "/users/7/edit?q=%ff"],
++  [user, "/users/7/edit?q=a#b"],
++  [user, "/users/7/edit?q=a\n"],
++  [user, "/users/x/edit?q="],
++  [user, "/users/7/view?q="],
++  [user, "/users/7"],
++  [user, "/users/7/edit/x"],
++  [user, "/users/7/edit/"],
++  [user, "/users/7/%2e%2e"],
++  [user, "/users/%2F/edit"],
++  [user, "/users/%zz/edit"],
++  [user, "users/7/edit"],
++  [user, ""],
++  [user, 7],
++  [structuredClone(user), "/users/7/edit"],
++  [page, "/a?on=1&on=x"],
++  [page, "/a"],
++  [closed, "/%C3%A9/25/"],
++  [closed, "/%C3%A9/25"],
++  [closed, "/%C3%A9/7/"],
++  [root, "/"],
++  [root, "/a"],
++];
++
++const values: ReadonlyArray<readonly [described: object, values: unknown]> = [
++  [user, { path: { id: 7 }, query: { q: "a b", tag: ["x", "&"] } }],
++  [user, { path: { id: 7 }, query: { q: "", at: new Date(0) } }],
++  [user, { path: { id: 7 }, query: { tag: [""], at: new Date(NaN) } }],
++  [user, { path: { id: 7 }, query: { tag: ["a", 7], q: "a" } }],
++  [user, { path: { id: "7" }, query: { q: "" } }],
++  [user, { path: { id: 7 }, query: { q: "", other: 1 } }],
++  [user, { path: { id: 7 }, query: 7 }],
++  [user, { path: [], query: { q: "" } }],
++  [user, { other: 7 }],
++  [user, 7],
++  [structuredClone(user), {}],
++  [page, { path: { name: ".." }, query: { on: [] } }],
++  [page, { path: { name: "a/b" }, query: { on: [1, 2] } }],
++  [page, { path: { name: "a" }, query: { on: [1, 2] } }],
++  [closed, { path: { size: 25 } }],
++  [closed, { path: { size: 11 } }],
++  [root, {}],
++];
++
++/** The codes of the failures that a list of calls gave, the inner ones too. */
++const codesIn = (answers: ReadonlyArray<object>) => {
++  const found = JSON.stringify(answers).matchAll(/"code":"(\w+)"/gu);
++  return [...new Set([...found].map(([, code]) => code))].sort();
++};
++
++await test("the adapters read as the main entry does, on every code", () => {
++  const answers = readers.flatMap(names =>
++    urls.map(([described, url]) => agreeOn(names, described, url)),
++  );
++  assert.deepEqual(codesIn(answers), [
++    "ControlCharacter",
++    "DotSegment",
++    "EmptyItem",
++    "ForbiddenCharacter",
++    "Fragment",
++    "InvalidEncoding",
++    "InvalidName",
++    "InvalidPath",
++    "InvalidPathValue",
++    "InvalidQuery",
++    "InvalidValue",
++    "MissingParameter",
++    "NoMatch",
++    "NotARoute",
++    "NotText",
++    "OtherSpelling",
++    "RepeatedParameter",
++    "UnknownParameter",
++    "WrongAnchor",
++  ]);
++  assert.ok(answers.filter(answer => "data" in answer).length > 7);
++});
++
++await test("the adapters write as the main entry does, on every code", () => {
++  const answers = writers.flatMap(names =>
++    values.map(([described, input]) => agreeOn(names, described, input)),
++  );
++  assert.deepEqual(codesIn(answers), [
++    "DotSegment",
++    "EmptyItem",
++    "ForbiddenCharacter",
++    "InvalidPathValue",
++    "InvalidQuery",
++    "InvalidValues",
++    "MissingValue",
++    "NotARoute",
++    "UndeclaredValue",
++    "UnwritableValue",
++  ]);
++  assert.ok(answers.filter(answer => "data" in answer).length > 7);
++});
++
++const whole = fc.string({ unit: "grapheme" });
++const item = fc.string({ unit: "grapheme", minLength: 1 });
++const built = fc.record({
++  path: fc.record({ id: fc.maxSafeInteger() }),
++  query: fc.record(
++    { q: whole, tag: fc.array(item), at: fc.date({ noInvalidDate: true }) },
++    { requiredKeys: ["q"] },
++  ),
++});
++/** Gives what fast-check built the prototype of a plain object. */
++const plain = (input: unknown): unknown => structuredClone(input);
++
++await test("every entry writes and reads built values alike", async () => {
++  await fc.assert(
++    fc.property(built, input => {
++      const [first, second] = writers.map(names =>
++        agreeOn(names, user, plain(input)),
++      );
++      assert.ok(first !== undefined && "data" in first);
++      assert.deepEqual(first, second);
++      for (const names of readers) {
++        const answer = agreeOn(names, user, first.data);
++        assert.ok("data" in answer);
++      }
++    }),
++  );
++});
++
++await test("any text is read alike in every entry", async () => {
++  const withQuery = (found: string) => "/users/7/edit?" + found;
++  const anything = fc.oneof(
++    fc.string({ unit: "binary" }),
++    fc.webPath(),
++    fc.webQueryParameters().map(withQuery),
++  );
++  await fc.assert(
++    fc.property(anything, url => {
++      for (const names of readers) agreeOn(names, user, url);
++    }),
++    { numRuns: 500 },
++  );
++});
++
++for (const names of pairs) {
++  await test(`${names[0]} never throws, whatever it is given`, () => {
++    for (const value of odd) {
++      agreeOn(names, value, undefined);
++      agreeOn(names, user, value);
++      agreeOn(names, user, { path: { id: value }, query: { q: value } });
++      for (const other of odd) agreeOn(names, value, other);
++    }
++  });
++}
++
++await test("each answer is a result of the library itself", () => {
++  const inEffect = forEffect.parse(user, "/");
++  assert.ok(Result.isResult(inEffect) && Result.isFailure(inEffect));
++  assert.ok(isLeft(forFpTs.parse(user)("/")));
++  assert.deepEqual(
++    forNeverthrow.parse(user, "/users/7"),
++    err({ code: "NoMatch", problem: "tooShort", position: 2 }),
++  );
++});
++
++await test("a refusal of the program's own conversion passes through", () => {
++  const code = conversion<string>({
++    read: () => ({ success: false, error: '"code":"x"' }),
++    write: written => written,
++  });
++  const own = route([param("a", code)], { b: code });
++  const answer = agreeOn(["parse", "safeParse"], own, "/a?b=1");
++  assert.deepEqual(answer, {
++    error: { code: "InvalidPathValue", name: "a", expected: '"code":"x"' },
++  });
++  assert.deepEqual(retagged({ code: '"code":"x"' }), { _tag: '"code":"x"' });
++});
+diff --git a/test/facade/route-server-effect.ts b/test/facade/route-server-effect.ts
+new file mode 100644
+index 0000000..d9dea42
+--- /dev/null
++++ b/test/facade/route-server-effect.ts
+@@ -0,0 +1,65 @@
++import { Context, Effect, pipe } from "effect";
++import type {
++  RouteFailure,
++  RouteValues,
++} from "../../src/facade/effect/routes/index.ts";
++import {
++  describeFailure,
++  integer,
++  optional,
++  param,
++  parse,
++  render,
++  route,
++} from "../../src/facade/effect/routes/index.ts";
++import type { Answer, Incoming } from "./route-server.ts";
++import { badRequest, broken, notFound } from "./route-server.ts";
++
++/** Where the program writes a line for the people who run it. */
++export class Log extends Context.Service<
++  Log,
++  { readonly write: (line: string) => Effect.Effect<void> }
++>()("orders/Log") {}
++
++const order = route(["orders", param("id", integer)], {
++  page: optional(integer),
++});
++
++const linkToNext = ({ path, query: { page = 1 } }: RouteValues<typeof order>) =>
++  render(order, { path, query: { page: page + 1 } });
++
++/** Logs why, and gives the answer that says nothing about it. */
++const answerWith = (answer: Answer) =>
++  Effect.fn("answerWith")(function* (failure: RouteFailure) {
++    const log = yield* Log;
++    yield* log.write(describeFailure(failure));
++    return answer;
++  });
++
++/**
++ * Shows an order, with a link to the next page. A link that cannot be written
++ * is a mistake in the program, so its failure ends here, before `handle` looks
++ * for the failures of the request.
++ */
++const showOrder = Effect.fn("showOrder")(
++  function* (values: RouteValues<typeof order>) {
++    const link = yield* Effect.fromResult(linkToNext(values));
++    const answer: Answer = { status: 200, body: "Next: " + link };
++    return answer;
++  },
++  Effect.catch(answerWith(broken)),
++);
++
++/**
++ * Answers one request. A URL of another route has the tag `NoMatch`, and a bad
++ * number in the path has `InvalidPathValue`. Both are a plain 404. Every other
++ * fault of a URL is a 400.
++ */
++export const handle = ({ url }: Incoming): Effect.Effect<Answer, never, Log> =>
++  pipe(
++    parse(order, url),
++    Effect.fromResult,
++    Effect.flatMap(showOrder),
++    Effect.catchTag(["NoMatch", "InvalidPathValue"], answerWith(notFound)),
++    Effect.catch(answerWith(badRequest)),
++  );
+diff --git a/test/facade/route-server-fp-ts.ts b/test/facade/route-server-fp-ts.ts
+new file mode 100644
+index 0000000..485cdfd
+--- /dev/null
++++ b/test/facade/route-server-fp-ts.ts
+@@ -0,0 +1,69 @@
++import * as E from "fp-ts/lib/Either.js";
++import { flow, pipe } from "fp-ts/lib/function.js";
++import * as W from "fp-ts/lib/Writer.js";
++import type {
++  RouteFailure,
++  RouteValues,
++  UnreadableRoute,
++} from "../../src/facade/fp-ts/routes/index.ts";
++import {
++  describeFailure,
++  integer,
++  optional,
++  param,
++  parse,
++  render,
++  route,
++} from "../../src/facade/fp-ts/routes/index.ts";
++import type { Answer, Incoming } from "./route-server.ts";
++import { badRequest, broken, notFound } from "./route-server.ts";
++
++type Log = ReadonlyArray<string>;
++
++const order = route(["orders", param("id", integer)], {
++  page: optional(integer),
++});
++
++const nextPage = ({
++  path,
++  query: { page = 1 },
++}: RouteValues<typeof order>) => ({
++  path,
++  query: { page: page + 1 },
++});
++
++const linked = (link: string): Answer => ({
++  status: 200,
++  body: "Next: " + link,
++});
++
++/** Pairs an answer with the lines for the log. */
++const refusedWith =
++  (answer: Answer) =>
++  (failure: RouteFailure): W.Writer<Log, Answer> =>
++  () => [answer, [describeFailure(failure)]];
++
++const answered =
++  (answer: Answer): W.Writer<Log, Answer> =>
++  () => [answer, []];
++
++const showOrder = flow(
++  nextPage,
++  render(order),
++  E.match(refusedWith(broken), flow(linked, answered)),
++);
++
++/**
++ * Another path, or a bad value in it, is a 404. Every other fault is a 400. Of
++ * the failures of `parse`, only `NoMatch` has a `problem`, and only
++ * `InvalidPathValue` has a `name`.
++ */
++const answerTo = (failure: UnreadableRoute): Answer =>
++  "problem" in failure || "name" in failure ? notFound : badRequest;
++
++const refuse = (failure: UnreadableRoute) =>
++  refusedWith(answerTo(failure))(failure);
++
++/** Answers one request, and gives the lines for the log beside the answer. */
++export const handle = ({ url }: Incoming): W.Writer<Log, Answer> =>
++  pipe(url, parse(order), E.match(refuse, showOrder));
+diff --git a/test/facade/route-server-neverthrow.ts b/test/facade/route-server-neverthrow.ts
+new file mode 100644
+index 0000000..b34152f
+--- /dev/null
++++ b/test/facade/route-server-neverthrow.ts
+@@ -0,0 +1,54 @@
++import type {
++  RouteFailure,
++  RouteValues,
++  UnreadableRoute,
++} from "../../src/facade/neverthrow/routes/index.ts";
++import {
++  describeFailure,
++  integer,
++  optional,
++  param,
++  parse,
++  render,
++  route,
++} from "../../src/facade/neverthrow/routes/index.ts";
++import type { Answer, Incoming } from "./route-server.ts";
++import { badRequest, broken, notFound } from "./route-server.ts";
++
++/** Writes a line for the people who run the program. */
++type Log = (line: string) => void;
++
++const order = route(["orders", param("id", integer)], {
++  page: optional(integer),
++});
++
++const linkToNext = ({ path, query: { page = 1 } }: RouteValues<typeof order>) =>
++  render(order, { path, query: { page: page + 1 } });
++
++const linked = (link: string): Answer => ({
++  status: 200,
++  body: "Next: " + link,
++});
++
++/** Logs why, and gives the answer that says nothing about it. */
++const refusedWith =
++  (log: Log, answer: Answer) =>
++  (failure: RouteFailure): Answer => {
++    log(describeFailure(failure));
++    return answer;
++  };
++
++/** Another path, or a bad value in it, is a 404. Every other fault is a 400. */
++const answerTo = ({ code }: UnreadableRoute): Answer =>
++  code === "NoMatch" || code === "InvalidPathValue" ? notFound : badRequest;
++
++/** Answers one request. */
++export const handle =
++  (log: Log) =>
++  ({ url }: Incoming): Answer => {
++    const showOrder = (values: RouteValues<typeof order>) =>
++      linkToNext(values).match(linked, refusedWith(log, broken));
++    const refuse = (failure: UnreadableRoute) =>
++      refusedWith(log, answerTo(failure))(failure);
++    return parse(order, url).match(showOrder, refuse);
++  };
+diff --git a/test/facade/route-server.ts b/test/facade/route-server.ts
+new file mode 100644
+index 0000000..3975472
+--- /dev/null
++++ b/test/facade/route-server.ts
+@@ -0,0 +1,75 @@
++/**
++ * What a program with routes reads from a request. In Node this `url` is the
++ * path and the query as the client sent them, such as `/orders/7?page=2`. Pass
++ * that text to `parse`. `new URL` would first remove `.` and `..` from it.
++ */
++export interface Incoming {
++  readonly url: string;
++}
++
++/** The status, the text and perhaps the new address that a client gets. */
++export interface Answer {
++  readonly status: number;
++  readonly body: string;
++  readonly location?: string;
++}
++
++/** The log keeps the reason. The visitor learns only that nothing is there. */
++export const notFound: Answer = { status: 404, body: "Not found" };
++
++/** The path is right, and something else in the URL is wrong. */
++export const badRequest: Answer = { status: 400, body: "Bad request" };
++
++/** The answer for a mistake in the program itself. */
++export const broken: Answer = { status: 500, body: "Something went wrong" };
++
++/** One request, the answer to it and the lines that the log gets. */
++export interface Exchange {
++  readonly url: string;
++  readonly answer: Answer;
++  readonly log: ReadonlyArray<string>;
++}
++
++/** What each of the three programs has to answer. */
++export const exchanges: ReadonlyArray<Exchange> = [
++  {
++    url: "/orders/7?page=2",
++    answer: { status: 200, body: "Next: /orders/7?page=3" },
++    log: [],
++  },
++  {
++    url: "/orders/7",
++    answer: { status: 200, body: "Next: /orders/7?page=2" },
++    log: [],
++  },
++  {
++    url: "/orders/7/x",
++    answer: notFound,
++    log: ["The route ends before name 3 of the URL."],
++  },
++  {
++    url: "/orders/x",
++    answer: notFound,
++    log: ['The path parameter "id" is wrong. Expected a whole number.'],
++  },
++  {
++    url: "/orders/7?page=two",
++    answer: badRequest,
++    log: ['The query parameter "page" is wrong. Expected a whole number.'],
++  },
++  {
++    url: "/orders/7?utm=1",
++    answer: badRequest,
++    log: ["The URL has a query parameter that the route does not declare."],
++  },
++  {
++    url: "/orders/7#a",
++    answer: badRequest,
++    log: ['The URL has a "#", and a route has no fragment. It is at index 9.'],
++  },
++  {
++    url: "/orders/7?page=9007199254740991",
++    answer: broken,
++    log: ['The query parameter "page" is wrong. Expected a whole number.'],
++  },
++];
+diff --git a/test/facade/route-servers.test.ts b/test/facade/route-servers.test.ts
+new file mode 100644
+index 0000000..db1c3ba
+--- /dev/null
++++ b/test/facade/route-servers.test.ts
+@@ -0,0 +1,39 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { Array as Arr, Effect, Layer, ManagedRuntime, Ref } from "effect";
++import * as inEffect from "./route-server-effect.ts";
++import * as inFpTs from "./route-server-fp-ts.ts";
++import * as inNeverthrow from "./route-server-neverthrow.ts";
++import { exchanges } from "./route-server.ts";
++
++/** The one place where these tests run an Effect. */
++const runtime = ManagedRuntime.make(Layer.empty);
++
++/** Runs the program with a log that keeps its lines. */
++const observed = Effect.fn("observed")(function* (url: string) {
++  const lines = yield* Ref.make<ReadonlyArray<string>>([]);
++  const write = (line: string) => Ref.update(lines, Arr.append(line));
++  const logs = Layer.succeed(inEffect.Log, { write });
++  const answer = yield* Effect.provide(inEffect.handle({ url }), logs);
++  return { answer, log: yield* Ref.get(lines) };
++});
++
++for (const { url, answer, log } of exchanges) {
++  await test("a server with Effect answers " + url, async () => {
++    const seen = await runtime.runPromise(observed(url));
++    assert.deepEqual(seen, { answer, log });
++  });
++
++  await test("a server with fp-ts answers " + url, () => {
++    assert.deepEqual(inFpTs.handle({ url })(), [answer, log]);
++  });
++
++  await test("a server with neverthrow answers " + url, () => {
++    const lines: Array<string> = [];
++    const write = (line: string) => {
++      lines.push(line);
++    };
++    assert.deepEqual(inNeverthrow.handle(write)({ url }), answer);
++    assert.deepEqual(lines, log);
++  });
++}
+diff --git a/tools/gates/adapter-consumers.fixtures.ts b/tools/gates/adapter-consumers.fixtures.ts
+index 5987991..efb0918 100644
+--- a/tools/gates/adapter-consumers.fixtures.ts
++++ b/tools/gates/adapter-consumers.fixtures.ts
+@@ -1,7 +1,15 @@
++/** The start of a program with a route from the entry for one library. */
++const routeOf = (peer: string) => [
++  "import { integer, param, parse, render, route }",
++  `  from "hodos-path/${peer}/routes"`,
++  'const user = route(["users", param("id", integer)])',
++];
++
+ /** Programs that use one adapter through its installed package entry. */
+ export const consumers = [
+   {
+     peer: "effect",
++    entry: "effect",
+     output: "/srv/effect",
+     source: [
+       'import { Effect } from "effect"',
+@@ -18,6 +26,7 @@ export const consumers = [
+   },
+   {
+     peer: "fp-ts",
++    entry: "fp-ts",
+     output: "C:\\srv\\fp-ts",
+     source: [
+       'import * as E from "fp-ts/lib/Either.js"',
+@@ -32,6 +41,7 @@ export const consumers = [
+   },
+   {
+     peer: "neverthrow",
++    entry: "neverthrow",
+     output: "/srv/neverthrow",
+     source: [
+       'import { posixPaths } from "hodos-path/neverthrow"',
+@@ -41,4 +51,44 @@ export const consumers = [
+       "console.log(text.value)",
+     ].join("\n"),
+   },
++  {
++    peer: "effect",
++    entry: "effect/routes",
++    output: "/users/7",
++    source: [
++      'import { Effect, pipe } from "effect"',
++      ...routeOf("effect"),
++      "const program = pipe(",
++      '  parse(user, "/users/7"),',
++      "  Effect.fromResult,",
++      "  Effect.flatMap(values => Effect.fromResult(render(user, values))),",
++      ")",
++      "console.log(Effect.runSync(program))",
++    ].join("\n"),
++  },
++  {
++    peer: "fp-ts",
++    entry: "fp-ts/routes",
++    output: "/users/7",
++    source: [
++      'import * as E from "fp-ts/lib/Either.js"',
++      'import { pipe } from "fp-ts/lib/function.js"',
++      ...routeOf("fp-ts"),
++      'const url = pipe("/users/7", parse(user), E.flatMap(render(user)))',
++      "if (E.isLeft(url)) throw new Error(url.left._tag)",
++      "console.log(url.right)",
++    ].join("\n"),
++  },
++  {
++    peer: "neverthrow",
++    entry: "neverthrow/routes",
++    output: "/users/7",
++    source: [
++      ...routeOf("neverthrow"),
++      'const url = parse(user, "/users/7")',
++      "  .andThen(values => render(user, values))",
++      "if (url.isErr()) throw new Error(url.error.code)",
++      "console.log(url.value)",
++    ].join("\n"),
++  },
+ ];
+diff --git a/tools/gates/declarations.test.ts b/tools/gates/declarations.test.ts
+index 13c8892..0b22325 100644
+--- a/tools/gates/declarations.test.ts
++++ b/tools/gates/declarations.test.ts
+@@ -7,8 +7,16 @@ import * as forEffect from "../../src/facade/effect/index.ts";
+ import * as forFpTs from "../../src/facade/fp-ts/index.ts";
+ import * as hodos from "../../src/facade/index.ts";
+ import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++import * as effectRoutes from "../../src/facade/effect/routes/index.ts";
++import * as fpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
++import * as neverthrowRoutes from "../../src/facade/neverthrow/routes/index.ts";
++import * as routes from "../../src/facade/routes/index.ts";
+ import { addPeer, install, pack, stagePackage } from "./package.fixtures.ts";
+ import { repository } from "./lint-fixtures.ts";
++import {
++  routeAdapterProgram,
++  routeProgram,
++} from "./route-expressions.fixtures.ts";
+ import { slashPath } from "./system-path.ts";
+ 
+ /** The first characters of the name of a function that reads a path. */
+@@ -130,17 +138,39 @@ const messagesOf = (diagnostics: ReadonlyArray<ts.Diagnostic>) => {
+   return [...new Set(diagnostics.map(messageOf))];
+ };
+ 
++/** What an installed entry needs, and the program that uses it. */
++const programs = [
++  ...entries.map(entry => ({
++    entry: entry.entry,
++    peer: entry.peer,
++    lines: programOf(entry),
++  })),
++  {
++    entry: "hodos-path/routes",
++    peer: undefined,
++    lines: routeProgram(Object.keys(routes)),
++  },
++  ...Object.entries({
++    effect: effectRoutes,
++    "fp-ts": fpTsRoutes,
++    neverthrow: neverthrowRoutes,
++  }).map(([peer, module]) => ({
++    entry: `hodos-path/${peer}/routes`,
++    peer,
++    lines: routeAdapterProgram(peer, Object.keys(module)),
++  })),
++];
++
+ await test("a program can export every function", async context => {
+   const archive = pack(stagePackage(context));
+-  for (const entry of entries) {
+-    await context.test(entry.entry, () => {
++  for (const { entry, peer, lines } of programs) {
++    await context.test(entry, () => {
+       // The compiler cannot name a type from a library that it finds under two
+       // different paths. The temporary folder is behind a link on macOS, and
+       // Windows can give a short name, such as RUNNER~1, for a part of it.
+       // Only the native function expands a short name.
+       const consumer = realpathSync.native(install(context, archive));
+-      if (entry.peer !== undefined) addPeer(consumer, entry.peer);
+-      const lines = programOf(entry);
++      if (peer !== undefined) addPeer(consumer, peer);
+       assert.ok(lines.length > 40, "too few exports");
+       const file = slashPath(join(consumer, "exports.ts"));
+       writeFileSync(file, lines.join("\n") + "\n");
+diff --git a/tools/gates/package.fixtures.ts b/tools/gates/package.fixtures.ts
+index 9a5f024..f1bef66 100644
+--- a/tools/gates/package.fixtures.ts
++++ b/tools/gates/package.fixtures.ts
+@@ -29,8 +29,12 @@ const stagingFiles = [
+ ];
+ /** The libraries that an adapter needs and the main entry does not. */
+ export const peers = ["effect", "fp-ts", "neverthrow"];
+-const adapterEntry = (peer: string) => `src/facade/${peer}/index.ts`;
+-const entries = [facade, ...peers.map(adapterEntry)];
++/** The entries for routes that need one of those libraries. */
++export const routeAdapters = peers.map(peer => peer + "/routes");
++/** The entries with a folder of their own, in the order of the manifest. */
++export const folderEntries = [...peers, ...routeAdapters, "routes"];
++const folderEntry = (folder: string) => `src/facade/${folder}/index.ts`;
++const entries = [facade, ...folderEntries.map(folderEntry)];
+ const archiveName = "library.tgz";
+ const timeout = 60_000;
+ 
+diff --git a/tools/gates/package.test.ts b/tools/gates/package.test.ts
+index a053e3b..781b001 100644
+--- a/tools/gates/package.test.ts
++++ b/tools/gates/package.test.ts
+@@ -7,11 +7,13 @@ import {
+   addPeer,
+   addPeers,
+   expectedFiles,
++  folderEntries,
+   install,
+   pack,
+   packedFiles,
+   packedManifest,
+   peers,
++  routeAdapters,
+   run,
+   stagePackage,
+ } from "./package.fixtures.ts";
+@@ -25,11 +27,11 @@ const entryAt = (folder: string) => ({
+   types: `./dist/facade/${folder}index.d.ts`,
+   default: `./dist/facade/${folder}index.js`,
+ });
+-const adapterExport = (peer: string) =>
+-  ["./" + peer, entryAt(peer + "/")] as const;
++const folderExport = (folder: string) =>
++  ["./" + folder, entryAt(folder + "/")] as const;
+ const entryExports = {
+   ".": entryAt(""),
+-  ...Object.fromEntries(peers.map(adapterExport)),
++  ...Object.fromEntries(folderEntries.map(folderExport)),
+ };
+ const dependencyFields = [
+   "dependencies",
+@@ -43,6 +45,16 @@ const programLines = [
+   'const file = posix.parse("rel", "file", "report.txt")',
+   "console.log(posix.render(append(base, file)))",
+ ];
++/** A program that writes, reads and routes a URL, with no other library. */
++const routeLines = [
++  "import { integer, param, parse, pattern, route, safeRender }",
++  '  from "hodos-path/routes"',
++  'const user = route(["users", param("id", integer)])',
++  "const written = safeRender(user, { path: { id: 7 } })",
++  "const id = parse(user, String(written.success && written.data)).path.id",
++  "console.log(pattern(user), id + 1)",
++];
++const badValue = 'safeRender(user, { path: { id: "7" } })';
+ const badAppend = 'append(base, win32.parse("rel", "file", "report.txt"))';
+ const resolutions = [
+   {
+@@ -140,9 +152,15 @@ await test("packed npm package", async context => {
+     );
+   });
+ 
++  await context.test("Node and Bun run the routes without a library", () => {
++    writeFileSync(join(consumer, "routes.mjs"), routeLines.join("\n") + "\n");
++    for (const runtime of [process.execPath, "bun"])
++      assert.equal(run(runtime, ["routes.mjs"], consumer), "/users/:id 8\n");
++  });
++
+   await context.test("an adapter without its library does not load", () => {
+-    for (const peer of peers) {
+-      const specifier = JSON.stringify(packageName + "/" + peer);
++    for (const entry of [...peers, ...routeAdapters]) {
++      const specifier = JSON.stringify(packageName + "/" + entry);
+       const probe =
+         'import assert from "node:assert/strict"\n'
+         + `await assert.rejects(import(${specifier}), `
+@@ -188,17 +206,37 @@ await test("packed npm package", async context => {
+     });
+   }
+ 
+-  for (const { peer, source, output } of consumers) {
++  for (const resolution of resolutions) {
++    const name = ts.ModuleResolutionKind[resolution.moduleResolution];
++    await context.test(name + " checks the declarations of the routes", () => {
++      const file = slashPath(join(consumer, "routes.mts"));
++      const options = {
++        ...resolution,
++        target: ts.ScriptTarget.ES2022,
++        types: [],
++        strict: true,
++        noEmit: true,
++      };
++      writeFileSync(file, routeLines.join("\n") + "\n");
++      assert.deepEqual(diagnostics(file, options), []);
++      writeFileSync(file, [...routeLines, badValue].join("\n") + "\n");
++      assert.deepEqual(diagnostics(file, options), [
++        { code: 2322, line: routeLines.length + 1 },
++      ]);
++    });
++  }
++
++  for (const { peer, entry, source, output } of consumers) {
+     const isolated = install(context, archive);
+     addPeer(isolated, peer);
+     const file = slashPath(join(isolated, "adapter.mts"));
+     writeFileSync(file, source);
+-    await context.test(peer + " loads with only its own peer", () => {
++    await context.test(entry + " loads with only its own peer", () => {
+       assert.equal(run(process.execPath, [file], isolated), output + "\n");
+     });
+     for (const resolution of resolutions) {
+       const name = ts.ModuleResolutionKind[resolution.moduleResolution];
+-      await context.test(`${name} checks packed ${peer} declarations`, () => {
++      await context.test(`${name} checks packed ${entry} declarations`, () => {
+         const options = {
+           ...resolution,
+           target: ts.ScriptTarget.ES2022,
+@@ -231,7 +269,7 @@ await test("packed npm package", async context => {
+     assert.equal(run(process.execPath, flags, consumer), "/srv/a/b\n");
+   });
+ 
+-  await context.test("the four entries give the expected answers", () => {
++  await context.test("the eight entries give the expected answers", () => {
+     const program = "answers.mjs";
+     cpSync(
+       join(repository, "tools/packed-library", program),
+@@ -251,7 +289,7 @@ await test("packed npm package", async context => {
+     const flags = ["--preserve-symlinks", program];
+     assert.match(
+       run(process.execPath, flags, consumer),
+-      /^(?:hodos-path(?:\/[a-z-]+)?: [1-9]\d* answers\n){4}$/,
++      /^(?:hodos-path(?:\/[a-z-]+)*: [1-9]\d* answers\n){8}$/,
+     );
+   });
+ });
+diff --git a/tools/gates/packed-answers.fixtures.ts b/tools/gates/packed-answers.fixtures.ts
+index d8f84c5..c9c4e56 100644
+--- a/tools/gates/packed-answers.fixtures.ts
++++ b/tools/gates/packed-answers.fixtures.ts
+@@ -7,19 +7,27 @@ import type * as Main from "../../src/facade/index.ts";
+ import type * as ForEffect from "../../src/facade/effect/index.ts";
+ import type * as ForFpTs from "../../src/facade/fp-ts/index.ts";
+ import type * as ForNeverthrow from "../../src/facade/neverthrow/index.ts";
++import type * as EffectRoutes from "../../src/facade/effect/routes/index.ts";
++import type * as FpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
++import type * as Neverthrow from "../../src/facade/neverthrow/routes/index.ts";
++import type * as Routes from "../../src/facade/routes/index.ts";
+ 
+-// The answers that the installed package has to give, for each of its four
++// The answers that the installed package has to give, for each of its eight
+ // entries. Node 22.0.0, the oldest version that package.json allows, cannot
+ // run TypeScript, so the types are removed first and
+ // `tools/packed-library/answers.mjs` runs the result. An answer that depends
+ // on the Unicode version of the runtime does not belong here.
+ 
+-/** The four entries of the installed package. */
++/** The eight entries of the installed package. */
+ export interface Entries {
+   readonly main: typeof Main;
+   readonly forEffect: typeof ForEffect;
+   readonly forFpTs: typeof ForFpTs;
+   readonly forNeverthrow: typeof ForNeverthrow;
++  readonly routes: typeof Routes;
++  readonly effectRoutes: typeof EffectRoutes;
++  readonly fpTsRoutes: typeof FpTsRoutes;
++  readonly neverthrowRoutes: typeof Neverthrow;
+ }
+ 
+ /** What a call gave, and what it has to give. */
+@@ -184,6 +192,97 @@ const neverthrowAnswers = (library: Entries["forNeverthrow"]): Answers => {
+   ];
+ };
+ 
++const routesAnswers = (library: Entries["routes"]): Answers => {
++  const { integer, list, optional, param, text } = library;
++  const reports = library.append(
++    library.route(["users", param("user_id", integer)]),
++    library.route(["é"], { tag: optional(list(text)), at: library.instant }),
++  );
++  const values = {
++    path: { user_id: 7 },
++    query: { tag: ["a b", "+&=😀"], at: new Date(0) },
++  };
++  const written =
++    "/users/7/%C3%A9?tag=a%20b&tag=%2B%26%3D%F0%9F%98%80"
++    + "&at=1970-01-01T00%3A00%3A00.000Z";
++  const refused = { code: "UnknownParameter" } as const;
++  return [
++    [library.safeRender(reports, values), { success: true, data: written }],
++    [library.parse(reports, written), values],
++    [
++      library.safeParseLenient(reports, written + "&utm=a+b"),
++      { success: true, data: { ...values, unknown: [["utm", "a b"]] } },
++    ],
++    [
++      library.safeParse(reports, written + "&utm=1"),
++      { success: false, error: refused },
++    ],
++    [
++      library.safePattern(reports),
++      { success: false, error: { code: "NoCommonPattern" } },
++    ],
++    [
++      library.safeParse(reports, "/users/7/x"),
++      {
++        success: false,
++        error: { code: "NoMatch", problem: "otherName", position: 2 },
++      },
++    ],
++    [
++      library.safeRender(
++        library.route([param("p", library.pair(library.oneOf(10, 25), text))]),
++        { path: { p: [25, "a"] } },
++      ),
++      { success: true, data: "/25%2Ca" },
++    ],
++    [
++      library.describeFailure(refused),
++      "The URL has a query parameter that the route does not declare.",
++    ],
++  ];
++};
++
++const mismatch = { problem: "otherName", position: 0 } as const;
++const mismatchSentence = "The URL differs from the route at name 1.";
++
++const effectRoutesAnswers = (library: Entries["effectRoutes"]): Answers => {
++  const user = library.route(["users", library.param("id", library.integer)]);
++  const values = { path: { id: 7 }, query: {} };
++  const failure = { _tag: "NoMatch", ...mismatch } as const;
++  return [
++    [library.parse(user, "/users/7"), Result.succeed(values)],
++    [library.renderUrl(user, values), Result.succeed("/users/7")],
++    [library.parse(user, "/x/7"), Result.fail(failure)],
++    [library.describeFailure(failure), mismatchSentence],
++  ];
++};
++
++const fpTsRoutesAnswers = (library: Entries["fpTsRoutes"]): Answers => {
++  const user = library.route(["users", library.param("id", library.integer)]);
++  const values = { path: { id: 7 }, query: {} };
++  const failure = { _tag: "NoMatch", ...mismatch } as const;
++  return [
++    [pipe("/users/7", library.parse(user)), right(values)],
++    [pipe(values, library.renderUrl(user)), right("/users/7")],
++    [pipe("/x/7", library.parse(user)), left(failure)],
++    [library.describeFailure(failure), mismatchSentence],
++  ];
++};
++
++const neverthrowRoutesAnswers = (
++  library: Entries["neverthrowRoutes"],
++): Answers => {
++  const user = library.route(["users", library.param("id", library.integer)]);
++  const values = { path: { id: 7 }, query: {} };
++  const failure = { code: "NoMatch", ...mismatch } as const;
++  return [
++    [library.parse(user, "/users/7"), ok(values)],
++    [library.renderUrl(user, values), ok("/users/7")],
++    [library.parse(user, "/x/7"), err(failure)],
++    [library.describeFailure(failure), mismatchSentence],
++  ];
++};
++
+ /** Compares every answer, and gives a line for each entry with its count. */
+ export const checkAnswers = Effect.fn("checkAnswers")(function* (
+   entries: Entries,
+@@ -193,6 +292,12 @@ export const checkAnswers = Effect.fn("checkAnswers")(function* (
+     "hodos-path/effect": yield* effectAnswers(entries.forEffect),
+     "hodos-path/fp-ts": fpTsAnswers(entries.forFpTs),
+     "hodos-path/neverthrow": neverthrowAnswers(entries.forNeverthrow),
++    "hodos-path/routes": routesAnswers(entries.routes),
++    "hodos-path/effect/routes": effectRoutesAnswers(entries.effectRoutes),
++    "hodos-path/fp-ts/routes": fpTsRoutesAnswers(entries.fpTsRoutes),
++    "hodos-path/neverthrow/routes": neverthrowRoutesAnswers(
++      entries.neverthrowRoutes,
++    ),
+   });
+   return answers.map(checkEntry);
+ });
+diff --git a/tools/gates/random-run.fixtures.ts b/tools/gates/random-run.fixtures.ts
+index 3b5d254..3d22599 100644
+--- a/tools/gates/random-run.fixtures.ts
++++ b/tools/gates/random-run.fixtures.ts
+@@ -26,7 +26,7 @@ export const generatedTests = (): ReadonlyArray<string> => {
+     && generates.test(readFileSync(join(repository, "test", file), "utf8"));
+   const inFolder = (file: string) => join("test", file);
+   const found = inTests.map(String).filter(isGenerated).map(inFolder);
+-  assert.ok(found.length >= 14, `only ${String(found.length)} files`);
++  assert.ok(found.length >= 21, `only ${String(found.length)} files`);
+   return [...found.sort(), diskTest];
+ };
+ 
+diff --git a/tools/gates/random-run.test.ts b/tools/gates/random-run.test.ts
+index 90ddee2..3d96ad0 100644
+--- a/tools/gates/random-run.test.ts
++++ b/tools/gates/random-run.test.ts
+@@ -99,12 +99,19 @@ await test("a run without tests is refused", context => {
+   assert.throws(() => observe(context, { files: [] }), /nothing to run/u);
+ });
+ 
+-await test("the run has the laws, the readers and the disk", () => {
++await test("the run has the laws, the readers, the routes and the disk", () => {
+   const files = generatedTests().map(file => file.replaceAll("\\", "/"));
+   for (const name of [
+     "test/domain/compose.test.ts",
+     "test/format/url-grammar.test.ts",
+     "test/facade/adapters.test.ts",
++    "test/facade/route-adapters.test.ts",
++    "test/facade/route-mismatch.test.ts",
++    "test/facade/route-round-trips.test.ts",
++    "test/format/conversion-reading.test.ts",
++    "test/format/conversions.test.ts",
++    "test/format/pair-in-routes.test.ts",
++    "test/format/transform.test.ts",
+     "tools/gates/disk-names.test.ts",
+   ]) {
+     assert.ok(files.includes(name), name);
+diff --git a/tools/gates/route-adapter-bundles.test.ts b/tools/gates/route-adapter-bundles.test.ts
+new file mode 100644
+index 0000000..a2d1b50
+--- /dev/null
++++ b/tools/gates/route-adapter-bundles.test.ts
+@@ -0,0 +1,104 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import { repository } from "./lint-fixtures.ts";
++import { peers } from "./package.fixtures.ts";
++import { bundle, facadeModule } from "./tree-bundle.fixtures.ts";
++
++const entryOf = (folder: string) =>
++  JSON.stringify(join(repository, "src/facade", folder, "index.ts"));
++
++/** Bundles an entry, and leaves the imports of every library as they are. */
++const whole = (context: Parameters<typeof bundle>[0], entry: string) =>
++  bundle(
++    context,
++    `import * as library from ${entry}\nconsole.log(library)`,
++    peers.map(peer => "--external=" + peer),
++  );
++
++/** The libraries that a bundle imports. */
++const importedIn = (code: string) =>
++  peers.filter(peer => new RegExp(`from ["']${peer}(?:/|["'])`).test(code));
++
++for (const peer of peers) {
++  await test(`${peer}/routes imports only its own library`, context => {
++    const code = whole(context, entryOf(peer + "/routes"));
++    assert.ok(code.includes("UnknownParameter"));
++    assert.deepEqual(importedIn(code), [peer]);
++  });
++
++  await test(`the paths of ${peer} have nothing of the routes`, context => {
++    const code = whole(context, entryOf(peer));
++    assert.deepEqual(importedIn(code), [peer]);
++    assert.ok(!code.includes("UnknownParameter"));
++  });
++}
++
++await test("the entries without a library import none", context => {
++  for (const entry of [facadeModule, entryOf("routes")])
++    assert.deepEqual(importedIn(whole(context, entry)), []);
++});
++
++/** Texts of the sentences, and of what throws. */
++const explaining = ["is not spelled as", "throw Error("];
++/** Those, and a text of the writer, which `parse` also needs. */
++const markers = ["UndeclaredValue", ...explaining];
++/** Text that renames a tag, which only `describeFailure` needs. */
++const renaming = 'case "_tag"';
++
++for (const peer of peers) {
++  const entry = entryOf(peer + "/routes");
++  const using = (name: string) =>
++    `import { ${name} } from ${entry}\nconsole.log(${name})`;
++  await test(`${peer}: parseLenient alone leaves out the rest`, context => {
++    const code = bundle(context, using("parseLenient"), ["--external=" + peer]);
++    assert.ok(code.includes("MissingParameter"));
++    for (const marker of [...markers, renaming])
++      assert.ok(!code.includes(marker), marker);
++  });
++  for (const writer of ["render", "renderUrl"])
++    await test(`${peer}: ${writer} alone leaves out the rest`, context => {
++      const code = bundle(context, using(writer), ["--external=" + peer]);
++      assert.ok(code.includes("UndeclaredValue"));
++      for (const marker of [...explaining, renaming, "MissingParameter"])
++        assert.ok(!code.includes(marker), marker);
++    });
++  await test(`${peer}: parse alone has no sentences and no throw`, context => {
++    const code = bundle(context, using("parse"), ["--external=" + peer]);
++    assert.ok(code.includes("MissingParameter"));
++    for (const marker of [...explaining, renaming])
++      assert.ok(!code.includes(marker), marker);
++  });
++  await test(`${peer}: param alone has no code of a failure`, context => {
++    const code = bundle(context, using("param"), ["--external=" + peer]);
++    for (const marker of [...markers, renaming, "MissingParameter"])
++      assert.ok(!code.includes(marker), marker);
++  });
++}
++
++for (const peer of ["effect", "fp-ts"]) {
++  await test(`${peer}: describeFailure renames the tag by itself`, context => {
++    const entry = entryOf(peer + "/routes");
++    const code = bundle(
++      context,
++      `import { describeFailure } from ${entry}\n`
++        + "console.log(describeFailure)",
++      ["--external=" + peer],
++    );
++    assert.ok(code.includes(renaming));
++    assert.deepEqual(importedIn(code), []);
++  });
++}
++
++await test("one key seals a route in every entry", context => {
++  const folders = ["routes", ...peers.map(peer => peer + "/routes")];
++  const lines = folders.map(
++    (folder, index) => `import * as e${String(index)} from ${entryOf(folder)}`,
++  );
++  const code = bundle(
++    context,
++    [...lines, "console.log(e0, e1, e2, e3)"].join("\n"),
++    peers.map(peer => "--external=" + peer),
++  );
++  assert.equal(code.split('Symbol("hodos/Route")').length - 1, 1);
++});
+diff --git a/tools/gates/route-adapter-types.test.ts b/tools/gates/route-adapter-types.test.ts
+new file mode 100644
+index 0000000..2d1c139
+--- /dev/null
++++ b/tools/gates/route-adapter-types.test.ts
+@@ -0,0 +1,263 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import ts from "typescript";
++import { compileText, projectConfig } from "./compiler-fixture.ts";
++import { repository } from "./lint-fixtures.ts";
++
++const file = "test/facade/virtual.ts";
++const project = "test/tsconfig.json";
++const source = "../../src/facade/";
++
++const modes = [true, false].map(exactOptionalPropertyTypes => ({
++  exactOptionalPropertyTypes,
++}));
++
++/** How a program with each library writes a pipe, a result and a call. */
++const libraries = {
++  effect: {
++    imports: ['import { pipe, Result } from "effect";'],
++    answer: "Result.Result<A, F>",
++    call: (name: string, input: string) => `${name}(page, ${input})`,
++  },
++  "fp-ts": {
++    imports: [
++      'import { pipe } from "fp-ts/lib/function.js";',
++      'import * as E from "fp-ts/lib/Either.js";',
++    ],
++    answer: "E.Either<F, A>",
++    call: (name: string, input: string) => `${name}(page)(${input})`,
++  },
++  neverthrow: {
++    // neverthrow has no pipe of its own. A program without one can use that of
++    // another library, and the methods of a result do the rest.
++    imports: [
++      'import { pipe } from "fp-ts/lib/function.js";',
++      'import type { Result } from "neverthrow";',
++    ],
++    answer: "Result<A, F>",
++    call: (name: string, input: string) => `${name}(page, ${input})`,
++  },
++};
++type Library = keyof typeof libraries;
++const names = ["effect", "fp-ts", "neverthrow"] as const;
++
++const preludeOf = (library: Library) => [
++  ...libraries[library].imports,
++  "import { append, conversionFaults, describeFailure, integer, list, oneOf,",
++  "  optional, param, parse, parseLenient, pattern, render, renderUrl, route,",
++  "  text, transform, withTrailingSlash }",
++  `  from "${source}${library}/routes/index.ts";`,
++  `import type * as Routes from "${source}${library}/routes/index.ts";`,
++  `import type * as Main from "${source}routes/index.ts";`,
++  'import type { Exact } from "../../tools/gates/exact.ts";',
++  `type Answer<A, F> = ${libraries[library].answer};`,
++  "declare const name: string;",
++  'const page = route(["u", param("id", integer)],',
++  "  { page: optional(integer) });",
++  "type Page = typeof page;",
++  'type UserId = number & { readonly brand: "UserId" };',
++  "declare const UserId: (id: number) => UserId;",
++];
++
++const exactly = (actual: string, expected: string) =>
++  `true satisfies Exact<${actual}, ${expected}>;`;
++
++const rightFor = (library: Library) => {
++  const { call } = libraries[library];
++  return [
++    `const read = ${call("parse", "name")};`,
++    exactly(
++      "typeof read",
++      "Answer<Routes.RouteValues<Page>, Routes.UnreadableRoute>",
++    ),
++    `const found = ${call("parseLenient", "name")};`,
++    exactly(
++      "typeof found",
++      "Answer<Routes.LenientRouteValues<Page>, Routes.UnreadableRoute>",
++    ),
++    `const url = ${call("render", "{ path: { id: 7 } }")};`,
++    exactly("typeof url", "Answer<string, Routes.UnwritableRoute>"),
++    `const exact = ${call("renderUrl", "{ path: { id: 7 }, query: {} }")};`,
++    exactly(
++      "typeof exact",
++      "Answer<Routes.RouteUrl<Page>, Routes.UnwritableRoute>",
++    ),
++    exactly(
++      "Routes.RouteUrl<Page>",
++      "`/u/${number}` | `/u/${number}?${string}`",
++    ),
++    // The functions for a pipe infer with the pipe of the library.
++    "const userId = pipe(integer, transform({",
++    "  read: id => id > 0",
++    "    ? { success: true, data: UserId(id) }",
++    '    : { success: false, error: "a positive whole number" },',
++    "  write: id => id,",
++    "}));",
++    exactly("typeof userId", "Routes.Conversion<UserId, `${number}`>"),
++    'const own = route(["u", param("id", userId)]);',
++    'const joined = pipe(own, append(route(["edit"], { q: text })));',
++    'const piped: "/u/:id/edit" = pattern(joined);',
++    'const ended = pipe(route(["n"]), append(own), withTrailingSlash);',
++    'const slash: "/n/u/:id/" = pattern(ended);',
++    'describeFailure({ code: "NoCommonPattern" });',
++    'describeFailure({ code: "NotARoute" });',
++  ];
++};
++
++const failuresOf = {
++  effect: [
++    "const mapped = pipe(read, Result.map(({ path }) => path.id));",
++    exactly("typeof mapped", "Answer<number, Routes.UnreadableRoute>"),
++    "if (Result.isFailure(read)) describeFailure(read.failure);",
++    "if (Result.isFailure(url)) describeFailure(url.failure);",
++  ],
++  "fp-ts": [
++    "const mapped = pipe(name, parse(page), E.map(({ path }) => path.id));",
++    exactly("typeof mapped", "Answer<number, Routes.UnreadableRoute>"),
++    "if (E.isLeft(read)) describeFailure(read.left);",
++    "const log = pipe(name, parse(page), E.mapLeft(describeFailure));",
++    exactly("typeof log", "Answer<Routes.RouteValues<Page>, string>"),
++    "const again = pipe(name, parse(page), E.flatMap(render(page)));",
++    "pipe({ path: { id: 7 } }, render(page));",
++    // The values keep their literal types in a pipe.
++    'const tab = route([param("tab", oneOf("edit", "view"))]);',
++    'pipe({ path: { tab: "edit" } }, render(tab));',
++  ],
++  neverthrow: [
++    "const mapped = read.map(({ path }) => path.id);",
++    exactly("typeof mapped", "Answer<number, Routes.UnreadableRoute>"),
++    "if (read.isErr()) describeFailure(read.error);",
++    "const log = url.mapErr(describeFailure);",
++    exactly("typeof log", "Answer<string, string>"),
++  ],
++};
++
++for (const library of names) {
++  await test(`${library} gives the exact types of its results`, () => {
++    const lines = [
++      ...preludeOf(library),
++      ...rightFor(library),
++      ...failuresOf[library],
++    ];
++    for (const mode of modes)
++      assert.deepEqual(compileText(lines.join("\n"), file, project, mode), []);
++  });
++}
++
++/** Uses that no program may compile. Each is one line. */
++const wrongFor = (library: Library) => {
++  const { call } = libraries[library];
++  const failure = library === "neverthrow" ? "_tag" : "code";
++  const own = library === "neverthrow" ? "code" : "_tag";
++  return [
++    `${call("parse", "7")};`,
++    `${call("render", "{}")};`,
++    `${call("render", '{ path: { id: "7" } }')};`,
++    `${call("render", "{ path: { id: 7 }, query: { pgae: 1 } }")};`,
++    `${call("renderUrl", "{ path: {} }")};`,
++    `${call("parse", "name").replace("page", '["u"]')};`,
++    `const other: Answer<"/u", Routes.UnwritableRoute> =`
++      + ` ${call("renderUrl", "{ path: { id: 7 } }")};`,
++    'route([".."]);',
++    "append(page, page);",
++    'param("a", list(text));',
++    `describeFailure({ ${failure}: "NotText" });`,
++    `describeFailure({ ${own}: "Other" });`,
++    `describeFailure({ ${own}: "NoMatch" });`,
++    ...(library === "fp-ts"
++      ? [
++          "pipe({ path: { id: 7 }, query: { pgae: 1 } }, render(page));",
++          "pipe(7, parse(page));",
++        ]
++      : []),
++  ];
++};
++
++for (const library of names) {
++  await test(`${library} refuses each wrong use on its own line`, () => {
++    const start = preludeOf(library);
++    const wrong = wrongFor(library);
++    const expected = wrong.map((_, index) => start.length + 1 + index);
++    for (const mode of modes) {
++      const code = [...start, ...wrong].join("\n");
++      const found = compileText(code, file, project, mode);
++      assert.deepEqual([...new Set(found.map(({ line }) => line))], expected);
++    }
++  });
++}
++
++/** The same failure with `_tag` for `code`, written apart from the library. */
++const tagged = [
++  "type Tagged<Failure> = {",
++  '  readonly [Key in keyof Failure as Key extends "code" ? "_tag" : Key]:',
++  '    Key extends "reason" ? Tagged<Failure[Key]>',
++  '    : Key extends "failures" ? TaggedList<Failure[Key]> : Failure[Key];',
++  "};",
++  "type TaggedList<List> = List extends readonly [infer Item, ...unknown[]]",
++  "  ? readonly [Tagged<Item>, ...ReadonlyArray<Tagged<Item>>] : never;",
++];
++const resultFailures = [
++  "UnreadableParameter",
++  "UnreadableRoute",
++  "UnwritableParameter",
++  "UnwritableRoute",
++];
++const parts = ['InvalidPath<"url">', 'InvalidSegment<"url">', "NotARoute"];
++const descriptionFailures = [
++  "InvalidRoute",
++  "NoCommonPattern",
++  "ListRefusal",
++  "NotAFunction",
++];
++
++for (const library of names) {
++  await test(`${library} has the failure types of its own form`, () => {
++    const isCoded = library === "neverthrow";
++    const lines = [
++      ...preludeOf(library),
++      ...tagged,
++      ...[...resultFailures, ...parts].map(type =>
++        exactly(
++          "Routes." + type,
++          isCoded ? "Main." + type : `Tagged<Main.${type}>`,
++        ),
++      ),
++      ...descriptionFailures.map(type =>
++        exactly("Routes." + type, "Main." + type),
++      ),
++      exactly(
++        "Routes.RouteFailure",
++        isCoded
++          ? "Main.RouteFailure"
++          : "Routes.UnreadableRoute | Routes.UnwritableRoute"
++              + " | Main.InvalidRoute | Main.NoCommonPattern"
++              + " | Main.ListRefusal | Main.NotAFunction | Main.NotARoute",
++      ),
++    ];
++    assert.deepEqual(compileText(lines.join("\n"), file), []);
++  });
++}
++
++/** The names of the types and the values that an entry exports. */
++const exportsOf = (path: string) => {
++  const filename = join(repository, "src/facade", path, "index.ts");
++  const { options } = projectConfig("test/tsconfig.json");
++  const program = ts.createProgram([filename], options);
++  const parsed = program.getSourceFile(filename);
++  assert.ok(parsed !== undefined);
++  const checker = program.getTypeChecker();
++  const module = checker.getSymbolAtLocation(parsed);
++  assert.ok(module !== undefined);
++  return checker.getExportsOfModule(module).map(symbol => symbol.getName());
++};
++
++await test("each entry exports the names of the main entry", () => {
++  const plainName = (name: string) =>
++    name.replace(/^safe(.)/u, (_, first: string) => first.toLowerCase());
++  const main = exportsOf("routes").filter(name => name !== "SafeResult");
++  const expected = [...new Set(main.map(plainName))].sort();
++  assert.ok(expected.length > 60);
++  for (const library of names)
++    assert.deepEqual(exportsOf(library + "/routes").sort(), expected);
++});
+diff --git a/tools/gates/route-comments.test.ts b/tools/gates/route-comments.test.ts
+new file mode 100644
+index 0000000..86c40c6
+--- /dev/null
++++ b/tools/gates/route-comments.test.ts
+@@ -0,0 +1,74 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import ts from "typescript";
++import { projectConfig } from "./compiler-fixture.ts";
++import { repository } from "./lint-fixtures.ts";
++import { peers, routeAdapters } from "./package.fixtures.ts";
++
++const folders = ["routes", ...routeAdapters];
++const fileOf = (folder: string) =>
++  join(repository, "src/facade", folder, "index.ts");
++
++const { options } = projectConfig("tsconfig.json");
++const program = ts.createProgram(folders.map(fileOf), options);
++const checker = program.getTypeChecker();
++
++/** What an entry exports, by name. */
++const exportsOf = (folder: string) => {
++  const source = program.getSourceFile(fileOf(folder));
++  assert.ok(source !== undefined);
++  const module = checker.getSymbolAtLocation(source);
++  assert.ok(module !== undefined);
++  return checker.getExportsOfModule(module);
++};
++
++const entries = folders.map(folder => ({ folder, symbols: exportsOf(folder) }));
++const namesOf = (symbols: ReadonlyArray<ts.Symbol>) =>
++  symbols.map(symbol => symbol.getName());
++
++/** Every name that some entry for routes exports. */
++const known = [...new Set(entries.flatMap(entry => namesOf(entry.symbols)))];
++
++/** The statement of a declaration, which has the comment before it. */
++const statementOf = (declaration: ts.Declaration) =>
++  ts.isVariableDeclaration(declaration)
++    ? declaration.parent.parent
++    : declaration;
++
++/** The comments that an editor can show for an export, and those inside it. */
++const commentsOf = (symbol: ts.Symbol) => {
++  const isAlias = (symbol.flags & ts.SymbolFlags.Alias) !== 0;
++  const target = isAlias ? checker.getAliasedSymbol(symbol) : symbol;
++  return (target.declarations ?? [])
++    .map(declaration => statementOf(declaration).getFullText())
++    .flatMap(text => text.match(/\/\*\*[\s\S]*?\*\//g) ?? []);
++};
++
++/** Whether a comment has a name as code: between backquotes, or as a call. */
++const mentions = (comment: string, name: string) =>
++  comment.includes("`" + name + "`")
++  || new RegExp(`(?<![\\w.])${name}\\(`).test(comment);
++
++for (const { folder, symbols } of entries) {
++  await test(`the comments of ${folder} name only what it exports`, () => {
++    const own = namesOf(symbols);
++    const lacking = known.filter(name => !own.includes(name));
++    assert.ok(lacking.includes(folder === "routes" ? "render" : "safeRender"));
++    const comments = symbols.map(symbol => ({
++      name: symbol.getName(),
++      text: commentsOf(symbol).join("\n"),
++    }));
++    assert.ok(comments.filter(({ text }) => text !== "").length > 50);
++    const wrong = comments.flatMap(({ name, text }) =>
++      lacking
++        .filter(other => mentions(text, other))
++        .map(other => `${name} names ${other}`),
++    );
++    assert.deepEqual(wrong, []);
++  });
++}
++
++await test("the entry of every library is compared", () => {
++  assert.equal(entries.length, peers.length + 1);
++});
+diff --git a/tools/gates/route-entry-types.test.ts b/tools/gates/route-entry-types.test.ts
+index f9895d3..f79b2c6 100644
+--- a/tools/gates/route-entry-types.test.ts
++++ b/tools/gates/route-entry-types.test.ts
+@@ -316,8 +316,8 @@ const exported = {
+   declared:
+     "AppendedAfter CheckPath CheckQuery Closed Flat InvalidPath "
+     + "InvalidSegment Joined ListRefusal NoQuery Open PathValues "
+-    + "QueryDescription RequiredValues ValueOf WithTrailingSlash "
+-    + "WithoutQuery",
++    + "QueryDescription RequiredValues ValueOf WithDescription "
++    + "WithTrailingSlash WithoutQuery",
+ };
+ 
+ await test("the entry exports exactly the approved names", () => {
+diff --git a/tools/gates/route-expressions.fixtures.ts b/tools/gates/route-expressions.fixtures.ts
+new file mode 100644
+index 0000000..d4799f0
+--- /dev/null
++++ b/tools/gates/route-expressions.fixtures.ts
+@@ -0,0 +1,147 @@
++/**
++ * Expressions with the name `library` for the entry `hodos-path/routes`. They
++ * have a value of every kind that the entry gives: each function, a route in
++ * each form, what each function returns, and each failure with its parts.
++ */
++const setup = [
++  'const user = library.route(["users", library.param("id", library.integer)],'
++    + " { page: library.optional(library.integer),"
++    + " tag: library.optional(library.list(library.text)) });",
++  'const names: ReadonlyArray<string> = ["a"];',
++];
++
++const failureOf = (call: string) =>
++  `(() => { const result = ${call}; `
++  + "return result.success ? undefined : result.error; })()";
++
++const dataOf = (call: string) =>
++  `(() => { const result = ${call}; `
++  + "return result.success ? result.data : undefined; })()";
++
++const partOf = (failure: string, part: string) =>
++  `(() => { const failure = ${failure}; return failure !== undefined `
++  + `&& "${part}" in failure ? failure.${part} : undefined; })()`;
++
++/** Calls that return data or a failure. */
++const safeCalls = [
++  'library.safeRoute(["a", library.param("b", library.text)])',
++  "library.safeRoute(names)",
++  "library.safeAppend(user, library.route([]))",
++  "library.safePattern(user)",
++  'library.safeParse(user, "/users/7")',
++  'library.safeParseLenient(user, "/users/7")',
++  "library.safeRender(user, { path: { id: 7 } })",
++  "library.safeRenderUrl(user, { path: { id: 7 } })",
++];
++
++const routes = [
++  "user",
++  "library.withTrailingSlash(user)",
++  "library.withoutQuery(user)",
++  "library.withoutQuery(library.withTrailingSlash(user))",
++  "library.append(user, library.withTrailingSlash(library.route([])))",
++  "library.append(user)",
++  "library.safeAppend(user)",
++];
++
++/** What every entry gives in the same form. */
++const sharedValues = [
++  'library.param("a", library.oneOf("x", "y"))',
++  "library.optional(library.list(library.instant))",
++  "library.oneOf(10, 25)",
++  "library.oneOf(true)",
++  "library.list(library.pair(library.integer, library.text))",
++  "library.transform({ read: (id: number) => ({ success: true, data: { id } })"
++    + " as const, write: (user: { id: number }) => user.id })(library.integer)",
++  "library.conversion({ read: (text: string) => ({ success: true, data: text })"
++    + " as const, write: (value: string) => value })",
++  "library.conversionFaults(library.list(library.number), [[1]])",
++  "library.parts(user)",
++  "library.pattern(user)",
++];
++
++const values = [
++  ...sharedValues,
++  'library.parse(user, "/users/7")',
++  'library.parseLenient(user, "/users/7")',
++  'library.describeFailure({ code: "NotText" })',
++];
++
++/** The body of a program that exports what the entry gives. */
++export const routeProgram = (names: ReadonlyArray<string>) => {
++  const member = (name: string) => "library." + name;
++  const failures = safeCalls.map(failureOf);
++  const inside = (failure: string) =>
++    ["reason", "failures"].map(part => partOf(failure, part));
++  const expressions = [
++    ...names.map(member),
++    ...routes,
++    ...values,
++    ...safeCalls,
++    ...safeCalls.map(dataOf),
++    ...failures,
++    ...failures.flatMap(inside),
++  ];
++  const line = (expression: string, index: number) =>
++    `export const value${String(index)} = ${expression};`;
++  return [
++    'import * as library from "hodos-path/routes";',
++    ...setup,
++    ...expressions.map(line),
++  ];
++};
++
++/** The fields of a result of each library: its value, and its failure. */
++const fields = new Map([
++  ["effect", ["success", "failure"]],
++  ["fp-ts", ["right", "left"]],
++  ["neverthrow", ["value", "error"]],
++]);
++
++/** The calls of an adapter that give a result. For fp-ts the URL comes last. */
++const adapterCalls = (peer: string) => {
++  const call = (name: string, input: string) =>
++    peer === "fp-ts"
++      ? `library.${name}(user)(${input})`
++      : `library.${name}(user, ${input})`;
++  return [
++    call("parse", '"/users/7"'),
++    call("parseLenient", '"/users/7"'),
++    call("render", "{ path: { id: 7 } }"),
++    call("renderUrl", "{ path: { id: 7 } }"),
++  ];
++};
++
++/** The body of a program that exports what the entry for a library gives. */
++export const routeAdapterProgram = (
++  peer: string,
++  names: ReadonlyArray<string>,
++) => {
++  const calls = adapterCalls(peer);
++  const [value = "", failure = ""] = fields.get(peer) ?? [];
++  const reading = (field: string) =>
++    calls.map(
++      call =>
++        `(() => { const result = ${call}; `
++        + `return "${field}" in result ? result.${field} : undefined; })()`,
++    );
++  const failures = reading(failure);
++  const expressions = [
++    ...names.map(name => "library." + name),
++    ...routes.filter(route => !route.includes("safe")),
++    ...sharedValues,
++    ...calls,
++    ...reading(value),
++    ...failures,
++    ...failures.flatMap(one =>
++      ["reason", "failures"].map(part => partOf(one, part)),
++    ),
++  ];
++  const line = (expression: string, index: number) =>
++    `export const value${String(index)} = ${expression};`;
++  return [
++    `import * as library from "hodos-path/${peer}/routes";`,
++    ...setup,
++    ...expressions.map(line),
++  ];
++};
+diff --git a/tools/gates/route-url-sweep.test.ts b/tools/gates/route-url-sweep.test.ts
+index 312fdd7..f116f5c 100644
+--- a/tools/gates/route-url-sweep.test.ts
++++ b/tools/gates/route-url-sweep.test.ts
+@@ -109,37 +109,57 @@ const pieces: ReadonlyArray<Piece> = [
+   })),
+ ];
+ 
+-/** A query, its TypeScript, and values for it. */
++/** A query, the TypeScript of a route that has it, and values for it. */
+ interface Query {
+-  readonly source: string;
++  readonly source: (path: string) => string;
+   readonly query: Readonly<Record<string, unknown>>;
+   readonly values: ReadonlyArray<object>;
+ }
+ 
++/** The TypeScript of a route with a query. */
++const withQuery = (query: string) => (path: string) =>
++  `route(${path}, ${query})`;
++
+ const queryOf = ({ source, as, values }: Kind): ReadonlyArray<Query> => {
+   const single = values.map(q => ({ q }));
+   return [
+-    { source: `{ q: ${source} }`, query: { q: as }, values: single },
++    { source: withQuery(`{ q: ${source} }`), query: { q: as }, values: single },
+     {
+-      source: `{ q: optional(${source}) }`,
++      source: withQuery(`{ q: optional(${source}) }`),
+       query: { q: untyped(optional, as) },
+       values: [...single, {}, { q: undefined }],
+     },
+     {
+-      source: `{ "a b": list(${source}) }`,
++      source: withQuery(`{ "a b": list(${source}) }`),
+       query: { "a b": untyped(list, as) },
+       values: [{ "a b": values }, { "a b": [] }],
+     },
+     {
+-      source: `{ q: optional(list(${source})), z: optional(text) }`,
++      source: withQuery(`{ q: optional(list(${source})), z: optional(text) }`),
+       query: { q: untyped(optional, untyped(list, as)), z: optional(text) },
+       values: [{ q: values }, { q: [] }, { z: "" }, {}],
+     },
+   ];
+ };
+ 
+-const noQuery: Query = { source: "{}", query: {}, values: [{}] };
+-const queries: ReadonlyArray<Query> = [noQuery, ...kinds.flatMap(queryOf)];
++/** A query that was left out, or dropped, has the exact type of no query. */
++const noQuery: Query = {
++  source: path => `route(${path})`,
++  query: {},
++  values: [{}],
++};
++const droppedQuery: Query = {
++  ...noQuery,
++  source: path => `withoutQuery(route(${path}, { q: text }))`,
++};
++/** The type `{}` can hide names, so a URL can have a query for it. */
++const emptyQuery: Query = { ...noQuery, source: withQuery("{}") };
++const queries: ReadonlyArray<Query> = [
++  noQuery,
++  droppedQuery,
++  emptyQuery,
++  ...kinds.flatMap(queryOf),
++];
+ 
+ /** Every path of at most two names. */
+ const paths: ReadonlyArray<ReadonlyArray<Piece>> = [
+@@ -181,7 +201,7 @@ const checksOf = (
+   const route: AnyRoute = (isClosed ? closedRouteOf : routeOf)(parts, query);
+   const sources = path.map(piece => piece.source);
+   const names = sources.map((sourceOf, index) => sourceOf(nameAt(index)));
+-  const open = `route([${names.join(", ")}], ${source})`;
++  const open = source(`[${names.join(", ")}]`);
+   const urls = pathValues(path).flatMap(found =>
+     values.map(given =>
+       written(untyped(safeRender, route, { path: found, query: given })),
+@@ -221,8 +241,8 @@ await test("every URL that is written fits the type of its route", () => {
+   );
+   // A few are enough. The process ends without a message on thousands.
+   assert.deepEqual(refused.slice(0, 3), []);
+-  assert.equal(checks.length, 4272);
+-  assert.equal(checks.flatMap(([, urls]) => urls).length, 37_692);
++  assert.equal(checks.length, 4360);
++  assert.equal(checks.flatMap(([, urls]) => urls).length, 37_762);
+ });
+ 
+ await test("the typed writer gives what the other one gives", () => {
+diff --git a/tools/gates/untyped-matrix.test.ts b/tools/gates/untyped-matrix.test.ts
+index e5e3ed6..484aad0 100644
+--- a/tools/gates/untyped-matrix.test.ts
++++ b/tools/gates/untyped-matrix.test.ts
+@@ -3,10 +3,14 @@ import { readFileSync } from "node:fs";
+ import { join } from "node:path";
+ import { test } from "node:test";
+ import * as forEffect from "../../src/facade/effect/index.ts";
++import * as effectRoutes from "../../src/facade/effect/routes/index.ts";
+ import * as forFpTs from "../../src/facade/fp-ts/index.ts";
++import * as fpTsRoutes from "../../src/facade/fp-ts/routes/index.ts";
+ import type { SafeResult } from "../../src/facade/index.ts";
+ import * as main from "../../src/facade/index.ts";
+ import * as forNeverthrow from "../../src/facade/neverthrow/index.ts";
++import * as neverthrowRoutes from "../../src/facade/neverthrow/routes/index.ts";
++import * as routes from "../../src/facade/routes/index.ts";
+ import { dataOrThrow } from "../../src/facade/throwing.ts";
+ import { repository } from "./lint-fixtures.ts";
+ import type { Table } from "./untyped-calls.fixtures.ts";
+@@ -18,17 +22,21 @@ import {
+   takes,
+ } from "./untyped-calls.fixtures.ts";
+ import { permanentExceptions } from "./untyped-faults.fixtures.ts";
++import { routeTables } from "./untyped-routes.fixtures.ts";
+ import { tables } from "./untyped-tables.fixtures.ts";
+-import { wrongValues } from "./untyped-values.fixtures.ts";
++import { wrongRouteValues, wrongValues } from "./untyped-values.fixtures.ts";
+ 
+ // TypeScript refuses the calls that this gate makes. A program can still make
+ // them with a value of type `any`, such as a part of `JSON.parse(body)`. The
+-// gate calls every function of the four entries with a wrong value in each
++// gate calls every function of the eight entries with a wrong value in each
+ // argument. Hodos has to answer with one of its failures each time.
+ //
+ // The gate cannot find a wrong value that the list in
+ // `untyped-values.fixtures.ts` lacks, or two arguments that are only wrong
+ // together. It does not run values with code of their own, such as a `Proxy`.
++// It also misses a wrong value inside another, such as a wrong `id` in the
++// values of a route. The sweep in `test/facade/route-wrong-values.test.ts`
++// passes those.
+ 
+ const entries = {
+   ".": main,
+@@ -36,6 +44,12 @@ const entries = {
+   "./fp-ts": forFpTs,
+   "./neverthrow": forNeverthrow,
+ };
++const routeEntries = {
++  "./effect/routes": effectRoutes,
++  "./fp-ts/routes": fpTsRoutes,
++  "./neverthrow/routes": neverthrowRoutes,
++  "./routes": routes,
++};
+ 
+ /** The names under `exports` in package.json. */
+ const packageEntries = (): ReadonlyArray<string> => {
+@@ -48,25 +62,37 @@ const packageEntries = (): ReadonlyArray<string> => {
+ };
+ 
+ await test("the gate reads every entry of the package", () => {
+-  assert.deepEqual(packageEntries(), Object.keys(entries));
+-  assert.deepEqual(Object.keys(tables), Object.keys(entries));
++  const listed = Object.keys({ ...entries, ...routeEntries });
++  assert.deepEqual(packageEntries(), listed);
++  assert.deepEqual(Object.keys({ ...tables, ...routeTables }), listed);
+ });
+ 
+ await test("every function refuses wrong values with a failure", () => {
+   const inspect = (entry: keyof typeof entries) =>
+     inspectEntry(entry, entries[entry], tables[entry], wrongValues);
++  const inspectRoutes = (entry: keyof typeof routeEntries) =>
++    inspectEntry(
++      entry,
++      routeEntries[entry],
++      routeTables[entry],
++      wrongRouteValues,
++    );
+   const reports = [
+     inspect("."),
+     inspect("./effect"),
+     inspect("./fp-ts"),
+     inspect("./neverthrow"),
++    inspectRoutes("./effect/routes"),
++    inspectRoutes("./fp-ts/routes"),
++    inspectRoutes("./neverthrow/routes"),
++    inspectRoutes("./routes"),
+   ];
+   const findings = reports.flatMap(report => report.findings);
+   assert.deepEqual([...findings].sort(), [...permanentExceptions].sort());
+   const functions = reports.map(report => report.functions);
+-  assert.deepEqual(functions, [94, 81, 60, 63]);
++  assert.deepEqual(functions, [94, 81, 60, 63, 19, 19, 19, 24]);
+   const calls = reports.reduce((sum, report) => sum + report.calls, 0);
+-  assert.ok(calls > 15_000, `only ${String(calls)} calls`);
++  assert.ok(calls > 25_000, `only ${String(calls)} calls`);
+ });
+ 
+ const isText = (value: unknown) => typeof value === "string";
+diff --git a/tools/gates/untyped-route-parameters.fixtures.ts b/tools/gates/untyped-route-parameters.fixtures.ts
+new file mode 100644
+index 0000000..f8b4682
+--- /dev/null
++++ b/tools/gates/untyped-route-parameters.fixtures.ts
+@@ -0,0 +1,141 @@
++import type { AnyConversion } from "../../src/facade/routes/index.ts";
++import { integer, param, route } from "../../src/facade/routes/index.ts";
++import { routeValues } from "../../test/facade/route-odd-values.ts";
++import { parameter } from "./untyped-calls.fixtures.ts";
++import {
++  isEmptyList,
++  isOneOf,
++  never,
++  text,
++} from "./untyped-parameters.fixtures.ts";
++import type { Parameter } from "./untyped-trials.fixtures.ts";
++
++// The arguments of the functions for routes, with the codes of each refusal.
++
++const page = routeValues.route;
++const list = routeValues["conversion of a list"];
++const optional = routeValues["optional conversion"];
++const isRoute = isOneOf([page, routeValues["route without names"]]);
++
++const routeAs = (name: string, right: unknown) =>
++  parameter(name, right, ["NotARoute"], isRoute);
++export const described = routeAs("route", page);
++export const url: Parameter = { ...text, name: "url", right: "/u/7" };
++const conversions = [integer, list, optional];
++
++/** An argument that is a conversion, with the two ways to be wrong. */
++interface ConversionArgument {
++  /** Anything that is no conversion. */
++  readonly kind: Parameter;
++  /** A conversion that has no place there, such as a list inside a list. */
++  readonly place: Parameter;
++}
++
++/** A conversion where only some of the three in the list have a place. */
++const conversionAs = (
++  name: string,
++  ...rights: ReadonlyArray<AnyConversion>
++): ConversionArgument => {
++  const isConversion = isOneOf(conversions);
++  const hasPlace = isOneOf(rights);
++  return {
++    kind: parameter(name, integer, ["InvalidConversion"], isConversion),
++    place: parameter(
++      name,
++      integer,
++      ["MisplacedConversion"],
++      value => !isConversion(value) || hasPlace(value),
++    ),
++  };
++};
++
++/** The two functions of a program's own conversion. */
++export const functions = parameter(
++  "functions",
++  { read: (data: unknown) => ({ success: true, data }), write: Number },
++  ["InvalidConversion"],
++  never,
++);
++
++const isPlain = (value: object): boolean => {
++  const prototype: unknown = Object.getPrototypeOf(value);
++  return prototype === Object.prototype || prototype === null;
++};
++
++const isEmptyObject = (value: unknown): boolean =>
++  typeof value === "object"
++  && value !== null
++  && isPlain(value)
++  && Reflect.ownKeys(value).length === 0;
++
++/** The route `/` has no values, so each refusal can have only one code. */
++export const root = routeAs("route", routeValues["route without names"]);
++export const values = parameter(
++  "values",
++  {},
++  ["InvalidValues"],
++  value =>
++    isEmptyObject(value) || value === routeValues["values with no names"],
++);
++
++/** `{}` describes a query with no parameters, and so does leaving it out. */
++const isEmptyQuery = (value: unknown): boolean =>
++  value === undefined || isEmptyObject(value);
++
++const isOneName = (value: unknown): boolean =>
++  Array.isArray(value) && value.length === 1 && value[0] === "a";
++export const path = parameter(
++  "path",
++  ["u", param("id", integer)],
++  ["InvalidDescription"],
++  value => isEmptyList(value) || isOneName(value),
++);
++export const query = parameter(
++  "query",
++  { q: integer },
++  ["InvalidDescription", "InvalidParameterName", "InvalidConversion"],
++  isEmptyQuery,
++);
++
++export const parameterName = parameter(
++  "name",
++  "id",
++  ["InvalidDescription", "InvalidParameterName"],
++  never,
++);
++
++const isFullList = (value: unknown): boolean =>
++  Array.isArray(value) && Object.keys(value).length === value.length;
++export const tried = parameter("values", [7], ["NotAList"], isFullList);
++
++/** The comparison of two values, which a program can leave out. */
++export const comparison = parameter(
++  "comparison",
++  Object.is,
++  ["NotAFunction"],
++  value => value === undefined || typeof value === "function",
++);
++
++export const choice = parameter(
++  "choice",
++  "a",
++  ["InvalidConversion"],
++  text.isRight,
++);
++
++export const failure = parameter(
++  "failure",
++  { code: "NotARoute" },
++  ["NotAFailure"],
++  never,
++);
++
++export const item = conversionAs("item", integer);
++export const inner = conversionAs("inner", integer, list);
++export const wrapped = conversionAs("inner", integer);
++export const first = conversionAs("first", integer);
++export const other = conversionAs("second", integer);
++export const as = conversionAs("as", integer);
++export const checked = conversionAs("conversion", ...conversions);
++
++export const second = routeAs("second", route(["edit"]));
+diff --git a/tools/gates/untyped-routes.fixtures.ts b/tools/gates/untyped-routes.fixtures.ts
+new file mode 100644
+index 0000000..8d6c44c
+--- /dev/null
++++ b/tools/gates/untyped-routes.fixtures.ts
+@@ -0,0 +1,146 @@
++import { safeRoute } from "../../src/facade/routes/index.ts";
++import { untyped } from "../../test/format/returns.ts";
++import type { Table } from "./untyped-calls.fixtures.ts";
++import { constant, takes, takesAny } from "./untyped-calls.fixtures.ts";
++import {
++  as,
++  checked,
++  choice,
++  comparison,
++  described,
++  failure,
++  first,
++  functions,
++  inner,
++  item,
++  other,
++  parameterName,
++  path,
++  query,
++  root,
++  second,
++  tried,
++  url,
++  values,
++  wrapped,
++} from "./untyped-route-parameters.fixtures.ts";
++import type { Parameter } from "./untyped-trials.fixtures.ts";
++
++/**
++ * Calls a function that makes a conversion, and describes a query with the
++ * answer. Such a function never refuses anything itself. The route does.
++ */
++const usedInQuery =
++  (exported: object) =>
++  (...input: ReadonlyArray<unknown>): unknown =>
++    untyped(safeRoute, [], { q: untyped(exported, ...input) });
++
++const isCallable = (exported: unknown): exported is object =>
++  typeof exported === "function";
++const preparedBy = (prepare: (exported: object) => unknown) => {
++  const prepareCallable = (exported: unknown): unknown =>
++    isCallable(exported) ? prepare(exported) : exported;
++  const inOneStep = (input: ReadonlyArray<Parameter>) => [input];
++  return (...styles: ReadonlyArray<ReadonlyArray<Parameter>>) =>
++    takesAny(styles.map(inOneStep), prepareCallable);
++};
++
++const makes = preparedBy(usedInQuery);
++
++/** `transform(functions)(inner)` as one call, for `usedInQuery`. */
++const inOneCall =
++  (exported: object) =>
++  (given: unknown, inner: unknown): unknown => {
++    const waiting = untyped(exported, given);
++    return isCallable(waiting) ? untyped(waiting, inner) : waiting;
++  };
++const makesLater = preparedBy(exported => usedInQuery(inOneCall(exported)));
++
++/** `param` refuses nothing either. The route with the parameter does. */
++const makesParameter = preparedBy(
++  exported =>
++    (...input: ReadonlyArray<unknown>) =>
++      untyped(safeRoute, [untyped(exported, ...input)]),
++);
++
++const unknownSentence =
++  "This is not a failure that this version of Hodos knows.";
++
++/**
++ * `describeFailure` answers anything with a sentence. The sentence for what is
++ * no failure counts as a refusal here, so that every other answer is found.
++ */
++const describesFailures = preparedBy(exported => (failure: unknown) => {
++  const sentence = untyped(exported, failure);
++  return sentence === unknownSentence
++    ? { success: false, error: { code: "NotAFailure" } }
++    : sentence;
++});
++
++const describes = takes([path, query]);
++const joins = takesAny([[[described, second]], [[second], [described]]]);
++const ofRoute = takes([described]);
++const reads = takes([described, url]);
++const writes = takes([root, values]);
++
++/** What every entry for routes exports. */
++const shared: Table = {
++  boolean: constant,
++  instant: constant,
++  integer: constant,
++  number: constant,
++  text: constant,
++  append: joins,
++  conversion: makes([functions]),
++  conversionFaults: takes([checked.kind, tried, comparison]),
++  describeFailure: describesFailures([failure]),
++  list: makes([item.kind], [item.place]),
++  oneOf: makes([choice, { ...choice, name: "other choice" }]),
++  optional: makes([inner.kind], [inner.place]),
++  pair: makes([first.kind, other.kind], [first.place, other.place]),
++  param: makesParameter([parameterName, as.kind], [parameterName, as.place]),
++  parts: ofRoute,
++  pattern: ofRoute,
++  route: describes,
++  transform: makesLater([functions, wrapped.kind], [functions, wrapped.place]),
++  withTrailingSlash: ofRoute,
++  withoutQuery: ofRoute,
++};
++
++const adapter: Table = {
++  ...shared,
++  parse: reads,
++  parseLenient: reads,
++  render: writes,
++  renderUrl: writes,
++};
++
++/** In fp-ts, the function waits for the text or the values. */
++const fpTs: Table = {
++  ...shared,
++  parse: takes([described], [url]),
++  parseLenient: takes([described], [url]),
++  render: takes([root], [values]),
++  renderUrl: takes([root], [values]),
++};
++
++const main: Table = {
++  ...shared,
++  parse: reads,
++  parseLenient: reads,
++  safeAppend: joins,
++  safeParse: reads,
++  safeParseLenient: reads,
++  safePattern: ofRoute,
++  safeRender: writes,
++  safeRenderUrl: writes,
++  safeRoute: describes,
++};
++
++/** The table of each entry for routes, by its name in package.json. */
++export const routeTables = {
++  "./effect/routes": adapter,
++  "./fp-ts/routes": fpTs,
++  "./neverthrow/routes": adapter,
++  "./routes": main,
++} satisfies Readonly<Record<string, Table>>;
+diff --git a/tools/gates/untyped-values.fixtures.ts b/tools/gates/untyped-values.fixtures.ts
+index 446252e..d3605f2 100644
+--- a/tools/gates/untyped-values.fixtures.ts
++++ b/tools/gates/untyped-values.fixtures.ts
+@@ -1,5 +1,6 @@
+ import { inspect } from "node:util";
+ import { posix } from "../../src/facade/index.ts";
++import { routeValues } from "../../test/facade/route-odd-values.ts";
+ import type { Sample } from "../../test/facade/wrong-kinds.ts";
+ import { names, samples, strangers } from "../../test/facade/wrong-kinds.ts";
+ 
+@@ -46,3 +47,6 @@ export const wrongValues: Values = {
+   "list with a hole": holed,
+   "list of a number": [7],
+ };
++
++/** The same values and those of the routes, for the entries for routes. */
++export const wrongRouteValues: Values = { ...wrongValues, ...routeValues };
+diff --git a/tools/packed-library/answers.mjs b/tools/packed-library/answers.mjs
+index fbe2da1..dbcd2b0 100644
+--- a/tools/packed-library/answers.mjs
++++ b/tools/packed-library/answers.mjs
+@@ -10,8 +10,14 @@ import * as main from "hodos-path";
+ import * as forEffect from "hodos-path/effect";
+ import * as forFpTs from "hodos-path/fp-ts";
+ import * as forNeverthrow from "hodos-path/neverthrow";
++import * as routes from "hodos-path/routes";
++import * as effectRoutes from "hodos-path/effect/routes";
++import * as fpTsRoutes from "hodos-path/fp-ts/routes";
++import * as neverthrowRoutes from "hodos-path/neverthrow/routes";
+ import { checkAnswers } from "./packed-answers.mjs";
+ 
+-const entries = { main, forEffect, forFpTs, forNeverthrow };
++const libraries = { main, forEffect, forFpTs, forNeverthrow };
++const routeEntries = { routes, effectRoutes, fpTsRoutes, neverthrowRoutes };
++const entries = { ...libraries, ...routeEntries };
+ const lines = Effect.runSync(checkAnswers(entries));
+ console.log(lines.join("\n"));
+diff --git a/tsconfig.build.json b/tsconfig.build.json
+index dcc3544..33cea6f 100644
+--- a/tsconfig.build.json
++++ b/tsconfig.build.json
+@@ -12,7 +12,11 @@
+     "src/facade/index.ts",
+     "src/facade/effect/index.ts",
+     "src/facade/fp-ts/index.ts",
+-    "src/facade/neverthrow/index.ts"
++    "src/facade/neverthrow/index.ts",
++    "src/facade/effect/routes/index.ts",
++    "src/facade/fp-ts/routes/index.ts",
++    "src/facade/neverthrow/routes/index.ts",
++    "src/facade/routes/index.ts"
+   ],
+   "include": [],
+   "exclude": []
