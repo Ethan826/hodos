@@ -23,8 +23,8 @@ import {
   tried,
 } from "../domain/small-trees.ts";
 import { agreeEdit, plainSubjects, stateOf } from "../domain/small-zippers.ts";
-import * as oracle from "../domain/zipper-oracle.ts";
 import { untyped } from "../domain/untyped.ts";
+import * as oracle from "../domain/zipper-oracle.ts";
 
 const added = treeFrom(graft);
 const start = atTop(added);

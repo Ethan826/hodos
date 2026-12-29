@@ -168,13 +168,11 @@ const describeForLog = (value: unknown): unknown =>
   isAnyRoute(value) ? shownParts(routeParts(value)) : value;
 
 /** The parts of a route that inspection prints. */
-const shownParts = ({ path, query, hasTrailingSlash }: RouteParts) => {
-  return {
-    path: path.map(shownPiece),
-    query: query.map(nameOf),
-    hasTrailingSlash,
-  };
-};
+const shownParts = ({ path, query, hasTrailingSlash }: RouteParts) => ({
+  path: path.map(shownPiece),
+  query: query.map(nameOf),
+  hasTrailingSlash,
+});
 
 /** The prototype of every route. */
 const shownRoute = /* @__PURE__ */ shownBy(describeForLog);

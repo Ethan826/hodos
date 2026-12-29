@@ -1,6 +1,7 @@
 import type { AnyConversion } from "../../domain/conversion.ts";
 import type { Equivalence } from "../../domain/equivalence.ts";
 import { pipe } from "../../domain/flow.ts";
+import type { NotAFunction } from "../../domain/function-kind.ts";
 import type { InvalidRoute, NotARoute } from "../../domain/invalid-route.ts";
 import type { NotAList } from "../../domain/list.ts";
 import { isSingleton } from "../../domain/list.ts";
@@ -30,7 +31,6 @@ import type {
   RouteValues,
   ValueOf,
 } from "../../domain/route-types.ts";
-import type { NotAFunction } from "../../domain/function-kind.ts";
 import type { ConversionFault } from "../../format/conversion-faults.ts";
 import { findFaults } from "../../format/conversion-faults.ts";
 import type {

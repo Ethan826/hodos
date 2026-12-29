@@ -76,9 +76,9 @@ export type InvalidTree = InvalidEntries | Coded<kind.NotATarget>;
 type Field = readonly [name: string, value: unknown];
 
 /**
- * Writes the public form of a fault of a zipper: its `_tag` becomes the
- * `code`, and its other fields stay as they are. No such fault has another
- * one inside.
+ * Writes the public form of a fault of trees and zippers, those of names,
+ * paths, and lists included. Its `_tag` becomes the `code`, and its other
+ * fields stay as they are. No such fault has another one inside.
  */
 export function coded<Fault extends object>(problem: Fault): Coded<Fault>;
 /** Renames the tag, and copies the fields. */

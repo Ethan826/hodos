@@ -1,3 +1,4 @@
+import type * as callable from "../domain/function-kind.ts";
 import type {
   InvalidRoute as RouteFault,
   NotARoute as RouteKindFault,
@@ -14,7 +15,6 @@ import type {
   UnwritableParameter as WriteFault,
   UnwritableRoute as ValuesFault,
 } from "./invalid-route-values.ts";
-import type * as callable from "../domain/function-kind.ts";
 import type { NoCommonPattern as PatternFault } from "./route-pattern.ts";
 
 /**

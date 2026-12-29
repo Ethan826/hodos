@@ -46,7 +46,9 @@ const clash = (first: PathPiece, second: PathPiece): Option<SecondParameter> =>
 
 /**
  * Reads a text as a fixed name, `":id"` included, and an object with a `name`
- * and a conversion as a parameter. `param` makes such an object.
+ * and a conversion as a parameter. `param` makes such an object. The position
+ * in a route is only for the failure, which `routeKind` replaces, so any number
+ * will do.
  */
 const admit = (input: unknown) => admitPiece(input, 0);
 

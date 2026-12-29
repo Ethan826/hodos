@@ -1,3 +1,4 @@
+import type * as callable from "../domain/function-kind.ts";
 import type {
   InvalidRoute as RouteFault,
   NotARoute as RouteKindFault,
@@ -14,7 +15,6 @@ import type {
   UnreadableRoute,
   UnwritableRoute,
 } from "./coded-route-failure.ts";
-import type * as callable from "../domain/function-kind.ts";
 import type {
   UnreadableRoute as UrlFault,
   UnwritableRoute as ValuesFault,

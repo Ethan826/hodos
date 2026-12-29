@@ -10,6 +10,7 @@ import {
 import { notAName } from "../../src/domain/name-kind.ts";
 import { none, some } from "../../src/domain/option.ts";
 import { fail, succeed } from "../../src/domain/result.ts";
+import type { PathPiece } from "../../src/domain/route-pieces.ts";
 import { describeRoute, routeParts } from "../../src/domain/route.ts";
 import { routeKind } from "../../src/domain/route-tree-name.ts";
 import { entriesOf } from "../../src/domain/tree.ts";
@@ -23,7 +24,6 @@ import {
   replaceFocus,
 } from "../../src/features/checked-zippers.ts";
 import { routeAt } from "../../src/features/route-of-zipper.ts";
-import type { PathPiece } from "../../src/domain/route-pieces.ts";
 import { dataOf, segment, treeWith } from "../domain/small-trees.ts";
 import { untyped } from "../domain/untyped.ts";
 
