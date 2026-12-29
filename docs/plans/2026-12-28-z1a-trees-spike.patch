@@ -31,15 +31,16 @@ index 9e851e5..bc4fb0e 100644
   * indices `"0"` and `"2"`. Reading property names includes items marked
 diff --git a/src/domain/invalid-zipper.ts b/src/domain/invalid-zipper.ts
 new file mode 100644
-index 0000000..e29e52c
+index 0000000..8c307b0
 --- /dev/null
 +++ b/src/domain/invalid-zipper.ts
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,48 @@
 +import type { TaggedUnion } from "./tagged.ts";
 +
 +/**
-+ * Two entries of one folder have the same name. `position` is the index of
-+ * the first entry whose name comes again. The name is left out, because a
++ * Two entries of one folder have the same name, or names that share a key and
++ * so cannot be there together. `position` is the index of the first entry
++ * whose key comes again. The name is left out, because a
 + * failure can end up in a log and the name may come from someone else.
 + */
 +export type RepeatedName = TaggedUnion<{ RepeatedName: { position: number } }>;
@@ -584,7 +585,7 @@ index 0000000..b561eb4
 +export const folder = dataOf(make(9, ["a1", "q1", "b1"]));
 diff --git a/test/domain/small-trees.ts b/test/domain/small-trees.ts
 new file mode 100644
-index 0000000..aa046c6
+index 0000000..a3b5232
 --- /dev/null
 +++ b/test/domain/small-trees.ts
 @@ -0,0 +1,120 @@
@@ -671,8 +672,8 @@ index 0000000..aa046c6
 +  ),
 +];
 +
-+/** Every searched tree, as rows. */
-+export const everyRows = oracle.everyTree(alphabet, size);
++/** Makes every searched tree, as rows. Only a search needs them. */
++export const everyRows = () => oracle.everyTree(alphabet, size);
 +
 +/** A small tree that the edits put in. No searched tree has its values. */
 +export const graft: ReadonlyArray<Row> = [
@@ -745,10 +746,10 @@ index 0000000..1e170f8
 +});
 diff --git a/test/domain/tree.test.ts b/test/domain/tree.test.ts
 new file mode 100644
-index 0000000..c6ed741
+index 0000000..f2ae9e5
 --- /dev/null
 +++ b/test/domain/tree.test.ts
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,171 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { missingEntry, repeatedName } from "../../src/domain/invalid-zipper.ts";
@@ -786,12 +787,19 @@ index 0000000..c6ed741
 +  treeWith,
 +} from "./small-trees.ts";
 +
++/** Whether no part of a value, however deep, can be changed. */
++const assertFrozen = (value: unknown) => {
++  const open = objectsIn(value).filter(object => !Object.isFrozen(object));
++  assert.deepEqual(open, []);
++};
++
 +const kind = segmentKinds.posix;
 +const leaf = treeWith(0, []);
 +
 +await test("the index of names and the size are right in every tree", () => {
-+  assert.equal(everyRows.length, 655);
-+  for (const rows of everyRows) {
++  const searched = everyRows();
++  assert.equal(searched.length, 655);
++  for (const rows of searched) {
 +    const tree = treeOf(rows);
 +    assert.deepEqual(rowsOf(tree), rows);
 +    checkDerived(tree);
@@ -804,10 +812,17 @@ index 0000000..c6ed741
 +  );
 +  const folder = treeWith(9, entries);
 +  const added = treeOf(graft);
-+  const check = (tree: typeof folder, value: number, expected: unknown) => {
++  const check = (
++    tree: typeof folder,
++    value: number,
++    expected: typeof entries,
++  ) => {
 +    checkDerived(tree);
 +    assert.equal(valueOf(tree), value);
 +    assert.deepEqual(entriesOf(tree), expected);
++    // The same tree, made at once, has the same index and size.
++    assert.deepEqual(tree, treeWith(value, [...expected]));
++    assertFrozen(tree);
 +  };
 +  entries.forEach(({ name: old }, position) => {
 +    for (const text of ["new", absent, textOf(old)]) {
@@ -841,6 +856,25 @@ index 0000000..c6ed741
 +      }
 +});
 +
++await test("names that differ in letter case or Unicode form are apart", () => {
++  const texts = ["\u00e9", "e\u0301", "\u00c9", "a", "A"];
++  const entries = texts.map(text => entryOf(segment(text), leaf));
++  const tree = treeWith(0, entries);
++  checkDerived(tree);
++  assert.deepEqual(positionOf(segment("A"))(tree), some(4));
++  assert.deepEqual(positionOf(segment("e\u0301"))(tree), some(1));
++});
++
++await test("any value is kept as it is", () => {
++  const list = [[1]];
++  for (const value of [undefined, null, list, Number.NaN]) {
++    const made = dataOf(makeTree({ kind, value, entries: [] }));
++    assert.ok(Object.is(valueOf(made), value));
++    assert.ok(Object.is(valueOf(setValue(value)(made)), value));
++  }
++  assert.equal(Object.isFrozen(list), false);
++});
++
 +await test("a tree is known by the kind of its names", () => {
 +  assert.ok(isTree(kind)(leaf));
 +  assert.equal(isTree(segmentKinds.win32)(leaf), false);
@@ -868,10 +902,7 @@ index 0000000..c6ed741
 +  const objects = objectsIn(treeOf(graft));
 +  // Each of the 4 trees has 5 objects, and each of the 3 names below has 3.
 +  assert.equal(objects.length, 4 * 5 + 3 * 3);
-+  assert.deepEqual(
-+    objects.filter(object => !Object.isFrozen(object)),
-+    [],
-+  );
++  assertFrozen(treeOf(graft));
 +});
 +
 +await test("a tree can be 100,000 levels deep or wide", () => {
@@ -1041,10 +1072,10 @@ index 0000000..5f8f0a7
 +};
 diff --git a/test/domain/zipper-premises.test.ts b/test/domain/zipper-premises.test.ts
 new file mode 100644
-index 0000000..1a67379
+index 0000000..7024383
 --- /dev/null
 +++ b/test/domain/zipper-premises.test.ts
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,81 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +
@@ -1108,12 +1139,6 @@ index 0000000..1a67379
 +  assert.deepEqual([[1, [2]]].flat(2), [1, 2]);
 +});
 +
-+await test("reduceRight starts from the last item", () => {
-+  const add = (text: string, item: string) => text + item;
-+  assert.equal(["a", "b", "c"].reduceRight(add, ""), "cba");
-+  assert.equal(["a", "b", "c"].reduce(add, ""), "abc");
-+});
-+
 +await test("a frozen list and a frozen object refuse a change", () => {
 +  const list: ReadonlyArray<number> = Object.freeze([1]);
 +  assert.equal(Reflect.set(list, 0, 2), false);
@@ -1132,24 +1157,17 @@ index 0000000..1a67379
 +  const count = Array.from({ length: size }).reduce<number>(sum => sum + 1, 0);
 +  assert.equal(count, size);
 +});
-+
-+await test("structuredClone loses a property behind a symbol", () => {
-+  const key = Symbol("key");
-+  const copy: object = structuredClone({ [key]: 1, a: 2 });
-+  assert.equal(key in copy, false);
-+  assert.deepEqual(copy, { a: 2 });
-+});
 diff --git a/test/facade/unfold.test.ts b/test/facade/unfold.test.ts
 new file mode 100644
-index 0000000..1a0ee71
+index 0000000..70915e9
 --- /dev/null
 +++ b/test/facade/unfold.test.ts
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,62 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { Array as EffectArray, Option as EffectOption } from "effect";
 +import { none, some } from "../../src/domain/option.ts";
-+import { unfold } from "../../src/domain/unfold.ts";
++import { doublings, unfold } from "../../src/domain/unfold.ts";
 +import { attempt } from "../format/returns.ts";
 +
 +const below = (end: number) => (count: number) =>
@@ -1187,6 +1205,13 @@ index 0000000..1a0ee71
 +    [1, [1]],
 +    [2, [2]],
 +  ]);
++});
++
++await test("the doublings are enough for the longest list there can be", () => {
++  const longest = 2 ** 32 - 1;
++  assert.equal(new Array<unknown>(longest).length, longest);
++  assert.throws(() => new Array<unknown>(longest + 1), RangeError);
++  assert.ok(2 ** doublings >= longest);
 +});
 +
 +/** The same list by recursion, as a control for the depth of the stack. */
@@ -1298,10 +1323,10 @@ index 0000000..945d1ce
 +});
 diff --git a/tools/gates/tree-cost.fixtures.ts b/tools/gates/tree-cost.fixtures.ts
 new file mode 100644
-index 0000000..e238c42
+index 0000000..339cd0f
 --- /dev/null
 +++ b/tools/gates/tree-cost.fixtures.ts
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,55 @@
 +import { none, some } from "../../src/domain/option.ts";
 +import { segmentKinds } from "../../src/domain/tree-name.ts";
 +import type { Entry, Tree } from "../../src/domain/tree.ts";
@@ -1310,6 +1335,8 @@ index 0000000..e238c42
 +  entryOf,
 +  makeTree,
 +  positionOf,
++  setValue,
++  valueOf,
 +} from "../../src/domain/tree.ts";
 +import { unfold } from "../../src/domain/unfold.ts";
 +import type { Name } from "../../test/domain/small-trees.ts";
@@ -1347,15 +1374,20 @@ index 0000000..e238c42
 +    const same = (position: number) => position;
 +    return giving(() => present(find(folder)), same, size - 1);
 +  },
++  setValue: () => {
++    const folder = treeWith(entries);
++    const change = setValue(2);
++    return giving(() => change(folder), valueOf, 2);
++  },
 +};
 +
 +report(request, growing, steady);
 diff --git a/tools/gates/tree-cost.test.ts b/tools/gates/tree-cost.test.ts
 new file mode 100644
-index 0000000..c908270
+index 0000000..2dbcda0
 --- /dev/null
 +++ b/tools/gates/tree-cost.test.ts
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,38 @@
 +import assert from "node:assert/strict";
 +import { join } from "node:path";
 +import { test } from "node:test";
@@ -1386,9 +1418,46 @@ index 0000000..c908270
 + */
 +const steadyLimit = 4;
 +
-+await test("a name is found in the same time in a folder of any size", () => {
-+  const { small, large } = growthSamples(size, measure("positionOf"));
-+  const observations = JSON.stringify({ size, small, large });
-+  console.log(observations);
-+  assert.ok(large.cpu <= small.cpu * steadyLimit, observations);
++for (const workload of ["positionOf", "setValue"]) {
++  await test("a folder of any size takes the same time for " + workload, () => {
++    const { small, large } = growthSamples(size, measure(workload));
++    const observations = JSON.stringify({ workload, size, small, large });
++    console.log(observations);
++    assert.ok(large.cpu <= small.cpu * steadyLimit, observations);
++  });
++}
+diff --git a/tools/gates/tree-types.test.ts b/tools/gates/tree-types.test.ts
+new file mode 100644
+index 0000000..81e203a
+--- /dev/null
++++ b/tools/gates/tree-types.test.ts
+@@ -0,0 +1,29 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { compileText } from "./compiler-fixture.ts";
++
++const file = "test/domain/virtual.ts";
++const prelude = [
++  'import type { Segment } from "../../src/domain/segment.ts";',
++  'import type { Tree } from "../../src/domain/tree.ts";',
++  'type Posix = Segment<"posix">;',
++  'type Win32 = Segment<"win32">;',
++  "declare const numbers: Tree<Posix, number>;",
++];
++
++await test("a tree of numbers is a tree of numbers or texts", () => {
++  const line = "const wider: Tree<Posix, number | string> = numbers;";
++  assert.deepEqual(compileText([...prelude, line].join("\n"), file), []);
 +});
++
++for (const type of [
++  "Tree<Win32, number>",
++  // A type that let the names widen would accept this one.
++  "Tree<Posix | Win32, number>",
++  "Tree<Posix, string>",
++])
++  await test("a tree of POSIX names and numbers is no " + type, () => {
++    const line = `const other: ${type} = numbers;`;
++    const found = compileText([...prelude, line].join("\n"), file);
++    assert.deepEqual(found, [{ code: 2322, line: prelude.length + 1 }]);
++  });
