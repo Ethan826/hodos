@@ -1,32 +1,33 @@
+import { itemAt } from "./holes.ts";
 import type { Entry, Tree } from "./tree.ts";
 import { entriesOf, kindOf, makeChecked, refill, valueOf } from "./tree.ts";
 
-// Each function gives a tree with other entries just below its top. The
-// caller has checked that all of their names can stand beside each other.
-
-/** Puts another entry at an index. */
+/**
+ * Replaces the entry at an existing index. The caller has checked that the
+ * replacement's key differs from the keys of all other entries.
+ */
 export const setEntry =
   <N, A>(position: number, entry: Entry<N, A>) =>
   (tree: Tree<N, A>): Tree<N, A> => {
     const { keyOf } = kindOf(tree);
     const choose = (old: Entry<N, A>, index: number) =>
       index === position ? entry : old;
-    const hasNewKey = (old: Entry<N, A>, index: number) =>
-      index === position && keyOf(old.name) !== keyOf(entry.name);
     const entries = entriesOf(tree);
+    const old = itemAt(entries, position);
+    const keepsKey = keyOf(old.name) === keyOf(entry.name);
     const changed = entries.map(choose);
-    return entries.some(hasNewKey)
-      ? withEntries(tree, changed)
-      : refill(tree, valueOf(tree), changed);
+    return keepsKey
+      ? refill(tree, valueOf(tree), changed)
+      : withEntries(tree, changed);
   };
 
-/** Adds an entry after the others. */
+/** Appends an entry whose key the caller has checked is unused. */
 export const addEntry =
   <N, A>(entry: Entry<N, A>) =>
   (tree: Tree<N, A>): Tree<N, A> =>
     withEntries(tree, [...entriesOf(tree), entry]);
 
-/** Takes out the entry at an index, and keeps the order of the others. */
+/** Removes the entry at an existing index and keeps the others in order. */
 export const dropEntry =
   (position: number) =>
   <N, A>(tree: Tree<N, A>): Tree<N, A> => {

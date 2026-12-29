@@ -6,11 +6,13 @@ import { doublings, unfold } from "../../src/domain/unfold.ts";
 import { attempt } from "../format/returns.ts";
 
 const below = (end: number) => (count: number) =>
-  count < end ? some([count * 2, count + 1] as const) : none();
+  count < end
+    ? some<readonly [number, number]>([count * 2, count + 1])
+    : none();
 
 const effectBelow = (end: number) => (count: number) =>
   count < end
-    ? EffectOption.some([count * 2, count + 1] as const)
+    ? EffectOption.some<readonly [number, number]>([count * 2, count + 1])
     : EffectOption.none();
 
 await test("unfold gives the list of Effect's unfold", () => {
@@ -33,8 +35,11 @@ await test("unfold calls its step once for each item, and once to stop", () => {
 });
 
 await test("an item that is a list stays one item", () => {
+  type Item = readonly [number, readonly [number]];
   const step = (count: number) =>
-    count < 3 ? some([[count, [count]], count + 1] as const) : none();
+    count < 3
+      ? some<readonly [Item, number]>([[count, [count]], count + 1])
+      : none();
   assert.deepEqual(unfold(step)(0), [
     [0, [0]],
     [1, [1]],

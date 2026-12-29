@@ -37,9 +37,9 @@ export const withoutHoles = <Item>(
 };
 
 /**
- * Reads the item at an index that the caller knows to be in the list.
- * TypeScript cannot see that and would add `undefined` to the type. The
- * generic index only gets past the type checker, and checks nothing.
+ * Reads an index the caller has established is an own item of the array.
+ * The indexed return type preserves the item's declared type. The caller
+ * must establish that the index is in bounds and has no hole.
  */
 export const itemAt = <Item, Index extends number>(
   items: ReadonlyArray<Item>,

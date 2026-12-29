@@ -1,11 +1,11 @@
+import type { SecondParameter } from "./invalid-zipper.ts";
 import type { NotAName } from "./name-kind.ts";
 import { notAName } from "./name-kind.ts";
-import type { SecondParameter } from "./invalid-zipper.ts";
 import type { Option } from "./option.ts";
 import { none } from "./option.ts";
 import type { Result } from "./result.ts";
-import type { PathPiece } from "./route-pieces.ts";
 import { fail, succeed } from "./result.ts";
+import type { PathPiece } from "./route-pieces.ts";
 import type { Segment } from "./segment.ts";
 import { isSegment, textOf } from "./segment.ts";
 import type { Target } from "./target.ts";
@@ -39,7 +39,7 @@ export interface NameKind<in out N> {
    * there is no special one, and the second name counts as repeated or taken.
    */
   readonly clash: (first: N, second: N) => Option<ClashOf<N>>;
-  /** Reads a name as a caller writes it. */
+  /** Keeps a checked name of this kind or reports `NotAName`. */
   readonly admit: (input: unknown) => Result<N, NotAName>;
   /** What to print of a name with `console.log`. */
   readonly show: (name: N) => unknown;
@@ -52,20 +52,25 @@ const admitSegment = <T extends Target>(target: T) => {
     isName(input) ? succeed(input) : fail(notAName());
 };
 
-/** The names of a target. Two of them are the same if their texts are. */
-const segmentKind = <T extends Target>(target: T): NameKind<Segment<T>> =>
-  Object.freeze({
+/** The kinds of names for every target. */
+type SegmentKinds = { readonly [T in Target]: NameKind<Segment<T>> };
+
+/**
+ * Compares segment text as written. Case and Unicode form remain distinct
+ * for every target, including Windows.
+ */
+const segmentKind = <T extends Target>(target: T): NameKind<Segment<T>> => {
+  const isSame = (left: Segment<T>, right: Segment<T>) =>
+    textOf(left) === textOf(right);
+  return Object.freeze({
     word: target,
     keyOf: textOf,
-    isSame: (left: Segment<T>, right: Segment<T>) =>
-      textOf(left) === textOf(right),
+    isSame,
     clash: none,
     admit: admitSegment(target),
     show: textOf,
   });
-
-/** The kinds of names for every target. */
-type SegmentKinds = { readonly [T in Target]: NameKind<Segment<T>> };
+};
 
 /** One object for each target, so that equal trees refer to the same one. */
 export const segmentKinds: SegmentKinds = {

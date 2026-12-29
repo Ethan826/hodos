@@ -153,6 +153,17 @@ await test("nothing in a tree can be changed", () => {
   assertFrozen(treeOf(graft));
 });
 
+await test("a supplied entry cannot change the tree through an alias", () => {
+  const originalName = segment("original");
+  const otherName = segment("changed");
+  const entry = { name: originalName, tree: leaf };
+  const made = treeWith(9, [entry]);
+  assert.throws(() => {
+    entry.name = otherName;
+  }, TypeError);
+  assert.deepEqual(positionOf(originalName)(made), some(0));
+});
+
 await test("a tree can be 100,000 levels deep or wide", () => {
   const size = 100_000;
   const numbers = Array.from({ length: size }, (_, index) => index);

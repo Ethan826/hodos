@@ -8,7 +8,7 @@ export interface Work {
   readonly expected: number;
 }
 
-/** Checks one part of a result after the measurement, so it costs nothing. */
+/** Keeps the latest result and checks it outside the timed call. */
 export const giving = <A>(
   call: () => A,
   readResult: (result: A) => number,
@@ -51,7 +51,7 @@ const makeMany = (call: () => unknown) => () => {
 
 /**
  * Measures the requested workload, checks its result, and prints the cost.
- * `growing` has calls that may take time in proportion to the size, and
+ * `growing` has calls whose time may rise with the size, and
  * `steady` has calls that take the same time, whatever the size.
  */
 export const report = (

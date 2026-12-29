@@ -18,17 +18,15 @@ export const doublings = 32;
 
 /**
  * Builds a list by steps from a state. Each step gives an item and the next
- * state, or `None` to stop. `unfold(n => n < 3 ? some([n, n + 1]) : none())`
- * makes `[0, 1, 2]` from 0. This is Effect's `Array.unfold`, with the state
- * last.
+ * state, or `None` to stop. Starting at 0, a step that yields `[n, n + 1]`
+ * until `n` reaches 3 makes `[0, 1, 2]`. The list and step calls match
+ * Effect's `Array.unfold` for lists of fewer than 2 ** 32 items. A thrown
+ * error reaches the caller.
  *
- * Effect does it with a loop that adds to an array, which this project does
- * not use. Recursion would need a stack as deep as the list is long. Here one
- * step is doubled to two, those to four, and so on. The second half of a run
- * starts only if the first half can go on. So the stack is never deeper than
- * the fixed number of doublings, and the steps are those of the loop. Joining
- * the halves copies each item once for each doubling below the length of the
- * list, so the time grows as n log n.
+ * Each doubling runs the previous step sequence twice, starting its second
+ * half only if the first can continue. The fixed number of doublings bounds
+ * stack depth independently of the list length. Joining the halves at each
+ * level gives an O(n log n) time bound for n items, excluding work in `step`.
  */
 export const unfold = <A, B>(
   step: (state: B) => Option<readonly [A, B]>,
@@ -40,12 +38,14 @@ export const unfold = <A, B>(
   return state => run(state).items;
 };
 
+const emptyItems = (): ReadonlyArray<never> => [];
+
 /** A run of at most one step. */
 const once =
   <A, B>(step: (state: B) => Option<readonly [A, B]>): Runner<A, B> =>
   state => {
     const made = step(state);
-    if (!isSome(made)) return { items: [], next: none() };
+    if (!isSome(made)) return { items: emptyItems(), next: none() };
     const [item, next] = made.value;
     return { items: [item], next: some(next) };
   };

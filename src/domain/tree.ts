@@ -72,34 +72,16 @@ export const makeTree = <N, A>(
   );
 };
 
-/** Says what is wrong with an entry and the next one that has its key. */
-const faultAt =
-  <N>({ kind, entries }: Content<N, unknown>) =>
-  (position: number): RepeatedName | ClashOf<N> => {
-    const { name } = itemAt(entries, position);
-    const isNext = (other: Entry<N, unknown>, index: number) =>
-      index > position && kind.keyOf(other.name) === kind.keyOf(name);
-    const clashWith = (other: Entry<N, unknown>) =>
-      kind.clash(name, other.name);
-    const repeat = () => repeatedName(position);
-    return pipe(
-      entries.find(isNext),
-      fromNullishOr,
-      flatMap(clashWith),
-      match({ onNone: repeat, onSome: identity<ClashOf<N>> }),
-    );
-  };
-
 /**
- * Makes a tree from entries whose names are known to differ, because they
- * were those of a tree and the caller has checked the change.
+ * Makes a tree from entries whose keys are known to differ. The caller has
+ * checked that the entries can share a folder.
  */
 export const makeChecked = <N, A>(content: Content<N, A>): Tree<N, A> =>
   seal(content, positionsOf(content));
 
 /**
- * Gives a tree another value and other trees below its entries. The names
- * must be those that it has, in the same order, so their index is kept.
+ * Gives a tree another value and replaces its entries. The entry keys must
+ * stay the same and in the same order so the index can be reused.
  */
 export const refill = <N, A, B>(
   { [contents]: { kind, positions } }: Tree<N, A>,
@@ -107,7 +89,7 @@ export const refill = <N, A, B>(
   entries: ReadonlyArray<Entry<N, B>>,
 ): Tree<N, B> => seal({ kind, value, entries }, positions);
 
-/** Gives the top another value. Nothing else is counted or copied again. */
+/** Changes the top value in constant time by reusing the entries and index. */
 export const setValue =
   <A>(value: A) =>
   <N>(tree: Tree<N, A>): Tree<N, A> =>
@@ -134,9 +116,8 @@ export const sizeOf = <N>(tree: Tree<N, unknown>): number =>
 
 /**
  * The index of the entry whose name has the same key. It takes the same time
- * however many entries there are. `Object.hasOwn` is needed because every
- * object also has members such as `constructor`, which can be the name of a
- * file.
+ * however many entries there are. `Object.hasOwn` excludes inherited
+ * properties such as `constructor`, which can also be an entry name.
  */
 export const positionOfKey =
   <N>(name: N) =>
@@ -179,6 +160,25 @@ export const isTree =
   (input: unknown): input is Tree<N, unknown> =>
     isAnyTree(input) && kindOf(input).word === kind.word;
 
+/** Says what is wrong with an entry and the next one that has its key. */
+const faultAt =
+  <N>({ kind, entries }: Content<N, unknown>) =>
+  (position: number): RepeatedName | ClashOf<N> => {
+    const { name } = itemAt(entries, position);
+    const key = kind.keyOf(name);
+    const isNext = (other: Entry<N, unknown>, index: number) =>
+      index > position && kind.keyOf(other.name) === key;
+    const clashWith = (other: Entry<N, unknown>) =>
+      kind.clash(name, other.name);
+    const repeat = () => repeatedName(position);
+    return pipe(
+      entries.find(isNext),
+      fromNullishOr,
+      flatMap(clashWith),
+      match({ onNone: repeat, onSome: identity<ClashOf<N>> }),
+    );
+  };
+
 /**
  * The index of each key. `Object.fromEntries` makes a property of its own
  * even for the name `__proto__`, which an assignment would not. If a key
@@ -186,23 +186,30 @@ export const isTree =
  * from that of the entries, and nothing reads it.
  */
 const positionsOf = <N>({ kind, entries }: Content<N, unknown>): Positions => {
-  const toProperty = ({ name }: Entry<N, unknown>, position: number) =>
-    [kind.keyOf(name), position] as const;
+  const toProperty = (
+    { name }: Entry<N, unknown>,
+    position: number,
+  ): readonly [string, number] => [kind.keyOf(name), position];
   return Object.fromEntries(entries.map(toProperty));
 };
 
-/** Works out the size, and freezes the lists that came with the content. */
+/**
+ * Freezes the list and each entry so an alias cannot change a name or
+ * subtree after the index and size have been computed.
+ */
 const seal = <N, A>(
   { kind, value, entries }: Content<N, A>,
   positions: Positions,
-): Tree<N, A> =>
-  hold({
+): Tree<N, A> => {
+  entries.forEach(Object.freeze);
+  return hold({
     kind,
     value,
     entries: Object.freeze(entries),
     positions: Object.freeze(positions),
     size: entries.reduce(addSize, 1),
   });
+};
 
 /** Stores the parts behind a private symbol. */
 const hold = <N, A>(parts: Content<N, A> & Derived): Tree<N, A> =>

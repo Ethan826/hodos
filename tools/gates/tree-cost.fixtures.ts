@@ -1,4 +1,5 @@
 import { none, some } from "../../src/domain/option.ts";
+import { identity } from "../../src/domain/flow.ts";
 import { segmentKinds } from "../../src/domain/tree-name.ts";
 import type { Entry, Tree } from "../../src/domain/tree.ts";
 import {
@@ -27,12 +28,15 @@ const entries = numbers.map(index => entryOf(nameAt(index), leaf));
 
 const widthOf = (tree: Tree<Name, number>) => entriesOf(tree).length;
 const lengthOf = (list: ReadonlyArray<unknown>) => list.length;
+const buildTree = () => treeWith([...entries]);
 
 const growing = {
-  makeTree: () => giving(() => treeWith([...entries]), widthOf, size),
+  makeTree: () => giving(buildTree, widthOf, size),
   unfold: () => {
     const step = (count: number) =>
-      count < size ? some([count, count + 1] as const) : none();
+      count < size
+        ? some<readonly [number, number]>([count, count + 1])
+        : none();
     const build = unfold(step);
     return giving(() => build(0), lengthOf, size);
   },
@@ -42,8 +46,7 @@ const steady = {
   positionOf: () => {
     const folder = treeWith(entries);
     const find = positionOf(nameAt(size - 1));
-    const same = (position: number) => position;
-    return giving(() => present(find(folder)), same, size - 1);
+    return giving(() => present(find(folder)), identity<number>, size - 1);
   },
   setValue: () => {
     const folder = treeWith(entries);

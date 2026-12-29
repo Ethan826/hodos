@@ -1,10 +1,9 @@
 import type { TaggedUnion } from "./tagged.ts";
 
 /**
- * Two entries of one folder have the same name, or names that share a key and
- * so cannot be there together. `position` is the index of the first entry
- * whose key comes again. The name is left out, because a
- * failure can end up in a log and the name may come from someone else.
+ * Two entries of one folder share a name or a key. `position` points to the
+ * earliest entry whose key also occurs later. A name may come from outside
+ * the program, so the failure gives only the index for logging.
  */
 export type RepeatedName = TaggedUnion<{ RepeatedName: { position: number } }>;
 
@@ -26,7 +25,7 @@ export type SecondParameter = TaggedUnion<{
   SecondParameter: { names: readonly [string, string] };
 }>;
 
-/** The failure of a list of entries in which a name comes again. */
+/** Reports the earliest entry whose name or key occurs again. */
 export const repeatedName = (position: number): RepeatedName => ({
   _tag: "RepeatedName",
   position,
