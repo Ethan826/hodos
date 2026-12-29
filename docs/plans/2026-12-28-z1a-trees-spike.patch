@@ -1,0 +1,1463 @@
+diff --git a/src/domain/holes.ts b/src/domain/holes.ts
+index 9e851e5..bc4fb0e 100644
+--- a/src/domain/holes.ts
++++ b/src/domain/holes.ts
+@@ -32,15 +32,20 @@ export const withoutHoles = <Item>(
+   items: ReadonlyArray<Item>,
+ ): ReadonlyArray<Item> => {
+   // Each index comes from an own property, so the read always has an item.
+-  // TypeScript cannot see that and would add `undefined` to the type. The
+-  // generic index only gets past the type checker, and checks nothing.
+-  const itemAt = <Index extends number>(
+-    index: Index,
+-  ): ReadonlyArray<Item>[Index] => items[index];
+-  const readItem = (property: string) => itemAt(Number(property));
++  const readItem = (property: string) => itemAt(items, Number(property));
+   return indicesOf(items).map(readItem);
+ };
+ 
++/**
++ * Reads the item at an index that the caller knows to be in the list.
++ * TypeScript cannot see that and would add `undefined` to the type. The
++ * generic index only gets past the type checker, and checks nothing.
++ */
++export const itemAt = <Item, Index extends number>(
++  items: ReadonlyArray<Item>,
++  index: Index,
++): ReadonlyArray<Item>[Index] => items[index];
++
+ /**
+  * The indices of the array's own items, in order. `["a", , "b"]` has
+  * indices `"0"` and `"2"`. Reading property names includes items marked
+diff --git a/src/domain/invalid-zipper.ts b/src/domain/invalid-zipper.ts
+new file mode 100644
+index 0000000..8c307b0
+--- /dev/null
++++ b/src/domain/invalid-zipper.ts
+@@ -0,0 +1,48 @@
++import type { TaggedUnion } from "./tagged.ts";
++
++/**
++ * Two entries of one folder have the same name, or names that share a key and
++ * so cannot be there together. `position` is the index of the first entry
++ * whose key comes again. The name is left out, because a
++ * failure can end up in a log and the name may come from someone else.
++ */
++export type RepeatedName = TaggedUnion<{ RepeatedName: { position: number } }>;
++
++/** The folder has no entry with the name, or a path leads to none. */
++export type MissingEntry = TaggedUnion<{ MissingEntry: object }>;
++
++/** The zipper is at the top of its tree, where an entry has no name. */
++export type NoParent = TaggedUnion<{ NoParent: object }>;
++
++/** Another entry of the folder has the name already. */
++export type NameTaken = TaggedUnion<{ NameTaken: object }>;
++
++/**
++ * An entry would have two parameters just below it. `names` has the name of
++ * the parameter that is there, or comes first, and that of the second one. A
++ * program writes these names itself, so the failure can show them.
++ */
++export type SecondParameter = TaggedUnion<{
++  SecondParameter: { names: readonly [string, string] };
++}>;
++
++/** The failure of a list of entries in which a name comes again. */
++export const repeatedName = (position: number): RepeatedName => ({
++  _tag: "RepeatedName",
++  position,
++});
++
++/** The failure of a second parameter beside a first one. */
++export const secondParameter = (
++  first: string,
++  second: string,
++): SecondParameter => ({ _tag: "SecondParameter", names: [first, second] });
++
++/** The failure of a move to an entry that is not there. */
++export const missingEntry = (): MissingEntry => ({ _tag: "MissingEntry" });
++
++/** The failure of a move or an edit that needs a parent. */
++export const noParent = (): NoParent => ({ _tag: "NoParent" });
++
++/** The failure of an edit that would give two entries one name. */
++export const nameTaken = (): NameTaken => ({ _tag: "NameTaken" });
+diff --git a/src/domain/name-kind.ts b/src/domain/name-kind.ts
+index d5eeceb..4b548fe 100644
+--- a/src/domain/name-kind.ts
++++ b/src/domain/name-kind.ts
+@@ -32,4 +32,4 @@ export const checkAnyName = <Name>(input: Name): Result<Name, NotAName> =>
+   isAnySegment(input) ? succeed(input) : fail(notAName());
+ 
+ /** The failure of an input that is not a name. */
+-const notAName = (): NotAName => ({ _tag: "NotAName" });
++export const notAName = (): NotAName => ({ _tag: "NotAName" });
+diff --git a/src/domain/tree-edits.ts b/src/domain/tree-edits.ts
+new file mode 100644
+index 0000000..370e99d
+--- /dev/null
++++ b/src/domain/tree-edits.ts
+@@ -0,0 +1,41 @@
++import type { Entry, Tree } from "./tree.ts";
++import { entriesOf, kindOf, makeChecked, refill, valueOf } from "./tree.ts";
++
++// Each function gives a tree with other entries just below its top. The
++// caller has checked that all of their names can stand beside each other.
++
++/** Puts another entry at an index. */
++export const setEntry =
++  <N, A>(position: number, entry: Entry<N, A>) =>
++  (tree: Tree<N, A>): Tree<N, A> => {
++    const { keyOf } = kindOf(tree);
++    const choose = (old: Entry<N, A>, index: number) =>
++      index === position ? entry : old;
++    const hasNewKey = (old: Entry<N, A>, index: number) =>
++      index === position && keyOf(old.name) !== keyOf(entry.name);
++    const entries = entriesOf(tree);
++    const changed = entries.map(choose);
++    return entries.some(hasNewKey)
++      ? withEntries(tree, changed)
++      : refill(tree, valueOf(tree), changed);
++  };
++
++/** Adds an entry after the others. */
++export const addEntry =
++  <N, A>(entry: Entry<N, A>) =>
++  (tree: Tree<N, A>): Tree<N, A> =>
++    withEntries(tree, [...entriesOf(tree), entry]);
++
++/** Takes out the entry at an index, and keeps the order of the others. */
++export const dropEntry =
++  (position: number) =>
++  <N, A>(tree: Tree<N, A>): Tree<N, A> => {
++    const isOther = (_: unknown, index: number) => index !== position;
++    return withEntries(tree, entriesOf(tree).filter(isOther));
++  };
++
++const withEntries = <N, A>(
++  tree: Tree<N, A>,
++  entries: ReadonlyArray<Entry<N, A>>,
++): Tree<N, A> =>
++  makeChecked({ kind: kindOf(tree), value: valueOf(tree), entries });
+diff --git a/src/domain/tree-name.ts b/src/domain/tree-name.ts
+new file mode 100644
+index 0000000..2fe59aa
+--- /dev/null
++++ b/src/domain/tree-name.ts
+@@ -0,0 +1,76 @@
++import type { NotAName } from "./name-kind.ts";
++import { notAName } from "./name-kind.ts";
++import type { SecondParameter } from "./invalid-zipper.ts";
++import type { Option } from "./option.ts";
++import { none } from "./option.ts";
++import type { Result } from "./result.ts";
++import type { PathPiece } from "./route-pieces.ts";
++import { fail, succeed } from "./result.ts";
++import type { Segment } from "./segment.ts";
++import { isSegment, textOf } from "./segment.ts";
++import type { Target } from "./target.ts";
++
++/** Which names a tree has: those of a target, or the pieces of a route. */
++export type NameWord = Target | "route";
++
++/**
++ * The failure of two different names that cannot be in one folder, such as two
++ * parameters. Two file names that differ can always be there.
++ */
++export type ClashOf<N> = N extends PathPiece ? SecondParameter : never;
++
++/**
++ * What the code of trees and zippers needs to know about names. The same code
++ * works for the names of files and for the pieces of routes, and this record
++ * has everything in which the two differ.
++ */
++export interface NameKind<in out N> {
++  readonly word: NameWord;
++  /**
++   * Gives the text by which a name is found. Two entries of one folder cannot
++   * have the same key, so names that must not stand beside each other have one
++   * key.
++   */
++  readonly keyOf: (name: N) => string;
++  /** Whether two names with the same key are the same name. */
++  readonly isSame: (left: N, right: N) => boolean;
++  /**
++   * The failure to report for two names that have one key. `None` says that
++   * there is no special one, and the second name counts as repeated or taken.
++   */
++  readonly clash: (first: N, second: N) => Option<ClashOf<N>>;
++  /** Reads a name as a caller writes it. */
++  readonly admit: (input: unknown) => Result<N, NotAName>;
++  /** What to print of a name with `console.log`. */
++  readonly show: (name: N) => unknown;
++}
++
++/** Keeps a name of the target, and refuses a text and any other value. */
++const admitSegment = <T extends Target>(target: T) => {
++  const isName = isSegment(target);
++  return (input: unknown): Result<Segment<T>, NotAName> =>
++    isName(input) ? succeed(input) : fail(notAName());
++};
++
++/** The names of a target. Two of them are the same if their texts are. */
++const segmentKind = <T extends Target>(target: T): NameKind<Segment<T>> =>
++  Object.freeze({
++    word: target,
++    keyOf: textOf,
++    isSame: (left: Segment<T>, right: Segment<T>) =>
++      textOf(left) === textOf(right),
++    clash: none,
++    admit: admitSegment(target),
++    show: textOf,
++  });
++
++/** The kinds of names for every target. */
++type SegmentKinds = { readonly [T in Target]: NameKind<Segment<T>> };
++
++/** One object for each target, so that equal trees refer to the same one. */
++export const segmentKinds: SegmentKinds = {
++  posix: /* @__PURE__ */ segmentKind("posix"),
++  win32: /* @__PURE__ */ segmentKind("win32"),
++  url: /* @__PURE__ */ segmentKind("url"),
++  native: /* @__PURE__ */ segmentKind("native"),
++};
+diff --git a/src/domain/tree.ts b/src/domain/tree.ts
+new file mode 100644
+index 0000000..61ea84c
+--- /dev/null
++++ b/src/domain/tree.ts
+@@ -0,0 +1,230 @@
++import { flatMap, fromNullishOr, map, match, none, some } from "./option.ts";
++import type { Option } from "./option.ts";
++import { identity, pipe } from "./flow.ts";
++import { itemAt } from "./holes.ts";
++import type { RepeatedName } from "./invalid-zipper.ts";
++import { repeatedName } from "./invalid-zipper.ts";
++import { findFirstIndex } from "./list.ts";
++import type { Result } from "./result.ts";
++import { refuseFault } from "./result.ts";
++import { shownBy } from "./shown.ts";
++import type { ClashOf, NameKind } from "./tree-name.ts";
++
++/** One entry of a folder: a name, and the tree below it. */
++export interface Entry<in out N, out A> {
++  readonly name: N;
++  readonly tree: Tree<N, A>;
++}
++
++/** What a tree is made of. */
++interface Content<N, A> {
++  readonly kind: NameKind<N>;
++  readonly value: A;
++  readonly entries: ReadonlyArray<Entry<N, A>>;
++}
++
++/** The index of each name among the entries, by the key of the name. */
++type Positions = Readonly<Record<string, number>>;
++
++/**
++ * An immutable tree in memory, such as a snapshot of a folder. Each entry has
++ * a value of type `A`, and any number of entries below it, in order. Each of
++ * those has a name that no other entry beside it has. Hodos does not say
++ * which entries are files. An entry with nothing below it can be a file or an
++ * empty folder, and the value can say which.
++ *
++ * `N` is the type of the names, such as `Segment<"posix">`. `in out N`
++ * requires exactly that type, so a tree of POSIX names cannot be used as one
++ * of Windows names. `out A` lets a tree of numbers be used where a tree of
++ * numbers or texts is accepted.
++ */
++export interface Tree<in out N, out A> {
++  readonly [contents]: Content<N, A> & Derived;
++}
++
++/** What is worked out once, when a tree is made. */
++interface Derived {
++  readonly positions: Positions;
++  /** The number of entries of the tree, the top included. */
++  readonly size: number;
++}
++
++/** The key that a tree's data sits behind, private as in `Segment`. */
++const contents: unique symbol = Symbol("hodos/Tree");
++
++/**
++ * Makes a tree, or says which name cannot be there because of an earlier one:
++ * the same name again, or a second parameter.
++ */
++export const makeTree = <N, A>(
++  content: Content<N, A>,
++): Result<Tree<N, A>, RepeatedName | ClashOf<N>> => {
++  const { kind, entries } = content;
++  const positions = positionsOf(content);
++  const comesAgain = ({ name }: Entry<N, A>, position: number) =>
++    positions[kind.keyOf(name)] !== position;
++  const make = () => seal(content, positions);
++  return pipe(
++    entries,
++    findFirstIndex(comesAgain),
++    map(faultAt(content)),
++    refuseFault(make),
++  );
++};
++
++/** Says what is wrong with an entry and the next one that has its key. */
++const faultAt =
++  <N>({ kind, entries }: Content<N, unknown>) =>
++  (position: number): RepeatedName | ClashOf<N> => {
++    const { name } = itemAt(entries, position);
++    const isNext = (other: Entry<N, unknown>, index: number) =>
++      index > position && kind.keyOf(other.name) === kind.keyOf(name);
++    const clashWith = (other: Entry<N, unknown>) =>
++      kind.clash(name, other.name);
++    const repeat = () => repeatedName(position);
++    return pipe(
++      entries.find(isNext),
++      fromNullishOr,
++      flatMap(clashWith),
++      match({ onNone: repeat, onSome: identity<ClashOf<N>> }),
++    );
++  };
++
++/**
++ * Makes a tree from entries whose names are known to differ, because they
++ * were those of a tree and the caller has checked the change.
++ */
++export const makeChecked = <N, A>(content: Content<N, A>): Tree<N, A> =>
++  seal(content, positionsOf(content));
++
++/**
++ * Gives a tree another value and other trees below its entries. The names
++ * must be those that it has, in the same order, so their index is kept.
++ */
++export const refill = <N, A, B>(
++  { [contents]: { kind, positions } }: Tree<N, A>,
++  value: B,
++  entries: ReadonlyArray<Entry<N, B>>,
++): Tree<N, B> => seal({ kind, value, entries }, positions);
++
++/** Gives the top another value. Nothing else is counted or copied again. */
++export const setValue =
++  <A>(value: A) =>
++  <N>(tree: Tree<N, A>): Tree<N, A> =>
++    hold({ ...tree[contents], value });
++
++/** Puts a name and the tree below it together, so that neither changes. */
++export const entryOf = <N, A>(name: N, tree: Tree<N, A>): Entry<N, A> =>
++  Object.freeze({ name, tree });
++
++/** The value of the entry at the top of a tree. */
++export const valueOf = <N, A>(tree: Tree<N, A>): A => tree[contents].value;
++
++/** The entries just below the top of a tree, in order. */
++export const entriesOf = <N, A>(tree: Tree<N, A>): ReadonlyArray<Entry<N, A>> =>
++  tree[contents].entries;
++
++/** What the names of a tree are. */
++export const kindOf = <N>(tree: Tree<N, unknown>): NameKind<N> =>
++  tree[contents].kind;
++
++/** The number of entries of a tree, the top included. */
++export const sizeOf = <N>(tree: Tree<N, unknown>): number =>
++  tree[contents].size;
++
++/**
++ * The index of the entry whose name has the same key. It takes the same time
++ * however many entries there are. `Object.hasOwn` is needed because every
++ * object also has members such as `constructor`, which can be the name of a
++ * file.
++ */
++export const positionOfKey =
++  <N>(name: N) =>
++  ({ [contents]: { kind, positions } }: Tree<N, unknown>): Option<number> => {
++    const key = kind.keyOf(name);
++    return Object.hasOwn(positions, key)
++      ? fromNullishOr(positions[key])
++      : none();
++  };
++
++/**
++ * The index of the entry with the same name. An entry that only has the same
++ * key, such as another parameter, does not count.
++ */
++export const positionOf =
++  <N>(name: N) =>
++  (tree: Tree<N, unknown>): Option<number> => {
++    const { isSame } = kindOf(tree);
++    const keepSame = (position: number) => {
++      const checkEntry = (entry: Entry<N, unknown>) =>
++        isSame(entry.name, name) ? some(position) : none();
++      return pipe(tree, entryAt(position), flatMap(checkEntry));
++    };
++    return pipe(tree, positionOfKey(name), flatMap(keepSame));
++  };
++
++/** The entry at an index, if there is one. */
++export const entryAt =
++  (position: number) =>
++  <N, A>(tree: Tree<N, A>): Option<Entry<N, A>> =>
++    fromNullishOr(entriesOf(tree)[position]);
++
++/** Whether an unknown value holds the private key of a tree. */
++export const isAnyTree = (input: unknown): input is Tree<unknown, unknown> =>
++  typeof input === "object" && input !== null && contents in input;
++
++/** Whether an unknown value is a tree whose names are of the given kind. */
++export const isTree =
++  <N>(kind: NameKind<N>) =>
++  (input: unknown): input is Tree<N, unknown> =>
++    isAnyTree(input) && kindOf(input).word === kind.word;
++
++/**
++ * The index of each key. `Object.fromEntries` makes a property of its own
++ * even for the name `__proto__`, which an assignment would not. If a key
++ * comes twice, the later index stays. The order of the properties can differ
++ * from that of the entries, and nothing reads it.
++ */
++const positionsOf = <N>({ kind, entries }: Content<N, unknown>): Positions => {
++  const toProperty = ({ name }: Entry<N, unknown>, position: number) =>
++    [kind.keyOf(name), position] as const;
++  return Object.fromEntries(entries.map(toProperty));
++};
++
++/** Works out the size, and freezes the lists that came with the content. */
++const seal = <N, A>(
++  { kind, value, entries }: Content<N, A>,
++  positions: Positions,
++): Tree<N, A> =>
++  hold({
++    kind,
++    value,
++    entries: Object.freeze(entries),
++    positions: Object.freeze(positions),
++    size: entries.reduce(addSize, 1),
++  });
++
++/** Stores the parts behind a private symbol. */
++const hold = <N, A>(parts: Content<N, A> & Derived): Tree<N, A> =>
++  Object.freeze({ __proto__: shownTree, [contents]: Object.freeze(parts) });
++
++const addSize = <N>(sum: number, { tree }: Entry<N, unknown>): number =>
++  sum + sizeOf(tree);
++
++/** What `console.log` prints for a tree. Another value stays as it is. */
++const describeTree = (value: unknown): unknown =>
++  isAnyTree(value) ? shownParts(value) : value;
++
++/** The parts of a tree that inspection prints, without those far below. */
++const shownParts = <N>(tree: Tree<N, unknown>) => {
++  const { word, show } = kindOf(tree);
++  const textOfEntry = ({ name }: Entry<N, unknown>) => show(name);
++  return {
++    kind: word,
++    value: valueOf(tree),
++    names: entriesOf(tree).map(textOfEntry),
++  };
++};
++
++/** The prototype of every tree. */
++const shownTree = /* @__PURE__ */ shownBy(describeTree);
+diff --git a/src/domain/unfold.ts b/src/domain/unfold.ts
+new file mode 100644
+index 0000000..f732e7e
+--- /dev/null
++++ b/src/domain/unfold.ts
+@@ -0,0 +1,61 @@
++import type { Option } from "./option.ts";
++import { isSome, none, some } from "./option.ts";
++
++/** What a series of steps gave, and the state after it, if it can go on. */
++interface Run<A, B> {
++  readonly items: ReadonlyArray<A>;
++  readonly next: Option<B>;
++}
++
++/** Makes one step or more from a state. */
++type Runner<A, B> = (state: B) => Run<A, B>;
++
++/**
++ * How often `unfold` doubles its steps. A JavaScript array holds fewer than
++ * 2 ** 32 items, so 32 doublings are enough for every list that can exist.
++ */
++export const doublings = 32;
++
++/**
++ * Builds a list by steps from a state. Each step gives an item and the next
++ * state, or `None` to stop. `unfold(n => n < 3 ? some([n, n + 1]) : none())`
++ * makes `[0, 1, 2]` from 0. This is Effect's `Array.unfold`, with the state
++ * last.
++ *
++ * Effect does it with a loop that adds to an array, which this project does
++ * not use. Recursion would need a stack as deep as the list is long. Here one
++ * step is doubled to two, those to four, and so on. The second half of a run
++ * starts only if the first half can go on. So the stack is never deeper than
++ * the fixed number of doublings, and the steps are those of the loop. Joining
++ * the halves copies each item once for each doubling below the length of the
++ * list, so the time grows as n log n.
++ */
++export const unfold = <A, B>(
++  step: (state: B) => Option<readonly [A, B]>,
++): ((state: B) => ReadonlyArray<A>) => {
++  const run = Array.from({ length: doublings }).reduce<Runner<A, B>>(
++    twice,
++    once(step),
++  );
++  return state => run(state).items;
++};
++
++/** A run of at most one step. */
++const once =
++  <A, B>(step: (state: B) => Option<readonly [A, B]>): Runner<A, B> =>
++  state => {
++    const made = step(state);
++    if (!isSome(made)) return { items: [], next: none() };
++    const [item, next] = made.value;
++    return { items: [item], next: some(next) };
++  };
++
++/** Makes a run, and then another one if the first can go on. */
++const twice =
++  <A, B>(run: Runner<A, B>): Runner<A, B> =>
++  state => {
++    const first = run(state);
++    if (!isSome(first.next)) return first;
++    const second = run(first.next.value);
++    return { items: first.items.concat(second.items), next: second.next };
++  };
+diff --git a/test/domain/shared-keys.ts b/test/domain/shared-keys.ts
+new file mode 100644
+index 0000000..b561eb4
+--- /dev/null
++++ b/test/domain/shared-keys.ts
+@@ -0,0 +1,52 @@
++import type { SecondParameter } from "../../src/domain/invalid-zipper.ts";
++import { secondParameter } from "../../src/domain/invalid-zipper.ts";
++import { notAName } from "../../src/domain/name-kind.ts";
++import type { Option } from "../../src/domain/option.ts";
++import { none, some } from "../../src/domain/option.ts";
++import { fail, succeed } from "../../src/domain/result.ts";
++import type { PathParameter } from "../../src/domain/route-pieces.ts";
++import type { NameKind } from "../../src/domain/tree-name.ts";
++import { entryOf, makeTree } from "../../src/domain/tree.ts";
++import { dataOf } from "./small-trees.ts";
++
++// Two names can differ and still have one key, as two parameters of a route
++// do. The kind here does so for names that begin with the same letter. A name
++// that begins with "q" clashes, and any other counts as taken.
++
++export const parameter = (name: string): PathParameter => ({
++  name,
++  codec: {
++    read: succeed,
++    write: () => succeed(name),
++    choices: [],
++    equals: Object.is,
++  },
++});
++
++const clash = (
++  first: PathParameter,
++  second: PathParameter,
++): Option<SecondParameter> =>
++  first.name.startsWith("q")
++    ? some(secondParameter(first.name, second.name))
++    : none();
++
++const kind: NameKind<PathParameter> = {
++  word: "route",
++  keyOf: ({ name }) => name.slice(0, 1),
++  isSame: (left, right) => left.name === right.name,
++  clash,
++  admit: () => fail(notAName()),
++  show: ({ name }) => name,
++};
++
++export const make = (value: number, names: ReadonlyArray<string>) => {
++  const leafOf = (name: string, index: number) => {
++    const leaf = dataOf(makeTree({ kind, value: index, entries: [] }));
++    return entryOf(parameter(name), leaf);
++  };
++  return makeTree({ kind, value, entries: names.map(leafOf) });
++};
++
++/** A folder with three names, of which the second clashes. */
++export const folder = dataOf(make(9, ["a1", "q1", "b1"]));
+diff --git a/test/domain/small-trees.ts b/test/domain/small-trees.ts
+new file mode 100644
+index 0000000..a3b5232
+--- /dev/null
++++ b/test/domain/small-trees.ts
+@@ -0,0 +1,120 @@
++import assert from "node:assert/strict";
++import type { Option } from "../../src/domain/option.ts";
++import { isSome, none, some } from "../../src/domain/option.ts";
++import * as posix from "../../src/domain/posix.ts";
++import type { Result } from "../../src/domain/result.ts";
++import type { Segment } from "../../src/domain/segment.ts";
++import { textOf } from "../../src/domain/segment.ts";
++import { segmentKinds } from "../../src/domain/tree-name.ts";
++import type { Entry, Tree } from "../../src/domain/tree.ts";
++import {
++  entriesOf,
++  entryAt,
++  entryOf,
++  makeTree,
++  positionOf,
++  positionOfKey,
++  sizeOf,
++  valueOf,
++} from "../../src/domain/tree.ts";
++import { name } from "./fixtures.ts";
++import type { Row } from "./zipper-oracle.ts";
++import * as oracle from "./zipper-oracle.ts";
++
++// Every small tree, as the oracle's rows and as a value of Hodos.
++
++export type Name = Segment<"posix">;
++
++/**
++ * The names of the searched trees. `__proto__` is special for objects of
++ * JavaScript, and an object lists a name such as `1` before the others.
++ */
++export const alphabet = ["b", "__proto__", "1"];
++
++/** The searched trees have at most this many entries, the top included. */
++export const size = 5;
++
++/** A name that no searched tree has. Every object has a member called so. */
++export const absent = "constructor";
++
++/** The names to try in each tree. The edits put in `new`. */
++export const tried = [...alphabet, "new", absent];
++
++export const segment = (text: string): Name => name(posix, text);
++
++/** The value of an option that must have one. */
++export const present = <A>(option: Option<A>): A => {
++  assert.ok(isSome(option));
++  return option.value;
++};
++
++/** The value of a result that must be a success. */
++export const dataOf = <A>(result: Result<A, unknown>): A => {
++  assert.ok("success" in result);
++  return result.success;
++};
++
++/** Makes a tree of POSIX names that must be valid. */
++export const treeWith = (
++  value: number,
++  entries: ReadonlyArray<Entry<Name, number>>,
++): Tree<Name, number> =>
++  dataOf(makeTree({ kind: segmentKinds.posix, value, entries }));
++
++export const treeOf = (rows: ReadonlyArray<Row>): Tree<Name, number> => {
++  const state = { rows, at: "" };
++  const [top] = rows;
++  assert.ok(top !== undefined);
++  const entryFor = (text: string) =>
++    entryOf(segment(text), treeOf(oracle.rowsAt(state, "/" + text)));
++  return treeWith(top[1], oracle.namesBelow(state, "").map(entryFor));
++};
++
++/** Reads each full path and value of a tree, without a zipper. */
++export const rowsOf = (
++  tree: Tree<Name, number>,
++  path = "",
++): ReadonlyArray<Row> => [
++  [path, valueOf(tree)],
++  ...entriesOf(tree).flatMap(entry =>
++    rowsOf(entry.tree, `${path}/${textOf(entry.name)}`),
++  ),
++];
++
++/** Makes every searched tree, as rows. Only a search needs them. */
++export const everyRows = () => oracle.everyTree(alphabet, size);
++
++/** A small tree that the edits put in. No searched tree has its values. */
++export const graft: ReadonlyArray<Row> = [
++  ["", 70],
++  ["/1", 71],
++  ["/b", 72],
++  ["/b/new", 73],
++];
++
++/** Every object that a value holds behind a symbol or a name. */
++export const objectsIn = (value: unknown): ReadonlyArray<object> => {
++  if (typeof value !== "object" || value === null) return [];
++  const inside = Reflect.ownKeys(value).map((key): unknown =>
++    Reflect.get(value, key),
++  );
++  return [value, ...inside.flatMap(objectsIn)];
++};
++
++/** Checks what a tree works out once: each index, and the size. */
++export const checkDerived = (tree: Tree<Name, number>): void => {
++  const entries = entriesOf(tree);
++  entries.forEach((entry, position) => {
++    assert.deepEqual(positionOf(entry.name)(tree), some(position));
++    assert.deepEqual(entryAt(position)(tree), some(entry));
++    checkDerived(entry.tree);
++  });
++  const paths = rowsOf(tree).map(([path]) => path);
++  for (const text of tried)
++    if (!paths.includes("/" + text)) {
++      assert.deepEqual(positionOf(segment(text))(tree), none());
++      assert.deepEqual(positionOfKey(segment(text))(tree), none());
++    }
++  assert.deepEqual(entryAt(entries.length)(tree), none());
++  assert.equal(sizeOf(tree), paths.length);
++};
+diff --git a/test/domain/tree-keys.test.ts b/test/domain/tree-keys.test.ts
+new file mode 100644
+index 0000000..1e170f8
+--- /dev/null
++++ b/test/domain/tree-keys.test.ts
+@@ -0,0 +1,29 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import {
++  repeatedName,
++  secondParameter,
++} from "../../src/domain/invalid-zipper.ts";
++import { none, some } from "../../src/domain/option.ts";
++import { fail } from "../../src/domain/result.ts";
++import { positionOf, positionOfKey } from "../../src/domain/tree.ts";
++import { folder, make, parameter } from "./shared-keys.ts";
++
++await test("a list with one key twice names the clash, or the place", () => {
++  assert.deepEqual(
++    make(0, ["a1", "q1", "q2"]),
++    fail(secondParameter("q1", "q2")),
++  );
++  assert.deepEqual(make(0, ["q1", "a1", "a2"]), fail(repeatedName(1)));
++  // The first entry whose key comes again is reported, with the next one.
++  assert.deepEqual(
++    make(0, ["q1", "a1", "a2", "q2", "q3"]),
++    fail(secondParameter("q1", "q2")),
++  );
++});
++
++await test("only the very name is found, and its key finds the entry", () => {
++  assert.deepEqual(positionOf(parameter("q1"))(folder), some(1));
++  assert.deepEqual(positionOf(parameter("q2"))(folder), none());
++  assert.deepEqual(positionOfKey(parameter("q2"))(folder), some(1));
++});
+diff --git a/test/domain/tree.test.ts b/test/domain/tree.test.ts
+new file mode 100644
+index 0000000..f2ae9e5
+--- /dev/null
++++ b/test/domain/tree.test.ts
+@@ -0,0 +1,171 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { missingEntry, repeatedName } from "../../src/domain/invalid-zipper.ts";
++import { notAName } from "../../src/domain/name-kind.ts";
++import { some } from "../../src/domain/option.ts";
++import * as posix from "../../src/domain/posix.ts";
++import { fail, succeed } from "../../src/domain/result.ts";
++import { textOf } from "../../src/domain/segment.ts";
++import * as win32 from "../../src/domain/win32-names.ts";
++import { addEntry, dropEntry, setEntry } from "../../src/domain/tree-edits.ts";
++import { segmentKinds } from "../../src/domain/tree-name.ts";
++import {
++  entriesOf,
++  entryOf,
++  isAnyTree,
++  isTree,
++  makeTree,
++  positionOf,
++  setValue,
++  sizeOf,
++  valueOf,
++} from "../../src/domain/tree.ts";
++import { name } from "./fixtures.ts";
++import {
++  absent,
++  alphabet,
++  checkDerived,
++  dataOf,
++  everyRows,
++  graft,
++  objectsIn,
++  rowsOf,
++  segment,
++  treeOf,
++  treeWith,
++} from "./small-trees.ts";
++
++/** Whether no part of a value, however deep, can be changed. */
++const assertFrozen = (value: unknown) => {
++  const open = objectsIn(value).filter(object => !Object.isFrozen(object));
++  assert.deepEqual(open, []);
++};
++
++const kind = segmentKinds.posix;
++const leaf = treeWith(0, []);
++
++await test("the index of names and the size are right in every tree", () => {
++  const searched = everyRows();
++  assert.equal(searched.length, 655);
++  for (const rows of searched) {
++    const tree = treeOf(rows);
++    assert.deepEqual(rowsOf(tree), rows);
++    checkDerived(tree);
++  }
++});
++
++await test("each change of a list of entries changes only what it says", () => {
++  const entries = alphabet.map((text, value) =>
++    entryOf(segment(text), treeWith(value, [])),
++  );
++  const folder = treeWith(9, entries);
++  const added = treeOf(graft);
++  const check = (
++    tree: typeof folder,
++    value: number,
++    expected: typeof entries,
++  ) => {
++    checkDerived(tree);
++    assert.equal(valueOf(tree), value);
++    assert.deepEqual(entriesOf(tree), expected);
++    // The same tree, made at once, has the same index and size.
++    assert.deepEqual(tree, treeWith(value, [...expected]));
++    assertFrozen(tree);
++  };
++  entries.forEach(({ name: old }, position) => {
++    for (const text of ["new", absent, textOf(old)]) {
++      const entry = entryOf(segment(text), added);
++      const expected = entries.map((kept, index) =>
++        index === position ? entry : kept,
++      );
++      check(setEntry(position, entry)(folder), 9, expected);
++    }
++    const others = entries.filter((_, index) => index !== position);
++    check(dropEntry(position)(folder), 9, others);
++  });
++  const entry = entryOf(segment("new"), added);
++  check(addEntry(entry)(folder), 9, [...entries, entry]);
++  check(setValue(2)(folder), 2, entries);
++  check(folder, 9, entries);
++});
++
++await test("a tree in which a name comes twice cannot be made", () => {
++  for (const first of alphabet)
++    for (const second of alphabet)
++      for (const third of alphabet) {
++        const texts = [first, second, third];
++        const entries = texts.map(text => entryOf(segment(text), leaf));
++        const made = makeTree({ kind, value: 0, entries });
++        const position = texts.findIndex(
++          (text, index) => texts.lastIndexOf(text) !== index,
++        );
++        if (position < 0) checkDerived(dataOf(made));
++        else assert.deepEqual(made, fail(repeatedName(position)));
++      }
++});
++
++await test("names that differ in letter case or Unicode form are apart", () => {
++  const texts = ["\u00e9", "e\u0301", "\u00c9", "a", "A"];
++  const entries = texts.map(text => entryOf(segment(text), leaf));
++  const tree = treeWith(0, entries);
++  checkDerived(tree);
++  assert.deepEqual(positionOf(segment("A"))(tree), some(4));
++  assert.deepEqual(positionOf(segment("e\u0301"))(tree), some(1));
++});
++
++await test("any value is kept as it is", () => {
++  const list = [[1]];
++  for (const value of [undefined, null, list, Number.NaN]) {
++    const made = dataOf(makeTree({ kind, value, entries: [] }));
++    assert.ok(Object.is(valueOf(made), value));
++    assert.ok(Object.is(valueOf(setValue(value)(made)), value));
++  }
++  assert.equal(Object.isFrozen(list), false);
++});
++
++await test("a tree is known by the kind of its names", () => {
++  assert.ok(isTree(kind)(leaf));
++  assert.equal(isTree(segmentKinds.win32)(leaf), false);
++  const others = [undefined, null, 1, "a", {}, [], { ...kind }];
++  for (const other of others) {
++    assert.equal(isAnyTree(other), false);
++    assert.equal(isTree(kind)(other), false);
++  }
++});
++
++await test("a kind admits the names of its own target only", () => {
++  const own = segment("a");
++  assert.deepEqual(kind.admit(own), succeed(own));
++  for (const other of ["a", undefined, null, dataOf(win32.segment("a")), leaf])
++    assert.deepEqual(kind.admit(other), fail(notAName()));
++  assert.ok(kind.isSame(own, name(posix, "a")));
++  assert.equal(kind.isSame(own, segment("A")), false);
++});
++
++await test("the failure of a missing entry has only its tag", () => {
++  assert.deepEqual(missingEntry(), { _tag: "MissingEntry" });
++});
++
++await test("nothing in a tree can be changed", () => {
++  const objects = objectsIn(treeOf(graft));
++  // Each of the 4 trees has 5 objects, and each of the 3 names below has 3.
++  assert.equal(objects.length, 4 * 5 + 3 * 3);
++  assertFrozen(treeOf(graft));
++});
++
++await test("a tree can be 100,000 levels deep or wide", () => {
++  const size = 100_000;
++  const numbers = Array.from({ length: size }, (_, index) => index);
++  const deep = numbers.reduce(
++    below => treeWith(1, [entryOf(segment("a"), below)]),
++    leaf,
++  );
++  assert.equal(sizeOf(deep), size + 1);
++  const nameAt = (index: number) => segment(`file ${String(index)}`);
++  const wide = treeWith(
++    1,
++    numbers.map(index => entryOf(nameAt(index), leaf)),
++  );
++  assert.equal(sizeOf(wide), size + 1);
++  assert.deepEqual(positionOf(nameAt(size - 1))(wide), some(size - 1));
++});
+diff --git a/test/domain/zipper-oracle.ts b/test/domain/zipper-oracle.ts
+new file mode 100644
+index 0000000..5f8f0a7
+--- /dev/null
++++ b/test/domain/zipper-oracle.ts
+@@ -0,0 +1,143 @@
++// An oracle for zippers that shares no code with Hodos. A tree is a list of
++// rows, one for each entry, from its full path to its value. The path of the
++// top is the empty text, and that of an entry below it is like "/a/b". The
++// rows are in the order in which a person reads an indented list: an entry,
++// then everything below it, then the entry after it. There are no nested
++// objects, and each question is one about texts that begin with other texts.
++
++/** An entry of a tree: its full path and its value. */
++export type Row<A = number> = readonly [path: string, value: A];
++
++/** A whole tree, and the full path of the entry where the focus is. */
++export interface State<A = number> {
++  readonly rows: ReadonlyArray<Row<A>>;
++  readonly at: string;
++}
++
++const isIn = (path: string, folder: string) =>
++  path === folder || path.startsWith(folder + "/");
++
++/** The names in a full path. */
++export const namesIn = (path: string): ReadonlyArray<string> =>
++  path.split("/").slice(1);
++
++/** The full path of the names. */
++export const pathOf = (names: ReadonlyArray<string>): string =>
++  names.map(name => "/" + name).join("");
++
++const parentOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
++
++export const has = ({ rows }: State<unknown>, path: string): boolean =>
++  rows.some(([each]) => each === path);
++
++/** The rows of the tree at a path, as if that entry were the top. */
++export const rowsAt = <A>(
++  { rows }: State<A>,
++  folder: string,
++): ReadonlyArray<Row<A>> =>
++  rows
++    .filter(([path]) => isIn(path, folder))
++    .map(([path, value]) => [path.slice(folder.length), value]);
++
++/** The names just below a path, in order. */
++export const namesBelow = (
++  { rows }: State<unknown>,
++  folder: string,
++): ReadonlyArray<string> =>
++  rows
++    .map(([path]) => path)
++    .filter(path => path !== "" && parentOf(path) === folder)
++    .map(path => path.slice(folder.length + 1));
++
++export const down = <A>(
++  state: State<A>,
++  name: string,
++): State<A> | undefined => {
++  const at = `${state.at}/${name}`;
++  return has(state, at) ? { ...state, at } : undefined;
++};
++
++export const up = <A>(state: State<A>): State<A> | undefined =>
++  state.at === "" ? undefined : { ...state, at: parentOf(state.at) };
++
++const under = <A>(folder: string, rows: ReadonlyArray<Row<A>>) =>
++  rows.map(([path, value]): Row<A> => [folder + path, value]);
++
++/** Puts rows where the rows at and below a path are. */
++const swap = <A>(
++  rows: ReadonlyArray<Row<A>>,
++  folder: string,
++  added: ReadonlyArray<Row<A>>,
++): ReadonlyArray<Row<A>> => {
++  const start = rows.findIndex(([path]) => path === folder);
++  const kept = rows.filter(([path]) => !isIn(path, folder));
++  return [...kept.slice(0, start), ...added, ...kept.slice(start)];
++};
++
++export const replace = <A>(
++  { rows, at }: State<A>,
++  tree: ReadonlyArray<Row<A>>,
++): State<A> => ({ rows: swap(rows, at, under(at, tree)), at });
++
++export const insert = <A>(
++  state: State<A>,
++  name: string,
++  tree: ReadonlyArray<Row<A>>,
++): State<A> | undefined => {
++  if (down(state, name) !== undefined) return undefined;
++  const here = rowsAt(state, state.at);
++  return replace(state, [...here, ...under("/" + name, tree)]);
++};
++
++export const remove = <A>(state: State<A>): State<A> | undefined =>
++  state.at === ""
++    ? undefined
++    : { rows: swap(state.rows, state.at, []), at: parentOf(state.at) };
++
++export const rename = <A>(
++  state: State<A>,
++  name: string,
++): State<A> | undefined => {
++  if (state.at === "") return undefined;
++  const at = `${parentOf(state.at)}/${name}`;
++  if (at !== state.at && has(state, at)) return undefined;
++  const rows = swap(state.rows, state.at, under(at, rowsAt(state, state.at)));
++  return { rows, at };
++};
++
++/** Gives each row the value that `change` finds with the focus there. */
++export const extend = <A, B>(
++  { rows, at }: State<A>,
++  change: (state: State<A>) => B,
++): State<B> => ({
++  rows: rows.map(([path]) => [path, change({ rows, at: path })]),
++  at,
++});
++
++/**
++ * Every tree with at most `size` entries whose names come from `alphabet`, in
++ * every order. The values are 0, 1, 2 and so on, in the order of the rows, so
++ * no two entries of a tree have the same one.
++ */
++export const everyTree = (
++  alphabet: ReadonlyArray<string>,
++  size: number,
++): ReadonlyArray<ReadonlyArray<Row>> => {
++  type Paths = ReadonlyArray<string>;
++  const lists = (free: ReadonlyArray<string>, room: number): Array<Paths> => [
++    [],
++    ...free.flatMap(name => {
++      const others = free.filter(other => other !== name);
++      return trees(room).flatMap(first => {
++        const inFirst = first.map(path => `/${name}${path}`);
++        return lists(others, room - first.length).map(rest => [
++          ...inFirst,
++          ...rest,
++        ]);
++      });
++    }),
++  ];
++  const trees = (room: number): Array<Paths> =>
++    room < 1 ? [] : lists(alphabet, room - 1).map(list => ["", ...list]);
++  return trees(size).map(paths => paths.map((path, index) => [path, index]));
++};
+diff --git a/test/domain/zipper-premises.test.ts b/test/domain/zipper-premises.test.ts
+new file mode 100644
+index 0000000..7024383
+--- /dev/null
++++ b/test/domain/zipper-premises.test.ts
+@@ -0,0 +1,81 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++
++// What the zippers need JavaScript to do. Each test has a control: something
++// close to it that must behave in another way. If a control behaves the same,
++// the test does not show what it says. No test here runs code of Hodos.
++
++await test("fromEntries makes an own property called __proto__", () => {
++  const made: object = Object.fromEntries([["__proto__", 7]]);
++  assert.ok(Object.hasOwn(made, "__proto__"));
++  assert.equal(Object.getPrototypeOf(made), Object.prototype);
++  const control: Record<string, unknown> = {};
++  const key = ["__pro", "to__"].join("");
++  control[key] = 7;
++  assert.equal(Object.hasOwn(control, key), false);
++});
++
++await test("hasOwn does not find the members that every object has", () => {
++  const made: object = Object.fromEntries([["a", 0]]);
++  assert.equal(Object.hasOwn(made, "constructor"), false);
++  assert.ok(Object.hasOwn(made, "a"));
++  // The control: `in` finds it, and so would a plain read.
++  assert.ok("constructor" in made);
++});
++
++await test("of two entries with one name, fromEntries keeps the later", () => {
++  const pairs = [
++    ["a", 0],
++    ["b", 1],
++    ["a", 2],
++  ] as const;
++  assert.deepEqual(Object.fromEntries(pairs), { a: 2, b: 1 });
++  const control = pairs.find(([name]) => name === "a");
++  assert.deepEqual(control, ["a", 0]);
++});
++
++await test("an object does not keep the order of names, a list does", () => {
++  const names = ["b", "1", "a", "0"];
++  const pairs = names.map((name, index) => [name, index] as const);
++  const made = Object.fromEntries(pairs);
++  assert.deepEqual(Object.keys(made), ["0", "1", "b", "a"]);
++  assert.deepEqual(
++    pairs.map(([name]) => name),
++    names,
++  );
++});
++
++await test("names that differ in case or Unicode form are two keys", () => {
++  const names = ["é", "e\u0301", "É", "a", "A"];
++  const made = Object.fromEntries(names.map((name, index) => [name, index]));
++  assert.equal(Object.keys(made).length, names.length);
++  const normalized = names.map(name => name.normalize("NFC"));
++  assert.equal(new Set(normalized).size, names.length - 1);
++});
++
++await test("concat joins two lists and does not open the lists in them", () => {
++  assert.deepEqual([[1, [2]]].concat([[3, [4]]]), [
++    [1, [2]],
++    [3, [4]],
++  ]);
++  assert.deepEqual([[1, [2]]].flat(2), [1, 2]);
++});
++
++await test("a frozen list and a frozen object refuse a change", () => {
++  const list: ReadonlyArray<number> = Object.freeze([1]);
++  assert.equal(Reflect.set(list, 0, 2), false);
++  assert.equal(Reflect.set(Object.freeze({ a: 1 }), "a", 2), false);
++  const inner = { a: 1 };
++  const outer = Object.freeze({ inner });
++  // The control: freezing goes one level deep, so each level is frozen.
++  assert.ok(Reflect.set(outer.inner, "a", 2));
++  assert.equal(inner.a, 2);
++});
++
++await test("a call inside a call fills the stack at 100,000 levels", () => {
++  const size = 100_000;
++  const deep = (left: number): number => (left === 0 ? 0 : 1 + deep(left - 1));
++  assert.throws(() => deep(size), RangeError);
++  const count = Array.from({ length: size }).reduce<number>(sum => sum + 1, 0);
++  assert.equal(count, size);
++});
+diff --git a/test/facade/unfold.test.ts b/test/facade/unfold.test.ts
+new file mode 100644
+index 0000000..70915e9
+--- /dev/null
++++ b/test/facade/unfold.test.ts
+@@ -0,0 +1,62 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { Array as EffectArray, Option as EffectOption } from "effect";
++import { none, some } from "../../src/domain/option.ts";
++import { doublings, unfold } from "../../src/domain/unfold.ts";
++import { attempt } from "../format/returns.ts";
++
++const below = (end: number) => (count: number) =>
++  count < end ? some([count * 2, count + 1] as const) : none();
++
++const effectBelow = (end: number) => (count: number) =>
++  count < end
++    ? EffectOption.some([count * 2, count + 1] as const)
++    : EffectOption.none();
++
++await test("unfold gives the list of Effect's unfold", () => {
++  for (let end = 0; end <= 70; end += 1)
++    assert.deepEqual(
++      unfold(below(end))(0),
++      EffectArray.unfold(0, effectBelow(end)),
++      String(end),
++    );
++});
++
++await test("unfold calls its step once for each item, and once to stop", () => {
++  const seen: Array<number> = [];
++  const step = (count: number) => {
++    seen.push(count);
++    return below(5)(count);
++  };
++  unfold(step)(0);
++  assert.deepEqual(seen, [0, 1, 2, 3, 4, 5]);
++});
++
++await test("an item that is a list stays one item", () => {
++  const step = (count: number) =>
++    count < 3 ? some([[count, [count]], count + 1] as const) : none();
++  assert.deepEqual(unfold(step)(0), [
++    [0, [0]],
++    [1, [1]],
++    [2, [2]],
++  ]);
++});
++
++await test("the doublings are enough for the longest list there can be", () => {
++  const longest = 2 ** 32 - 1;
++  assert.equal(new Array<unknown>(longest).length, longest);
++  assert.throws(() => new Array<unknown>(longest + 1), RangeError);
++  assert.ok(2 ** doublings >= longest);
++});
++
++/** The same list by recursion, as a control for the depth of the stack. */
++const recursive = (count: number, end: number): ReadonlyArray<number> =>
++  count < end ? [count].concat(recursive(count + 1, end)) : [];
++
++await test("a million steps do not fill the stack, and recursion does", () => {
++  const size = 1_000_000;
++  assert.equal(unfold(below(size))(0).length, size);
++  const control = attempt(() => recursive(0, size));
++  assert.ok("failure" in control);
++  assert.match(String(control.failure), /RangeError/);
++});
+diff --git a/tools/gates/cost-work.fixtures.ts b/tools/gates/cost-work.fixtures.ts
+new file mode 100644
+index 0000000..da59f97
+--- /dev/null
++++ b/tools/gates/cost-work.fixtures.ts
+@@ -0,0 +1,71 @@
++import assert from "node:assert/strict";
++import { measureWork } from "./cost-measurement.fixtures.ts";
++
++/** A call to measure, and the number that `read` has to give after it. */
++export interface Work {
++  readonly call: () => unknown;
++  readonly read: () => unknown;
++  readonly expected: number;
++}
++
++/** Checks one part of a result after the measurement, so it costs nothing. */
++export const giving = <A>(
++  call: () => A,
++  readResult: (result: A) => number,
++  expected: number,
++): Work => {
++  const kept: Array<A> = [];
++  const keep = () => {
++    kept[0] = call();
++  };
++  const read = () => {
++    assert.equal(kept.length, 1);
++    return kept.map(readResult)[0];
++  };
++  return { call: keep, read, expected };
++};
++
++/** Prepares the work for each name, and measures nothing yet. */
++export type Workloads = Readonly<Record<string, () => Work>>;
++
++/** What a fixture gets from its command line. */
++export interface Request {
++  readonly workload: string;
++  readonly size: number;
++  readonly repetitions: string | undefined;
++}
++
++/** Reads the workload, the size, and the number of repetitions. */
++export const readRequest = (): Request => {
++  const [workload = "", rawSize, repetitions] = process.argv.slice(2);
++  const size = Number(rawSize);
++  assert.ok(Number.isSafeInteger(size) && size > 0);
++  return { workload, size, repetitions };
++};
++
++/** A steady call is too short for the clock, so one run makes many calls. */
++const callsInRun = 1_000;
++const makeMany = (call: () => unknown) => () => {
++  for (let count = 0; count < callsInRun; count += 1) call();
++};
++
++/**
++ * Measures the requested workload, checks its result, and prints the cost.
++ * `growing` has calls that may take time in proportion to the size, and
++ * `steady` has calls that take the same time, whatever the size.
++ */
++export const report = (
++  { workload, repetitions }: Request,
++  growing: Workloads,
++  steady: Workloads,
++): void => {
++  const growingWork = growing[workload]?.();
++  const steadyWork = steady[workload]?.();
++  const chosen = growingWork ?? steadyWork;
++  assert.ok(chosen !== undefined, "unknown workload " + workload);
++  const run =
++    steadyWork === undefined ? chosen.call : makeMany(steadyWork.call);
++  const cost = measureWork(run, repetitions);
++  assert.equal(chosen.read(), chosen.expected);
++  console.log(JSON.stringify(cost));
++};
+diff --git a/tools/gates/shown-trees.test.ts b/tools/gates/shown-trees.test.ts
+new file mode 100644
+index 0000000..945d1ce
+--- /dev/null
++++ b/tools/gates/shown-trees.test.ts
+@@ -0,0 +1,13 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { inspect } from "node:util";
++import { graft, treeOf } from "../../test/domain/small-trees.ts";
++
++const whole = treeOf(graft);
++
++await test("console.log shows the names just below the top of a tree", () => {
++  assert.equal(
++    inspect(whole),
++    "{ kind: 'posix', value: 70, names: [ '1', 'b' ] }",
++  );
++});
+diff --git a/tools/gates/tree-cost.fixtures.ts b/tools/gates/tree-cost.fixtures.ts
+new file mode 100644
+index 0000000..339cd0f
+--- /dev/null
++++ b/tools/gates/tree-cost.fixtures.ts
+@@ -0,0 +1,55 @@
++import { none, some } from "../../src/domain/option.ts";
++import { segmentKinds } from "../../src/domain/tree-name.ts";
++import type { Entry, Tree } from "../../src/domain/tree.ts";
++import {
++  entriesOf,
++  entryOf,
++  makeTree,
++  positionOf,
++  setValue,
++  valueOf,
++} from "../../src/domain/tree.ts";
++import { unfold } from "../../src/domain/unfold.ts";
++import type { Name } from "../../test/domain/small-trees.ts";
++import { dataOf, present, segment } from "../../test/domain/small-trees.ts";
++import { giving, readRequest, report } from "./cost-work.fixtures.ts";
++
++const request = readRequest();
++const { size } = request;
++
++const treeWith = (entries: ReadonlyArray<Entry<Name, number>>) =>
++  dataOf(makeTree({ kind: segmentKinds.posix, value: 1, entries }));
++
++const numbers = Array.from({ length: size }, (_, index) => index);
++const nameAt = (index: number) => segment("f" + String(index));
++const leaf = treeWith([]);
++const entries = numbers.map(index => entryOf(nameAt(index), leaf));
++
++const widthOf = (tree: Tree<Name, number>) => entriesOf(tree).length;
++const lengthOf = (list: ReadonlyArray<unknown>) => list.length;
++
++const growing = {
++  makeTree: () => giving(() => treeWith([...entries]), widthOf, size),
++  unfold: () => {
++    const step = (count: number) =>
++      count < size ? some([count, count + 1] as const) : none();
++    const build = unfold(step);
++    return giving(() => build(0), lengthOf, size);
++  },
++};
++
++const steady = {
++  positionOf: () => {
++    const folder = treeWith(entries);
++    const find = positionOf(nameAt(size - 1));
++    const same = (position: number) => position;
++    return giving(() => present(find(folder)), same, size - 1);
++  },
++  setValue: () => {
++    const folder = treeWith(entries);
++    const change = setValue(2);
++    return giving(() => change(folder), valueOf, 2);
++  },
++};
++
++report(request, growing, steady);
+diff --git a/tools/gates/tree-cost.test.ts b/tools/gates/tree-cost.test.ts
+new file mode 100644
+index 0000000..2dbcda0
+--- /dev/null
++++ b/tools/gates/tree-cost.test.ts
+@@ -0,0 +1,38 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import {
++  checkGrowth,
++  growthSamples,
++  sampleCost,
++} from "./cost-sample.fixtures.ts";
++import { repository } from "./lint-fixtures.ts";
++
++const fixture = join(repository, "tools/gates/tree-cost.fixtures.ts");
++
++/** The smaller number of entries. The larger one is 16 times as great. */
++const size = 1_000;
++
++const measure = (workload: string) => (count: number) =>
++  sampleCost(fixture, [workload, String(count)], "calibrate");
++
++for (const workload of ["makeTree", "unfold"]) {
++  await test("a tree does not grow like a square for " + workload, () => {
++    checkGrowth("tree " + workload, size, measure(workload));
++  });
++}
++
++/**
++ * A call that looks at every entry takes about 16 times as long at the larger
++ * size, and one that does not takes about the same time.
++ */
++const steadyLimit = 4;
++
++for (const workload of ["positionOf", "setValue"]) {
++  await test("a folder of any size takes the same time for " + workload, () => {
++    const { small, large } = growthSamples(size, measure(workload));
++    const observations = JSON.stringify({ workload, size, small, large });
++    console.log(observations);
++    assert.ok(large.cpu <= small.cpu * steadyLimit, observations);
++  });
++}
+diff --git a/tools/gates/tree-types.test.ts b/tools/gates/tree-types.test.ts
+new file mode 100644
+index 0000000..81e203a
+--- /dev/null
++++ b/tools/gates/tree-types.test.ts
+@@ -0,0 +1,29 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { compileText } from "./compiler-fixture.ts";
++
++const file = "test/domain/virtual.ts";
++const prelude = [
++  'import type { Segment } from "../../src/domain/segment.ts";',
++  'import type { Tree } from "../../src/domain/tree.ts";',
++  'type Posix = Segment<"posix">;',
++  'type Win32 = Segment<"win32">;',
++  "declare const numbers: Tree<Posix, number>;",
++];
++
++await test("a tree of numbers is a tree of numbers or texts", () => {
++  const line = "const wider: Tree<Posix, number | string> = numbers;";
++  assert.deepEqual(compileText([...prelude, line].join("\n"), file), []);
++});
++
++for (const type of [
++  "Tree<Win32, number>",
++  // A type that let the names widen would accept this one.
++  "Tree<Posix | Win32, number>",
++  "Tree<Posix, string>",
++])
++  await test("a tree of POSIX names and numbers is no " + type, () => {
++    const line = `const other: ${type} = numbers;`;
++    const found = compileText([...prelude, line].join("\n"), file);
++    assert.deepEqual(found, [{ code: 2322, line: prelude.length + 1 }]);
++  });

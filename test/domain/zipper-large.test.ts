@@ -22,7 +22,9 @@ import { dataOf, present, segment, treeWith } from "./small-trees.ts";
 // A tree so deep, or a folder so wide, that a function that calls itself for
 // each level, or passes each entry as an argument, fills the stack.
 
-const size = 100_000;
+// Node takes 120,000 arguments in one call, so a smaller folder would not
+// show such a function.
+const size = 200_000;
 const name = segment("a");
 const numbers = Array.from({ length: size }, (_, index) => index);
 
@@ -40,7 +42,7 @@ const wide = treeWith(
   numbers.map(index => entryOf(fileName(index), treeWith(index, []))),
 );
 
-await test("a zipper goes down and up 100,000 levels", () => {
+await test("a zipper goes down and up 200,000 levels", () => {
   assert.equal(sizeOf(deep), size + 1);
   assert.equal(extract(bottom), 0);
   assert.equal(segments(bottom).length, size);
@@ -54,7 +56,7 @@ await test("a zipper goes down and up 100,000 levels", () => {
   assert.equal(root(bottom), deep);
 });
 
-await test("an edit 100,000 levels down reaches the root", () => {
+await test("an edit 200,000 levels down reaches the root", () => {
   const edited = edit(() => 7)(bottom);
   assert.equal(extract(present(follow(toBottom)(top(edited)))), 7);
   const renamed = dataOf(rename(segment("b"))(edited));
@@ -64,7 +66,7 @@ await test("an edit 100,000 levels down reaches the root", () => {
   assert.equal(sizeOf(root(removed)), size);
 });
 
-await test("a folder with 100,000 entries works", () => {
+await test("a folder with 200,000 entries works", () => {
   const whole = atTop(wide);
   assert.equal(children(whole).length, size);
   const last = present(down(fileName(size - 1))(whole));

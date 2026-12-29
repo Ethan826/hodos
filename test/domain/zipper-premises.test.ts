@@ -24,11 +24,11 @@ await test("hasOwn does not find the members that every object has", () => {
 });
 
 await test("of two entries with one name, fromEntries keeps the later", () => {
-  const pairs = [
+  const pairs: ReadonlyArray<readonly [string, number]> = [
     ["a", 0],
     ["b", 1],
     ["a", 2],
-  ] as const;
+  ];
   assert.deepEqual(Object.fromEntries(pairs), { a: 2, b: 1 });
   const control = pairs.find(([name]) => name === "a");
   assert.deepEqual(control, ["a", 0]);
@@ -36,7 +36,11 @@ await test("of two entries with one name, fromEntries keeps the later", () => {
 
 await test("an object does not keep the order of names, a list does", () => {
   const names = ["b", "1", "a", "0"];
-  const pairs = names.map((name, index) => [name, index] as const);
+  const pairAt = (name: string, index: number): readonly [string, number] => [
+    name,
+    index,
+  ];
+  const pairs = names.map(pairAt);
   const made = Object.fromEntries(pairs);
   assert.deepEqual(Object.keys(made), ["0", "1", "b", "a"]);
   assert.deepEqual(

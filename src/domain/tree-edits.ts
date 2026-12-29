@@ -1,10 +1,10 @@
 import type { Entry, Tree } from "./tree.ts";
 import { entriesOf, kindOf, makeChecked, refill, valueOf } from "./tree.ts";
 
-// Each function gives a tree with other entries just below its top. The
-// caller has checked that all of their names can stand beside each other.
-
-/** Puts another entry at an index. */
+/**
+ * Returns a new tree with the entry replaced at the given index. The caller
+ * has checked that the replacement's key differs from all other entry keys.
+ */
 export const setEntry =
   <N, A>(position: number, entry: Entry<N, A>) =>
   (tree: Tree<N, A>): Tree<N, A> => {
@@ -20,13 +20,19 @@ export const setEntry =
       : refill(tree, valueOf(tree), changed);
   };
 
-/** Adds an entry after the others. */
+/**
+ * Returns a new tree with the entry appended. The caller has checked that
+ * its key is unused.
+ */
 export const addEntry =
   <N, A>(entry: Entry<N, A>) =>
   (tree: Tree<N, A>): Tree<N, A> =>
     withEntries(tree, [...entriesOf(tree), entry]);
 
-/** Takes out the entry at an index, and keeps the order of the others. */
+/**
+ * Returns a new tree without the entry at the given index.
+ * The other entries stay in order.
+ */
 export const dropEntry =
   (position: number) =>
   <N, A>(tree: Tree<N, A>): Tree<N, A> => {

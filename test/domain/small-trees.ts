@@ -23,6 +23,7 @@ import * as oracle from "./zipper-oracle.ts";
 
 // Every small tree, as the oracle's rows and as a value of Hodos.
 
+/** The checked POSIX names used in the search. */
 export type Name = Segment<"posix">;
 
 /**
@@ -40,6 +41,7 @@ export const absent = "constructor";
 /** The names to try in each tree. The edits put in `new`. */
 export const tried = [...alphabet, "new", absent];
 
+/** Checks a test name using the POSIX rules. */
 export const segment = (text: string): Name => name(posix, text);
 
 /** The value of an option that must have one. */
@@ -61,6 +63,7 @@ export const treeWith = (
 ): Tree<Name, number> =>
   dataOf(makeTree({ kind: segmentKinds.posix, value, entries }));
 
+/** Builds a Hodos tree from the oracle's rows in their given order. */
 export const treeOf = (rows: ReadonlyArray<Row>): Tree<Name, number> => {
   const state = { rows, at: "" };
   const [top] = rows;
@@ -74,12 +77,11 @@ export const treeOf = (rows: ReadonlyArray<Row>): Tree<Name, number> => {
 export const rowsOf = (
   tree: Tree<Name, number>,
   path = "",
-): ReadonlyArray<Row> => [
-  [path, valueOf(tree)],
-  ...entriesOf(tree).flatMap(entry =>
-    rowsOf(entry.tree, `${path}/${textOf(entry.name)}`),
-  ),
-];
+): ReadonlyArray<Row> => {
+  const rowsBelow = (entry: Entry<Name, number>) =>
+    rowsOf(entry.tree, `${path}/${textOf(entry.name)}`);
+  return [[path, valueOf(tree)], ...entriesOf(tree).flatMap(rowsBelow)];
+};
 
 /** Makes every searched tree, as rows. Only a search needs them. */
 export const everyRows = () => oracle.everyTree(alphabet, size);
@@ -95,9 +97,8 @@ export const graft: ReadonlyArray<Row> = [
 /** Every object that a value holds behind a symbol or a name. */
 export const objectsIn = (value: unknown): ReadonlyArray<object> => {
   if (typeof value !== "object" || value === null) return [];
-  const inside = Reflect.ownKeys(value).map((key): unknown =>
-    Reflect.get(value, key),
-  );
+  const readProperty = (key: PropertyKey): unknown => Reflect.get(value, key);
+  const inside = Reflect.ownKeys(value).map(readProperty);
   return [value, ...inside.flatMap(objectsIn)];
 };
 

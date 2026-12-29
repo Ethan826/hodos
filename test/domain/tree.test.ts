@@ -21,6 +21,7 @@ import {
   valueOf,
 } from "../../src/domain/tree.ts";
 import { name } from "./fixtures.ts";
+import type { Name } from "./small-trees.ts";
 import {
   absent,
   alphabet,
@@ -148,12 +149,24 @@ await test("the failure of a missing entry has only its tag", () => {
 
 await test("nothing in a tree can be changed", () => {
   const objects = objectsIn(treeOf(graft));
-  // Each of the 4 trees has 5 objects, and each of the 3 names below has 3.
+  // Each of the 4 trees has 5 objects, and each of the 3 entries has 3:
+  // the entry, its name, and the data of the name.
   assert.equal(objects.length, 4 * 5 + 3 * 3);
   assertFrozen(treeOf(graft));
 });
 
-await test("a tree can be 100,000 levels deep or wide", () => {
+await test("a supplied entry cannot change the tree through an alias", () => {
+  const originalName = segment("original");
+  const otherName = segment("changed");
+  const entry = { name: originalName, tree: leaf };
+  const made = treeWith(9, [entry]);
+  assert.throws(() => {
+    entry.name = otherName;
+  }, TypeError);
+  assert.deepEqual(positionOf(originalName)(made), some(0));
+});
+
+await test("a tree can be 100,000 levels deep", () => {
   const size = 100_000;
   const numbers = Array.from({ length: size }, (_, index) => index);
   const deep = numbers.reduce(
@@ -161,11 +174,29 @@ await test("a tree can be 100,000 levels deep or wide", () => {
     leaf,
   );
   assert.equal(sizeOf(deep), size + 1);
+});
+
+await test("a folder can have 200,000 entries, also after a change", () => {
+  // Node still takes 120,000 arguments in one call, so 100,000 entries would
+  // not show a function that passes each entry as an argument.
+  const size = 200_000;
+  const numbers = Array.from({ length: size }, (_, index) => index);
   const nameAt = (index: number) => segment(`file ${String(index)}`);
   const wide = treeWith(
     1,
     numbers.map(index => entryOf(nameAt(index), leaf)),
   );
   assert.equal(sizeOf(wide), size + 1);
-  assert.deepEqual(positionOf(nameAt(size - 1))(wide), some(size - 1));
+  const isLast = (name: Name, position: number, tree: typeof wide) => {
+    assert.equal(sizeOf(tree), entriesOf(tree).length + 1);
+    assert.equal(entriesOf(tree).length, position + 1);
+    assert.deepEqual(positionOf(name)(tree), some(position));
+  };
+  const last = nameAt(size - 1);
+  const added = segment("new");
+  isLast(last, size - 1, wide);
+  isLast(last, size - 1, setValue(2)(wide));
+  isLast(last, size - 2, dropEntry(0)(wide));
+  isLast(added, size, addEntry(entryOf(added, leaf))(wide));
+  isLast(added, size - 1, setEntry(size - 1, entryOf(added, leaf))(wide));
 });

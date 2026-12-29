@@ -27,6 +27,7 @@ export const pathOf = (names: ReadonlyArray<string>): string =>
 
 const parentOf = (path: string) => path.slice(0, path.lastIndexOf("/"));
 
+/** Whether the rows contain the given full path. */
 export const has = ({ rows }: State<unknown>, path: string): boolean =>
   rows.some(([each]) => each === path);
 
@@ -49,6 +50,7 @@ export const namesBelow = (
     .filter(path => path !== "" && parentOf(path) === folder)
     .map(path => path.slice(folder.length + 1));
 
+/** Moves the focus to a named child, if the child exists. */
 export const down = <A>(
   state: State<A>,
   name: string,
@@ -57,6 +59,7 @@ export const down = <A>(
   return has(state, at) ? { ...state, at } : undefined;
 };
 
+/** Moves the focus to the parent, if the focus is below the top. */
 export const up = <A>(state: State<A>): State<A> | undefined =>
   state.at === "" ? undefined : { ...state, at: parentOf(state.at) };
 
@@ -74,11 +77,13 @@ const swap = <A>(
   return [...kept.slice(0, start), ...added, ...kept.slice(start)];
 };
 
+/** Replaces the subtree at the focus with the supplied rows. */
 export const replace = <A>(
   { rows, at }: State<A>,
   tree: ReadonlyArray<Row<A>>,
 ): State<A> => ({ rows: swap(rows, at, under(at, tree)), at });
 
+/** Appends a child at the focus if its name is unused there. */
 export const insert = <A>(
   state: State<A>,
   name: string,
@@ -89,11 +94,13 @@ export const insert = <A>(
   return replace(state, [...here, ...under("/" + name, tree)]);
 };
 
+/** Removes a subtree below the top and leaves the focus at its parent. */
 export const remove = <A>(state: State<A>): State<A> | undefined =>
   state.at === ""
     ? undefined
     : { rows: swap(state.rows, state.at, []), at: parentOf(state.at) };
 
+/** Renames an entry below the top if no sibling already has that name. */
 export const rename = <A>(
   state: State<A>,
   name: string,

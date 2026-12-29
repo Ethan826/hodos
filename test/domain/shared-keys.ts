@@ -13,6 +13,7 @@ import { dataOf } from "./small-trees.ts";
 // do. The kind here does so for names that begin with the same letter. A name
 // that begins with "q" clashes, and any other counts as taken.
 
+/** Makes a route parameter with a codec that accepts any text. */
 export const parameter = (name: string): PathParameter => ({
   name,
   codec: {
@@ -40,6 +41,7 @@ const kind: NameKind<PathParameter> = {
   show: ({ name }) => name,
 };
 
+/** Builds a folder whose names share a key if their first letters match. */
 export const make = (value: number, names: ReadonlyArray<string>) => {
   const leafOf = (name: string, index: number) => {
     const leaf = dataOf(makeTree({ kind, value: index, entries: [] }));
@@ -48,5 +50,5 @@ export const make = (value: number, names: ReadonlyArray<string>) => {
   return makeTree({ kind, value, entries: names.map(leafOf) });
 };
 
-/** A folder with three names, of which the second clashes. */
+/** A folder whose second name would clash with any other name starting in q. */
 export const folder = dataOf(make(9, ["a1", "q1", "b1"]));
