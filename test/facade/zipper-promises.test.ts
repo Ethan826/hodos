@@ -130,10 +130,11 @@ await test("sequence waits for promises that have started", async () => {
   const done = await sequenceAsync(promises);
   assert.equal(extract(done), 5);
   const bad = map(focused, value =>
-    pause(value).then(() => Promise.reject(new Error(String(value)))),
+    pause(20 - value).then(() => Promise.reject(new Error(String(value)))),
   );
   const [outcome] = await Promise.allSettled([sequenceAsync(bad)]);
-  assert.equal(reasonOf(outcome), "Error: 0");
+  // The last entry fails first, and the result does not wait for the others.
+  assert.equal(reasonOf(outcome), "Error: 6");
 });
 
 await test("a tree of functions is started one by one", async () => {
