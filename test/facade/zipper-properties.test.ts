@@ -1,7 +1,9 @@
+import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as fc from "fast-check";
 import { append, posix } from "../../src/facade/index.ts";
 import {
+  extract,
   replace,
   safeDown,
   safeFollow,
@@ -15,7 +17,7 @@ import * as oracle from "../domain/zipper-oracle.ts";
 import type { Rows } from "./zipper-arbitraries.ts";
 import { name, rowsOfDepth, state, word } from "./zipper-arbitraries.ts";
 import type { Subject } from "./zipper-subjects.ts";
-import { agree, treeOf, wayOf, zipperOf } from "./zipper-subjects.ts";
+import { agree, dataOf, treeOf, wayOf, zipperOf } from "./zipper-subjects.ts";
 
 // Larger trees than the search has, and long series of edits.
 
@@ -77,6 +79,24 @@ const doBoth = ({ focused, state }: Subject, { kind, name, rows }: Step) => {
     }
   }
 };
+
+await test("two Unicode forms of one letter are two names", () => {
+  // One is a single character, and the other is "e" with an accent after it.
+  const start = {
+    rows: [
+      ["", 0],
+      ["/\u00e9", 1],
+      ["/e\u0301", 2],
+    ],
+    at: "",
+  } as const;
+  const top = zipperOf(start);
+  for (const [name, value] of [
+    ["\u00e9", 1],
+    ["e\u0301", 2],
+  ] as const)
+    assert.equal(extract(dataOf(safeDown(top, posix.segment(name)))), value);
+});
 
 await test("many moves and edits agree with the oracle", async () => {
   const run = (start: State, steps: ReadonlyArray<Step>) => {
