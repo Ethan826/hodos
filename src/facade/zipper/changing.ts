@@ -7,6 +7,10 @@ import { valueOrThrow } from "../throwing.ts";
 
 // These functions fail only for a value of the wrong kind, so they have no
 // safe form.
+//
+// They take the zipper first, as `safeDown` and `replace` do. Effect's `map`
+// also has a form for `pipe`, which gets the value last. This module leaves
+// that form out. It can come later without breaking a program.
 
 const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
 

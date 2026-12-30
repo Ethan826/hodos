@@ -8,7 +8,7 @@ Task: [Z3](2026-12-29-z3-public-task.md), with a spike as a patch. The owner app
 | Implement my92mj64-z3rc80, launch 1 | Codex | The whole task, in 17 files. It rewrote comments and simplified test helpers. It asked what `safeRouteTo` should do with a zipper over a tree of files |
 | Review my93y0cy-m1c4kj, launch 2 | Claude, $0.81 | One major finding, two minor ones, and a nit |
 | Correction my9437e4-py5aa2, launch 3 | Codex | All four corrected, in 7 files |
-| Review my94o8er-dnvl4x, launch 4 | Claude, $0.90 | Two minor findings that change no behavior. Overruled under decision 164, and corrected in a commit after the session |
+| Review my94o8er-dnvl4x, launch 4 | Claude, $0.90 | Two minor findings about a comment and a test. The behavior stays the same. Overruled under decision 164, and corrected in a commit after the session |
 
 ## Results
 
@@ -27,9 +27,9 @@ From untyped code, `safeRouteTo` accepted a zipper over a tree of files. Below t
 - `coverage-by-file.py` reported nine source files as unread in the last review, although the reviewer had read them. Each line of the saved output that the reviewer read had two line numbers in front, and the script removed only one. It removes both now.
 - Before the first push of the planted defects, the coordinator told the owner that five files were not public yet. The check had compared only names. By content, 22 files were new, all of them code of this project. `push-heavy.sh` and `push-round.sh` now list each path whose content is new, and push only after a confirmation (208).
 - The first draft of the test for decision 205 had all four targets. The coordinator cut it to two when it did not run, and did not say so. The last review found the gap, and the test now has all four.
-- The coordinator recorded a prose review of the pull request against checklists of which only the first lines had been read. This record was reviewed again against the whole checklists, and changed.
+- The coordinator recorded a prose review of the pull request against checklists of which only the first lines had been read. The coordinator then wrote here that this record had been reviewed "against the whole checklists." That was wrong too. The coordinator had read the questions of one list, half of a second one, and only the headings of the others. After Z4, the coordinator read the additional and the researched tells in full, and the patterns of the Humanizer catalog without their examples, and reviewed this record again.
 
-A second reader, an agent that had not seen the session, found the last three points before the session landed.
+A second reader, an agent that had not seen the session, found the last three points before the session landed. The second reader of Z4 found that the first correction of this record was wrong.
 
 ## Left for later sessions
 
