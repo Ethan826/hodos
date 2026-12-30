@@ -70,6 +70,8 @@ for (const [name, call] of Object.entries({ extend, map }))
       assert.throws(() => untyped(call, other, Number), refused("NotAZipper"));
     for (const other of [undefined, null, 1, {}])
       assert.throws(() => untyped(call, top, other), refused("NotAFunction"));
+    // The zipper is checked first.
+    assert.throws(() => untyped(call, null, null), refused("NotAZipper"));
   });
 
 await test("replace throws for a wrong zipper or tree", () => {

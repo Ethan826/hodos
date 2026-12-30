@@ -171,11 +171,10 @@ type IsOneText<Text extends string> =
   IsUnion<Text> extends false ? IsLiteral<Text> : false;
 
 /**
- * Compares each member with the whole type. For `"a" | "b"` neither member
- * accepts the whole union, so the result is `true`. A single literal gives
- * `false`. `never` has no member to compare, so it gives `never`.
- * For `any` the result is `boolean`, so it fails the `extends false` test
- * in `IsOneName`.
+ * Whether a type is a union. It compares each member with the whole type. For
+ * `"a" | "b"` neither member accepts the whole union, so the result is `true`.
+ * A single literal gives `false`, and so does `any`, which `IsLiteral` refuses.
+ * `never` has no member to compare, so it gives `never`.
  */
 type IsUnion<Type, Whole = Type> = Type extends unknown
   ? [Whole] extends [Type]
@@ -186,7 +185,8 @@ type IsUnion<Type, Whole = Type> = Type extends unknown
 /**
  * Whether a text type is one text. A record needs a property for each text, so
  * a record of another name does not fit. For `string` and `page-${string}` it
- * needs none, and any record fits. No name has a slash.
+ * needs none, and any record fits. The same holds for `any`. No name has a
+ * slash.
  */
 type IsLiteral<Text extends string> =
   { readonly "/": 1 } extends Readonly<Record<Text, 1>> ? false : true;

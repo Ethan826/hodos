@@ -9,7 +9,7 @@ import type { Row, State } from "../domain/zipper-oracle.ts";
 export type Rows = ReadonlyArray<Row>;
 
 /** The root row, followed by any rows below it. */
-type TreeRows = readonly [Row, ...Rows];
+export type TreeRows = readonly [Row, ...Rows];
 
 /** Names that differ by case or Unicode form, and names special to objects. */
 const pool = ["a", "A", "é", "e\u0301", "0", "10", "__proto__", "toString"];
@@ -45,16 +45,12 @@ export const name = fc.constantFrom(...pool);
 /** The names of a way, from none to four. */
 export const word = fc.array(name, { maxLength: 4 });
 
-const treeRowsOfDepth = (depth: number): fc.Arbitrary<TreeRows> => {
+/** The rows of a tree that is at most `depth` levels deep below its top. */
+export const rowsOfDepth = (depth: number): fc.Arbitrary<TreeRows> => {
   let rows = leafRows;
   for (let level = 0; level < depth; level += 1) rows = parentRows(rows);
   return rows;
 };
 
-/** The rows of a tree that is at most `depth` levels deep below its top. */
-export const rowsOfDepth: (depth: number) => fc.Arbitrary<Rows> =
-  treeRowsOfDepth;
-
 /** A tree with the focus at any of its entries. */
-export const state: fc.Arbitrary<State> =
-  treeRowsOfDepth(3).chain(focusedState);
+export const state: fc.Arbitrary<State> = rowsOfDepth(3).chain(focusedState);

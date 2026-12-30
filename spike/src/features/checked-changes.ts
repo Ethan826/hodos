@@ -56,11 +56,11 @@ export const traversalOf = <N, A, C>(
 };
 
 /** Checks the zipper first, then its change, before running the operation. */
-const withCheckedChange = <F, A>(
+const withCheckedChange = <F, Changed>(
   zipper: unknown,
   change: F,
-  run: (change: F) => A,
-): Result<A, NotAZipper | NotAFunction> => {
+  run: (change: F) => Changed,
+): Result<Changed, NotAZipper | NotAFunction> => {
   const checkGiven = () => checkFunction(change);
   return pipe(zipper, checkZipper, flatMap(checkGiven), map(run));
 };

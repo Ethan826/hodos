@@ -108,12 +108,16 @@ const levelsBelow = <N, A>(first: Stop<N, A>): ReadonlyArray<Level<N, A>> =>
 const stopsBelow = <N, A>({ zipper, order }: Stop<N, A>): Level<N, A> => {
   const tree = focusOf(zipper);
   const cursor: Cursor = { position: 0, start: order + 1 };
+  // Most entries have nothing below them, and need no `unfold`.
   return isNonEmpty(entriesOf(tree))
     ? pipe(cursor, unfold(stopIn(zipper)))
     : empty;
 };
 
-/** Each successful `enter` records the child's name in its place. */
+/**
+ * Gives the stop at a cursor below `above`, and the cursor of the next one. The
+ * place that `enter` makes has the name of the entry.
+ */
 const stopIn =
   <N, A>(above: Zipper<N, A>) =>
   ({ position, start }: Cursor) => {

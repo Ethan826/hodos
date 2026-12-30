@@ -63,7 +63,8 @@
   "S1": "`console.log` shows the names of a tree",
   "S2": "`console.log` shows the way to the focus of a zipper",
   "S3": "Trees with different values are not deeply equal",
-  "P3": "Two names that differ only in their Unicode form are two names"
+  "P3": "Two names that differ only in their Unicode form are two names",
+  "I5": "`extend` and `map` check the zipper before the change"
  },
  "joined": {
   "K3": "one type refuses both"
@@ -565,6 +566,15 @@
     "test/facade/zipper-properties.test.ts"
    ],
    "error": "RepeatedName"
+  },
+  {
+   "file": "src/features/checked-changes.ts",
+   "old": "return pipe(zipper, checkZipper, flatMap(checkGiven), map(run));",
+   "new": "return pipe(checkGiven(), flatMap(() => pipe(zipper, checkZipper)), flatMap(checkGiven), map(run));",
+   "row": "I5",
+   "tests": [
+    "test/facade/zipper-wrong-values.test.ts"
+   ]
   }
  ]
 }

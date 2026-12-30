@@ -27,9 +27,12 @@ export interface TypedTraversal<N, A, W, C> extends Omit<
  * to the returned focus. The callback can run at any entry, so the type of
  * the zipper it gets has no known way.
  *
- * Together, `extract`, `map`, and `extend` make the zipper a comonad, a
- * context with a current place whose value can be read and where a new value
- * for each place can be worked out from the whole.
+ * You can rely on three laws. `extend(focused, extract)` changes nothing.
+ * `extract(extend(focused, change))` is `change(focused)`. Two calls of
+ * `extend` one after the other are one call, so
+ * `extend(extend(focused, first), second)` gives the same values as
+ * `extend(focused, here => second(extend(here, first)))`. A context with a
+ * current place that has such an `extract` and `extend` is called a comonad.
  *
  * `change` is called once for each entry, in no promised order, so it should
  * be pure. The time grows a little faster than the number of entries, as
