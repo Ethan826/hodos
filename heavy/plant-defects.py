@@ -18,16 +18,20 @@ Exit 0 only if the tests pass without a defect and every defect is caught.
 import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
+# Megabytes for each process of Node. Without a limit, a failing comparison of a long list took down three machines on 2026-12-30.
+MEMORY = 3000
+
 def run(folder, tests, limit, error="ERR_ASSERTION"):
     if not tests: return "alive", ""
     missing = [t for t in tests if not os.path.exists(os.path.join(folder, t))]
     if missing: return "NO TEST FILE", " ".join(missing)
-    child = subprocess.Popen(["node", "--test", *tests], cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+    child = subprocess.Popen(["node", "--test", *tests], cwd=folder, env={**os.environ, "NODE_OPTIONS": f"--max-old-space-size={MEMORY}"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
     try: out, _ = child.communicate(timeout=limit)
     except subprocess.TimeoutExpired:
         os.killpg(child.pid, 9); child.communicate(); return "TIMEOUT", ""
     first = next((l[2:80] for l in out.split("\n") if l.startswith("✖") and "failing tests" not in l), "")
     if child.returncode == 0: return "alive", ""
+    if "heap out of memory" in out: return "OUT OF MEMORY", first
     return ("caught" if error in out else "NO " + error), first
 
 def try_one(folder, number, defect, plan, limit):

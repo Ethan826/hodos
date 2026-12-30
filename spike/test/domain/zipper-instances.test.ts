@@ -37,6 +37,7 @@ import {
 import { valuesOf } from "../../src/domain/zipper-rebuild.ts";
 import { checkComonad, checkComposeK } from "./comonad-laws.ts";
 import { name } from "./fixtures.ts";
+import { assertSameItems } from "./long-lists.ts";
 import { traverseList } from "../../src/domain/traverse-list.ts";
 import {
   checkTraversable,
@@ -149,7 +150,7 @@ await test("a list of 200,000 items keeps each one in its place", () => {
   const items = Array.from({ length: 200_000 }, (_, index) => index);
   const add = (item: number) => item + 1;
   const run = traverseList(identityApplicative)<never, number, number>(add);
-  assert.deepEqual(run(items), items.map(add));
+  assertSameItems(run(items), items.map(add));
 });
 
 await test("a tree of 100,000 levels keeps each value in its place", () => {
@@ -160,5 +161,5 @@ await test("a tree of 100,000 levels keeps each value in its place", () => {
   const run = zipperTraversable.traverse(identityApplicative);
   const same = (value: number) => value;
   const done = run<never, number, number>(same)<Segment<"posix">>(deep);
-  assert.deepEqual(valuesOf(done), valuesOf(deep));
+  assertSameItems(valuesOf(done), valuesOf(deep));
 });
