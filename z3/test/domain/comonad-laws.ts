@@ -4,9 +4,9 @@ import { composeK } from "../../src/domain/type-classes.ts";
 import type { Kind, TypeLambda } from "../../src/domain/type-lambda.ts";
 
 /**
- * Checks every law of a functor and a comonad, as fp-ts states them. `read`
- * tells everything that can be seen of a value. It is also used as a function
- * for `extend`, because no other function can tell more values apart.
+ * Checks every law of a functor and a comonad that `type-classes.ts` lists.
+ * `read` tells everything that can be seen of a value. It is also used as a
+ * function for `extend`, because no other function can tell more values apart.
  */
 export const checkComonad = <F extends TypeLambda, X>(
   { map, extend, extract }: Comonad<F>,

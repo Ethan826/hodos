@@ -11,6 +11,7 @@ A timeout, a failure of another kind, and a text that does not occur exactly onc
 To save compute, use --only after a small change: it plants only the defects whose file or row contains one of the texts. Run all of them once, on the final tree.
 A list of defects runs on GitHub alone: on 2026-12-29 it was the heaviest work on this Mac. Use push-heavy.sh.
 Here it plants one defect at a time: `--number 3 --tests <one or two test files>`, with at most 20 seconds for each run (owner, 2026-12-29).
+--check plants nothing and runs no test. It checks the rows, that each text occurs once in the tree, and that the test files exist. push-heavy.sh does this before a push.
 --shard 2/4 plants every fourth defect, from the second. The numbers in the output are those of the whole list.
 Exit 0 only if the tests pass without a defect and every defect is caught.
 """
@@ -46,10 +47,10 @@ def try_one(folder, number, defect, plan, limit):
 
 def main():
     p = argparse.ArgumentParser(); p.add_argument("tree"); p.add_argument("defects"); p.add_argument("--parts", type=int, default=3); p.add_argument("--limit", type=int, default=60); p.add_argument("--only", default="")
-    p.add_argument("--shard", default="1/1"); p.add_argument("--number", type=int); p.add_argument("--tests", default="")
+    p.add_argument("--shard", default="1/1"); p.add_argument("--number", type=int); p.add_argument("--tests", default=""); p.add_argument("--check", action="store_true")
     a = p.parse_args()
     named = [t for t in a.tests.split(",") if t]
-    if os.environ.get("GITHUB_ACTIONS") != "true":
+    if os.environ.get("GITHUB_ACTIONS") != "true" and not a.check:
         if a.number is None or not 1 <= len(named) <= 2: sys.exit("REFUSED: here only one defect at a time, with --number and one or two files in --tests. For a list use .superpowers/tools/push-heavy.sh")
         a.parts, a.limit = 1, min(a.limit, 20)
     shard, shards = map(int, a.shard.split("/"))
@@ -63,6 +64,14 @@ def main():
     bad += [f"row {k} joins several cases, so split it or give a reason in `joined`: {v}" for k, v in rows.items() if re.search(r"\bor\b", re.sub(r"`[^`]*`", "", v)) and k not in spared and not joined.get(k)]
     bad += [f"unplanted has no such row: {k}" for k in spared if k not in rows]
     if not rows or bad: sys.exit("REFUSED: " + ("\n".join(bad) or "the file lists no rows of the task"))
+    if not isinstance(plan.get("tests"), list): sys.exit("REFUSED: the file has no list `tests`")
+    if a.check:
+        for i, d in defects:
+            path = os.path.join(a.tree, d["file"]); places = open(path, encoding="utf8").read().count(d["old"]) if os.path.exists(path) else 0
+            if places != 1: bad.append(f"defect {i}, row {d['row']}: its text occurs {places} times in {d['file']}")
+            bad += [f"defect {i}, row {d['row']}: no test file {t}" for t in d.get("tests", []) if not os.path.exists(os.path.join(a.tree, t))]
+        if bad: sys.exit("REFUSED: " + "\n".join(bad))
+        print(f"the list is ready: {len(defects)} defects, {len(rows)} rows"); return
     only = [t for t in a.only.split(",") if t]
     if only:
         defects = [(i, d) for i, d in defects if any(t in d["file"] or t == d["row"] for t in only)]

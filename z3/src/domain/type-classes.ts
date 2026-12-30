@@ -128,12 +128,14 @@ export const composeK =
  * `extend` also shows what is around the value.
  *
  * `flatMap` takes a step from a value to a context. `extend` takes one from a
- * context to a value, so it is `flatMap` turned around. The operations and
- * the law are those of `Extend` in fp-ts, with the context last.
+ * context to a value, so it is `flatMap` turned around. The operation is that
+ * of `Extend` in fp-ts, with the context last. fp-ts states no law for it.
  *
  * Law: `extend(g)` after `extend(f)` equals one `extend` of the function that
- * runs `extend(f)` and then `g` (associativity).
+ * runs `extend(f)` and then `g` (associativity). It is the third law of a
+ * comonad in the Haskell library `comonad`.
  * @see https://gcanti.github.io/fp-ts/modules/Extend.ts.html
+ * @see https://hackage.haskell.org/package/comonad/docs/Control-Comonad.html
  * @see Uustalu and Vene, Comonadic notions of computation (2008)
  * https://doi.org/10.1016/j.entcs.2008.05.029
  */
@@ -151,7 +153,9 @@ export interface Extend<F extends TypeLambda> extends Functor<F> {
  * Laws: `extend(extract)` changes nothing (left identity); `extract` after
  * `extend(f)` gives what `f` gives (right identity); and the law of `Extend`.
  * `map(f)` equals `extend` of the function that extracts and then runs `f`.
+ * The Haskell library `comonad` states these laws, and fp-ts does not.
  * @see https://gcanti.github.io/fp-ts/modules/Comonad.ts.html
+ * @see https://hackage.haskell.org/package/comonad/docs/Control-Comonad.html
  * @see Uustalu and Vene, Comonadic notions of computation (2008)
  * https://doi.org/10.1016/j.entcs.2008.05.029
  */
@@ -170,15 +174,19 @@ export interface Comonad<F extends TypeLambda> extends Extend<F> {
  * the `Applicative` for it. With `Result`, the first failure in the order of
  * the tree is the answer.
  *
- * The operation and the laws are those of `Traversable` in fp-ts, with the
- * context last. There it also extends `Foldable`, which Hodos does not have.
+ * The operation is that of `Traversable` in fp-ts, with the context last.
+ * There it also extends `Foldable`, which Hodos does not have.
+ *
  * Laws: in the context that adds nothing, `traverse` is `map` (identity); two
  * traversals one after the other are one in the joined contexts
  * (composition); and changing the context before or after gives the same
- * (naturality).
+ * (naturality). fp-ts does not state them. Jaskelioff and Rypacek do, and
+ * call the first two unitarity and linearity.
  * @see https://gcanti.github.io/fp-ts/modules/Traversable.ts.html
  * @see McBride and Paterson, Applicative programming with effects (2008)
  * https://doi.org/10.1017/S0956796807006326
+ * @see Jaskelioff and Rypacek, An Investigation of the Laws of Traversals
+ * (2012), section 3 https://doi.org/10.4204/EPTCS.76.5
  */
 export interface Traversable<T extends TypeLambda> extends Functor<T> {
   readonly traverse: <F extends TypeLambda>(

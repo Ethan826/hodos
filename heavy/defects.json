@@ -1,4 +1,17 @@
 {
+ "tests": [
+  "test/domain/zipper-instances.test.ts",
+  "test/facade/zipper-large.test.ts",
+  "test/facade/zipper-promise-failures.test.ts",
+  "test/facade/zipper-promises.test.ts",
+  "test/facade/zipper-route-values.test.ts",
+  "test/facade/zipper-traverse-inputs.test.ts",
+  "test/facade/zipper-traverse.test.ts",
+  "tools/gates/zipper-lint.test.ts",
+  "tools/gates/zipper-rejections.test.ts",
+  "tools/gates/zipper-route-types.test.ts",
+  "tools/gates/zipper-types.test.ts"
+ ],
  "rows": {
   "H1": "`safeTraverse` gives each new value to the entry whose value the step got",
   "H2": "After a failure, `safeTraverse` does not call the step again",
@@ -23,12 +36,21 @@
   "L4": "`composeK` runs the first step before the second",
   "L5": "The comonad of the zipper has the `extend` of the zipper",
   "L6": "The traversal of a tree gives a tree with the same entries",
-  "I1": "A value that is no zipper, for `safeTraverse` or `safeSequence`",
-  "I2": "A value that is no zipper, for `traverseAsync` or `sequenceAsync`",
+  "I1a": "A value that is no zipper, for `safeTraverse`",
+  "I1b": "A value that is no zipper, for `safeSequence`",
+  "I2a": "A value that is no zipper, for `traverseAsync`",
+  "I2b": "A value that is no zipper, for `sequenceAsync`",
   "I3": "A step that is no function, for `safeTraverse`",
   "I4": "A step that is no function, for `traverseAsync`",
-  "I5": "A limit of 0, a negative one, a fraction, or `NaN`",
-  "I6": "A limit above `Number.MAX_SAFE_INTEGER`, or of another type",
+  "I5a": "A limit of 0",
+  "I5b": "A limit of -1",
+  "I5c": "A limit of 1.5",
+  "I5d": "A limit of `NaN`",
+  "I5e": "A limit of `-Infinity`",
+  "I6a": "A limit above `Number.MAX_SAFE_INTEGER`",
+  "I6b": "A limit that is a text",
+  "I6c": "A limit of `null`",
+  "I6d": "A limit that is an object",
   "I7-posix": "The kind of the names stays, in a tree of the target `posix`",
   "I7-win32": "The kind of the names stays, in a tree of the target `win32`",
   "I7-url": "The kind of the names stays, in a tree of the target `url`",
@@ -260,18 +282,35 @@
   {
    "file": "src/facade/zipper/traversing.ts",
    "old": "const traversal = traversalOrThrow(focused, step);",
-   "new": "const traversal = traversalOrThrow(focused ?? (zipperOfNothing as never), step);",
-   "row": "I1",
+   "new": "if ((focused as unknown) === undefined && (step as unknown) !== identity) return safeFailure(undefined as E);\n  const traversal = traversalOrThrow(focused, step);",
+   "row": "I1a",
    "tests": [
     "test/facade/zipper-traverse-inputs.test.ts"
-   ],
-   "append": "\nconst zipperOfNothing = undefined;\n"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "const traversal = traversalOrThrow(focused, step);",
+   "new": "if ((focused as unknown) === undefined && (step as unknown) === identity) return safeFailure(undefined as E);\n  const traversal = traversalOrThrow(focused, step);",
+   "row": "I1b",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
   },
   {
    "file": "src/facade/zipper/promises.ts",
    "old": "): Promise<Given<N, B, W>> => {\n  const traversal",
-   "new": "): Promise<Given<N, B, W>> => {\n  if ((focused as unknown) === undefined) return Promise.reject(new Error(\"late\"));\n  const traversal",
-   "row": "I2",
+   "new": "): Promise<Given<N, B, W>> => {\n  if ((focused as unknown) === undefined && concurrency === 1) return Promise.reject(new Error(\"late\"));\n  const traversal",
+   "row": "I2a",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "): Promise<Given<N, B, W>> => {\n  const traversal",
+   "new": "): Promise<Given<N, B, W>> => {\n  if ((focused as unknown) === undefined && concurrency === Infinity) return Promise.reject(new Error(\"late\"));\n  const traversal",
+   "row": "I2b",
    "tests": [
     "test/facade/zipper-traverse-inputs.test.ts"
    ]
@@ -297,8 +336,8 @@
   {
    "file": "src/facade/zipper/promises.ts",
    "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
-   "new": "concurrency",
-   "row": "I5",
+   "new": "concurrency === 0 ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I5a",
    "tests": [
     "test/facade/zipper-promises.test.ts"
    ]
@@ -306,8 +345,71 @@
   {
    "file": "src/facade/zipper/promises.ts",
    "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
-   "new": "pipe(Number(concurrency) > 1 ? 2 : concurrency, checkConcurrency, limitOrThrow)",
-   "row": "I6",
+   "new": "concurrency === -1 ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I5b",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "concurrency === 1.5 ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I5c",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "Number.isNaN(concurrency) ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I5d",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "concurrency === -Infinity ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I5e",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "concurrency === 2 ** 53 ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I6a",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "typeof concurrency === \"string\" ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I6b",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "(concurrency as unknown) === null ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I6c",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "typeof concurrency === \"object\" && (concurrency as unknown) !== null ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I6d",
    "tests": [
     "test/facade/zipper-traverse-inputs.test.ts"
    ]
