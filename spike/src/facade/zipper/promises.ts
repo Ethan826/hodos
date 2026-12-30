@@ -67,9 +67,9 @@ export const traverseAsync = <N, A, B, W>(
 
 /**
  * Turns a tree of promises into one promise of a tree. The work of each has
- * started already, so this cannot limit how many run at once. It behaves as
- * `Promise.all`: it is rejected as soon as one of them is. It is
- * `traverseAsync` with a step that changes nothing and no limit. For a tree of
+ * started already, so this cannot limit how many run at once. The result is
+ * rejected as soon as one of them is. It is `traverseAsync` with a step that
+ * changes nothing and no limit, so it takes real promises only. For a tree of
  * functions that start the work, use
  * `traverseAsync(focused, start => start())`, which can limit it.
  */

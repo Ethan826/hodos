@@ -5,6 +5,7 @@ import {
   safeSequence,
   safeTraverse,
 } from "../../src/facade/zipper/index.ts";
+import type { SafeResult } from "../../src/facade/zipper/index.ts";
 import type { State } from "../domain/zipper-oracle.ts";
 import type { Posix } from "./zipper-subjects.ts";
 import { dataOf, stateOf, zipperOf } from "./zipper-subjects.ts";
@@ -53,6 +54,17 @@ await test("the plain entry collects results, and stops at a failure", () => {
     error: "bad 3",
   });
   assert.deepEqual(called, upToFailure);
+});
+
+await test("safeSequence gives the first failure in the tree", () => {
+  const refuse = (value: number): SafeResult<number, string> =>
+    value < 3
+      ? { success: true, data: value }
+      : { success: false, error: `bad ${String(value)}` };
+  assert.deepEqual(safeSequence(map(focused, refuse)), {
+    success: false,
+    error: "bad 3",
+  });
 });
 
 await test("a step gets the value and nothing else", () => {

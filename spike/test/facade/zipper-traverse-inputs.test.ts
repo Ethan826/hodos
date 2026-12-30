@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Segment, Target } from "../../src/facade/index.ts";
 import { posix, posixPaths, url, win32 } from "../../src/facade/index.ts";
 import { integer, param, pattern } from "../../src/facade/routes/index.ts";
-import type { SafeResult, Zipper } from "../../src/facade/zipper/index.ts";
+import type { Zipper } from "../../src/facade/zipper/index.ts";
 import {
   extract,
   map,
@@ -71,12 +71,16 @@ await test("a limit of another type is refused", () => {
     );
 });
 
-const readNumber = (json: string) => Number(JSON.parse(json));
 const succeed = <A>(data: A) => ({ success: true, data }) as const;
 
-await test("an error of the step reaches the caller as it is", () => {
-  const step = (): SafeResult<number, never> => succeed(readNumber("{"));
-  assert.throws(() => safeTraverse(top, step), SyntaxError);
+await test("an error of the step reaches the caller as it is", async () => {
+  const error = new Error("from the step");
+  const throwing = (): never => assert.fail(error);
+  const isSame = (thrown: unknown) => thrown === error;
+  assert.throws(() => safeTraverse(top, throwing), isSame);
+  await assert.rejects(traverseAsync(top, throwing), isSame);
+  const refusing = () => Promise.reject<number>(error);
+  await assert.rejects(traverseAsync(top, refusing), isSame);
 });
 
 await test("a step can give undefined as a value", async () => {

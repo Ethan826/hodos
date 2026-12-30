@@ -130,10 +130,35 @@ await test("sequence waits for promises that have started", async () => {
   const done = await sequenceAsync(promises);
   assert.equal(extract(done), 5);
   const bad = map(focused, value =>
-    pause(value).then(() => Promise.reject(new Error(String(value)))),
+    pause(20 - value).then(() => Promise.reject(new Error(String(value)))),
   );
   const [outcome] = await Promise.allSettled([sequenceAsync(bad)]);
-  assert.equal(reasonOf(outcome), "Error: 0");
+  // The last entry fails first, and the result does not wait for the others.
+  assert.equal(reasonOf(outcome), "Error: 6");
+});
+
+await test("sequence does not wait for promises that never end", async () => {
+  const never = new Promise<number>(() => undefined);
+  const refuse = () => Promise.reject<number>(new Error("bad"));
+  const promises = map(focused, value =>
+    value === 6 ? pause(5).then(refuse) : never,
+  );
+  const [outcome] = await Promise.allSettled([
+    Promise.race([sequenceAsync(promises), pause(500)]),
+  ]);
+  assert.equal(reasonOf(outcome), "Error: bad");
+});
+
+await test("a limit of undefined is one call at a time", async () => {
+  const { most } = await observe(good, { concurrency: undefined });
+  assert.equal(most, 1);
+});
+
+await test("the largest whole number is a limit", async () => {
+  const concurrency = Number.MAX_SAFE_INTEGER;
+  const { outcome, most } = await observe(good, { concurrency });
+  assert.equal(outcome.status, "fulfilled");
+  assert.equal(most, 7);
 });
 
 await test("a tree of functions is started one by one", async () => {

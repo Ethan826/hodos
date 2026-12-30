@@ -21,6 +21,11 @@
   "H6": "A step can give `undefined` as a value",
   "H7": "A traversal works for a folder with 200,000 entries, and for 100,000 folders inside each other",
   "H8": "`extend` works out what `safeTraverse` then loads",
+  "H5b": "`safeSequence` gives the first failure in the order of the tree",
+  "H7b": "In such a large tree, each entry gets its own new value",
+  "H9": "`traverseList` keeps each of 200,000 items in its place",
+  "H10": "`traverse` keeps the value of each of 100,000 folders inside each other",
+  "A1b": "A limit of `undefined` is one call at a time too",
   "A1": "Without a limit, one call runs at a time",
   "A2": "Never more calls than the limit run at once",
   "A3": "As many calls as the limit run at once",
@@ -30,6 +35,8 @@
   "A7": "If several fail, the reason is that of the first in time",
   "A8": "Several failures leave no rejection that nobody handles",
   "A9": "`sequenceAsync` is rejected as soon as one promise is",
+  "A9b": "`sequenceAsync` does not wait for a promise that never ends",
+  "A10": "A limit of `Number.MAX_SAFE_INTEGER` is accepted",
   "L1": "`traverse` obeys the law of identity",
   "L2": "The steps run in the order of the tree, whatever the focus is",
   "L3": "A list with an odd length keeps its last item",
@@ -51,6 +58,11 @@
   "I6b": "A limit that is a text",
   "I6c": "A limit of `null`",
   "I6d": "A limit that is an object",
+  "I8a": "An error that the step of `safeTraverse` throws reaches the caller as it is",
+  "I8b": "An error that the step of `traverseAsync` throws is the reason of the rejection",
+  "I8c": "The reason of a rejected promise is the reason of the rejection",
+  "I9a": "The zipper is checked before the step",
+  "I9b": "The step is checked before the limit",
   "I7-posix": "The kind of the names stays, in a tree of the target `posix`",
   "I7-win32": "The kind of the names stays, in a tree of the target `win32`",
   "I7-url": "The kind of the names stays, in a tree of the target `url`",
@@ -81,8 +93,8 @@
   },
   {
    "file": "src/domain/traverse-results.ts",
-   "old": "hasFailed || position >= items.length",
-   "new": "position >= items.length",
+   "old": "hasFailed || isPastEnd(position)",
+   "new": "isPastEnd(position)",
    "row": "H2",
    "tests": [
     "test/facade/zipper-traverse.test.ts"
@@ -141,6 +153,51 @@
    "row": "H8",
    "tests": [
     "test/facade/zipper-route-values.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "safeTraverse<N, SafeResult<B, E>, B, E, W>(focused, identity);",
+   "new": "safeTraverse<N, SafeResult<B, E>, B, E, W>(focused, result => (result.success ? result : { ...result, error: undefined }) as never);",
+   "row": "H5b",
+   "tests": [
+    "test/facade/zipper-traverse.test.ts"
+   ]
+  },
+  {
+   "file": "src/features/checked-changes.ts",
+   "old": "put: values => fill(zipper, values),",
+   "new": "put: values => fill(zipper, values.map((value, index) => (index > 5000 ? (values[0] ?? value) : value))),",
+   "row": "H7b",
+   "tests": [
+    "test/facade/zipper-large.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/traverse-list.ts",
+   "old": "{ length: doublings }",
+   "new": "{ length: 10 }",
+   "row": "H9",
+   "tests": [
+    "test/domain/zipper-instances.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-traverse.ts",
+   "old": "return pipe(zipper, valuesOf, collect, put<X>);",
+   "new": "return pipe(zipper, valuesOf, all => all.map((value, index) => (index > 5000 ? (all[0] ?? value) : value)), collect, put<X>);",
+   "row": "H10",
+   "tests": [
+    "test/domain/zipper-instances.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "{ concurrency = defaultConcurrency }: TraverseOptions = {},",
+   "new": "{ concurrency = Infinity }: TraverseOptions = { concurrency: defaultConcurrency },",
+   "row": "A1b",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
    ]
   },
   {
@@ -225,6 +282,24 @@
    ]
   },
   {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "      results[index] = await promise;",
+   "new": "      results[index] = await promise.catch(async (error: unknown) => {\n        await Promise.allSettled(values);\n        throw error;\n      });",
+   "row": "A9b",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-kind.ts",
+   "old": "Number.isSafeInteger(limit) && limit > 0",
+   "new": "Number.isSafeInteger(limit + 1) && limit > 0",
+   "row": "A10",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
    "file": "src/domain/zipper-traverse.ts",
    "old": "        fill(zipper, values),",
    "new": "        fill(zipper, values.toReversed()),",
@@ -244,8 +319,8 @@
   },
   {
    "file": "src/domain/traverse-list.ts",
-   "old": ": left;",
-   "new": ": join(left, left);",
+   "old": "lists.filter(isLeft)",
+   "new": "lists.filter((each, index) => isLeft(each, index) && (index === 0 || index + 1 < length(lists)))",
    "row": "L3",
    "tests": [
     "test/domain/zipper-instances.test.ts"
@@ -271,7 +346,7 @@
   },
   {
    "file": "src/domain/zipper-traverse.ts",
-   "old": "return toTree<X>(run(atTop(tree)));",
+   "old": "return pipe(tree, atTop, run, toTree<X>);",
    "new": "return toTree<X>(applicative.of(atTop({ ...tree, entries: [] } as never)));",
    "row": "L6",
    "tests": [
@@ -410,6 +485,51 @@
    "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
    "new": "typeof concurrency === \"object\" && (concurrency as unknown) !== null ? 1 : pipe(concurrency, checkConcurrency, limitOrThrow)",
    "row": "I6d",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "flow(traversal.step, toResult<B, E>)",
+   "new": "flow((value: A) => { try { return traversal.step(value); } catch (cause) { throw new Error(\"wrapped\", { cause }); } }, toResult<B, E>)",
+   "row": "I8a",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "const promise = step(value);",
+   "new": "const promise = ((): Promise<B> => { try { return step(value); } catch (cause) { throw new Error(\"wrapped\", { cause }); } })();",
+   "row": "I8b",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "results[index] = await promise;",
+   "new": "results[index] = await promise.catch((cause: unknown) => { throw new Error(\"wrapped\", { cause }); });",
+   "row": "I8c",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/features/checked-changes.ts",
+   "old": "  return withCheckedChange(zipper, step, prepare);",
+   "new": "  if (typeof step !== \"function\") return { failure: { _tag: \"NotAFunction\" } } as never;\n  return withCheckedChange(zipper, step, prepare);",
+   "row": "I9a",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "): Promise<Given<N, B, W>> => {\n  const traversal",
+   "new": "): Promise<Given<N, B, W>> => {\n  pipe(concurrency, checkConcurrency, limitOrThrow);\n  const traversal",
+   "row": "I9b",
    "tests": [
     "test/facade/zipper-traverse-inputs.test.ts"
    ]

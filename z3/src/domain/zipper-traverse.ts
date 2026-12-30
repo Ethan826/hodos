@@ -1,3 +1,4 @@
+import { pipe } from "./flow.ts";
 import { traverseList } from "./traverse-list.ts";
 import type { Tree } from "./tree.ts";
 import type { Applicative } from "./type-classes.ts";
@@ -21,7 +22,7 @@ export const traverse = <F extends TypeLambda>(applicative: Applicative<F>) => {
       const put = applicative.map((values: ReadonlyArray<B>) =>
         fill(zipper, values),
       );
-      return put<X>(collect(valuesOf(zipper)));
+      return pipe(zipper, valuesOf, collect, put<X>);
     };
   };
 };
@@ -35,7 +36,7 @@ export const traverseTree = <F extends TypeLambda>(
     const run = overZipper<X, A, B>(step);
     return <N>(tree: Tree<N, A>): Kind<F, X, Tree<N, B>> => {
       const toTree = applicative.map(focusOf<N, B>);
-      return toTree<X>(run(atTop(tree)));
+      return pipe(tree, atTop, run, toTree<X>);
     };
   };
 };
@@ -43,5 +44,6 @@ export const traverseTree = <F extends TypeLambda>(
 /** Changes the value of every entry of a tree. */
 export const mapTree = <A, B>(change: (value: A) => B) => {
   const changeAll = map(change);
-  return <N>(tree: Tree<N, A>): Tree<N, B> => focusOf(changeAll(atTop(tree)));
+  return <N>(tree: Tree<N, A>): Tree<N, B> =>
+    pipe(tree, atTop, changeAll, focusOf);
 };

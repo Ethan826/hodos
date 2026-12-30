@@ -19,8 +19,9 @@ interface Progress {
 export const traverseResults =
   <A, B, E>(step: (item: A) => Result<B, E>) =>
   (items: ReadonlyArray<A>): Result<ReadonlyArray<B>, E> => {
+    const isPastEnd = (position: number) => position >= items.length;
     const takeNext = ({ position, hasFailed }: Progress) =>
-      hasFailed || position >= items.length
+      hasFailed || isPastEnd(position)
         ? none()
         : some(withNext(step(itemAt(items, position)), position));
     const start: Progress = { position: 0, hasFailed: false };

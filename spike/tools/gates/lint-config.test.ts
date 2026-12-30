@@ -75,7 +75,7 @@ await test("lint inventories and warnings fail closed", () => {
 await test("configuration adjustments require exact matches", async () => {
   const config = await buildLintConfig(repository);
   assert.ok(config.length > 0);
-  const tags = [
+  const removedSelectors = [
     "ThrowStatement",
     "MemberExpression[property.name='_tag']",
     "MemberExpression[property.name='length']:not(CallExpression > .callee)",
@@ -131,16 +131,18 @@ await test("configuration adjustments require exact matches", async () => {
     const count = String(selectors.filter(isSelector).length);
     return `Expected one ${selector}, got ${count}`;
   };
-  assert.ok(adaptConfig(synthetic(1, tags, asyncSelectors), []).length);
+  assert.ok(
+    adaptConfig(synthetic(1, removedSelectors, asyncSelectors), []).length,
+  );
   for (const count of [0, 2])
     assert.throws(
-      () => adaptConfig(synthetic(count, tags, asyncSelectors), []),
+      () => adaptConfig(synthetic(count, removedSelectors, asyncSelectors), []),
       /native properties object/,
     );
-  for (const selector of tags) {
+  for (const selector of removedSelectors) {
     for (const changed of [
-      tags.filter(item => item !== selector),
-      [...tags, selector],
+      removedSelectors.filter(item => item !== selector),
+      [...removedSelectors, selector],
     ]) {
       assert.throws(
         () => adaptConfig(synthetic(1, changed, asyncSelectors), []),
@@ -153,10 +155,13 @@ await test("configuration adjustments require exact matches", async () => {
       asyncSelectors.filter(item => item !== selector),
       [...asyncSelectors, selector],
     ]) {
-      assert.throws(() => adaptConfig(synthetic(1, tags, changed), []), {
-        name: "Error",
-        message: exactly(selector, changed),
-      });
+      assert.throws(
+        () => adaptConfig(synthetic(1, removedSelectors, changed), []),
+        {
+          name: "Error",
+          message: exactly(selector, changed),
+        },
+      );
     }
   }
 });
