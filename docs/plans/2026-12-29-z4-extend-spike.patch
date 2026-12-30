@@ -1,0 +1,1419 @@
+diff --git a/src/domain/route-zipper.ts b/src/domain/route-zipper.ts
+index 2723187..0fea245 100644
+--- a/src/domain/route-zipper.ts
++++ b/src/domain/route-zipper.ts
+@@ -111,8 +111,10 @@ export type CheckWay<Z> =
+ type AnyParam = Param<string, AnyConversion>;
+ 
+ /**
+- * Marks a second parameter in a tuple of entries as refused. Types for
+- * ordinary arrays leave the entries to the runtime check in `routeTree`.
++ * Marks a second parameter in a list of entries as refused, as far as the list
++ * is written out from its start. TypeScript knows the entries before a spread
++ * list, such as the first two in `[[id, leaf], [slug, leaf], ...others]`. It
++ * leaves the others to the check that `routeTree` makes when it runs.
+  */
+ export type CheckEntries<
+   Entries,
+@@ -124,9 +126,11 @@ export type CheckEntries<
+       IsParameterEntry<First> extends true ? true : HasParameter,
+       readonly [...Done, CheckEntry<First, HasParameter>]
+     >
+-  : Entries extends readonly []
+-    ? Done
+-    : Entries;
++  : Done extends readonly []
++    ? Entries
++    : Entries extends ReadonlyArray<unknown>
++      ? readonly [...Done, ...Entries]
++      : Entries;
+ 
+ /** Refuses an entry if it and a preceding entry are both parameters. */
+ type CheckEntry<Entry, HasParameter> =
+diff --git a/src/domain/zipper-extend.ts b/src/domain/zipper-extend.ts
+new file mode 100644
+index 0000000..82095cc
+--- /dev/null
++++ b/src/domain/zipper-extend.ts
+@@ -0,0 +1,28 @@
++import { pipe } from "./flow.ts";
++import type { Zipper } from "./zipper.ts";
++import { extract } from "./zipper.ts";
++import type { Stop } from "./zipper-rebuild.ts";
++import { rebuild } from "./zipper-rebuild.ts";
++
++/**
++ * Gives every entry of the whole tree a new value, which `change` works out
++ * from a zipper at that entry. So the new value can depend on everything
++ * below the entry, above it, and beside it. The names, the order, and the
++ * focus stay as they are. `change` always sees the old values. It is called
++ * once for each entry, in an order that is not promised, so it should be pure.
++ */
++export const extend = <N, A, B>(change: (zipper: Zipper<N, A>) => B) => {
++  const changeAt = ({ zipper }: Stop<N, A>) => change(zipper);
++  return rebuild(changeAt);
++};
++
++/**
++ * Changes the value of every entry, one at a time. It is `extend` for a
++ * function that looks at nothing but the value.
++ */
++export const map =
++  <A, B>(change: (value: A) => B) =>
++  <N>(zipper: Zipper<N, A>): Zipper<N, B> => {
++    const changeHere = (here: Zipper<N, A>) => change(extract(here));
++    return pipe(zipper, extend(changeHere));
++  };
+diff --git a/src/domain/zipper-rebuild.ts b/src/domain/zipper-rebuild.ts
+new file mode 100644
+index 0000000..be94cf1
+--- /dev/null
++++ b/src/domain/zipper-rebuild.ts
+@@ -0,0 +1,160 @@
++import { pipe } from "./flow.ts";
++import { itemAt } from "./holes.ts";
++import { isNonEmpty, length } from "./list.ts";
++import type { Option } from "./option.ts";
++import {
++  flatMap,
++  fromNullishOr,
++  getOrElse,
++  map,
++  none,
++  some,
++} from "./option.ts";
++import type { Entry } from "./tree.ts";
++import { entriesOf, entryAt, entryOf, refill, sizeOf } from "./tree.ts";
++import { unfold } from "./unfold.ts";
++import type { Place, Zipper } from "./zipper.ts";
++import { atTop, enter, extract, focusOf, placesOf, top } from "./zipper.ts";
++
++/**
++ * An entry of the whole tree, as a zipper that can look around. `order` is
++ * its number in reading order, from 0 at the top: an entry comes before the
++ * entries below it, and those come in their order, as in an indented list.
++ */
++export interface Stop<in out N, out A> {
++  readonly zipper: Zipper<N, A>;
++  readonly order: number;
++}
++
++/** An entry below the top, which has a name. */
++interface NamedStop<in out N, out A> extends Stop<N, A> {
++  readonly name: N;
++}
++
++/** All the entries that are equally far below the top, in order. */
++type Level<N, A> = ReadonlyArray<NamedStop<N, A>>;
++
++/** The next entry of a level to make, and where the entries below it start. */
++interface Cursor {
++  readonly position: number;
++  readonly start: number;
++}
++
++/**
++ * Gives every entry of the whole tree the value that `valueAt` has for it,
++ * and keeps the names, the order, and the focus. It calls `valueAt` once for
++ * each entry.
++ *
++ * It makes the zippers level by level from the top, and then the new trees
++ * from the lowest level up, so that the trees below an entry are there when
++ * the entry is made.
++ */
++export const rebuild =
++  <N, A, B>(valueAt: (stop: Stop<N, A>) => B) =>
++  (zipper: Zipper<N, A>): Zipper<N, B> => {
++    const first = firstStop(zipper);
++    const below = levelsBelow(first);
++    const entries = below.reduceRight(rebuildLevel(valueAt), noEntries<N, B>());
++    const rebuilt = refill(focusOf(first.zipper), valueAt(first), entries);
++    return placesOf(zipper).reduceRight(enterAgain, atTop(rebuilt));
++  };
++
++/** The values of all entries of the whole tree, in reading order. */
++export const valuesOf = <N, A>(zipper: Zipper<N, A>): ReadonlyArray<A> => {
++  const first = firstStop(zipper);
++  const stops: ReadonlyArray<Stop<N, A>> = [
++    first,
++    ...levelsBelow(first).flat(),
++  ];
++  return [...stops].sort(byOrder).map(valueAtStop);
++};
++
++/**
++ * Gives the entries of the whole tree new values, in the order of `valuesOf`.
++ * The caller must pass exactly one for each entry.
++ */
++export const fill = <N, A, B>(
++  zipper: Zipper<N, A>,
++  values: ReadonlyArray<B>,
++): Zipper<N, B> => {
++  const valueAt = ({ order }: Stop<N, A>) => itemAt(values, order);
++  return pipe(zipper, rebuild(valueAt));
++};
++
++const firstStop = <N, A>(zipper: Zipper<N, A>): Stop<N, A> => ({
++  zipper: top(zipper),
++  order: 0,
++});
++
++const valueAtStop = <N, A>({ zipper }: Stop<N, A>): A => extract(zipper);
++
++const byOrder = <N>(left: Stop<N, unknown>, right: Stop<N, unknown>): number =>
++  left.order - right.order;
++
++const levelsBelow = <N, A>(first: Stop<N, A>): ReadonlyArray<Level<N, A>> =>
++  pipe(stopsBelow(first), unfold(nextLevel<N, A>));
++
++/**
++ * The entries just below a stop. The first has the next number, and each
++ * other one the number after everything below the one before it.
++ */
++const stopsBelow = <N, A>({ zipper, order }: Stop<N, A>): Level<N, A> => {
++  const tree = focusOf(zipper);
++  const stopAt = ({ position, start }: Cursor) => {
++    const stop = ({ name, tree: own }: Entry<N, A>) => {
++      const next = { position: position + 1, start: start + sizeOf(own) };
++      const toStop = (below: Zipper<N, A>) =>
++        [{ name, zipper: below, order: start }, next] as const;
++      return pipe(zipper, enter(position), map(toStop));
++    };
++    return pipe(tree, entryAt(position), flatMap(stop));
++  };
++  const cursor: Cursor = { position: 0, start: order + 1 };
++  return isNonEmpty(entriesOf(tree)) ? pipe(cursor, unfold(stopAt)) : [];
++};
++
++/** Gives a level that has entries, and all the entries just below them. */
++const nextLevel = <N, A>(
++  level: Level<N, A>,
++): Option<readonly [Level<N, A>, Level<N, A>]> =>
++  isNonEmpty(level) ? some([level, level.flatMap(stopsBelow)]) : none();
++
++/**
++ * Makes the new entries of a level. `below` has the new entries of the next
++ * level, first those of the first folder, then those of the second. The
++ * cursor counts how many of them the folders before took.
++ */
++const rebuildLevel =
++  <N, A, B>(valueAt: (stop: Stop<N, A>) => B) =>
++  (
++    below: ReadonlyArray<Entry<N, B>>,
++    level: Level<N, A>,
++  ): ReadonlyArray<Entry<N, B>> => {
++    const rebuildAt = ({ position, start }: Cursor) => {
++      const make = (stop: NamedStop<N, A>) => {
++        const old = focusOf(stop.zipper);
++        const end = start + length(entriesOf(old));
++        const tree = refill(old, valueAt(stop), below.slice(start, end));
++        const next: Cursor = { position: position + 1, start: end };
++        return [entryOf(stop.name, tree), next] as const;
++      };
++      return pipe(level[position], fromNullishOr, map(make));
++    };
++    const cursor: Cursor = { position: 0, start: 0 };
++    return pipe(cursor, unfold(rebuildAt));
++  };
++
++const noEntries = <N, B>(): ReadonlyArray<Entry<N, B>> => [];
++
++/**
++ * Goes down by index on the way back to the focus. The new tree has an entry
++ * wherever the old one had, so the way is always there. TypeScript cannot see
++ * that, so for an index with no entry this stays where it is.
++ */
++const enterAgain = <N, B>(
++  above: Zipper<N, B>,
++  { position }: Place<N, unknown>,
++): Zipper<N, B> => {
++  const stay = () => above;
++  return pipe(above, enter(position), getOrElse(stay));
++};
+diff --git a/src/facade/zipper/changing.ts b/src/facade/zipper/changing.ts
+new file mode 100644
+index 0000000..4be7996
+--- /dev/null
++++ b/src/facade/zipper/changing.ts
+@@ -0,0 +1,63 @@
++import type { Given, Waiting } from "../../domain/route-zipper.ts";
++import { pipe } from "../../domain/flow.ts";
++import type { Zipper } from "../../domain/zipper.ts";
++import * as core from "../../features/checked-changes.ts";
++import { changeFailure } from "../../format/public-zipper-failure.ts";
++import { valueOrThrow } from "../throwing.ts";
++
++// These functions fail only for a value of the wrong kind, so they have no
++// safe form.
++
++const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
++
++/**
++ * Gives every entry of the whole tree a new value, and keeps the names, the
++ * order, and the focus. `change` gets a zipper at the entry, so the new value
++ * can depend on what is below the entry, above it, and beside it. It always
++ * sees the old values. `extract`, `map`, and `extend` make a zipper a
++ * comonad, which is a context with a current place, where every place can be
++ * given a value worked out from the whole.
++ *
++ * `change` is called once for each entry, in no promised order, so it should
++ * be pure. The time grows a little faster than the number of entries, as
++ * n log n, and the time that `change` takes comes on top. A `change` that
++ * reads everything below its entry reads a deep entry once for each folder
++ * above it.
++ *
++ * It throws a plain `Error` whose `cause` has the code `NotAZipper` or
++ * `NotAFunction` for a value of the wrong kind.
++ *
++ * @example
++ * ```ts
++ * const countBelow = (focused: Zipper<Segment<"posix">, number>) =>
++ *   children(focused).length;
++ * const counts = extend(zipper(project), countBelow);
++ * ```
++ */
++export function extend<N, A, B, W>(
++  focused: Waiting<N, A, W>,
++  change: (focused: Zipper<N, A>) => B,
++): Given<N, B, W>;
++/** The core knows nothing of ways, so the type above adds them. */
++export function extend<N, A, B>(
++  focused: Zipper<N, A>,
++  change: (focused: Zipper<N, A>) => B,
++): unknown {
++  return pipe(core.extendWith(focused, change), changedOrThrow);
++}
++
++/**
++ * Changes the value of every entry, one at a time, and keeps the names, the
++ * order, and the focus. It throws as `extend` does.
++ */
++export function map<N, A, B, W>(
++  focused: Waiting<N, A, W>,
++  change: (value: A) => B,
++): Given<N, B, W>;
++/** The core knows nothing of ways, so the type above adds them. */
++export function map<N, A, B>(
++  focused: Zipper<N, A>,
++  change: (value: A) => B,
++): unknown {
++  return pipe(core.mapWith(focused, change), changedOrThrow);
++}
+diff --git a/src/facade/zipper/index.ts b/src/facade/zipper/index.ts
+index f07b143..1957e20 100644
+--- a/src/facade/zipper/index.ts
++++ b/src/facade/zipper/index.ts
+@@ -1,5 +1,6 @@
+ export type * from "./named-types.ts";
+ export * from "./reading.ts";
++export { extend, map } from "./changing.ts";
+ export { edit, replace } from "./replacing.ts";
+ export { safeInsert, safeRemove, safeRename } from "./editing.ts";
+ export { routeTree, safeRouteTree, safeTree, tree } from "./making.ts";
+diff --git a/src/features/checked-changes.ts b/src/features/checked-changes.ts
+new file mode 100644
+index 0000000..5be5f84
+--- /dev/null
++++ b/src/features/checked-changes.ts
+@@ -0,0 +1,39 @@
++import { pipe } from "../domain/flow.ts";
++import type { NotAFunction } from "../domain/function-kind.ts";
++import { checkFunction } from "../domain/function-kind.ts";
++import type { Result } from "../domain/result.ts";
++import { flatMap, map } from "../domain/result.ts";
++import type { Zipper } from "../domain/zipper.ts";
++import * as extension from "../domain/zipper-extend.ts";
++import type { NotAZipper } from "../domain/zipper-kind.ts";
++import { checkZipper } from "../domain/zipper-kind.ts";
++
++// The functions that look at every entry of a tree.
++
++/** Gives every entry a value that is worked out from a zipper there. */
++export const extendWith = <N, A, B>(
++  zipper: Zipper<N, A>,
++  change: (zipper: Zipper<N, A>) => B,
++) => {
++  const run = (checked: typeof change) =>
++    pipe(zipper, extension.extend(checked));
++  return pipe(checkBoth(zipper, change), map(run));
++};
++
++/** Gives every entry a value that is worked out from its old value. */
++export const mapWith = <N, A, B>(
++  zipper: Zipper<N, A>,
++  change: (value: A) => B,
++) => {
++  const run = (checked: typeof change) => pipe(zipper, extension.map(checked));
++  return pipe(checkBoth(zipper, change), map(run));
++};
++
++/** Checks a zipper, and then a function that it is to be used with. */
++const checkBoth = <F>(
++  zipper: unknown,
++  change: F,
++): Result<F, NotAZipper | NotAFunction> => {
++  const checkGiven = () => checkFunction(change);
++  return pipe(zipper, checkZipper, flatMap(checkGiven));
++};
+diff --git a/test/domain/zipper-rebuild.test.ts b/test/domain/zipper-rebuild.test.ts
+new file mode 100644
+index 0000000..2579c7c
+--- /dev/null
++++ b/test/domain/zipper-rebuild.test.ts
+@@ -0,0 +1,70 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { Tree } from "../../src/domain/tree.ts";
++import { entryOf, sizeOf, valueOf } from "../../src/domain/tree.ts";
++import { atTop, down, extract, root } from "../../src/domain/zipper.ts";
++import { map } from "../../src/domain/zipper-extend.ts";
++import { fill, valuesOf } from "../../src/domain/zipper-rebuild.ts";
++import type { Name } from "./small-trees.ts";
++import {
++  assertFrozen,
++  checkDerived,
++  present,
++  segment,
++  treeWith,
++} from "./small-trees.ts";
++import { plainSubjects, stateOf, subjects } from "./small-zippers.ts";
++
++// The values of a whole tree as a list, and a tree with other values. The
++// search looks at every small tree with the focus at each entry.
++
++await test("the values come in reading order, from the top", () => {
++  for (const { focused, state } of subjects)
++    assert.deepEqual(
++      valuesOf(focused),
++      state.rows.map(([, value]) => value),
++    );
++});
++
++await test("fill puts one value at each entry, and keeps the rest", () => {
++  for (const { focused, state } of subjects) {
++    const numbers = state.rows.map((_, index) => 100 + index);
++    const filled = fill(focused, numbers);
++    const rows = state.rows.map(([path], index) => [path, 100 + index]);
++    assert.deepEqual(stateOf(filled), { rows, at: state.at });
++    checkDerived(root(filled));
++  }
++});
++
++await test("a rebuilt zipper cannot be changed", () => {
++  for (const { focused } of plainSubjects.slice(0, 100))
++    assertFrozen(map((value: number) => value)(focused));
++});
++
++// Node takes 120,000 arguments in one call, so a smaller folder would not
++// show a function that passes each entry as an argument.
++const size = 200_000;
++const numbers = Array.from({ length: size }, (_, index) => index);
++const add = (value: number) => value + 1;
++
++await test("map changes 200,000 levels", () => {
++  const name = segment("a");
++  const deep = numbers.reduce<Tree<Name, number>>(
++    below => treeWith(1, [entryOf(name, below)]),
++    treeWith(1, []),
++  );
++  const mapped = map(add)(atTop(deep));
++  assert.equal(sizeOf(root(mapped)), size + 1);
++  assert.ok(valuesOf(mapped).every(value => value === 2));
++});
++
++await test("map changes a folder with 200,000 entries", () => {
++  const nameAt = (index: number) => segment("f" + String(index));
++  const wide = treeWith(
++    1,
++    numbers.map(index => entryOf(nameAt(index), treeWith(index, []))),
++  );
++  const mapped = map(add)(atTop(wide));
++  assert.equal(valueOf(root(mapped)), 2);
++  assert.equal(extract(present(down(nameAt(size - 1))(mapped))), size);
++});
+diff --git a/test/facade/zipper-arbitraries.ts b/test/facade/zipper-arbitraries.ts
+new file mode 100644
+index 0000000..bdb8958
+--- /dev/null
++++ b/test/facade/zipper-arbitraries.ts
+@@ -0,0 +1,37 @@
++import * as fc from "fast-check";
++import type { Row, State } from "../domain/zipper-oracle.ts";
++
++// Generators of trees for the tests with random cases. They build valid trees:
++// the names of a folder are a shuffled part of a fixed list, so no two are the
++// same and nothing is thrown away.
++
++/** Names that are easy to take for each other, or that JavaScript has. */
++const pool = ["a", "A", "é", "e\u0301", "0", "10", "__proto__", "toString"];
++/** One of these names. */
++export const name = fc.constantFrom(...pool);
++/** The names of a way, from none to four. */
++export const word = fc.array(name, { maxLength: 4 });
++
++/** A tree as the oracle has it. */
++export type Rows = ReadonlyArray<Row>;
++
++const under = (name: string, rows: Rows) =>
++  rows.map(([path, value]): Row => [`/${name}${path}`, value]);
++
++/** The rows of a tree that is at most `depth` levels deep below its top. */
++export const rowsOfDepth = (depth: number): fc.Arbitrary<Rows> => {
++  const top = fc.integer().map((value): Row => ["", value]);
++  if (depth === 0) return top.map(row => [row]);
++  const below = rowsOfDepth(depth - 1);
++  const named = (names: ReadonlyArray<string>) =>
++    fc.tuple(...names.map(each => below.map(rows => under(each, rows))));
++  const lists = fc.shuffledSubarray(pool, { maxLength: 5 }).chain(named);
++  return fc.tuple(top, lists).map(([row, rows]) => [row, ...rows.flat()]);
++};
++
++/** A tree with the focus at any of its entries. */
++export const state: fc.Arbitrary<State> = rowsOfDepth(3).chain(rows =>
++  fc
++    .nat({ max: rows.length - 1 })
++    .map(index => ({ rows, at: rows[index]?.[0] ?? "" })),
++);
+diff --git a/test/facade/zipper-extend.test.ts b/test/facade/zipper-extend.test.ts
+new file mode 100644
+index 0000000..858b1d2
+--- /dev/null
++++ b/test/facade/zipper-extend.test.ts
+@@ -0,0 +1,148 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as fc from "fast-check";
++import { posix, textOf } from "../../src/facade/index.ts";
++import type { Segment, Zipper } from "../../src/facade/zipper/index.ts";
++import {
++  children,
++  extend,
++  extract,
++  map,
++  root,
++  safeFollow,
++  segments,
++  tree,
++  zipper,
++} from "../../src/facade/zipper/index.ts";
++import * as oracle from "../domain/zipper-oracle.ts";
++import type { Rows } from "./zipper-arbitraries.ts";
++import { rowsOfDepth } from "./zipper-arbitraries.ts";
++import type { Posix } from "./zipper-subjects.ts";
++import {
++  dataOf,
++  plainSubjects,
++  rowsOf,
++  size,
++  stateOf,
++  subjects,
++  zipperOf,
++} from "./zipper-subjects.ts";
++
++// `extend` and `map`, on the zippers of `zipper-search.test.ts` and on one
++// project.
++
++const all = subjects(size);
++const plain = plainSubjects(size);
++
++/** Tells everything that can be seen from a place, so it can hide nothing. */
++const tellAll = (focused: Posix<unknown>) => JSON.stringify(stateOf(focused));
++
++await test("extend gives each entry what is seen from there", () => {
++  for (const { focused, state } of all) {
++    const expected = oracle.extend(state, seen => JSON.stringify(seen));
++    assert.deepEqual(stateOf(extend(focused, tellAll)), expected);
++  }
++});
++
++await test("extend and extract are a comonad, and map is an extend", () => {
++  for (const { focused, state } of plain) {
++    assert.deepEqual(stateOf(extend(focused, extract)), state);
++    const told = extend(focused, tellAll);
++    assert.equal(extract(told), tellAll(focused));
++    assert.deepEqual(
++      stateOf(extend(told, tellAll)),
++      stateOf(extend(focused, here => tellAll(extend(here, tellAll)))),
++    );
++    const change = (value: number) => `value ${String(value)}`;
++    const mapped = stateOf(map(focused, change));
++    assert.deepEqual(
++      mapped,
++      stateOf(extend(focused, here => change(extract(here)))),
++    );
++    const rows = state.rows.map(([path, value]) => [path, change(value)]);
++    assert.deepEqual(mapped, { ...state, rows });
++  }
++});
++
++const segment = posix.segment;
++const file = (size: number) => tree("posix", size);
++
++/** A folder with the size of each file, and 0 for each folder. */
++const project = tree("posix", 0, [
++  [segment("README.md"), file(120)],
++  [
++    segment("src"),
++    tree("posix", 0, [
++      [segment("index.ts"), file(80)],
++      [segment("lib"), tree("posix", 0, [[segment("a.ts"), file(5)]])],
++    ]),
++  ],
++]);
++
++const at = (text: string) =>
++  dataOf(safeFollow(zipper(project), posix.parse("rel", "file", text)));
++
++const pathOf = (focused: Zipper<Segment<"posix">, unknown>) =>
++  segments(focused).map(textOf).join("/");
++
++await test("extend works out the size of each folder", () => {
++  const total = (focused: Zipper<Segment<"posix">, number>): number =>
++    children(focused)
++      .map(total)
++      .reduce((sum, size) => sum + size, extract(focused));
++  const totals = extend(at("src/lib"), total);
++  assert.equal(extract(totals), 5);
++  assert.deepEqual(rowsOf(root(totals)), [
++    ["", 205],
++    ["/README.md", 120],
++    ["/src", 85],
++    ["/src/index.ts", 80],
++    ["/src/lib", 5],
++    ["/src/lib/a.ts", 5],
++  ]);
++});
++
++await test("extend calls its function once for each entry", () => {
++  const seen: Array<string> = [];
++  extend(at("src"), focused => seen.push(pathOf(focused)));
++  assert.deepEqual(
++    seen.sort(),
++    rowsOf(project)
++      .map(([path]) => path.slice(1))
++      .sort(),
++  );
++});
++
++await test("map changes each value and keeps the focus", () => {
++  const texts = map(at("src/index.ts"), String);
++  assert.equal(extract(texts), "80");
++  assert.equal(pathOf(texts), "src/index.ts");
++});
++
++await test("extend keeps a value that is undefined, null, or a list", () => {
++  const odd = tree<"posix", unknown>("posix", undefined, [
++    [segment("a"), tree("posix", null)],
++    [segment("b"), tree("posix", [[1]])],
++  ]);
++  const same = extend(zipper(odd), extract);
++  assert.deepEqual(rowsOf(root(same)), rowsOf(odd));
++});
++
++await test("extend agrees with the oracle and the laws", async () => {
++  const tell = (focused: Posix<unknown>) => JSON.stringify(stateOf(focused));
++  const length = (here: Posix<unknown>) => tell(here).length;
++  const compare = (rows: Rows) => {
++    const start = { rows, at: "" };
++    const focused = zipperOf(start);
++    const told = extend(focused, tell);
++    const expected = oracle.extend(start, seen => JSON.stringify(seen));
++    assert.deepEqual(stateOf(told), expected);
++    assert.deepEqual(stateOf(extend(focused, extract)), start);
++    assert.equal(extract(told), tell(focused));
++    assert.deepEqual(
++      stateOf(extend(told, length)),
++      stateOf(extend(focused, here => length(extend(here, tell)))),
++    );
++  };
++  await fc.assert(fc.property(rowsOfDepth(2), compare), { numRuns: 50 });
++});
+diff --git a/test/facade/zipper-nav.test.ts b/test/facade/zipper-nav.test.ts
+new file mode 100644
+index 0000000..a1c35dc
+--- /dev/null
++++ b/test/facade/zipper-nav.test.ts
+@@ -0,0 +1,116 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix } from "../../src/facade/index.ts";
++import {
++  extract,
++  safeDown,
++  tree,
++  zipper,
++} from "../../src/facade/zipper/index.ts";
++import type { Nav } from "./zipper-nav.ts";
++import { go, isCanonical, join, navsOf, reduce, stay } from "./zipper-nav.ts";
++import {
++  absent,
++  alphabet,
++  pathTo,
++  plainSubjects,
++  stateOf,
++} from "./zipper-subjects.ts";
++
++// Every tree with at most four entries, with the focus at each entry. Such a
++// tree is at most three levels deep below its top, so three ups and three
++// names reach every entry from every other one.
++
++const small = plainSubjects(4);
++const deepest = 3;
++
++await test("the paths that go up and down are a monoid", () => {
++  const navs = navsOf(["a", "b"], 3, 3);
++  assert.equal(navs.length, 4 * 15);
++  for (const first of navs) {
++    assert.deepEqual(join(stay, first), first);
++    assert.deepEqual(join(first, stay), first);
++    for (const second of navs)
++      for (const third of navs)
++        assert.deepEqual(
++          join(join(first, second), third),
++          join(first, join(second, third)),
++        );
++  }
++});
++
++/** Where a move ends. A tree has no value twice, so this is enough. */
++const endOf = (result: ReturnType<typeof go>) =>
++  result.success ? pathTo(result.data) + String(extract(result.data)) : "none";
++
++await test("if two moves succeed, the joined move ends there too", () => {
++  const navs = navsOf([...alphabet, absent], 2, 2);
++  let pairs = 0;
++  for (const { focused } of small)
++    for (const first of navs) {
++      const middle = go(focused, first);
++      if (!middle.success) continue;
++      for (const second of navs) {
++        const last = go(middle.data, second);
++        if (!last.success) continue;
++        pairs += 1;
++        assert.equal(endOf(go(focused, join(first, second))), endOf(last));
++      }
++    }
++  assert.ok(pairs > 3000, String(pairs));
++});
++
++await test("the joined move can succeed alone", () => {
++  // Down to a name that is missing, and then up. Step by step the first move
++  // fails. Joined, the two cancel, and nothing is left to fail.
++  const top = zipper(tree("posix", 0));
++  const intoMissing: Nav = { ups: 0, names: ["missing"] };
++  const back: Nav = { ups: 1, names: [] };
++  assert.deepEqual(go(top, intoMissing), {
++    success: false,
++    error: { code: "MissingEntry" },
++  });
++  assert.deepEqual(join(intoMissing, back), stay);
++  const joined = go(top, join(intoMissing, back));
++  assert.ok(joined.success);
++  assert.deepEqual(stateOf(joined.data), stateOf(top));
++});
++
++await test("one canonical move leads from each entry to each other", () => {
++  const navs = navsOf(alphabet, deepest, deepest);
++  for (const { focused, state } of small) {
++    const canonical = navs.filter(nav => isCanonical(focused, nav));
++    const ends = canonical
++      .map(nav => go(focused, nav))
++      .flatMap(result => (result.success ? [pathTo(result.data)] : []));
++    const everyEntry = state.rows.map(([path]) => path);
++    assert.deepEqual(ends.sort(), everyEntry.sort());
++  }
++});
++
++await test("reduce gives the canonical move to the same entry", () => {
++  const navs = navsOf(alphabet, deepest, deepest);
++  let shortened = 0;
++  for (const { focused } of small)
++    for (const nav of navs) {
++      const result = go(focused, nav);
++      if (!result.success) continue;
++      const reduced = reduce(focused, nav);
++      assert.ok(isCanonical(focused, reduced));
++      assert.equal(endOf(go(focused, reduced)), endOf(result));
++      if (reduced !== nav) shortened += 1;
++    }
++  assert.ok(shortened > 100, String(shortened));
++});
++
++await test("joining canonical moves need not give a canonical one", () => {
++  const top = zipper(
++    tree("posix", 0, [[posix.segment("a"), tree("posix", 1)]]),
++  );
++  const inA = safeDown(top, posix.segment("a"));
++  assert.ok(inA.success);
++  const joined = join({ ups: 1, names: [] }, { ups: 0, names: ["a"] });
++  assert.deepEqual(joined, { ups: 1, names: ["a"] });
++  assert.equal(isCanonical(inA.data, joined), false);
++  assert.deepEqual(reduce(inA.data, joined), stay);
++});
+diff --git a/test/facade/zipper-nav.ts b/test/facade/zipper-nav.ts
+new file mode 100644
+index 0000000..6608ad7
+--- /dev/null
++++ b/test/facade/zipper-nav.ts
+@@ -0,0 +1,78 @@
++import type { SafeResult } from "../../src/facade/zipper/index.ts";
++import { safeFollow, safeUp } from "../../src/facade/zipper/index.ts";
++import { namesIn } from "../domain/zipper-oracle.ts";
++import type { Posix } from "./zipper-subjects.ts";
++import { pathTo, wayOf } from "./zipper-subjects.ts";
++
++/**
++ * A path that first goes up and then down, such as `../../src/lib`, which is
++ * `{ ups: 2, names: ["src", "lib"] }`. Hodos has no such path, so this is
++ * for the tests only.
++ */
++export interface Nav {
++  readonly ups: number;
++  readonly names: ReadonlyArray<string>;
++}
++
++export const stay: Nav = { ups: 0, names: [] };
++
++/** Joins two of them. An `up` cancels the last name before it. */
++export const join = (first: Nav, second: Nav): Nav => {
++  const kept = first.names.length - second.ups;
++  return kept >= 0
++    ? {
++        ups: first.ups,
++        names: [...first.names.slice(0, kept), ...second.names],
++      }
++    : { ups: first.ups - kept, names: second.names };
++};
++
++/** Goes up as often as it says, and then down through the names. */
++export const go = (focused: Posix, { ups, names }: Nav) => {
++  let result: SafeResult<Posix, { readonly code: string }> = {
++    success: true,
++    data: focused,
++  };
++  for (let count = 0; count < ups && result.success; count += 1)
++    result = safeUp(result.data);
++  return result.success ? safeFollow(result.data, wayOf(names)) : result;
++};
++
++/** Whether the first name is the one that the last `up` left. */
++const comesBack = (at: string, { ups, names }: Nav) =>
++  ups > 0 && names.length > 0 && namesIn(at).at(-ups) === names[0];
++
++export const isCanonical = (focused: Posix, nav: Nav): boolean =>
++  !comesBack(pathTo(focused), nav);
++
++/** Cancels the last `up` against the first name, as long as it can. */
++export const reduce = (focused: Posix, nav: Nav): Nav => {
++  let reduced = nav;
++  while (comesBack(pathTo(focused), reduced))
++    reduced = { ups: reduced.ups - 1, names: reduced.names.slice(1) };
++  return reduced;
++};
++
++/** Every list of at most `length` of the names. */
++export const wordsOf = (
++  names: ReadonlyArray<string>,
++  length: number,
++): ReadonlyArray<ReadonlyArray<string>> =>
++  length === 0
++    ? [[]]
++    : [
++        [],
++        ...wordsOf(names, length - 1).flatMap(word =>
++          names.map(name => [name, ...word]),
++        ),
++      ];
++
++/** Every `Nav` with at most so many ups and names. */
++export const navsOf = (
++  names: ReadonlyArray<string>,
++  ups: number,
++  length: number,
++): ReadonlyArray<Nav> =>
++  Array.from({ length: ups + 1 }, (_, count) =>
++    wordsOf(names, length).map(word => ({ ups: count, names: word })),
++  ).flat();
+diff --git a/test/facade/zipper-properties.test.ts b/test/facade/zipper-properties.test.ts
+new file mode 100644
+index 0000000..975d33b
+--- /dev/null
++++ b/test/facade/zipper-properties.test.ts
+@@ -0,0 +1,112 @@
++import { test } from "node:test";
++import * as fc from "fast-check";
++import { append, posix } from "../../src/facade/index.ts";
++import {
++  replace,
++  safeDown,
++  safeFollow,
++  safeInsert,
++  safeRemove,
++  safeRename,
++  safeUp,
++} from "../../src/facade/zipper/index.ts";
++import type { State } from "../domain/zipper-oracle.ts";
++import * as oracle from "../domain/zipper-oracle.ts";
++import type { Rows } from "./zipper-arbitraries.ts";
++import { name, rowsOfDepth, state, word } from "./zipper-arbitraries.ts";
++import type { Subject } from "./zipper-subjects.ts";
++import { agree, treeOf, wayOf, zipperOf } from "./zipper-subjects.ts";
++
++// Larger trees than the search has, and long series of edits.
++
++interface Step {
++  readonly kind: "down" | "up" | "remove" | "rename" | "insert" | "replace";
++  readonly name: string;
++  readonly rows: Rows;
++}
++
++/** One move or edit. Some kinds have no use for the name or the rows. */
++const step: fc.Arbitrary<Step> = fc.record({
++  kind: fc.constantFrom("down", "up", "remove", "rename", "insert", "replace"),
++  name,
++  rows: rowsOfDepth(1),
++});
++
++/** Does a step in Hodos and in the oracle, and says how it would be refused. */
++const doBoth = ({ focused, state }: Subject, { kind, name, rows }: Step) => {
++  const segment = posix.segment(name);
++  const atTop = state.at === "";
++  switch (kind) {
++    case "down":
++      return {
++        result: safeDown(focused, segment),
++        expected: oracle.down(state, name),
++        code: "MissingEntry",
++      };
++    case "up":
++      return {
++        result: safeUp(focused),
++        expected: oracle.up(state),
++        code: "NoParent",
++      };
++    case "remove":
++      return {
++        result: safeRemove(focused),
++        expected: oracle.remove(state),
++        code: "NoParent",
++      };
++    case "rename":
++      return {
++        result: safeRename(focused, segment),
++        expected: oracle.rename(state, name),
++        code: atTop ? "NoParent" : "NameTaken",
++      };
++    case "insert":
++      return {
++        result: safeInsert(focused, segment, treeOf(rows)),
++        expected: oracle.insert(state, name, rows),
++        code: "NameTaken",
++      };
++    case "replace": {
++      const data = replace(focused, treeOf(rows));
++      return {
++        result: { success: true, data } as const,
++        expected: oracle.replace(state, rows),
++        code: "none",
++      };
++    }
++  }
++};
++
++await test("many moves and edits agree with the oracle", async () => {
++  const run = (start: State, steps: ReadonlyArray<Step>) => {
++    let subject: Subject = { focused: zipperOf(start), state: start };
++    for (const each of steps) {
++      const { result, expected, code } = doBoth(subject, each);
++      agree(result, expected, code);
++      if (result.success && expected !== undefined)
++        subject = { focused: result.data, state: expected };
++    }
++  };
++  const steps = fc.array(step, { maxLength: 30 });
++  await fc.assert(fc.property(state, steps, run), { numRuns: 300 });
++});
++
++await test("following joined paths is following each", async () => {
++  const compare = (
++    start: State,
++    first: Array<string>,
++    second: Array<string>,
++  ) => {
++    const focused = zipperOf(start);
++    const [one, two] = [wayOf(first), wayOf(second)];
++    const middle = safeFollow(focused, one);
++    const stepwise = middle.success ? safeFollow(middle.data, two) : middle;
++    const joined = safeFollow(focused, append(one, two));
++    const at = start.at + oracle.pathOf([...first, ...second]);
++    const expected = oracle.has(start, at) ? { ...start, at } : undefined;
++    agree(joined, expected, "MissingEntry");
++    agree(stepwise, expected, "MissingEntry");
++  };
++  await fc.assert(fc.property(state, word, word, compare));
++});
+diff --git a/test/facade/zipper-wrong-values.test.ts b/test/facade/zipper-wrong-values.test.ts
+index 6bfb1e7..454b1e8 100644
+--- a/test/facade/zipper-wrong-values.test.ts
++++ b/test/facade/zipper-wrong-values.test.ts
+@@ -5,8 +5,10 @@ import { posix, textOf } from "../../src/facade/index.ts";
+ import {
+   children,
+   edit,
++  extend,
+   extract,
+   focus,
++  map,
+   replace,
+   root,
+   segments,
+@@ -62,6 +64,14 @@ await test("edit throws for a wrong zipper or change", () => {
+   }
+ });
+ 
++for (const [name, call] of Object.entries({ extend, map }))
++  await test(name + " throws for a wrong zipper or change", () => {
++    for (const other of noZippers)
++      assert.throws(() => untyped(call, other, Number), refused("NotAZipper"));
++    for (const other of [undefined, null, 1, {}])
++      assert.throws(() => untyped(call, top, other), refused("NotAFunction"));
++  });
++
+ await test("replace throws for a wrong zipper or tree", () => {
+   for (const other of noZippers)
+     assert.throws(() => untyped(replace, other, leaf), refused("NotAZipper"));
+@@ -71,7 +81,8 @@ await test("replace throws for a wrong zipper or tree", () => {
+ 
+ await test("an error of the change reaches the caller as it is", () => {
+   const change = () => Number(JSON.parse("{"));
+-  assert.throws(() => edit(top, change), SyntaxError);
++  for (const call of [edit, extend, map])
++    assert.throws(() => call(top, change), SyntaxError);
+ });
+ 
+ await test("edit waits for the zipper in a pipe", () => {
+diff --git a/tools/gates/zipper-moves-cost.fixtures.ts b/tools/gates/zipper-moves-cost.fixtures.ts
+index 99755df..0d38e21 100644
+--- a/tools/gates/zipper-moves-cost.fixtures.ts
++++ b/tools/gates/zipper-moves-cost.fixtures.ts
+@@ -8,6 +8,7 @@ import {
+   valueOf,
+ } from "../../src/domain/tree.ts";
+ import { edit, insert } from "../../src/domain/zipper-edits.ts";
++import { extend, map } from "../../src/domain/zipper-extend.ts";
+ import {
+   atTop,
+   down,
+@@ -35,6 +36,7 @@ const entries = numbers.map(index => entryOf(nameAt(index), leaf));
+ const same = segment("a");
+ const add = (value: number) => value + 1;
+ const change = edit(add);
++const readValue = (place: ReturnType<typeof wide>) => extract(place);
+ 
+ /** One folder with as many entries as the size, each with the value 1. */
+ const wide = () => atTop(treeWith(entries));
+@@ -79,6 +81,21 @@ const growing = {
+     const edited = pipe(bottom(), change);
+     return giving(() => root(edited), valueOf, 1);
+   },
++  extendWide: () => {
++    const folder = wide();
++    const copy = extend(readValue);
++    return giving(() => copy(folder), widthOf, size);
++  },
++  extendDeep: () => {
++    const top = deep();
++    const copy = extend(readValue);
++    return giving(() => copy(top), extract, 1);
++  },
++  mapWide: () => {
++    const folder = wide();
++    const addToAll = map(add);
++    return giving(() => addToAll(folder), extract, 2);
++  },
+ };
+ 
+ const steady = {
+diff --git a/tools/gates/zipper-moves-cost.test.ts b/tools/gates/zipper-moves-cost.test.ts
+index 1a3320c..0228eae 100644
+--- a/tools/gates/zipper-moves-cost.test.ts
++++ b/tools/gates/zipper-moves-cost.test.ts
+@@ -22,6 +22,9 @@ for (const workload of [
+   "root",
+   "upAfterEdit",
+   "insert",
++  "extendWide",
++  "extendDeep",
++  "mapWide",
+ ]) {
+   await test("this does not grow like a square: " + workload, () => {
+     checkGrowth("move " + workload, size, measure(workload));
+diff --git a/tools/gates/zipper-route-types.test.ts b/tools/gates/zipper-route-types.test.ts
+new file mode 100644
+index 0000000..6e40a5c
+--- /dev/null
++++ b/tools/gates/zipper-route-types.test.ts
+@@ -0,0 +1,218 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { compileText } from "./compiler-fixture.ts";
++
++// A zipper over routes knows its way only as a type. These programs look for a
++// type that is false: one that compiles, and says something of a value that is
++// not so. The way must stay exact where it can, and get lost everywhere else.
++
++const file = "test/facade/virtual.ts";
++const source = "../../src/facade/";
++
++const prelude = [
++  "import { append, integer, oneOf, param, parse, pattern, route, safeRender,",
++  `  text } from "${source}routes/index.ts";`,
++  `import type { LooseRoute } from "${source}routes/index.ts";`,
++  `import * as Z from "${source}zipper/index.ts";`,
++  'import { pipe } from "effect";',
++  'import type { Exact } from "../../tools/gates/exact.ts";',
++  'const userId = param("userId", integer);',
++  'const post = param("post", text);',
++  "type User = typeof userId;",
++  "type Post = typeof post;",
++  "const leaf = Z.routeTree(3);",
++  'const site = Z.zipper(Z.routeTree(1, [["users", Z.routeTree(2, [',
++  '  ["me", leaf], [userId, Z.routeTree(2, [["posts", leaf]])]])]]));',
++  "type Loose = Z.Zipper<Z.RouteName, number>;",
++  "type At<W extends Z.Way, A = number> = Z.RouteZipper<W, A>;",
++  "declare const data: <A>(result: Z.SafeResult<A, unknown>) => A;",
++  'const users = data(Z.safeDown(site, "users"));',
++  "const one = data(Z.safeDown(users, userId));",
++  "declare const lost: Loose;",
++  "declare const wide: string;",
++  "declare const list: ReadonlyArray<Z.NamedTree<Z.RouteName, number>>;",
++  'declare const either: "users" | "me";',
++  'declare const mixed: "me" | User;',
++  "declare const anything: any;",
++  "declare const nothing: never;",
++  "declare const page: `page-${string}`;",
++];
++
++const compile = (lines: ReadonlyArray<string>) =>
++  compileText([...prelude, ...lines].join("\n"), file);
++
++/** Lines that ask whether an expression has exactly a type. */
++const has = (expression: string, type: string, index: number) => [
++  `const value${String(index)} = ${expression};`,
++  `const exact${String(index)}: Exact<typeof value${String(index)},`,
++  `  ${type}> = true;`,
++];
++
++type Row = readonly [expression: string, type: string];
++const atUser = 'At<readonly ["users", User]>';
++const atUserText = 'At<readonly ["users", User], string>';
++
++const kept: ReadonlyArray<Row> = [
++  ["site", "At<readonly []>"],
++  ["one", atUser],
++  ["data(Z.safeUp(one))", 'At<readonly ["users"]>'],
++  ["data(Z.safeUp(data(Z.safeUp(one))))", "At<readonly []>"],
++  ["data(Z.safeRemove(one))", 'At<readonly ["users"]>'],
++  ["data(Z.safeRename(one, post))", 'At<readonly ["users", Post]>'],
++  ['data(Z.safeRename(one, "all"))', 'At<readonly ["users", "all"]>'],
++  ['data(Z.safeInsert(one, "new", leaf))', atUser],
++  ["Z.edit(one, value => value + 1)", atUser],
++  ["pipe(one, Z.edit((value: number) => value + 1))", atUser],
++  ["Z.replace(one, leaf)", atUser],
++  ["Z.map(one, String)", atUserText],
++  ["Z.extend(one, here => String(Z.extract(here)))", atUserText],
++];
++
++await test("each function keeps or changes the way as it should", () => {
++  const lines = kept.flatMap(([expression, type], index) =>
++    has(expression, type, index),
++  );
++  assert.deepEqual(compile(lines), []);
++});
++
++await test("the route has the types of its values and its pattern", () => {
++  const lines = [
++    'const deep = data(Z.safeDown(data(Z.safeDown(one, "posts")), post));',
++    "const found = data(Z.safeRouteTo(deep));",
++    'const path = parse(found, "/users/7/posts/a").path;',
++    "const values: Exact<typeof path,",
++    "  { readonly userId: number; readonly post: string }> = true;",
++    "const written = pattern(found);",
++    "const same: Exact<typeof written, ReturnType<typeof plain>> = true;",
++    'const plain = () => pattern(route(["users", userId, "posts", post]));',
++    'safeRender(found, { path: { userId: 7, post: "a" } });',
++    "const id: Exact<ReturnType<typeof read>, number> = true;",
++    "const toUser = data(Z.safeRouteTo(one));",
++    'const read = () => parse(toUser, "/users/7").path.userId;',
++    "const top = data(Z.safeRouteTo(site));",
++    'const slash: "/" = pattern(top);',
++    "const longer = append(found, route([], { page: integer }));",
++  ];
++  assert.deepEqual(compile(lines), []);
++});
++
++const loose: ReadonlyArray<string> = [
++  "data(Z.safeDown(site, wide))",
++  "data(Z.safeDown(site, either))",
++  "data(Z.safeDown(users, mixed))",
++  "data(Z.safeDown(site, page))",
++  "data(Z.safeDown(site, param(wide, integer)))",
++  "data(Z.safeDown(site, param(either, integer)))",
++  "data(Z.safeRename(one, wide))",
++  "data(Z.safeRename(one, either))",
++  "data(Z.safeRename(one, mixed))",
++  "data(Z.safeUp(data(Z.safeDown(site, wide))))",
++  "Z.edit(data(Z.safeDown(site, wide)), v => v)",
++];
++
++await test("a name that is not one literal gives no way", () => {
++  const lines = loose.flatMap((expression, index) =>
++    has(expression, "Loose", index),
++  );
++  const seen = [
++    // A step of `extend` is called at every entry, and children have any name.
++    "Z.extend(one, here => {",
++    "  const plain: Exact<typeof here, Loose> = true;",
++    "  const found = Z.safeRouteTo(here);",
++    "  const unknown: Exact<typeof found extends",
++    "    Z.SafeResult<infer R, unknown> ? R : never, LooseRoute> = true;",
++    "  return plain && unknown;",
++    "});",
++    "const below = Z.children(one);",
++    "const noWay: Exact<typeof below, ReadonlyArray<Loose>> = true;",
++    "const byAny = data(Z.safeDown(site, anything));",
++    "const alsoLoose: Exact<typeof byAny, Loose> = true;",
++    "const byNever = data(Z.safeDown(site, nothing));",
++    "const stillLoose: Exact<typeof byNever, Loose> = true;",
++  ];
++  assert.deepEqual(compile([...lines, ...seen]), []);
++});
++
++await test("above the top there is no zipper", () => {
++  const lines = [
++    "const above = Z.safeUp(site);",
++    "if (above.success) { const none: never = above.data; }",
++    'const named = Z.safeRename(site, "a");',
++    "if (named.success) { const none: never = named.data; }",
++    "const gone = Z.safeRemove(site);",
++    "if (gone.success) { const none: never = gone.data; }",
++  ];
++  assert.deepEqual(compile(lines), []);
++});
++
++await test("a function over any names or values still compiles", () => {
++  const lines = [
++    "const total = <N, A>(at: Z.Zipper<N, A>): Z.Zipper<N, string> =>",
++    "  Z.map(at, String);",
++    'const file = <A>(at: Z.Zipper<Z.Segment<"posix">, A>):',
++    '  Z.Zipper<Z.Segment<"posix">, A> => data(Z.safeUp(Z.edit(at, v => v)));',
++    "const run = () => total(one);",
++    "const plain: Exact<ReturnType<typeof run>, Z.Zipper<Z.RouteName, string>>",
++    "  = true;",
++    // Two ways at once have to be given up by hand.
++    "const both: Loose = Math.random() < 1 ? one : users;",
++    'const go = () => data(Z.safeDown(both, "me"));',
++    "const moved: Exact<ReturnType<typeof go>, Loose> = true;",
++  ];
++  assert.deepEqual(compile(lines), []);
++});
++
++/** One wrong line for each mistake, with the code that the compiler gives. */
++const wrong: ReadonlyArray<readonly [line: string, code: number]> = [
++  // Zippers with different ways are different types, in both directions.
++  ['const a: At<readonly ["users"]> = one;', 2322],
++  ['const a: At<readonly ["users", User | Post]> = one;', 2322],
++  ['const a: At<readonly ["users", "me" | User]> = one;', 2322],
++  ["const a: At<Z.Way> = one;", 2322],
++  ["const a: At<ReadonlyArray<string>> = users;", 2322],
++  ["const a: At<readonly [...Z.Way, User]> = one;", 2322],
++  [`const a: ${atUser} = data(Z.safeDown(site, wide));`, 2322],
++  [`const a: ${atUser} = Z.children(users)[0]!;`, 2322],
++  ["const a: At<readonly []> = Z.zipper(Z.focus(one)) && one;", 2322],
++  ['Z.safeDown(Math.random() < 1 ? one : users, "me");', 2345],
++  // The type of a result cannot give a way to a zipper that has none.
++  ['const a: At<readonly ["users"]> = Z.edit(lost, v => v);', 2322],
++  ['const a: At<readonly ["users"]> = data(Z.safeUp(lost));', 2322],
++  ['const a: At<readonly ["users"]> = data(Z.safeDown(lost, "users"));', 2322],
++  ['const a: At<readonly ["users"]> = Z.extend(lost, () => 1);', 2322],
++  ["Z.edit<Z.RouteName, number, (names: Z.Way) => Z.Way>(lost, v => v);", 2345],
++  ["const f: (at: Loose) => void = (at: typeof one) => undefined;", 2322],
++  // The values of a route.
++  ["safeRender(data(Z.safeRouteTo(one)), { path: { userId: '7' } });", 2322],
++  ["safeRender(data(Z.safeRouteTo(one)), { path: { user: 7 } });", 2353],
++  ["safeRender(data(Z.safeRouteTo(one)), { path: {} });", 2741],
++  // A parameter name twice on the way.
++  ["Z.safeRouteTo(data(Z.safeDown(one, userId)));", 2345],
++  // A second parameter in a list.
++  ['Z.routeTree(0, [[userId, leaf], ["me", leaf], [post, leaf]]);', 2322],
++  ["Z.safeRouteTree(0, [[userId, leaf], [post, leaf]]);", 2322],
++  ["Z.routeTree(0, [[userId, leaf], [userId, leaf]]);", 2322],
++  ["Z.routeTree(0, [[userId, leaf], [post, leaf], ...list]);", 2322],
++  ["Z.safeRouteTree(0, [[userId, leaf], [post, leaf], ...list]);", 2322],
++];
++
++for (const [line, code] of wrong)
++  await test("does not compile: " + line, () => {
++    const found = compile([line]);
++    const [first, ...others] = found;
++    assert.deepEqual(first, { code, line: prelude.length + 1 });
++    for (const other of others) assert.deepEqual(other, first);
++  });
++
++await test("a list that is not written out compiles", () => {
++  const lines = [
++    "Z.routeTree(0, list);",
++    "Z.routeTree(0, [...list, [userId, leaf]]);",
++    'Z.routeTree(0, [[userId, leaf], ["me", leaf], ...list]);',
++    "Z.routeTree(0, [[mixed, leaf], [post, leaf]]);",
++    'Z.routeTree(0, ["a", "b"].map(name => [name, leaf] as const));',
++    "Z.routeTree(0, []);",
++    'Z.routeTree(0, [["new", leaf], [param("id", oneOf("a")), leaf]]);',
++  ];
++  assert.deepEqual(compile(lines), []);
++});
+diff --git a/tools/gates/zipper-shown.test.ts b/tools/gates/zipper-shown.test.ts
+new file mode 100644
+index 0000000..441dcfe
+--- /dev/null
++++ b/tools/gates/zipper-shown.test.ts
+@@ -0,0 +1,40 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { inspect } from "node:util";
++import { posix } from "../../src/facade/index.ts";
++import { integer, param } from "../../src/facade/routes/index.ts";
++import {
++  children,
++  routeTree,
++  tree,
++  zipper,
++} from "../../src/facade/zipper/index.ts";
++
++await test("console.log shows the names of a tree and of a zipper", () => {
++  const file = tree("posix", 80);
++  const folder = tree("posix", 0, [[posix.segment("a.ts"), file]]);
++  assert.equal(
++    inspect(folder),
++    "{ kind: 'posix', value: 0, names: [ 'a.ts' ] }",
++  );
++  assert.deepEqual(
++    children(zipper(folder)).map(each => inspect(each)),
++    ["{ kind: 'posix', segments: [ 'a.ts' ], value: 80 }"],
++  );
++  const leaf = routeTree(1);
++  assert.equal(
++    inspect(
++      routeTree(0, [
++        ["id", leaf],
++        [param("id", integer), leaf],
++      ]),
++    ),
++    "{ kind: 'route', value: 0, names: [ 'id', { parameter: 'id' } ] }",
++  );
++});
++
++await test("equal trees are equal, and others are not", () => {
++  assert.deepEqual(tree("posix", 1), tree("posix", 1));
++  assert.notDeepEqual(tree("posix", 1), tree("posix", 2));
++  assert.notDeepEqual(tree("posix", 1), tree("win32", 1));
++});
+diff --git a/tools/gates/zipper-types.test.ts b/tools/gates/zipper-types.test.ts
+new file mode 100644
+index 0000000..574abd5
+--- /dev/null
++++ b/tools/gates/zipper-types.test.ts
+@@ -0,0 +1,93 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { compileText } from "./compiler-fixture.ts";
++
++const file = "test/facade/virtual.ts";
++const source = "../../src/facade/";
++
++const prelude = [
++  `import { append, posix, win32 } from "${source}index.ts";`,
++  "import { append as join, integer, param, parse, pattern, route, safeRender,",
++  `  text } from "${source}routes/index.ts";`,
++  `import * as Z from "${source}zipper/index.ts";`,
++  'import { pipe } from "effect";',
++  'import type { Exact } from "../../tools/gates/exact.ts";',
++  'const a = posix.segment("a");',
++  'const leaf = Z.tree("posix", 1);',
++  'const files = Z.zipper(Z.tree("posix", 1, [[a, leaf]]));',
++  'const userId = param("userId", integer);',
++  'const site = Z.zipper(Z.routeTree(1, [["users", Z.routeTree(2, [',
++  "  [userId, Z.routeTree(3)]])]]));",
++  'const other = Z.tree("win32", 1);',
++];
++
++const right = [
++  "const down = Z.safeDown(files, a);",
++  "if (down.success) { const value: number = Z.extract(down.data); }",
++  'const user = Z.safeDown(site, "users");',
++  "const one = Z.safeDown(site, userId);",
++  "const texts: Exact<ReturnType<typeof toTexts>,",
++  '  Z.Zipper<Z.Segment<"posix">, string>> = true;',
++  "const toTexts = () => Z.extend(files, here => String(Z.extract(here)));",
++  "const edited = Z.edit(files, size => size + 1);",
++  "const again = pipe(files, Z.edit((size: number) => size + 1));",
++];
++
++/** The program of the page about types: what a route keeps in a tree. */
++const survives = [
++  'const typed = route(["users", userId]);',
++  'const read7 = parse(typed, "/users/7").path.userId;',
++  "const known: Exact<typeof read7, number> = true;",
++  "const unknown: Z.Zipper<Z.RouteName, number> = site;",
++  "const moved = Z.safeRouteTo(unknown);",
++  "if (moved.success) {",
++  '  const path = parse(moved.data, "/users/7").path;',
++  "  const lost: Exact<(typeof path)[string], unknown> = true;",
++  "  const text: string = pattern(moved.data);",
++  "  safeRender(moved.data, { path: { anything: true }, query: {} });",
++  "}",
++  // The alternative: routes that are constants, and a tree that points at them.
++  'const settings = join(typed, route(["settings"]));',
++  'const menu = Z.map(site, () => ({ title: "Settings", to: settings }));',
++  'const kept = parse(Z.extract(menu).to, "/users/7/settings").path.userId;',
++  "const stillKnown: Exact<typeof kept, number> = true;",
++];
++
++await test("right programs compile", () => {
++  assert.deepEqual(compileText([...prelude, ...right].join("\n"), file), []);
++});
++
++await test("a route has unknown values only if its way is lost", () => {
++  assert.deepEqual(compileText([...prelude, ...survives].join("\n"), file), []);
++});
++
++/** One wrong line for each mistake, with the code that the compiler gives. */
++const wrong: ReadonlyArray<readonly [line: string, code: number]> = [
++  ['Z.safeDown(files, "a");', 2345],
++  ['Z.safeDown(files, win32.segment("a"));', 2345],
++  ["Z.safeDown(site, a);", 2345],
++  ["Z.safeDown(files, userId);", 2345],
++  ['Z.safeFollow(files, win32.parse("rel", "file", "a"));', 2345],
++  ['Z.safeFollow(files, posix.parse("abs", "file", "/a"));', 2345],
++  ["Z.safeFollow(site, posix.file(a));", 2345],
++  ["Z.replace(files, other);", 2345],
++  ["Z.safeInsert(files, a, other);", 2345],
++  ['Z.replace(files, Z.tree("posix", "text"));', 2345],
++  ["Z.edit(files, size => String(size));", 2322],
++  ['Z.tree("posix", 1, [["a", leaf]]);', 2322],
++  ['Z.tree("win32", 1, [[a, other]]);', 2322],
++  ['Z.tree("linux", 1);', 2345],
++  ["Z.safeRouteTo(files);", 2345],
++  ["Z.segments(site);", 2345],
++  ["const value: number = Z.safeDown(files, a).data;", 2339],
++  ["Z.extract(files.focus);", 2339],
++];
++
++for (const [line, code] of wrong)
++  await test("does not compile: " + line, () => {
++    const found = compileText([...prelude, line].join("\n"), file);
++    // The compiler can report the name and the tree of one pair, each once.
++    const [first, ...others] = found;
++    assert.deepEqual(first, { code, line: prelude.length + 1 });
++    for (const other of others) assert.deepEqual(other, first);
++  });
