@@ -34,9 +34,15 @@ import {
   zipperComonad,
   zipperTraversable,
 } from "../../src/domain/zipper-instances.ts";
+import { valuesOf } from "../../src/domain/zipper-rebuild.ts";
 import { checkComonad, checkComposeK } from "./comonad-laws.ts";
 import { name } from "./fixtures.ts";
-import { checkTraversable, loggedApplicative } from "./traversable-laws.ts";
+import { traverseList } from "../../src/domain/traverse-list.ts";
+import {
+  checkTraversable,
+  identityApplicative,
+  loggedApplicative,
+} from "./traversable-laws.ts";
 
 type Posix = Zipper<Segment<"posix">, number>;
 type Below = Readonly<Record<string, Tree<Segment<"posix">, number>>>;
@@ -137,4 +143,22 @@ await test("S15, S16: the order is that of the tree at every focus", () => {
     assert.deepEqual(log, ["1", "2", "3", "2", "4"]);
     assert.equal(read(value), read(place));
   }
+});
+
+await test("a list of 200,000 items keeps each one in its place", () => {
+  const items = Array.from({ length: 200_000 }, (_, index) => index);
+  const add = (item: number) => item + 1;
+  const run = traverseList(identityApplicative)<never, number, number>(add);
+  assert.deepEqual(run(items), items.map(add));
+});
+
+await test("a tree of 100,000 levels keeps each value in its place", () => {
+  const levels = Array.from({ length: 100_000 }, (_, index) => index);
+  const inside = (below: Tree<Segment<"posix">, number>, level: number) =>
+    treeOf(level + 1, { a: below });
+  const deep = atTop(levels.reduce(inside, treeOf(0)));
+  const run = zipperTraversable.traverse(identityApplicative);
+  const same = (value: number) => value;
+  const done = run<never, number, number>(same)<Segment<"posix">>(deep);
+  assert.deepEqual(valuesOf(done), valuesOf(deep));
 });

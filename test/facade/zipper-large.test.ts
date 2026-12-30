@@ -99,6 +99,17 @@ await test("a folder with 200,000 entries works", () => {
   assert.deepEqual(valuesBelow(dataOf(safeUp(next))), expected);
 });
 
+/** The values from the top down, for one long chain or one wide folder. */
+const everyValue = (top: Zipper<Segment<"posix">, number>) => {
+  const values: Array<number> = [];
+  let level = [top];
+  while (level.length > 0) {
+    for (const each of level) values.push(extract(each));
+    level = level.flatMap(each => children(each));
+  }
+  return values;
+};
+
 await test("traverse goes through many levels and entries", async () => {
   const add = (value: number) => value + 1;
   const succeed = (value: number) =>
@@ -109,6 +120,7 @@ await test("traverse goes through many levels and entries", async () => {
       dataOf(safeTraverse(top, succeed)),
       await traverseAsync(top, value => Promise.resolve(add(value))),
     ];
-    for (const done of all) assert.equal(extract(done), extract(top) + 1);
+    const expected = everyValue(top).map(add);
+    for (const done of all) assert.deepEqual(everyValue(done), expected);
   }
 });
