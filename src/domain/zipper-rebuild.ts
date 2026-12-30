@@ -108,7 +108,7 @@ const levelsBelow = <N, A>(first: Stop<N, A>): ReadonlyArray<Level<N, A>> =>
 const stopsBelow = <N, A>({ zipper, order }: Stop<N, A>): Level<N, A> => {
   const tree = focusOf(zipper);
   const cursor: Cursor = { position: 0, start: order + 1 };
-  // Most entries have nothing below them, and need no `unfold`.
+  // An entry with nothing below it needs no `unfold`.
   return isNonEmpty(entriesOf(tree))
     ? pipe(cursor, unfold(stopIn(zipper)))
     : empty;
