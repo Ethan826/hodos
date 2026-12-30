@@ -1,0 +1,49 @@
+name: Heavy checks
+on:
+  push:
+    branches: [probe/z4-heavy]
+permissions:
+  contents: read
+jobs:
+  defects:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps: &steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.6.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - name: Install
+        run: bun install --frozen-lockfile
+        working-directory: ${{ matrix.suite && 'spike' || 'z3' }}
+      - name: Plant the defects
+        if: ${{ !matrix.suite }}
+        run: python3 heavy/plant-defects.py "$PWD/z3" heavy/defects.json --limit 180 --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: Test the types
+        if: ${{ matrix.suite }}
+        run: node --test tools/gates/${{ matrix.suite }}.test.ts
+        working-directory: spike
+  types:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [zipper-types, zipper-route-types]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps: *steps
+  all:
+    needs: [defects, types]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.defects.result }} ${{ needs.types.result }}" = "success success"

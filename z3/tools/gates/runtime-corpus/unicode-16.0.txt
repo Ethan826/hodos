@@ -1,0 +1,61 @@
+# "{}\u{fe0f}"
+ok: segment; InvisibleCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  2b0-331 589-61b 61d-e01 1161-1680 1820-2310 2340-2370 23a0-25f8 2688 2718-2720 2730-27a8 27b8-2b38
+  2b68-3105 4f8b-d7ff e000-fdef fe13-fe6a ff05-ff61 ffe5-ffe6 fff9-ffff
+ok: segment; InvisibleCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  34f 115f-1160 17b4-180f 3164 fe00-fe0f feff ffa0 fff0 1bca0-1d173 e0001-e0fff
+ok: segment; DirectionMark@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  61c
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  2328 2388 2600-2680 2690-2710 2728 27b0 2b50 1f000-1f0f0 1f170 1f1b0-1f1e0 1f250-1f3f0 1f400-1f530
+  1f550-1f640 1f680-1f6f0 1f7e0-1f7f0 1f8b0-1f8f0 1f910-1faf0
+UnpairedSurrogate@0: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  d800-dfff
+ok: segment; InvisibleCharacter@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  110bd-1343f 1d400-1ee00 1f100-1f160 1f180-1f1a0 1f1e6-1f240 1f3fb-1f3ff 1f540 1f650-1f670
+  1f700-1f7d0 1f800-1f8a0 1f900 20000-323b0 f0000-10ffff
+
+# "\u{2764}\u{200d}{}"
+ok: segment; InvisibleCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  2b0-61b 61d-2310 2340-2370 23a0-25f8 2688 2718-2720 2730-27a8 27b8-2b38 2b68-d7ff e000-1ee00
+  1f100-1f160 1f180-1f1a0 1f1e6-1f240 1f3fb-1f3ff 1f540 1f650-1f670 1f700-1f7d0 1f800-1f8a0 1f900
+  20000-10ffff
+ok: segment; DirectionMark@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  61c
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  2328 2388 2600-2680 2690-2710 2728 27b0 2b50 1f000-1f0f0 1f170 1f1b0-1f1e0 1f250-1f3f0 1f400-1f530
+  1f550-1f640 1f680-1f6f0 1f7e0-1f7f0 1f8b0-1f8f0 1f910-1faf0
+UnpairedSurrogate@2: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  d800-dfff
+
+# "{}\u{200d}\u{2764}"
+ok: segment; InvisibleCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  2b0-331 589-61b 61d-e01 1161-1680 1820-2310 2340-2370 23a0-25f8 2688 2718-2720 2730-27a8 27b8-2b38
+  2b68-3105 4f8b-d7ff e000-fdef fe13-fe6a ff05-ff61 ffe5-ffe6 fff9-ffff
+ok: segment; InvisibleCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  34f 115f-1160 17b4-180f 3164 fe00-fe0f feff ffa0 fff0 1bca0-1d173 e0001-e0fff
+ok: segment; DirectionMark@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  61c
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  2328 2388 2600-2680 2690-2710 2728 27b0 2b50 1f000-1f0f0 1f170 1f1b0-1f1e0 1f250-1f3f0 1f400-1f530
+  1f550-1f640 1f680-1f6f0 1f7e0-1f7f0 1f8b0-1f8f0 1f910-1faf0
+UnpairedSurrogate@0: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  d800-dfff
+ok: segment; InvisibleCharacter@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  110bd-1343f 1d400-1ee00 1f100-1f160 1f180-1f1a0 1f1e6-1f240 1f3fb-1f3ff 1f540 1f650-1f670
+  1f700-1f7d0 1f800-1f8a0 1f900 20000-323b0 f0000-10ffff
+
+# "{}\u{200d}\u{915}"
+ok: segment; InvisibleCharacter@1: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  2b0-30c 331 589-5d0 605 6dd 88f 8e2 e01 1161-1680 1b44-3105 4f8b-d7ff e000-f8ff fdd0-fdef
+  fe13-fe6a ff05-ff61 ffe5-ffe6 fff9-ffff
+ok: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  320 600 606-61b 61d-66c 70f-7ca 890-891 915-94d 1820 fdcf 1ee00
+ok: segment; InvisibleCharacter@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  34f 115f-1160 17b4-180f 3164 fe00-fe0f feff ffa0 fff0 1bca0-1d173 e0001-e0fff
+ok: segment; DirectionMark@0: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  61c
+UnpairedSurrogate@0: segment, upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  d800-dfff
+ok: segment; InvisibleCharacter@2: upload; InvalidServer: server; InvalidEncoding@0: url rel file; 14 follow
+  110bd-1343f 1d400-1e900 1f000-323b0 f0000-10ffff

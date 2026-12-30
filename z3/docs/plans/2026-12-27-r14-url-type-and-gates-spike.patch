@@ -1,0 +1,2028 @@
+diff --git a/src/domain/route-end-types.ts b/src/domain/route-end-types.ts
+index 2fa51cd..1c1bbe9 100644
+--- a/src/domain/route-end-types.ts
++++ b/src/domain/route-end-types.ts
+@@ -2,8 +2,8 @@ import type { QueryPart, Joined, NoQuery, Part, Route } from "./route-types.ts";
+ import type { CheckJoin, Refused } from "./route-name-types.ts";
+ 
+ /**
+- * This key exists only in types. It marks a route that ends with a slash, so
+- * that the type of its pattern can end with one too.
++ * This key exists only in types. It says whether a route ends with a slash,
++ * so that the types of its pattern and its URLs can say it too.
+  */
+ declare const trailingSlash: unique symbol;
+ 
+@@ -12,8 +12,23 @@ export interface Closed {
+   readonly [trailingSlash]?: true;
+ }
+ 
+-/** Whether the type of a route says that it ends with a slash. */
+-export type IsClosed<R> = typeof trailingSlash extends keyof R ? true : false;
++/** The mark of a route that has no slash at its end, unless it is `/`. */
++export interface Open {
++  readonly [trailingSlash]?: false;
++}
++
++/**
++ * Whether a route ends with a slash, or `boolean` if its type does not say it.
++ * A program can lose the mark with a type of its own, as in
++ * `const users: Route<["users"], NoQuery> = withTrailingSlash(...)`.
++ */
++export type IsClosed<R> = R extends Closed
++  ? R extends Open
++    ? boolean
++    : true
++  : R extends Open
++    ? false
++    : boolean;
+ 
+ /**
+  * A route that was described with names of the type `string`. TypeScript does
+@@ -30,8 +45,13 @@ export type DescriptionOf<R> =
+     ? { readonly path: Path; readonly query: Query }
+     : never;
+ 
+-/** Marks the first type as closed if the second one is. */
+-type EndingAs<R, End> = IsClosed<End> extends true ? R & Closed : R;
++/** Gives the first type the mark of the second one, if that has one. */
++type EndingAs<R, End> =
++  IsClosed<End> extends true
++    ? R & Closed
++    : IsClosed<End> extends false
++      ? R & Open
++      : R;
+ 
+ /** The route `/` has its slash already, so its type stays as it is. */
+ export type WithTrailingSlash<R> =
+diff --git a/src/domain/route-types.ts b/src/domain/route-types.ts
+index 1ec5bf4..c1223ca 100644
+--- a/src/domain/route-types.ts
++++ b/src/domain/route-types.ts
+@@ -13,8 +13,20 @@ export type Part = string | Param<string, AnyConversion<"single", "required">>;
+ /** What a described query holds for each name. */
+ export type QueryPart = AnyConversion;
+ 
+-/** The query of a route that has none. */
+-export type NoQuery = object;
++/**
++ * The query of a route that was described without one. No value has this type.
++ * It is not `{}` or `object`, because those can also be the type of a query
++ * whose parameters TypeScript was not told about, as in
++ * `const query: object = { q: text }`.
++ */
++export type NoQuery = (none: never) => never;
++
++/** The query of two routes together. One that was left out adds nothing. */
++type JoinedQuery<First, Second> = First extends NoQuery
++  ? Second
++  : Second extends NoQuery
++    ? First
++    : First & Second;
+ 
+ /**
+  * This key exists only in types. It records the description so TypeScript
+@@ -107,7 +119,7 @@ export type SharedNames<First, Second> =
+ export type Joined<First, Second> = [SharedNames<First, Second>] extends [never]
+   ? First extends Route<infer Path, infer Query>
+     ? Second extends Route<infer Next, infer NextQuery>
+-      ? Route<readonly [...Path, ...Next], Query & NextQuery>
++      ? Route<readonly [...Path, ...Next], JoinedQuery<Query, NextQuery>>
+       : never
+     : never
+   : never;
+diff --git a/src/domain/route.ts b/src/domain/route.ts
+index 7b3e729..3bd959d 100644
+--- a/src/domain/route.ts
++++ b/src/domain/route.ts
+@@ -47,7 +47,7 @@ const isAnyRoute = (input: unknown): input is AnyRoute =>
+  * themselves. `closeRoute` and `dropQuery` cannot, so their public forms
+  * have to check first.
+  */
+-export const checkRoute = <R>(input: R): Result<R, NotARoute> =>
++export const checkRoute = <R>(input: R): Result<R & AnyRoute, NotARoute> =>
+   isAnyRoute(input) ? succeed(input) : fail({ _tag: "NotARoute" });
+ 
+ /** Whether a piece of a path is a parameter. */
+@@ -80,15 +80,18 @@ export const describeRoute = (
+  * Appends the second path and query to the first in order. The second route
+  * determines the trailing slash. Joining refuses a slash at the end of the
+  * first route, which would become a separator in the middle, and shared
+- * parameter names within either part.
++ * parameter names within either part. Something that is not a route is
++ * refused, a missing one too.
+  */
+ export const joinRoutes = (
+-  first: AnyRoute,
+-  second: AnyRoute,
++  first: unknown,
++  second: unknown,
+ ): Result<AnyRoute, InvalidRoute | NotARoute> => {
+-  const checkSecond = () => checkRoute(second);
+-  const join = () => joinChecked(first, second);
+-  return pipe(checkRoute(first), flatMap(checkSecond), flatMap(join));
++  const withSecond = (before: AnyRoute) => {
++    const join = (after: AnyRoute) => joinChecked(before, after);
++    return pipe(checkRoute(second), flatMap(join));
++  };
++  return pipe(checkRoute(first), flatMap(withSecond));
+ };
+ 
+ /** The same route with a slash at its end. `/` has one already. */
+diff --git a/src/facade/routes/describing.ts b/src/facade/routes/describing.ts
+index 5820981..1283f01 100644
+--- a/src/facade/routes/describing.ts
++++ b/src/facade/routes/describing.ts
+@@ -5,6 +5,7 @@ import type {
+   AppendedAfter,
+   Following,
+   LooseRoute,
++  Open,
+ } from "../../domain/route-end-types.ts";
+ import type { CheckPath, CheckQuery } from "../../domain/route-name-types.ts";
+ import type {
+@@ -68,7 +69,7 @@ export const route = <
+ >(
+   path: Path & CheckPath<Path>,
+   query?: Query & CheckQuery<Query>,
+-): Route<Path, Query> =>
++): Route<Path, Query> & Open =>
+   pipe(describe<Path, Query>(path, query), toRoute, routeDataOrThrow);
+ 
+ /**
+@@ -81,7 +82,7 @@ export function safeRoute<
+ >(
+   path: Path & CheckPath<Path>,
+   query?: Query & CheckQuery<Query>,
+-): SafeResult<Route<Path, Query>, InvalidRoute>;
++): SafeResult<Route<Path, Query> & Open, InvalidRoute>;
+ /**
+  * Describes a URL whose names are only known when the program runs, such as
+  * names from a file. TypeScript cannot know its values, so they have the type
+diff --git a/src/facade/routes/index.ts b/src/facade/routes/index.ts
+index 8197f13..f80eacf 100644
+--- a/src/facade/routes/index.ts
++++ b/src/facade/routes/index.ts
+@@ -14,6 +14,7 @@ export {
+   safeParse,
+   safeParseLenient,
+   safeRender,
++  safeRenderUrl,
+ } from "./reading.ts";
+ export type {
+   InvalidRoute,
+diff --git a/src/facade/routes/named-types.ts b/src/facade/routes/named-types.ts
+index 2b2a39f..47237c3 100644
+--- a/src/facade/routes/named-types.ts
++++ b/src/facade/routes/named-types.ts
+@@ -5,6 +5,7 @@
+ export type {
+   AppendedAfter,
+   Closed,
++  Open,
+   WithoutQuery,
+   WithTrailingSlash,
+ } from "../../domain/route-end-types.ts";
+@@ -12,6 +13,7 @@ export type { CheckPath, CheckQuery } from "../../domain/route-name-types.ts";
+ export type {
+   Flat,
+   Joined,
++  NoQuery,
+   PathValues,
+   RequiredValues,
+   ValueOf,
+diff --git a/src/facade/routes/reading.ts b/src/facade/routes/reading.ts
+index 04ca138..16925c2 100644
+--- a/src/facade/routes/reading.ts
++++ b/src/facade/routes/reading.ts
+@@ -11,11 +11,12 @@ import {
+ } from "../../format/public-route-failure.ts";
+ import type { RouteInput } from "../../format/route-input.ts";
+ import { renderRoute } from "../../format/route-render.ts";
++import type { RouteUrl } from "../../format/route-url-type.ts";
+ import type { SafeResult } from "../safe-result.ts";
+ import { toSafe } from "../safe-result.ts";
+ import { routeDataOrThrow } from "./route-or-throw.ts";
+ import type { LenientRouteValues } from "./typed.ts";
+-import { read, readLenient } from "./typed.ts";
++import { read, readLenient, writeUrl } from "./typed.ts";
+ 
+ // The functions that write and read a URL. The input can be wrong at any time,
+ // so each has a form that returns the failure.
+@@ -42,6 +43,22 @@ export const safeRender = <R extends AnyRoute>(
+ ): SafeResult<string, UnwritableRoute> =>
+   pipe(renderRoute(described, values), toUrl);
+ 
++/**
++ * Writes a URL as `safeRender` does, with a type that says what it looks like.
++ * For `route(["users", param("id", integer)])` the type is
++ * `/users/${number}`, so a function that takes `RouteUrl<typeof user>` refuses
++ * the URL of another route. `RouteUrl` says where the type is wider than the
++ * URL.
++ *
++ * Use `safeRender` where a program keeps URLs of several routes in one
++ * variable, because this type fits only one of them.
++ */
++export const safeRenderUrl = <R extends AnyRoute>(
++  described: R,
++  values: RouteInput<NoInfer<R>>,
++): SafeResult<RouteUrl<R>, UnwritableRoute> =>
++  pipe(writeUrl(described, values), toUrl);
++
+ /**
+  * Reads exactly the URL that `safeRender` writes for some values, and gives
+  * the values. Pass the path and the query, such as `/users/7?page=2`, with no
+diff --git a/src/facade/routes/shared.ts b/src/facade/routes/shared.ts
+index 0dcb2d4..85c3d9e 100644
+--- a/src/facade/routes/shared.ts
++++ b/src/facade/routes/shared.ts
+@@ -52,6 +52,7 @@ export {
+ } from "../../format/conversions.ts";
+ export type { RouteInput } from "../../format/route-input.ts";
+ export type { RoutePart, RouteParts } from "../../format/route-parts.ts";
++export type { RouteUrl } from "../../format/route-url-type.ts";
+ export type { PatternOf } from "../../format/route-pattern-type.ts";
+ export type { LenientRouteValues } from "./typed.ts";
+ 
+diff --git a/src/facade/routes/typed.ts b/src/facade/routes/typed.ts
+index f252488..d8b5f4e 100644
+--- a/src/facade/routes/typed.ts
++++ b/src/facade/routes/typed.ts
+@@ -5,7 +5,7 @@ import type { InvalidRoute, NotARoute } from "../../domain/invalid-route.ts";
+ import type { NotAList } from "../../domain/list.ts";
+ import { isSingleton } from "../../domain/list.ts";
+ import type { Result } from "../../domain/result.ts";
+-import { fail, map } from "../../domain/result.ts";
++import { map } from "../../domain/result.ts";
+ import type { AnyRoute } from "../../domain/route.ts";
+ import {
+   checkRoute,
+@@ -17,6 +17,7 @@ import {
+ import type {
+   Appended,
+   LooseRoute,
++  Open,
+   WithoutQuery,
+   WithTrailingSlash,
+ } from "../../domain/route-end-types.ts";
+@@ -34,12 +35,18 @@ import type {
+   NotAFunction,
+ } from "../../format/conversion-faults.ts";
+ import { findFaults } from "../../format/conversion-faults.ts";
+-import type { UnreadableRoute } from "../../format/invalid-route-values.ts";
++import type {
++  UnreadableRoute,
++  UnwritableRoute,
++} from "../../format/invalid-route-values.ts";
+ import type { Pair } from "../../format/query-text.ts";
++import type { RouteInput } from "../../format/route-input.ts";
+ import { parseRoute, parseRouteLenient } from "../../format/route-parse.ts";
+ import type { NoCommonPattern } from "../../format/route-pattern.ts";
+ import { patternOf } from "../../format/route-pattern.ts";
+ import type { PatternOf } from "../../format/route-pattern-type.ts";
++import { renderRoute } from "../../format/route-render.ts";
++import type { RouteUrl } from "../../format/route-url-type.ts";
+ 
+ // The core checks routes, values and texts at runtime. Its results do not
+ // carry the names or value types of a particular description. The overloads
+@@ -74,7 +81,7 @@ export function describe<
+ >(
+   path: Path & CheckPath<Path>,
+   query?: Query & CheckQuery<Query>,
+-): Result<Route<Path, Query>, InvalidRoute>;
++): Result<Route<Path, Query> & Open, InvalidRoute>;
+ /** Checks any description. */
+ export function describe(
+   path: ReadonlyArray<Part>,
+@@ -98,9 +105,7 @@ export function join(
+   first: AnyRoute | undefined,
+   second: AnyRoute | undefined,
+ ): unknown {
+-  return first === undefined || second === undefined
+-    ? fail<NotARoute>({ _tag: "NotARoute" })
+-    : joinRoutes(first, second);
++  return joinRoutes(first, second);
+ }
+ 
+ /** Adds the slash to the route and to its type. */
+@@ -141,6 +146,16 @@ export function readLenient(route: AnyRoute, text: string): unknown {
+   return parseRouteLenient(route, text);
+ }
+ 
++/** Writes the URL, with the type of the route's URLs. */
++export function writeUrl<R extends AnyRoute>(
++  route: R,
++  values: RouteInput<NoInfer<R>>,
++): Result<RouteUrl<R>, UnwritableRoute>;
++/** Writes the URL. */
++export function writeUrl(route: AnyRoute, values: unknown): unknown {
++  return renderRoute(route, values);
++}
++
+ /** Writes the pattern, with its text as its type. */
+ export function writePattern<R extends AnyRoute>(
+   route: R,
+diff --git a/src/format/conversion-faults.ts b/src/format/conversion-faults.ts
+index d90f615..ae3cf03 100644
+--- a/src/format/conversion-faults.ts
++++ b/src/format/conversion-faults.ts
+@@ -124,6 +124,6 @@ const refusalOf = (fault: UnwritableRoute): Refusal => {
+ const reasonOf = (fault: UnwritableParameter): Refusal => {
+   if ("expected" in fault) return expectationOf(fault);
+   return "position" in fault
+-    ? { expected: item, position: fault.position }
++    ? { position: fault.position, expected: item }
+     : { expected: "a value" };
+ };
+diff --git a/src/format/render.ts b/src/format/render.ts
+index 242f31a..58f1788 100644
+--- a/src/format/render.ts
++++ b/src/format/render.ts
+@@ -42,5 +42,5 @@ export const renderWith =
+     const names = segmentsOf(path).map(writeName);
+     const end = endpointOf(path) === directory ? afterDirectory : emptyNames;
+     const text = [...rootWordsOf(path), ...names, ...end].join(separator);
+-    return text === emptyText ? emptyDirectory : text;
++    return isEmptyText(text) ? emptyDirectory : text;
+   };
+diff --git a/src/format/route-input.ts b/src/format/route-input.ts
+index a781881..848e6d2 100644
+--- a/src/format/route-input.ts
++++ b/src/format/route-input.ts
+@@ -14,7 +14,7 @@ type QueryInput<Query> = Flat<
+ >;
+ 
+ /** Uses a record with no possible values for a part with no declared keys. */
+-type Closed<T> = [keyof T] extends [never]
++type NoValuesIfEmpty<T> = [keyof T] extends [never]
+   ? Readonly<Record<string, never>>
+   : T;
+ 
+@@ -32,7 +32,7 @@ type CanBeEmpty<T> = string extends keyof T
+ /** A half may be left out when nothing in it is required. */
+ type Half<Name extends string, T> =
+   CanBeEmpty<T> extends true
+-    ? Partial<Readonly<Record<Name, Closed<T>>>>
++    ? Partial<Readonly<Record<Name, NoValuesIfEmpty<T>>>>
+     : Readonly<Record<Name, T>>;
+ 
+ /**
+diff --git a/src/format/route-url-type.ts b/src/format/route-url-type.ts
+new file mode 100644
+index 0000000..4cda70f
+--- /dev/null
++++ b/src/format/route-url-type.ts
+@@ -0,0 +1,110 @@
++import type { AnyConversion, Shape, TextOf } from "../domain/conversion.ts";
++import type { DescriptionOf, IsClosed } from "../domain/route-end-types.ts";
++import type { NoQuery, Param, Part } from "../domain/route-types.ts";
++import type { Written } from "./written-text.ts";
++
++/** The type of one name of a path, such as `users` or `${number}`. */
++type NameText<P> = P extends string
++  ? Written<P>
++  : P extends Param<string, infer C>
++    ? TextOf<C>
++    : string;
++
++/** Whether a type has more than one member, as `"a" | "b"` has. */
++type IsUnion<T, Whole = T> = T extends Whole
++  ? [Whole] extends [T]
++    ? false
++    : true
++  : never;
++
++/**
++ * Adds a name after `Done`. TypeScript writes out every combination of two
++ * unions, and gives up at 100,000. Three parameters with 50 texts each make
++ * 125,000, so only the first union of a path is kept.
++ */
++type AddName<Done extends string, Name extends string> =
++  true extends IsUnion<Done>
++    ? true extends IsUnion<Name>
++      ? `${Done}/${string}`
++      : `${Done}/${Name}`
++    : `${Done}/${Name}`;
++
++/**
++ * What a path has after its last name. It is both if the type of the route
++ * does not say how it ends, because then `HasSlash` is `boolean`.
++ */
++type EndOf<HasSlash> = HasSlash extends true ? "/" : "";
++
++/** A path of unknown length ends in `string`, whatever its last names are. */
++type PathText<
++  Path extends ReadonlyArray<Part>,
++  End extends string,
++  Done extends string = "",
++> = Path extends readonly []
++  ? `${Done}${End}`
++  : Path extends readonly [
++        infer First,
++        ...infer Rest extends ReadonlyArray<Part>,
++      ]
++    ? PathText<Rest, End, AddName<Done, NameText<First>>>
++    : Done extends ""
++      ? `/${string}`
++      : `${Done}${string}`;
++
++/**
++ * The names of a query that are certain to be written. An object with no
++ * names fits the type of a name alone if the description can lack the name,
++ * as in `Record<string, Conversion<string>>`.
++ */
++type CertainNames<Query> = {
++  readonly [Name in keyof Query]-?: Readonly<
++    Record<string, never>
++  > extends Pick<Query, Name>
++    ? never
++    : Query[Name] extends AnyConversion<Shape, "required">
++      ? Name
++      : never;
++}[keyof Query];
++
++/**
++ * The type of a query with its `?`. A type cannot say in which order the
++ * names of an object stand, so the parameters are not spelled out.
++ */
++type QueryText<Query> = Query extends NoQuery
++  ? ""
++  : [CertainNames<Query>] extends [never]
++    ? "" | `?${string}`
++    : `?${string}`;
++
++/**
++ * The type of the URLs that a route writes, such as `/users/${number}`,
++ * `"/edit" | "/view"` or `/s?${string}`. Use it for a parameter that takes only
++ * the URLs of one route: `(url: RouteUrl<typeof user>) => void`.
++ *
++ * It can be wider than what Hodos writes, and says `string` where it does not
++ * know more:
++ *
++ * - `${string}` also stands for texts with a slash, so `/users/${string}`
++ *   includes `/users/7/edit`.
++ * - A name that is escaped, such as `a b`, and a value of `text`, `number`,
++ *   `instant`, `pair` or your own conversion are `string`. A conversion that
++ *   `transform` makes in a pipe keeps the type of the one inside.
++ * - The parameters of a query are not spelled out.
++ * - If two parameters of a path have a set of texts, only the first set is.
++ * - A query that TypeScript was not told about, as one of the type `{}` or
++ *   `object`, may or may not write a `?`, and the type has both. So leave the
++ *   query out if there is none, and do not pass `{}`.
++ * - The same is true of the slash at the end, if a type of your own hides it.
++ *
++ * TypeScript gives an error for a fixed name or a choice of about 1,000
++ * characters.
++ */
++export type RouteUrl<R> =
++  DescriptionOf<R> extends {
++    readonly path: infer Path extends ReadonlyArray<Part>;
++    readonly query: infer Query;
++  }
++    ? Path extends readonly []
++      ? `/${QueryText<Query>}`
++      : `${PathText<Path, EndOf<IsClosed<R>>>}${QueryText<Query>}`
++    : never;
+diff --git a/test/facade/route-attacks.test.ts b/test/facade/route-attacks.test.ts
+index 95e77b7..31b8b94 100644
+--- a/test/facade/route-attacks.test.ts
++++ b/test/facade/route-attacks.test.ts
+@@ -54,7 +54,7 @@ for (const [family, { attacks }] of Object.entries(routeAttacks)) {
+   }
+ }
+ 
+-await test("the table has every family with a published advisory", () => {
++await test("the table has 9 families, 18 advisories and 45 attacks", () => {
+   const families = Object.values(routeAttacks);
+   const cited = new Set(families.flatMap(({ advisories }) => advisories));
+   assert.equal(families.length, 9);
+diff --git a/test/facade/route-routers.test.ts b/test/facade/route-routers.test.ts
+new file mode 100644
+index 0000000..5866c34
+--- /dev/null
++++ b/test/facade/route-routers.test.ts
+@@ -0,0 +1,152 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as FindMyWay from "effect/http/FindMyWay";
++import {
++  append,
++  integer,
++  optional,
++  param,
++  parts,
++  pattern,
++  route,
++  safePattern,
++  safeRender,
++  safeRoute,
++  text,
++  withTrailingSlash,
++} from "../../src/facade/routes/index.ts";
++
++// The two routers that are installed here: the one that Effect's HttpRouter
++// uses, and the URLPattern of the platform.
++
++const base = "https://good.example";
++
++/** Effect's settings: its own, which accept more URLs, and the strict ones. */
++const settings = [{}, FindMyWay.strictConfig];
++
++/** The parameters that Effect's router reads from a URL, decoded. */
++const effectParams = (
++  path: `/${string}`,
++  url: string,
++  options: (typeof settings)[number] = FindMyWay.strictConfig,
++) => {
++  const router = FindMyWay.make<string>(options);
++  router.on("GET", path, path);
++  const found = router.find("GET", url);
++  return found === undefined ? undefined : { ...found.params };
++};
++
++/** The parameters that URLPattern reads, which it leaves escaped. */
++const platformParams = (pathname: string, url: string) => {
++  const found = new URLPattern({ pathname }).exec(url, base);
++  if (found === null) return undefined;
++  const decode = ([name, value]: readonly [string, string | undefined]) => [
++    name,
++    decodeURIComponent(value ?? ""),
++  ];
++  const groups = Object.entries(found.pathname.groups).map(decode);
++  const params: unknown = Object.fromEntries(groups);
++  return params;
++};
++
++/** The URL that a route writes. */
++const written = (result: ReturnType<typeof safeRender>): string => {
++  assert.ok(result.success);
++  return result.data;
++};
++
++const matches = (
++  path: `/${string}`,
++  url: string,
++  expected: Readonly<Record<string, string>>,
++) => {
++  for (const options of settings) {
++    const read = effectParams(path, url, options);
++    assert.deepEqual(read, expected, path + " " + url);
++  }
++  assert.deepEqual(platformParams(path, url), expected, path + " " + url);
++};
++
++const user = route(["users", param("user_id", integer)], {
++  page: optional(integer),
++});
++
++await test("both routers read what a route writes", () => {
++  const values = { path: { user_id: -7 }, query: { page: 2 } };
++  const expected = { user_id: "-7" };
++  matches(pattern(user), written(safeRender(user, values)), expected);
++  const closed = withTrailingSlash(user);
++  matches(pattern(closed), written(safeRender(closed, values)), expected);
++  const root = route([]);
++  matches(pattern(root), written(safeRender(root, {})), {});
++  const long = append(route([param("_a1", text), "x"]), user);
++  matches(
++    pattern(long),
++    written(safeRender(long, { path: { _a1: "é", user_id: 0 } })),
++    { _a1: "é", user_id: "0" },
++  );
++});
++
++await test("a strict router refuses the URLs of other routes", () => {
++  for (const url of ["/users", "/users/7/", "/users/7/x", "/Users/7", "/"]) {
++    assert.equal(effectParams(pattern(user), url), undefined, url);
++    assert.equal(platformParams(pattern(user), url), undefined, url);
++  }
++});
++
++/** Every ASCII character that a font draws, the space, and one letter more. */
++const characters = [
++  ...Array.from({ length: 95 }, (_, index) => String.fromCharCode(32 + index)),
++  "é",
++];
++
++await test("every character of a value reaches both routers", () => {
++  const page = route(["p", param("id", text)]);
++  for (const character of characters) {
++    const id = "a" + character;
++    const result = safeRender(page, { path: { id } });
++    assert.equal(result.success, !"/\\".includes(character), character);
++    if (result.success) matches(pattern(page), result.data, { id });
++  }
++});
++
++const safeRouteOf = (name: string) => {
++  const result = safeRoute([name]);
++  return result.success ? result.data : undefined;
++};
++
++await test("a fixed name has a pattern only if both routers read it", () => {
++  const named = characters.flatMap(character => {
++    const described = safeRouteOf("a" + character + "b");
++    return described === undefined ? [] : [{ character, described }];
++  });
++  assert.equal(named.length, characters.length - 2);
++  const isCommon = ({ described }: (typeof named)[number]) =>
++    safePattern(described).success;
++  const common = named.filter(isCommon);
++  assert.equal(
++    common.map(({ character }) => character).join(""),
++    "-.0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz~",
++  );
++  for (const { character, described } of common) {
++    const url = written(safeRender(described, { path: {}, query: {} }));
++    assert.equal(url, `/a${character}b`);
++    matches(`/a${character}b`, url, {});
++  }
++});
++
++await test("a colon in a fixed name would be a parameter", () => {
++  const colon = route(["a:b"]);
++  assert.deepEqual(safePattern(colon), {
++    success: false,
++    error: { code: "NoCommonPattern" },
++  });
++  assert.deepEqual(platformParams("/a:b", "/axyz"), { b: "xyz" });
++});
++
++await test("parts is enough to write the folder of Next.js", () => {
++  const folder = parts(user).path.map(({ kind, name }) =>
++    kind === "parameter" ? `[${name}]` : name,
++  );
++  assert.equal(folder.join("/"), "users/[user_id]");
++});
+diff --git a/test/facade/route-wrong-values.test.ts b/test/facade/route-wrong-values.test.ts
+index dbb8195..f8a0354 100644
+--- a/test/facade/route-wrong-values.test.ts
++++ b/test/facade/route-wrong-values.test.ts
+@@ -36,7 +36,7 @@ const throwing = [
+ const total = functions.filter(({ name }) => !throwing.includes(name));
+ 
+ await test("the sweep has every function of the entry", () => {
+-  assert.equal(functions.length, 23);
++  assert.equal(functions.length, 24);
+   assert.equal(total.length, functions.length - throwing.length);
+ });
+ 
+@@ -155,3 +155,20 @@ await test("a function of one route refuses only what is no route", () => {
+     for (const cause of causes) assert.deepEqual(cause, notARoute);
+   }
+ });
++
++await test("a second route of another kind is refused in both forms", () => {
++  const { append, route, safeAppend } = routes;
++  const user = route(["u"]);
++  for (const second of [null, 7, "u", {}, ["u"]]) {
++    const refused = { success: false, error: notARoute };
++    assert.deepEqual(untyped(safeAppend, user, second), refused);
++    assert.deepEqual(untyped(safeAppend, second, user), refused);
++    for (const pair of [
++      [user, second],
++      [second, user],
++    ]) {
++      const { cause } = thrownBy(() => untyped(append, ...pair));
++      assert.deepEqual(cause, notARoute);
++    }
++  }
++});
+diff --git a/tools/gates/compiler-fixture.ts b/tools/gates/compiler-fixture.ts
+index fde37da..64545b4 100644
+--- a/tools/gates/compiler-fixture.ts
++++ b/tools/gates/compiler-fixture.ts
+@@ -30,16 +30,19 @@ export const projectConfig = (project: string) => {
+  * Compiles an in-memory source using the real project and dependency files.
+  * Diagnostics in dependencies are failures, too. A fixture declares names
+  * only so that the compiler checks their types, so unused names are allowed.
++ * `changes` replaces options of the project, to compile as another program does.
+  */
+ export const compileText = (
+   code: string,
+   path: string,
+   project = "test/tsconfig.json",
++  changes: ts.CompilerOptions = {},
+ ): ReadonlyArray<Diagnostic> => {
+   const options = {
+     ...projectConfig(project).options,
+     noUnusedLocals: false,
+     noUnusedParameters: false,
++    ...changes,
+   };
+   const filename = slashPath(join(repository, path));
+   const host = ts.createCompilerHost(options);
+diff --git a/tools/gates/route-bundles.test.ts b/tools/gates/route-bundles.test.ts
+new file mode 100644
+index 0000000..69a889e
+--- /dev/null
++++ b/tools/gates/route-bundles.test.ts
+@@ -0,0 +1,96 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import ts from "typescript";
++import { projectConfig } from "./compiler-fixture.ts";
++import { facade, repository } from "./lint-fixtures.ts";
++import { pathFromRoot } from "./system-path.ts";
++import { bundle, facadeModule } from "./tree-bundle.fixtures.ts";
++
++const routesFile = "src/facade/routes/index.ts";
++const routesModule = JSON.stringify(join(repository, routesFile));
++
++/** Texts of the routes, and the export that each one is for. */
++const markers = {
++  description: "InvalidParameterName",
++  conversion: "hodos/Conversion",
++  reader: "UnknownParameter",
++  writer: "UndeclaredValue",
++  pattern: "NoCommonPattern",
++  sentence: "The URL is not spelled as Hodos writes it.",
++  date: "toISOString",
++  faults: '"changed"',
++  message: "Hodos refused the input: ",
++};
++type Marker = keyof typeof markers;
++const allMarkers: ReadonlyArray<Marker> = [
++  "description",
++  "conversion",
++  "reader",
++  "writer",
++  "pattern",
++  "sentence",
++  "date",
++  "faults",
++  "message",
++];
++
++/** The markers in a bundle of a program that uses one name. */
++const markersIn = (code: string): ReadonlyArray<Marker> =>
++  allMarkers.filter(marker => code.includes(markers[marker]));
++
++const using = (name: string, module: string) =>
++  `import * as library from ${module}\nconsole.log(library${name})`;
++
++/** The files that an entry imports, its imports of types included. */
++const filesOf = (entry: string) => {
++  const { options } = projectConfig("tsconfig.json");
++  const program = ts.createProgram([join(repository, entry)], options);
++  return program
++    .getSourceFiles()
++    .filter(file => !file.fileName.includes("/node_modules/"))
++    .map(file => pathFromRoot(repository, file.fileName));
++};
++
++await test("the main entry has nothing of the routes", context => {
++  assert.deepEqual(markersIn(bundle(context, using("", facadeModule))), [
++    "message",
++  ]);
++  const control = bundle(context, using("", routesModule));
++  assert.deepEqual(markersIn(control), allMarkers);
++});
++
++await test("the main entry imports no file of the routes", () => {
++  const isOfRoutes = (path: string) => /route|conversion|query/.test(path);
++  assert.deepEqual(filesOf(facade).filter(isOfRoutes), []);
++  assert.ok(filesOf(routesFile).filter(isOfRoutes).length > 20);
++});
++
++const alone: ReadonlyArray<readonly [string, ReadonlyArray<Marker>]> = [
++  ["integer", ["conversion"]],
++  ["instant", ["conversion", "date"]],
++  ["param", []],
++  [
++    "describeFailure",
++    ["description", "reader", "writer", "pattern", "sentence"],
++  ],
++  ["route", ["description", "conversion", "message"]],
++  ["safeRoute", ["description", "conversion"]],
++  ["withTrailingSlash", ["message"]],
++  ["pattern", ["pattern", "message"]],
++  ["parts", ["message"]],
++  ["safeRender", ["writer"]],
++  ["safeRenderUrl", ["writer"]],
++  ["safeParseLenient", ["reader"]],
++  ["safeParse", ["reader", "writer"]],
++];
++
++for (const [name, kept] of alone) {
++  await test(`a bundle of ${name} alone leaves out the rest`, context => {
++    const code = bundle(
++      context,
++      `import { ${name} } from ${routesModule}\nconsole.log(${name})`,
++    );
++    assert.deepEqual([...markersIn(code)].sort(), [...kept].sort());
++  });
++}
+diff --git a/tools/gates/route-cost.fixtures.ts b/tools/gates/route-cost.fixtures.ts
+new file mode 100644
+index 0000000..1bc9256
+--- /dev/null
++++ b/tools/gates/route-cost.fixtures.ts
+@@ -0,0 +1,199 @@
++import assert from "node:assert/strict";
++import type {
++  AnyRoute,
++  InvalidRoute,
++  SafeResult,
++} from "../../src/facade/routes/index.ts";
++import {
++  describeFailure,
++  integer,
++  list,
++  oneOf,
++  optional,
++  pair,
++  param,
++  route,
++  safeAppend,
++  safeParse,
++  safeParseLenient,
++  safePattern,
++  safeRender,
++  safeRoute,
++  text,
++} from "../../src/facade/routes/index.ts";
++import { measureWork } from "./cost-measurement.fixtures.ts";
++
++const [workload = "", rawSize, repetitions] = process.argv.slice(2);
++const size = Number(rawSize);
++assert.ok(Number.isSafeInteger(size) && size > 0);
++
++/** A call to measure, and what it has to give. */
++interface Work {
++  readonly call: () => unknown;
++  readonly expected: unknown;
++}
++
++const giving = (call: () => unknown, data: unknown): Work => ({
++  call,
++  expected: { success: true, data },
++});
++const failing = (call: () => unknown, error: object): Work => ({
++  call,
++  expected: { success: false, error },
++});
++
++const search = route(["s"], {
++  q: optional(text),
++  tag: optional(list(text)),
++  n: optional(list(integer)),
++});
++
++const many = <A>(make: (index: number) => A): ReadonlyArray<A> =>
++  Array.from({ length: size }, (_, index) => make(index));
++
++const nameAt = (index: number) => "p" + String(index);
++const pairAt = (index: number) => nameAt(index) + "=a";
++/**
++ * Reads a query. The URL is made once, before the measurement. A copy in each
++ * call would cost far more than the reader, and jump at some size.
++ */
++const read = (query: string) => {
++  const url = "/s?" + query;
++  return () => safeParseLenient(search, url);
++};
++const found = (query: object, unknown: ReadonlyArray<unknown> = []) => ({
++  path: {},
++  query,
++  unknown,
++});
++
++/** The data of a description that has to be right. */
++const made = <R extends AnyRoute>(result: SafeResult<R, InvalidRoute>): R => {
++  assert.ok(result.success);
++  return result.data;
++};
++
++/** As many names in a path as the size, each of them a parameter. */
++const longPath = () => many(index => param(nameAt(index), text));
++const wideQuery = () =>
++  Object.fromEntries(many(index => [nameAt(index), optional(text)]));
++const allValues = () => Object.fromEntries(many(i => [nameAt(i), "a"]));
++const badNumber = { name: "n", expected: "a whole number" };
++
++const works: Readonly<Record<string, () => Work>> = {
++  repeats: () =>
++    giving(read("tag=a&".repeat(size)), found({ tag: many(() => "a") })),
++  unknown: () =>
++    giving(
++      read(many(pairAt).join("&")),
++      found(
++        {},
++        many(index => [nameAt(index), "a"]),
++      ),
++    ),
++  ampersands: () => giving(read("&".repeat(size)), found({})),
++  equals: () =>
++    giving(read("q=" + "=".repeat(size)), found({ q: "=".repeat(size) })),
++  pluses: () =>
++    giving(read("q=" + "+".repeat(size)), found({ q: " ".repeat(size) })),
++  escapes: () =>
++    giving(read("q=" + "%C3%A9".repeat(size)), found({ q: "é".repeat(size) })),
++  broken: () =>
++    failing(read("q=" + "%C3%A9".repeat(size) + "%"), {
++      code: "InvalidEncoding",
++      index: "/s?q=".length + "%C3%A9".length * size,
++    }),
++  fragment: () =>
++    failing(read("a".repeat(size) + "#"), {
++      code: "Fragment",
++      index: "/s?".length + size,
++    }),
++  badItems: () =>
++    failing(read("n=x&".repeat(size)), {
++      code: "InvalidQuery",
++      failures: [{ code: "InvalidValue", ...badNumber, position: 0 }],
++    }),
++  names: () => {
++    const url = "/a".repeat(size);
++    return failing(() => safeParseLenient(search, url), {
++      code: "NoMatch",
++      problem: "otherName",
++      position: 0,
++    });
++  },
++  exact: () => {
++    const tag = many(() => "é");
++    const url = "/s?" + many(() => "tag=%C3%A9").join("&");
++    return giving(() => safeParse(search, url), { path: {}, query: { tag } });
++  },
++  wideRead: () => {
++    const wide = made(safeRoute(longPath(), wideQuery()));
++    const url = "/a".repeat(size) + "?" + many(pairAt).join("&");
++    const values = { path: allValues(), query: allValues() };
++    return giving(() => safeParse(wide, url), values);
++  },
++  wideWrite: () => {
++    const wide = made(safeRoute(longPath(), wideQuery()));
++    const values = { path: allValues(), query: allValues() };
++    const url = "/a".repeat(size) + "?" + many(pairAt).join("&");
++    return giving(
++      () => Reflect.apply(safeRender, undefined, [wide, values]),
++      url,
++    );
++  },
++  write: () => {
++    const query = { tag: many(() => "é") };
++    const url = "/s?" + many(() => "tag=%C3%A9").join("&");
++    return giving(() => safeRender(search, { query }), url);
++  },
++  describe: () => {
++    const path = longPath();
++    const query = wideQuery();
++    const call = () => safePattern(made(safeRoute(path, query)));
++    return giving(call, many(index => "/:" + nameAt(index)).join(""));
++  },
++  join: () => {
++    const first = made(safeRoute(longPath()));
++    const second = made(safeRoute([param("last", text)], wideQuery()));
++    const call = () => {
++      const joined = safeAppend(first, second);
++      return joined.success ? safePattern(joined.data) : joined;
++    };
++    const pattern = many(index => "/:" + nameAt(index)).join("") + "/:last";
++    return giving(call, pattern);
++  },
++  choices: () => {
++    const choices = many(nameAt);
++    const query = { c: list(oneOf(...choices)) };
++    const picked = made(safeRoute(["s"], query));
++    const url = "/s?" + choices.map(choice => "c=" + choice).join("&");
++    return giving(() => safeParseLenient(picked, url), found({ c: choices }));
++  },
++  pairs: () => {
++    const both = made(safeRoute(["s"], { p: pair(text, integer) }));
++    const url = "/s?p=" + "%22".repeat(2 * size + 2) + "%2C7";
++    const query = { p: ['"'.repeat(size), 7] };
++    return giving(() => safeParse(both, url), { path: {}, query });
++  },
++  sentence: () => {
++    const name = '"'.repeat(size);
++    const call = () => ({
++      success: true,
++      data: describeFailure({ code: "RepeatedName", name }),
++    });
++    const quotes = String.raw`\u{22}`.repeat(size);
++    return giving(call, `The parameter "${quotes}" is declared twice.`);
++  },
++};
++
++const makeWork = works[workload];
++assert.ok(makeWork !== undefined, "unknown workload " + workload);
++const { call, expected } = makeWork();
++const results: Array<unknown> = [];
++/** Keeps the last result alone, and checks it after the measurement. */
++const work = () => {
++  results[0] = call();
++};
++const cost = measureWork(work, repetitions);
++assert.deepEqual(results, [expected]);
++console.log(JSON.stringify(cost));
+diff --git a/tools/gates/route-cost.test.ts b/tools/gates/route-cost.test.ts
+new file mode 100644
+index 0000000..e06b86e
+--- /dev/null
++++ b/tools/gates/route-cost.test.ts
+@@ -0,0 +1,37 @@
++import { join } from "node:path";
++import { test } from "node:test";
++import { checkGrowth, sampleCost } from "./cost-sample.fixtures.ts";
++import { repository } from "./lint-fixtures.ts";
++
++const fixture = join(repository, "tools/gates/route-cost.fixtures.ts");
++
++/** What grows, and its smaller size. The larger one is 16 times as great. */
++const workloads = [
++  ["repeats", 4_000],
++  ["unknown", 4_000],
++  ["ampersands", 43_690],
++  ["equals", 43_690],
++  ["pluses", 43_690],
++  ["escapes", 43_690],
++  ["broken", 43_690],
++  ["fragment", 16_384],
++  ["badItems", 4_000],
++  ["names", 6_250],
++  ["exact", 4_000],
++  ["wideRead", 1_000],
++  ["wideWrite", 1_000],
++  ["write", 4_000],
++  ["describe", 1_000],
++  ["join", 1_000],
++  ["choices", 1_000],
++  ["pairs", 10_000],
++  ["sentence", 43_690],
++] satisfies Array<[string, number]>;
++
++for (const [workload, size] of workloads) {
++  await test("a route grows linearly for " + workload, () => {
++    const measure = (count: number) =>
++      sampleCost(fixture, [workload, String(count)], "calibrate");
++    checkGrowth("route " + workload, size, measure);
++  });
++}
+diff --git a/tools/gates/route-entry-types.test.ts b/tools/gates/route-entry-types.test.ts
+new file mode 100644
+index 0000000..7ea9cbf
+--- /dev/null
++++ b/tools/gates/route-entry-types.test.ts
+@@ -0,0 +1,337 @@
++import assert from "node:assert/strict";
++import { join } from "node:path";
++import { test } from "node:test";
++import ts from "typescript";
++import { compileText, projectConfig } from "./compiler-fixture.ts";
++import { repository } from "./lint-fixtures.ts";
++
++const file = "test/facade/virtual.ts";
++const project = "test/tsconfig.json";
++const entry = "../../src/facade/routes/index.ts";
++
++/** An optional value may be `undefined` in one of these modes of TypeScript. */
++const modes = [true, false].map(exactOptionalPropertyTypes => ({
++  exactOptionalPropertyTypes,
++}));
++
++const prelude = [
++  "import { append, boolean, conversion, conversionFaults, describeFailure,",
++  "  instant, integer, list, oneOf, optional, param, parse, parseLenient,",
++  "  number, pair, parts, pattern, route, safeAppend, safeParse, safeRender,",
++  "  safeRoute, text, transform, withoutQuery, withTrailingSlash }",
++  `  from "${entry}";`,
++  `import type * as Routes from "${entry}";`,
++  'import { pipe } from "effect";',
++  'import type { Exact } from "../../tools/gates/exact.ts";',
++  "declare const name: string;",
++  "declare const maybe: number | undefined;",
++  "declare const absent: () => { success: true; data: undefined };",
++  "declare const point: Routes.Conversion<{ readonly x: number }>;",
++  'const page = route(["u", param("id", integer)],',
++  "  { page: optional(integer) });",
++  'const none = route(["n"]);',
++  "const both = append(none, page);",
++  "const closed = withTrailingSlash(page);",
++  'type UserId = number & { readonly brand: "UserId" };',
++  "declare const UserId: (id: number) => UserId;",
++  "declare const loose1: Routes.LooseRoute;",
++];
++
++const right = [
++  'const full = route(["u", param("id", integer), "x-y",',
++  '  param("tab", oneOf("edit", "view"))], { "sort-by": text,',
++  '  page: optional(integer), "tag[]": optional(list(text)),',
++  "  at: optional(instant), on: list(boolean) });",
++  "const values = parse(full, name);",
++  "const path: Exact<typeof values.path,",
++  '  { readonly id: number; readonly tab: "edit" | "view" }> = true;',
++  "const query: Exact<typeof values.query, {",
++  '  readonly "sort-by": string; readonly on: ReadonlyArray<boolean>;',
++  "  readonly page?: number; readonly at?: Date;",
++  '  readonly "tag[]"?: ReadonlyArray<string> }> = true;',
++  'safeRender(full, { path: { id: 1, tab: "edit" },',
++  '  query: { "sort-by": "a", page: maybe, on: [true] } });',
++  "safeRender(none, {});",
++  "const lenient = parseLenient(page, name);",
++  "const rest: Exact<typeof lenient.unknown,",
++  "  ReadonlyArray<readonly [name: string, text: string]>> = true;",
++  "const again = safeRender(page, { path: lenient.path,",
++  "  query: lenient.query });",
++  "const read = safeParse(page, name);",
++  "const id: Exact<Routes.SafeResult<Routes.RouteValues<typeof page>,",
++  "  Routes.UnreadableRoute>, typeof read> = true;",
++  // One route inside a call of another function, in both call styles.
++  'const three = append(append(route(["a", param("p", point)]),',
++  '  route(["b"], { q: text })), page);',
++  "const values3 = { path: { p: { x: 1 }, id: 7 },",
++  '  query: { q: "a" } };',
++  "safeRender(three, values3);",
++  'safeRender(append(append(route(["a", param("p", point)]),',
++  '  route(["b"], { q: text })), page), values3);',
++  "safeRender(pipe(none, append(page)), { path: { id: 7 } });",
++  "const piped = pipe(none, append(page), append(none));",
++  "const joined = pipe(none, safeAppend(page));",
++  "if (joined.success) safeRender(joined.data, { path: { id: 7 } });",
++  // The text of a pattern is its type.
++  'const pattern1: Exact<ReturnType<typeof asText>, "/u/:id"> = true;',
++  "const asText = () => pattern(page);",
++  'const pattern2: "/n/u/:id/n" = pattern(piped);',
++  'const pattern3: "/u/:id/" = pattern(withoutQuery(closed));',
++  'const pattern4: "/n/u/:id/" = pattern(append(none, closed));',
++  'const pattern5: "/" = pattern(withTrailingSlash(route([])));',
++  'const pattern6: "/" = pattern(route([]));',
++  'const pattern7: "/u/:id" = pattern(append(withTrailingSlash(',
++  "  route([])), page));",
++  "const bare = parse(withoutQuery(page), name).query;",
++  "const noQuery: Exact<keyof typeof bare, never> = true;",
++  // Names that are known only when the program runs.
++  "declare const names: ReadonlyArray<string>;",
++  "const loose = safeRoute(names, { q: text });",
++  "if (loose.success) {",
++  "  safeRender(loose.data, { query: { q: 7 } });",
++  "  safeRender(loose.data, { path: { a: 1 } });",
++  "  safeRender(loose.data, {});",
++  "  const found = parse(loose.data, name);",
++  "  const unknownValue: Exact<(typeof found.path)[string], unknown> = true;",
++  "  const text1: Exact<ReturnType<typeof looseText>, string> = true;",
++  "  const looseText = () => pattern(loose.data);",
++  "  safeRender(loose.data, { path: {}, query: { q: 7 } });",
++  "}",
++  "const onlyNames = safeRoute(names);",
++  "if (onlyNames.success) safeRender(onlyNames.data, {});",
++  'const strict = safeRoute(["u", param("id", integer)]);',
++  "if (strict.success) parse(strict.data, name).path.id.toFixed();",
++  "const generic = <R extends Routes.AnyRoute>(one: R) => parse(one, name);",
++  "const same: number = generic(page).path.id;",
++  "const faults = conversionFaults(list(integer), [[1]],",
++  "  (left, right) => left.length === right.length);",
++  "for (const fault of faults) fault.value.map(item => item.toFixed());",
++  "if (!read.success) describeFailure(read.error);",
++  'if (!read.success && read.error.code === "NoMatch")',
++  '  if (read.error.problem !== "trailingSlash")',
++  "    parts(page).path[read.error.position]?.name.length;",
++  'parts(page).path.map(part => part.kind === "fixed");',
++  // Two values in one parameter.
++  'const span = route(["r", param("in", pair(integer, text))],',
++  '  { near: optional(list(pair(point, oneOf("a", "b")))) });',
++  "const inside: Exact<ReturnType<typeof parse<typeof span>>, {",
++  "  readonly path: { readonly in: readonly [number, string] };",
++  "  readonly query: { readonly near?: ReadonlyArray<",
++  '    readonly [{ readonly x: number }, "a" | "b"]> } }> = true;',
++  'safeRender(span, { path: { in: [1, "b"] },',
++  '  query: { near: [[{ x: 1 }, "a"]] } });',
++  // Listed numbers and booleans.
++  'const sizes = route([param("size", oneOf(10, 25))],',
++  "  { on: oneOf(true), any: oneOf(true, false) });",
++  "const listed: Exact<ReturnType<typeof parse<typeof sizes>>, {",
++  "  readonly path: { readonly size: 10 | 25 };",
++  "  readonly query: { readonly on: true; readonly any: boolean } }> = true;",
++  // A conversion made from another, with the type of `id` found by TypeScript.
++  "const userId = pipe(integer, transform({",
++  "  read: id => id > 0",
++  "    ? { success: true, data: UserId(id) }",
++  '    : { success: false, error: "a positive whole number" },',
++  "  write: id => id,",
++  "}));",
++  "const wrapped: Exact<typeof userId,",
++  "  Routes.Conversion<UserId, `${number}`>> = true;",
++  "const widened: Routes.Conversion<UserId> = userId;",
++  'const own = route(["u", param("id", userId)],',
++  "  { all: optional(list(userId)), two: pair(userId, text) });",
++  'const ownId: Exact<ReturnType<typeof parse<typeof own>>["path"],',
++  "  { readonly id: UserId }> = true;",
++  "safeRender(own, { path: { id: UserId(7) },",
++  '  query: { two: [UserId(7), "a"] } });',
++  "const direct = transform({ write: String, read: (data: string) =>",
++  "  ({ success: true, data: Number(data) }) })(text);",
++  "const directly: Exact<typeof direct, Routes.Conversion<number>> = true;",
++  "conversionFaults(userId, [UserId(7)]);",
++  "const row = pipe(pair(integer, text), transform({",
++  "  read: ([id, title]) => ({ success: true, data: { id, title } }),",
++  "  write: ({ id, title }) => [id, title] as const,",
++  "}));",
++  "const rows: Exact<typeof row, Routes.Conversion<",
++  "  { id: number; title: string }>> = true;",
++  // A name may be in the path of one route and in the query of the other.
++  'append(route([param("a", text)]), route([], { a: text }));',
++  "append(loose1, page);",
++  "append(page, loose1);",
++  "append(loose1, loose1);",
++  "const refused = safeAppend(page, page);",
++  "const never1: Exact<typeof refused, Routes.SafeResult<never,",
++  "  Routes.InvalidRoute | Routes.NotARoute>> = true;",
++];
++
++await test("the entry gives the types of its values", () => {
++  const lines = [...prelude, ...right];
++  for (const mode of modes) {
++    const found = compileText(lines.join("\n"), file, project, mode);
++    assert.deepEqual(found, [], JSON.stringify(mode));
++  }
++});
++
++await test("a path of 200 names and a query of 60 compile", () => {
++  const pieceAt = (_: unknown, index: number) =>
++    `"f${String(index)}", param("p${String(index)}", text)`;
++  const pieces = Array.from({ length: 100 }, pieceAt);
++  const entryAt = (_: unknown, index: number) =>
++    `q${String(index)}: optional(text)`;
++  const entries = Array.from({ length: 60 }, entryAt);
++  const textAt = (_: unknown, index: number) =>
++    `/f${String(index)}/:p${String(index)}`;
++  const whole = Array.from({ length: 100 }, textAt).join("");
++  const long = [
++    `const long = route([${pieces.join(", ")}], { ${entries.join(", ")} });`,
++    "const { path, query } = parse(long, name);",
++    "const last: Exact<typeof path.p99, string> = true;",
++    "const lastQuery: Exact<typeof query.q59, string | undefined> = true;",
++    `const whole: "${whole}" = pattern(long);`,
++  ];
++  assert.deepEqual(compileText([...prelude, ...long].join("\n"), file), []);
++});
++
++const wrong = [
++  'route([""]);',
++  'route([".."]);',
++  'route(["a/b"]);',
++  "route([name]);",
++  'route([param("a-b", text)]);',
++  'route([param("1a", text)]);',
++  'route([param("constructor", text)]);',
++  'route([param("\u212a", text)]);',
++  'route([param("a", text), "x", param("a", integer)]);',
++  'route([], { "12": text });',
++  "route([], { constructor: text });",
++  "route([], { __defineGetter__: text });",
++  'route([], { "": text });',
++  'route([], { a: "text" });',
++  "route(7);",
++  "route([7]);",
++  "safeRoute(7);",
++  "safeRoute(names, { q: 7 });",
++  'param("a", optional(text));',
++  'param("a", list(text));',
++  'conversion({ read: absent, write: () => "" });',
++  "list(list(text));",
++  "list(optional(text));",
++  "optional(optional(text));",
++  "safeRender(page, {});",
++  "safeRender(page);",
++  'safeRender(page, { path: { id: "7" } });',
++  "safeRender(page, { path: { id: 7 }, query: { pgae: 1 } });",
++  "safeRender(none, { query: { page: 1 } });",
++  "safeRender(both, { path: {} });",
++  'safeRender(both, { path: { id: 7 }, query: { page: "1" } });',
++  "safeRender(withoutQuery(page), { path: { id: 7 }, query: { page: 1 } });",
++  "parse(page, name).path.other;",
++  "parse(page, name).query.page.toFixed();",
++  "parse(page, name).unknown;",
++  "parse(page, 7);",
++  'parse(["u"], name);',
++  "safeParse(page, name).data;",
++  "append(closed, none);",
++  "append(page, page);",
++  'append(page, route([param("id", text)]));',
++  'append(page, route(["x"], { page: list(integer) }));',
++  "pattern(pipe(page, append(page)));",
++  "parse(append(page)(page), name);",
++  "pair(list(text), text);",
++  "pair(text, optional(text));",
++  "pair(text);",
++  "conversion({ read: name => ({ success: true, data: name }) });",
++  'oneOf("1", 1);',
++  "oneOf(1, true);",
++  "oneOf(null);",
++  "transform({ read: absent, write: () => 1 })(integer);",
++  "pipe(text, transform({ read: (id: number) =>"
++    + " ({ success: true, data: id }), write: (id: number) => id }));",
++  "pipe(list(integer), transform({ read: (data: number) =>"
++    + " ({ success: true, data }), write: (id: number) => id }));",
++  "pipe(integer, transform({ read: data =>"
++    + " ({ success: true, data }), write: () => name }));",
++  "safeRender(own1, { path: { id: 7 } });",
++  "safeRender(sizes1, { path: { size: 11 } });",
++  "append(none, name);",
++  "pattern(pipe(closed, append(none)));",
++  "append(page)(name);",
++  'const wrong1: "/u/:user" = pattern(page);',
++  'const wrong2: "/u/:id" = pattern(closed);',
++  "pattern(name);",
++  'conversionFaults(integer, ["1"]);',
++  "conversionFaults(name, []);",
++  "conversionFaults(integer, [1], (left: string) => left === name);",
++  'describeFailure({ code: "Other" });',
++  'describeFailure({ code: "NoMatch" });',
++  'describeFailure({ code: "NoMatch", problem: "tooLong" });',
++  'describeFailure({ code: "NoMatch", problem: "trailingSlash",'
++    + " position: 1 });",
++  "loose2.path.id.toFixed();",
++];
++
++await test("each wrong use of the entry is refused on its own line", () => {
++  const start = [
++    ...prelude,
++    "declare const names: ReadonlyArray<string>;",
++    "declare const loose2: Routes.RouteValues<Routes.LooseRoute>;",
++    "declare const userId: Routes.Conversion<UserId>;",
++    'const own1 = route([param("id", userId)]);',
++    'const sizes1 = route([param("size", oneOf(10, 25))]);',
++  ];
++  const lines = [...start, ...wrong];
++  const expected = wrong.map((_, index) => start.length + 1 + index);
++  for (const mode of modes) {
++    const found = compileText(lines.join("\n"), file, project, mode);
++    assert.deepEqual([...new Set(found.map(({ line }) => line))], expected);
++  }
++});
++
++await test("the types and the program know the same inherited names", () => {
++  const names = Object.getOwnPropertyNames(Object.prototype);
++  const union = names.map(name => JSON.stringify(name)).join(" | ");
++  const code = [
++    "import type { InheritedName } from",
++    '  "../../src/domain/route-name-types.ts";',
++    'import type { Exact } from "../../tools/gates/exact.ts";',
++    `export const same: Exact<InheritedName, ${union}> = true;`,
++  ];
++  assert.deepEqual(compileText(code.join("\n"), file), []);
++});
++
++const exported = {
++  values:
++    "append boolean conversion conversionFaults describeFailure instant "
++    + "integer list number oneOf optional pair param parse parseLenient "
++    + "parts pattern route safeAppend safeParse safeParseLenient "
++    + "safePattern safeRender safeRenderUrl safeRoute text transform "
++    + "withTrailingSlash withoutQuery",
++  types:
++    "AnyConversion AnyRoute Conversion ConversionFault Functions "
++    + "InvalidRoute LenientRouteValues List LooseRoute NoCommonPattern "
++    + "NotAFunction NotARoute Optional Param Part PatternOf Presence "
++    + "QueryPart Reading Route RouteFailure RouteInput RoutePart "
++    + "RouteParts RouteUrl RouteValues SafeResult Sealed Shape "
++    + "UnreadableParameter UnreadableRoute UnwritableParameter "
++    + "UnwritableRoute",
++  // A program names these only in its declarations.
++  declared:
++    "AppendedAfter CheckPath CheckQuery Closed Flat InvalidPath "
++    + "InvalidSegment Joined ListRefusal NoQuery Open PathValues "
++    + "QueryDescription RequiredValues ValueOf WithTrailingSlash "
++    + "WithoutQuery",
++};
++
++await test("the entry exports exactly the approved names", () => {
++  const filename = join(repository, "src/facade/routes/index.ts");
++  const { options } = projectConfig("tsconfig.json");
++  const program = ts.createProgram([filename], options);
++  const source = program.getSourceFile(filename);
++  assert.ok(source !== undefined);
++  const checker = program.getTypeChecker();
++  const module = checker.getSymbolAtLocation(source);
++  assert.ok(module !== undefined);
++  const names = checker
++    .getExportsOfModule(module)
++    .map(symbol => symbol.getName());
++  const expected = Object.values(exported).join(" ").split(" ");
++  assert.deepEqual(names.sort(), expected.sort());
++});
+diff --git a/tools/gates/route-list-holes.test.ts b/tools/gates/route-list-holes.test.ts
+new file mode 100644
+index 0000000..a97472a
+--- /dev/null
++++ b/tools/gates/route-list-holes.test.ts
+@@ -0,0 +1,31 @@
++import assert from "node:assert/strict";
++import { execFileSync } from "node:child_process";
++import { test } from "node:test";
++
++/** Milliseconds. A walk over every place of the list would take far longer. */
++const timeout = 20_000;
++
++/** The longest list that JavaScript allows, with no item in it. */
++const script = [
++  'import { list } from "./src/domain/combined-conversions.ts";',
++  'import { describeRoute } from "./src/domain/route.ts";',
++  'import { text } from "./src/format/conversions.ts";',
++  'import { renderRoute } from "./src/format/route-render.ts";',
++  "const route = describeRoute(['u'], { tag: list(text) });",
++  "const holes = new Array(2 ** 32 - 1);",
++  "const result = renderRoute(route.success, { query: { tag: holes } });",
++  "console.log(result._tag);",
++  "console.log(describeRoute(holes, {})._tag);",
++].join("\n");
++
++await test("a list of holes is refused with little memory and time", () => {
++  const repository = new URL("../../", import.meta.url);
++  const options = ["--max-old-space-size=64", "--input-type=module-typescript"];
++  const printed = execFileSync(process.execPath, [...options, "-e", script], {
++    cwd: repository,
++    timeout,
++    encoding: "utf8",
++    stdio: ["ignore", "pipe", "ignore"],
++  });
++  assert.equal(printed, "Failure\nFailure\n");
++});
+diff --git a/tools/gates/route-realms.test.ts b/tools/gates/route-realms.test.ts
+new file mode 100644
+index 0000000..97be4a0
+--- /dev/null
++++ b/tools/gates/route-realms.test.ts
+@@ -0,0 +1,40 @@
++import assert from "node:assert/strict";
++import { runInNewContext } from "node:vm";
++import { test } from "node:test";
++import {
++  conversionFaults,
++  instant,
++  route,
++  safeRender,
++  safeRoute,
++} from "../../src/facade/routes/index.ts";
++
++// A frame of a page is a realm, with an `Object` and a `Date` of its own.
++
++const at = route([], { at: instant });
++
++await test("a date from another realm is a date", () => {
++  const date: unknown = runInNewContext("new Date(0)");
++  const values = { query: { at: date } };
++  assert.deepEqual(Reflect.apply(safeRender, undefined, [at, values]), {
++    success: true,
++    data: "/?at=1970-01-01T00%3A00%3A00.000Z",
++  });
++  const faults: unknown = Reflect.apply(conversionFaults, undefined, [
++    instant,
++    [date],
++  ]);
++  assert.deepEqual(faults, []);
++});
++
++await test("an object of values from another realm is refused", () => {
++  const foreign: unknown = runInNewContext("({})");
++  assert.deepEqual(Reflect.apply(safeRender, undefined, [at, foreign]), {
++    success: false,
++    error: { code: "InvalidValues", part: "values" },
++  });
++  assert.deepEqual(Reflect.apply(safeRoute, undefined, [[], foreign]), {
++    success: false,
++    error: { code: "InvalidDescription", part: "query" },
++  });
++});
+diff --git a/tools/gates/route-url-sweep.test.ts b/tools/gates/route-url-sweep.test.ts
+new file mode 100644
+index 0000000..51c16c2
+--- /dev/null
++++ b/tools/gates/route-url-sweep.test.ts
+@@ -0,0 +1,236 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type {
++  AnyConversion,
++  AnyRoute,
++  Conversion,
++} from "../../src/facade/routes/index.ts";
++import {
++  boolean,
++  conversion,
++  instant,
++  integer,
++  list,
++  number,
++  oneOf,
++  optional,
++  pair,
++  route as describe,
++  safeRender,
++  safeRenderUrl,
++  text,
++  transform,
++} from "../../src/facade/routes/index.ts";
++import { pipe } from "../../src/domain/flow.ts";
++import { closedRouteOf, routeOf } from "../../test/format/route-fixtures.ts";
++import { untyped } from "../../test/format/returns.ts";
++import { compileText } from "./compiler-fixture.ts";
++import { file, prelude } from "./route-url.fixtures.ts";
++
++// Each route is made twice: here, to write URLs, and as TypeScript, for the
++// type of those URLs. The compiler then decides whether each URL fits.
++
++/** A conversion, its TypeScript, and values that it writes in a path. */
++interface Kind {
++  readonly source: string;
++  readonly as: AnyConversion<"single", "required">;
++  readonly values: ReadonlyArray<unknown>;
++}
++
++/** A conversion of a program: the text of a number is no number. */
++const hashed = conversion<number>({
++  read: read => ({ success: true, data: Number(read.slice(1)) }),
++  write: value => "#" + String(value),
++});
++const hashedSource =
++  "conversion<number>({ read: read => ({ success: true, data: "
++  + 'Number(read.slice(1)) }), write: value => "#" + String(value) })';
++
++/** The conversion of the fixture that wraps `integer`. */
++const userId: Conversion<{ readonly id: number }> = pipe(
++  integer,
++  transform({
++    read: (id: number) => ({ success: true, data: { id } }),
++    write: (user: { readonly id: number }) => user.id,
++  }),
++);
++
++const numbers = [0, -0, 1.5, -2.5e-7, 1e21, -1e300, Number.MAX_VALUE, 5e-324];
++const integers = [0, -0, 7, -3, Number.MAX_SAFE_INTEGER];
++const texts = ["a", "a b", "7", "%", "\u00e9", "\u{1f600}", "a?b#c&d", "+"];
++
++const kinds: ReadonlyArray<Kind> = [
++  { source: "text", as: text, values: texts },
++  { source: "integer", as: integer, values: integers },
++  { source: "number", as: number, values: numbers },
++  { source: "boolean", as: boolean, values: [true, false] },
++  { source: "instant", as: instant, values: [new Date(0), new Date(-1e15)] },
++  { source: 'oneOf("a", "b.c")', as: oneOf("a", "b.c"), values: ["a", "b.c"] },
++  { source: 'oneOf("a", "b c")', as: oneOf("a", "b c"), values: ["a", "b c"] },
++  { source: 'oneOf("+", "1e+21")', as: oneOf("+", "1e+21"), values: ["1e+21"] },
++  { source: hashedSource, as: hashed, values: [7, -1] },
++  {
++    source: "oneOf(0, -7, 1.5, 1e-7)",
++    as: oneOf(0, -7, 1.5, 1e-7),
++    values: [0, -0, -7, 1.5, 1e-7],
++  },
++  { source: "oneOf(1, 1e21)", as: oneOf(1, 1e21), values: [1, 1e21] },
++  { source: "oneOf(true)", as: oneOf(true), values: [true] },
++  {
++    source: "pair(integer, text)",
++    as: pair(integer, text),
++    values: [
++      [7, "a"],
++      [0, 'b,"c'],
++    ],
++  },
++  { source: "userId", as: userId, values: integers.map(id => ({ id })) },
++];
++
++/** One name of a path, and what it adds to the values of the route. */
++interface Piece {
++  readonly source: (name: string) => string;
++  readonly part: (name: string) => unknown;
++  readonly values: ReadonlyArray<unknown>;
++}
++
++const fixedNames = ["users", "a.b-c_d~0", "a b", "\u00e9", "a:b", "100%", "7"];
++
++const pieces: ReadonlyArray<Piece> = [
++  ...fixedNames.map(name => ({
++    source: () => JSON.stringify(name),
++    part: () => name,
++    values: [],
++  })),
++  ...kinds.map(({ source, as, values }) => ({
++    source: (name: string) => `param("${name}", ${source})`,
++    part: (name: string) => ({ name, as }),
++    values,
++  })),
++];
++
++/** A query, its TypeScript, and values for it. */
++interface Query {
++  readonly source: string;
++  readonly query: Readonly<Record<string, AnyConversion>>;
++  readonly values: ReadonlyArray<object>;
++}
++
++const queryOf = ({ source, as, values }: Kind): ReadonlyArray<Query> => {
++  const single = values.map(q => ({ q }));
++  return [
++    { source: `{ q: ${source} }`, query: { q: as }, values: single },
++    {
++      source: `{ q: optional(${source}) }`,
++      query: { q: optional(as) },
++      values: [...single, {}, { q: undefined }],
++    },
++    {
++      source: `{ "a b": list(${source}) }`,
++      query: { "a b": list(as) },
++      values: [{ "a b": values }, { "a b": [] }],
++    },
++    {
++      source: `{ q: optional(list(${source})), z: optional(text) }`,
++      query: { q: optional(list(as)), z: optional(text) },
++      values: [{ q: values }, { q: [] }, { z: "" }, {}],
++    },
++  ];
++};
++
++const noQuery: Query = { source: "{}", query: {}, values: [{}] };
++const queries: ReadonlyArray<Query> = [noQuery, ...kinds.flatMap(queryOf)];
++
++/** Every path of at most two names. */
++const paths: ReadonlyArray<ReadonlyArray<Piece>> = [
++  [],
++  ...pieces.map(piece => [piece]),
++  ...pieces.flatMap(first => pieces.map(second => [first, second])),
++];
++
++const parameters = ["p0", "p1"];
++const nameAt = (index: number): string => parameters[index] ?? "none";
++
++/** The values of a path. Each parameter goes through its own values. */
++const pathValues = (path: ReadonlyArray<Piece>): ReadonlyArray<object> => {
++  const count = Math.max(1, ...path.map(({ values }) => values.length));
++  const valuesAt = (_: unknown, turn: number) =>
++    Object.fromEntries(
++      path.flatMap(({ values }, index) =>
++        values.length === 0
++          ? []
++          : [[nameAt(index), values[turn % values.length]]],
++      ),
++    );
++  return Array.from({ length: count }, valuesAt);
++};
++
++/** The URL of a result that must be a success. */
++const written = (result: unknown): string => {
++  const data: unknown = Reflect.get(Object(result), "data");
++  assert.ok(typeof data === "string", JSON.stringify(result));
++  return data;
++};
++
++const checksOf = (
++  path: ReadonlyArray<Piece>,
++  { source, query, values }: Query,
++  isClosed: boolean,
++): readonly [source: string, urls: ReadonlyArray<string>] => {
++  const parts = path.map(({ part }, index) => part(nameAt(index)));
++  const route: AnyRoute = (isClosed ? closedRouteOf : routeOf)(parts, query);
++  const sources = path.map(piece => piece.source);
++  const names = sources.map((sourceOf, index) => sourceOf(nameAt(index)));
++  const open = `route([${names.join(", ")}], ${source})`;
++  const urls = pathValues(path).flatMap(found =>
++    values.map(given =>
++      written(untyped(safeRender, route, { path: found, query: given })),
++    ),
++  );
++  return [isClosed ? `withTrailingSlash(${open})` : open, urls];
++};
++
++/** Each query with short paths, and each path with a few queries. */
++const queriesFor = (path: ReadonlyArray<Piece>, index: number) =>
++  path.length < 2
++    ? queries
++    : [noQuery, queries[index % queries.length] ?? noQuery];
++
++const checks = paths.flatMap((path, index) =>
++  queriesFor(path, index).flatMap(query => [
++    checksOf(path, query, false),
++    checksOf(path, query, true),
++  ]),
++);
++
++await test("every URL that is written fits the type of its route", () => {
++  const lineOf = (
++    [source, urls]: readonly [string, ReadonlyArray<string>],
++    index: number,
++  ) => {
++    const route = `r${String(index)}`;
++    const literals = [...new Set(urls)].map(url => JSON.stringify(url));
++    return (
++      `const ${route} = ${source}; const u${String(index)}: `
++      + `ReadonlyArray<RouteUrl<typeof ${route}>> = [${literals.join(", ")}];`
++    );
++  };
++  const code = [...prelude, ...checks.map(lineOf)].join("\n");
++  const refused = compileText(code, file).map(({ line }) =>
++    checks.at(line - prelude.length - 1),
++  );
++  // A few are enough. The process ends without a message on thousands.
++  assert.deepEqual(refused.slice(0, 3), []);
++  assert.equal(checks.length, 4272);
++  assert.equal(checks.flatMap(([, urls]) => urls).length, 37_692);
++});
++
++await test("the typed writer gives what the other one gives", () => {
++  const users = describe(["users"], { q: optional(text) });
++  for (const values of [{}, { query: { q: "a b" } }, { path: { x: 1 } }, 7])
++    assert.deepEqual(
++      untyped(safeRenderUrl, users, values),
++      untyped(safeRender, users, values),
++    );
++  assert.deepEqual(safeRenderUrl(users, {}), { success: true, data: "/users" });
++});
+diff --git a/tools/gates/route-url-types.test.ts b/tools/gates/route-url-types.test.ts
+new file mode 100644
+index 0000000..c5f63e6
+--- /dev/null
++++ b/tools/gates/route-url-types.test.ts
+@@ -0,0 +1,220 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { compileText } from "./compiler-fixture.ts";
++import { file, prelude } from "./route-url.fixtures.ts";
++
++const project = "test/tsconfig.json";
++
++/** Programs differ in this option, and the types must not. */
++const modes = [true, false].map(exactOptionalPropertyTypes => ({
++  exactOptionalPropertyTypes,
++}));
++
++/** A route in TypeScript, and the exact type of the URLs that it writes. */
++const types: ReadonlyArray<readonly [route: string, url: string]> = [
++  // The path.
++  ["route([])", '"/"'],
++  ['route(["about"])', '"/about"'],
++  ['route(["a.b-c_d~0"])', '"/a.b-c_d~0"'],
++  ['route(["users", param("id", integer)])', "`/users/${number}`"],
++  ['route(["users", param("id", text), "x"])', "`/users/${string}/x`"],
++  ['route([param("on", boolean)])', '"/true" | "/false"'],
++  ['route([param("tab", oneOf("edit", "view"))])', '"/edit" | "/view"'],
++  ['route([param("at", instant)])', "`/${string}`"],
++  // Listed numbers and booleans have the texts that `String` gives.
++  [
++    'route([param("size", oneOf(10, -2.5, 1e-7))])',
++    '"/10" | "/-2.5" | "/1e-7"',
++  ],
++  ['route([param("n", oneOf(0, -0))])', '"/0"'],
++  ['route([param("on", oneOf(true))])', '"/true"'],
++  // `1e+21` is written `1e%2B21`.
++  ['route([param("n", oneOf(1, 1e21))])', "`/${string}`"],
++  ['route([param("n", oneOf({} as number))])', "`/${string}`"],
++  // The comma of a pair is written `%2C`.
++  ['route([param("in", pair(integer, integer))])', "`/${string}`"],
++  // A wrapped conversion writes what the one inside writes.
++  ['route(["u", param("id", userId)])', "`/u/${number}`"],
++  [
++    'route([param("tab", pipe(oneOf("a", "b"), transform({ '
++      + "read: tab => ({ success: true, data: { tab } }), "
++      + 'write: (at: { tab: "a" | "b" }) => at.tab })))])',
++    '"/a" | "/b"',
++  ],
++  // The slash at the end. The path `/` has no second one.
++  ['withTrailingSlash(route(["about"]))', '"/about/"'],
++  ["withTrailingSlash(route([]))", '"/"'],
++  ['withTrailingSlash(route(["a"], { q: text }))', "`/a/?${string}`"],
++  // The query. Its `?` is certain only if a value is required.
++  ['route(["s"])', '"/s"'],
++  ['withoutQuery(route(["s"], { q: text }))', '"/s"'],
++  ['append(route(["s"]), route(["t"]))', '"/s/t"'],
++  // A type can hide what a query has. `{}` is also the type of an empty one.
++  ['route(["s"], {})', '"/s" | `/s?${string}`'],
++  ['route(["s"], {} as object)', '"/s" | `/s?${string}`'],
++  [
++    'append(route(["s"]), route(["t"], {} as object))',
++    '"/s/t" | `/s/t?${string}`',
++  ],
++  [
++    'append(route(["s"], {} as object), route(["t"]))',
++    '"/s/t" | `/s/t?${string}`',
++  ],
++  // A type can also hide the slash at the end.
++  ['{} as Route<readonly ["s"], NoQuery>', '"/s" | "/s/"'],
++  ["{} as Route<readonly [], NoQuery>", '"/"'],
++  [
++    'append(route(["s"]), {} as Route<readonly ["t"], NoQuery>)',
++    '"/s/t" | "/s/t/"',
++  ],
++  ['withTrailingSlash({} as Route<readonly ["s"], NoQuery>)', '"/s/"'],
++  ['route(["s"], { q: text })', "`/s?${string}`"],
++  ['route(["s"], { t: list(text) })', "`/s?${string}`"],
++  ['route(["s"], { q: optional(text) })', '"/s" | `/s?${string}`'],
++  ['route(["s"], { q: optional(text), p: text })', "`/s?${string}`"],
++  // Text that is escaped, as `/a%20b`, has no exact type.
++  ['route(["a b"])', "`/${string}`"],
++  ['route(["\u00e9", "x"])', "`/${string}/x`"],
++  ['route([param("tab", oneOf("a", "b c"))])', "`/${string}`"],
++  // `" 7"` is a `${number}` too, and it is written `%207`.
++  [
++    'route([param("n", oneOf(...({} as ReadonlyArray<`${number}`>)))])',
++    "`/${string}`",
++  ],
++  ["looseRoute([{} as `${number}`])", "`/${string}`"],
++  ['looseRoute([{} as `a${"b" | "c"}`])', '"/ab" | "/ac"'],
++  ["looseRoute([{} as `a${string}`])", "`/${string}`"],
++  // The type of a URL has no mark that a program put on its own texts.
++  ["looseRoute([{} as string & { readonly mark: 1 }])", "`/${string}`"],
++  ['looseRoute([{} as "ab" & { readonly mark: 1 }])', "`/${string}`"],
++  ["looseRoute([{} as Uppercase<string>])", "`/${string}`"],
++  // A value of a program's own conversion can have any text.
++  [
++    'route([param("n", conversion<number>({ read: () => ({ success: true, '
++      + 'data: 7 }), write: () => "seven" }))])',
++    "`/${string}`",
++  ],
++  // `1e+21` is written `1e%2B21`, so the text of `number` stays open.
++  ['route([param("n", number)])', "`/${string}`"],
++  // Names and descriptions that the compiler does not know.
++  ['looseRoute(["a", name])', "`/a/${string}`"],
++  ["looseRoute(names)", "`/${string}`"],
++  ['looseRoute(["a", ...names])', "`/a${string}`"],
++  ['looseRoute([...names, "a"])', "`/${string}`"],
++  [
++    'looseRoute(["a"], {} as Readonly<Record<string, QueryPart>>)',
++    '"/a" | `/a?${string}`',
++  ],
++  [
++    'looseRoute(["a"], {} as Readonly<Record<string, Conversion<string>>>)',
++    '"/a" | `/a?${string}`',
++  ],
++  ['looseRoute(["a"], { q: {} as QueryPart })', '"/a" | `/a?${string}`'],
++  [
++    'looseRoute(["a"], {} as { readonly q?: Conversion<string> })',
++    '"/a" | `/a?${string}`',
++  ],
++  [
++    'looseRoute(["a"], {} as Readonly<Record<`x${string}`, typeof text>>)',
++    '"/a" | `/a?${string}`',
++  ],
++  ["{} as AnyRoute", "`/${string}` | `/${string}?${string}`"],
++  // Joining.
++  ['withoutQuery(withTrailingSlash(route(["a"], { q: text })))', '"/a/"'],
++  ['pipe(route(["a"]), append(route(["b"])))', '"/a/b"'],
++  ['append(route(["a"]), route(["b"], { q: text }))', "`/a/b?${string}`"],
++  ['append(route(["a"], { q: text }), route(["b"]))', "`/a/b?${string}`"],
++  ['append(route(["a"]), withTrailingSlash(route(["b"])))', '"/a/b/"'],
++  ['append(route(["a"]), withTrailingSlash(route([])))', '"/a"'],
++  // Only the first set of texts is spelled out.
++  [
++    'route([param("a", oneOf("x", "y")), param("b", oneOf("x", "y"))])',
++    "`/x/${string}` | `/y/${string}`",
++  ],
++];
++
++await test("a route gives the type of its URLs", () => {
++  const checkAt = ([route, url]: readonly [string, string], index: number) =>
++    `const url${String(index)} = urlOf(${route}); `
++    + `const is${String(index)}: Exact<typeof url${String(index)}, ${url}>`
++    + " = true;";
++  const code = [...prelude, ...types.map(checkAt)].join("\n");
++  for (const mode of modes) {
++    const lines = compileText(code, file, project, mode).map(({ line }) =>
++      types.at(line - prelude.length - 1),
++    );
++    assert.deepEqual(lines, []);
++  }
++});
++
++const uses = [
++  'const user = route(["users", param("id", integer)]);',
++  'const team = route(["teams", param("id", integer)]);',
++  'const tab = route(["t", param("tab", oneOf("edit", "view"))]);',
++  'const search = route(["s"], { q: text });',
++  "declare const openUser: (url: RouteUrl<typeof user>) => void;",
++  "openUser(get(safeRenderUrl(user, { path: { id: 7 } })));",
++  'openUser("/users/7");',
++  "const closed = withTrailingSlash(user);",
++  "get(safeRenderUrl(closed, { path: { id: 7 } }));",
++  "const read: Exact<RouteValues<typeof closed>,"
++    + " RouteValues<typeof user>> = true;",
++  "const readId: RouteValues<typeof closed>['path']['id'] = 7;",
++  "const asText: string = get(safeRenderUrl(user, { path: { id: 7 } }));",
++  // A type of the program that loses the slash at the end. The pattern knows.
++  'const lost: Route<readonly ["s"], NoQuery> = withTrailingSlash(',
++  '  route(["s"]));',
++  'const lostPattern: Exact<PatternOf<typeof lost>, "/s" | "/s/"> = true;',
++];
++
++const wrong = [
++  "openUser(get(safeRenderUrl(team, { path: { id: 7 } })));",
++  'openUser("/user/7");',
++  'openUser("/users/seven");',
++  'openUser("/users/7/");',
++  'openUser("/users/7?page=2");',
++  'openUser("https://h.example/users/7");',
++  "openUser(name);",
++  "openUser(get(safeRender(user, { path: { id: 7 } })));",
++  "const c: Conversion<number, `${number}`> = conversion<number>({ read: "
++    + '() => ({ success: true, data: 7 }), write: () => "seven" });',
++  'const t: RouteUrl<typeof tab> = "/t/veiw";',
++  'const s: RouteUrl<typeof search> = "/s";',
++  'safeRenderUrl(user, { path: { id: "7" } });',
++  'safeRenderUrl(closed, { path: { id: "7" } });',
++  // A query that may hold something is no query that was left out.
++  'const e1: Route<readonly ["s"], NoQuery> = route(["s"], {} as object);',
++  'const e2: Route<readonly ["s"], NoQuery> = route(["s"], { q: text });',
++  'const e3: Route<readonly ["s"], object> = route(["s"], { q: text });',
++  "const e4: typeof user & Open = withTrailingSlash(user);",
++];
++
++await test("a wrong URL is refused on its own line", () => {
++  const code = [...prelude, ...uses, ...wrong].join("\n");
++  const firstWrong = prelude.length + uses.length + 1;
++  const expected = wrong.map((_, index) => firstWrong + index);
++  for (const mode of modes) {
++    const found = compileText(code, file, project, mode);
++    assert.deepEqual([...new Set(found.map(({ line }) => line))], expected);
++  }
++});
++
++await test("three sets of 50 texts compile", () => {
++  const choices = Array.from(
++    { length: 50 },
++    (_, index) => `"c${String(index)}"`,
++  );
++  const partAt = (name: string) =>
++    `param("${name}", oneOf(${choices.join(", ")}))`;
++  const code = [
++    ...prelude,
++    `const big = route([${["a", "b", "c"].map(partAt).join(", ")}]);`,
++    'const url: RouteUrl<typeof big> = "/c0/c1/c49";',
++    'const other: RouteUrl<typeof big> = "/c50/c1/c49";',
++  ];
++  const found = compileText(code.join("\n"), file);
++  assert.deepEqual(
++    found.map(({ line }) => line),
++    [code.length],
++  );
++});
+diff --git a/tools/gates/route-url.fixtures.ts b/tools/gates/route-url.fixtures.ts
+new file mode 100644
+index 0000000..c6e770d
+--- /dev/null
++++ b/tools/gates/route-url.fixtures.ts
+@@ -0,0 +1,26 @@
++/** Where the compiled texts stand, so that their imports resolve. */
++export const file = "test/facade/virtual.ts";
++
++/** What a program imports, and three functions for the tests. */
++export const prelude: ReadonlyArray<string> = [
++  "import { append, boolean, conversion, instant, integer, list, number,",
++  "  oneOf, optional, pair, param, route, safeRender, safeRenderUrl, text,",
++  "  transform, withoutQuery, withTrailingSlash }",
++  '  from "../../src/facade/routes/index.ts";',
++  "import type { AnyRoute, Conversion, NoQuery, Open, Part, QueryPart,",
++  "  Reading, Route, PatternOf, RouteUrl, RouteValues, SafeResult }",
++  '  from "../../src/facade/routes/index.ts";',
++  'import { pipe } from "effect";',
++  'import type { Exact } from "../../tools/gates/exact.ts";',
++  // The descriptions that a program could give with a type of its own.
++  "declare const looseRoute: <const P extends ReadonlyArray<Part>,",
++  "  const Q extends object = NoQuery>(path: P, query?: Q) =>",
++  "  Route<P, Q> & Open;",
++  "declare const urlOf: <R extends AnyRoute>(route: R) => RouteUrl<R>;",
++  "declare const get: <A>(result: SafeResult<A, unknown>) => A;",
++  "declare const name: string;",
++  "declare const names: ReadonlyArray<string>;",
++  "const userId = pipe(integer, transform({",
++  "  read: id => ({ success: true, data: { id } }),",
++  "  write: (user: { readonly id: number }) => user.id }));",
++];
+diff --git a/tools/gates/tag-guard.test.ts b/tools/gates/tag-guard.test.ts
+new file mode 100644
+index 0000000..7de22b6
+--- /dev/null
++++ b/tools/gates/tag-guard.test.ts
+@@ -0,0 +1,32 @@
++import assert from "node:assert/strict";
++import { readdirSync, readFileSync } from "node:fs";
++import { join } from "node:path";
++import { test } from "node:test";
++import ts from "typescript";
++import { repository } from "./lint-fixtures.ts";
++import { slashPath } from "./system-path.ts";
++
++const sources = readdirSync(join(repository, "src"), { recursive: true })
++  .map(file => "src/" + slashPath(String(file)))
++  .filter(path => path.endsWith(".ts"));
++
++/**
++ * Whether a file imports or exports something of `is-tagged.ts`. The core may
++ * not either, because one of its files could hand the guard on.
++ */
++const usesGuard = (path: string): boolean => {
++  const text = readFileSync(join(repository, path), "utf8");
++  const { importedFiles } = ts.preProcessFile(text);
++  return importedFiles.some(({ fileName }) =>
++    fileName.endsWith("/is-tagged.ts"),
++  );
++};
++
++await test("two files alone use the guard for tags", () => {
++  assert.ok(sources.length > 100, "too few files");
++  const users = sources.filter(usesGuard);
++  assert.deepEqual(users.sort(), [
++    "src/format/public-query-failure.ts",
++    "src/format/public-route-failure.ts",
++  ]);
++});

@@ -1,0 +1,11 @@
+# Copied from other repositories, and compared byte for byte.
+.claude/skills/
+.agents/
+tools/vendor/
+tools/agent-baseline/
+tools/prose/tell_rules.json
+# Written by other tools.
+bun.lock
+dist/
+# Prettier pads each table to its widest cell. The prose gate covers pages.
+*.md

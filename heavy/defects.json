@@ -1,0 +1,495 @@
+{
+ "tests": [
+  "test/domain/zipper-rebuild.test.ts",
+  "test/facade/zipper-extend.test.ts",
+  "test/facade/zipper-nav.test.ts",
+  "test/facade/zipper-properties.test.ts",
+  "test/facade/zipper-wrong-values.test.ts",
+  "tools/gates/zipper-route-types.test.ts",
+  "tools/gates/zipper-shown.test.ts",
+  "tools/gates/zipper-types.test.ts"
+ ],
+ "rows": {
+  "H1": "`extend` gives each entry what `change` gives for a zipper at that entry",
+  "H2": "`extend` gives the focus the value for the focus",
+  "H3": "`extend` keeps the order of the entries",
+  "H4": "`extend` keeps the focus",
+  "H5": "`extend` calls `change` once for each entry",
+  "H6": "`map` gives each entry its value after `change`",
+  "H7": "`extend` keeps a value that is `undefined`",
+  "H8": "`valuesOf` gives the values in reading order",
+  "H9": "`fill` puts each value at the entry with its number",
+  "H10": "`fill` keeps an edit that no `up` has put into the folder above",
+  "H11": "`map` works for a tree of 200,000 levels",
+  "H12": "`valuesOf` works for a tree of 200,000 entries",
+  "H13": "A zipper that `map` made cannot be changed",
+  "I1": "A value that is no zipper, for `extend`",
+  "I2": "A value that is no zipper, for `map`",
+  "I3": "A change that is no function, for `extend`",
+  "I4": "A change that is no function, for `map`",
+  "H14": "`map` works for a folder with 200,000 entries",
+  "W1": "`extend` keeps the way that TypeScript knows",
+  "W2": "`map` keeps the way that TypeScript knows",
+  "W3": "The zipper that `change` gets in `extend` has no known way",
+  "W4": "A move by a name of the type `string` loses the way",
+  "W5": "A move by a name of the type `\"users\" | \"me\"` loses the way",
+  "W6": "A move by a name of the type `never` loses the way",
+  "W7": "`safeUp` takes the last name off the way",
+  "W8": "The type of `safeUp` at the top has no zipper",
+  "W9": "`safeRename` changes the last name of the way",
+  "W10": "Two zippers with different ways have different types",
+  "W11": "A program cannot give a way to a zipper that has none",
+  "W12": "The route to the focus has the types of its values",
+  "W13": "TypeScript refuses a way with one parameter name twice",
+  "W14": "TypeScript refuses a second parameter in a list that is written out",
+  "W15": "TypeScript refuses a second parameter before a spread list, for `routeTree`",
+  "W16": "TypeScript refuses a second parameter before a spread list, for `safeRouteTree`",
+  "W17": "A list that is not written out compiles",
+  "K1": "TypeScript refuses a text as a name in a tree of files",
+  "K2": "TypeScript refuses a path of another target",
+  "K3": "TypeScript refuses a tree with other names or values for `replace`",
+  "K4": "TypeScript refuses `safeRouteTo` for a zipper over files",
+  "N1": "Moves up and down end where the joined move ends",
+  "N2": "A move to a name that is missing fails, also when the joined move succeeds",
+  "P1": "A long series of moves and edits gives what the oracle gives",
+  "P2": "Following joined paths is following each, in larger trees",
+  "S1": "`console.log` shows the names of a tree",
+  "S2": "`console.log` shows the way to the focus of a zipper",
+  "S3": "Trees with different values are not deeply equal",
+  "P3": "Two names that differ only in their Unicode form are two names"
+ },
+ "joined": {
+  "K3": "one type refuses both"
+ },
+ "defects": [
+  {
+   "file": "src/domain/zipper-extend.ts",
+   "old": "=> change(zipper);",
+   "new": "=> change(atTop(focusOf(zipper)));",
+   "row": "H1",
+   "tests": [
+    "test/facade/zipper-extend.test.ts"
+   ],
+   "append": "\nimport { atTop, focusOf } from \"./zipper.ts\";\n"
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "atTop(rebuilt));",
+   "new": "pipe(atTop(rebuilt), replace(refill(rebuilt, valueAt({ zipper, order: 0 }), entriesOf(rebuilt)))));",
+   "row": "H2",
+   "tests": [
+    "test/facade/zipper-extend.test.ts"
+   ],
+   "append": "\nimport { replace } from \"./zipper.ts\";\n"
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "return pipe(cursor, unfold(rebuildAt));",
+   "new": "return [...pipe(cursor, unfold(rebuildAt))].reverse();",
+   "row": "H3",
+   "tests": [
+    "test/facade/zipper-extend.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "return placesOf(zipper).reduceRight(enterAgain, atTop(rebuilt));",
+   "new": "return atTop(rebuilt);",
+   "row": "H4",
+   "tests": [
+    "test/facade/zipper-extend.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-extend.ts",
+   "old": "=> change(zipper);",
+   "new": "=> (change(zipper), change(zipper));",
+   "row": "H5",
+   "tests": [
+    "test/facade/zipper-extend.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-extend.ts",
+   "old": "change(extract(here));",
+   "new": "change(extract(top(here)));",
+   "row": "H6",
+   "tests": [
+    "test/facade/zipper-extend.test.ts"
+   ],
+   "append": "\nimport { top } from \"./zipper.ts\";\n"
+  },
+  {
+   "file": "src/domain/zipper-extend.ts",
+   "old": "=> change(zipper);",
+   "new": "=> change(zipper) ?? (null as B);",
+   "row": "H7",
+   "tests": [
+    "test/facade/zipper-extend.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "[...stops].sort(byOrder).map(valueAtStop)",
+   "new": "stops.map(valueAtStop)",
+   "row": "H8",
+   "tests": [
+    "test/domain/zipper-rebuild.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "start: start + sizeOf(own) }",
+   "new": "start: start + 1 }",
+   "row": "H9",
+   "tests": [
+    "test/domain/zipper-rebuild.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "zipper: top(zipper),\n",
+   "new": "zipper: placesOf(zipper).at(-1)?.above ?? zipper,\n",
+   "row": "H10",
+   "tests": [
+    "test/domain/zipper-rebuild.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "const entries = below.reduceRight(rebuildLevel(valueAt), noEntries<N, B>());",
+   "new": "const again = (at: number): ReadonlyArray<Entry<N, B>> => {\n      const level = below[at];\n      return level === undefined ? noEntries<N, B>() : rebuildLevel(valueAt)(again(at + 1), level);\n    };\n    const entries = again(0);",
+   "row": "H11",
+   "tests": [
+    "test/domain/zipper-rebuild.test.ts"
+   ],
+   "error": "RangeError"
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "...levelsBelow(first).flat(),",
+   "new": "...[],\n    ...Array.of(...levelsBelow(first).flat()),",
+   "row": "H12",
+   "tests": [
+    "test/domain/zipper-rebuild.test.ts"
+   ],
+   "error": "RangeError"
+  },
+  {
+   "file": "src/domain/zipper.ts",
+   "old": "seal({ focus, place: Object.freeze(none()) })",
+   "new": "seal({ focus, place: { ...none() } })",
+   "row": "H13",
+   "tests": [
+    "test/domain/zipper-rebuild.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/changing.ts",
+   "old": "core.extendWith(focused, change)",
+   "new": "(typeof change === \"function\" ? ({ success: focused } as never) : core.extendWith(focused, change))",
+   "row": "I1",
+   "tests": [
+    "test/facade/zipper-wrong-values.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/changing.ts",
+   "old": "core.mapWith(focused, change)",
+   "new": "(typeof change === \"function\" ? ({ success: focused } as never) : core.mapWith(focused, change))",
+   "row": "I2",
+   "tests": [
+    "test/facade/zipper-wrong-values.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/changing.ts",
+   "old": "core.extendWith(focused, change)",
+   "new": "core.extendWith(focused, typeof change === \"function\" ? change : () => change)",
+   "row": "I3",
+   "tests": [
+    "test/facade/zipper-wrong-values.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/changing.ts",
+   "old": "core.mapWith(focused, change)",
+   "new": "core.mapWith(focused, typeof change === \"function\" ? change : () => change)",
+   "row": "I4",
+   "tests": [
+    "test/facade/zipper-wrong-values.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-rebuild.ts",
+   "old": "level.flatMap(stopsBelow)",
+   "new": "([] as Level<N, A>).concat(...level.map(stopsBelow))",
+   "row": "H14",
+   "tests": [
+    "test/domain/zipper-rebuild.test.ts"
+   ],
+   "error": "RangeError"
+  },
+  {
+   "file": "src/facade/zipper/changing.ts",
+   "old": "change: (focused: Zipper<N, A>) => B,\n): Given<N, B, W>;",
+   "new": "change: (focused: Zipper<N, A>) => B,\n): Zipper<N, B>;",
+   "row": "W1",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/changing.ts",
+   "old": "change: (value: A) => B,\n): Given<N, B, W>;",
+   "new": "change: (value: A) => B,\n): Zipper<N, B>;",
+   "row": "W2",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/changing.ts",
+   "old": "change: (focused: Zipper<N, A>) => B,\n): Given<N, B, W>;",
+   "new": "change: (focused: Given<N, A, W>) => B,\n): Given<N, B, W>;",
+   "row": "W3",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "? IsLiteral<Name>\n",
+   "new": "? true\n",
+   "row": "W4",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "  IsUnion<Name> extends false\n",
+   "new": "  IsUnion<Name> extends boolean\n",
+   "row": "W5",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "[Name] extends [never]\n  ? Zipper<PathPiece, A>",
+   "new": "[Name] extends [never]\n  ? RouteZipper<readonly [...W, Name & Part], A>",
+   "row": "W6",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "  ? RouteZipper<readonly [...Above], A>\n",
+   "new": "  ? RouteZipper<W, A>\n",
+   "row": "W7",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "  ? RouteZipper<readonly [...Above], A>\n  : never;",
+   "new": "  ? RouteZipper<readonly [...Above], A>\n  : Zipper<PathPiece, A>;",
+   "row": "W8",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "  ? Entered<Above, A, Name>\n",
+   "new": "  ? Entered<W, A, Name>\n",
+   "row": "W9",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "<in out W extends Way, out A> extends Zipper<\n  PathPiece,\n  A\n> {\n  readonly [way]: (names: W) => W;",
+   "new": "<W extends Way, out A> extends Zipper<\n  PathPiece,\n  A\n> {\n  readonly [way]: { bivariant(names: W): W }[\"bivariant\"];",
+   "row": "W10",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "  ? Zipper<N, B>\n  : RouteZipper<WayIn<W>, B>;",
+   "new": "  ? any\n  : RouteZipper<WayIn<W>, B>;",
+   "row": "W11",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "    ? Route<W, NoQuery> & Open\n",
+   "new": "    ? LooseRoute\n",
+   "row": "W12",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "      : Refused<\"a way on which a parameter name occurs twice\">",
+   "new": "      : unknown",
+   "row": "W13",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "? Refused<\"a second parameter beside another one\">",
+   "new": "? Entry",
+   "row": "W14",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "? readonly [...Done, ...Entries]",
+   "new": "? Entries",
+   "row": "W15",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/making.ts",
+   "old": "  children?: Entries & CheckEntries<Entries>,\n): SafeResult<",
+   "new": "  children?: Entries,\n): SafeResult<",
+   "row": "W16",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/route-zipper.ts",
+   "old": "Done extends readonly []\n",
+   "new": "Done extends readonly [never]\n",
+   "row": "W17",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/features/checked-trees.ts",
+   "old": "N extends PathPiece ? Part : N;",
+   "new": "N extends PathPiece ? Part : N | string;",
+   "row": "K1",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/moving.ts",
+   "old": "path: Path<NoInfer<T>, \"rel\", Endpoint<NoInfer<T>>>,",
+   "new": "path: Path<any, \"rel\", any>,",
+   "row": "K2",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/replacing.ts",
+   "old": "tree: Tree<NoInfer<N>, NoInfer<A>>,",
+   "new": "tree: Tree<any, any>,",
+   "row": "K3",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/moving.ts",
+   "old": "safeRouteTo = <Z extends Zipper<PathPiece, unknown>>(",
+   "new": "safeRouteTo = <Z extends Zipper<any, unknown>>(",
+   "row": "K4",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper.ts",
+   "old": "names.reduce(goDown, some(zipper));",
+   "new": "names.slice(0, 2).reduce(goDown, some(zipper));",
+   "row": "N1",
+   "tests": [
+    "test/facade/zipper-nav.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper.ts",
+   "old": "names.reduce(goDown, some(zipper));",
+   "new": "some(pipe(names.reduce(goDown, some(zipper)), getOrElse(() => zipper)));",
+   "row": "N2",
+   "tests": [
+    "test/facade/zipper-nav.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper.ts",
+   "old": "pipe(placeOf(zipper), map(closeOver(focusOf(zipper))));",
+   "new": "pipe(placeOf(zipper), map(({ above }) => above));",
+   "row": "P1",
+   "tests": [
+    "test/facade/zipper-properties.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper.ts",
+   "old": "names.reduce(goDown, some(zipper));",
+   "new": "names.slice(0, 2).reduce(goDown, some(zipper));",
+   "row": "P2",
+   "tests": [
+    "test/facade/zipper-properties.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "names: entriesOf(tree).map(textOfEntry),",
+   "new": "names: entriesOf(tree).length,",
+   "row": "S1",
+   "tests": [
+    "tools/gates/zipper-shown.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper.ts",
+   "old": "segments: segments(zipper).map(show),",
+   "new": "segments: segments(zipper).length,",
+   "row": "S2",
+   "tests": [
+    "tools/gates/zipper-shown.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "Object.freeze({ __proto__: shownTree, [contents]: Object.freeze(parts) });",
+   "new": "Object.freeze(Object.defineProperty({ __proto__: shownTree }, contents, { value: Object.freeze(parts) })) as never;",
+   "row": "S3",
+   "tests": [
+    "tools/gates/zipper-shown.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/tree-name.ts",
+   "old": "keyOf: textOf,\n    isSame",
+   "new": "keyOf: (name: Segment<T>) => textOf(name).normalize(),\n    isSame",
+   "row": "P3",
+   "tests": [
+    "test/facade/zipper-properties.test.ts"
+   ]
+  }
+ ]
+}
