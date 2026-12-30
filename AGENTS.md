@@ -39,6 +39,9 @@ commit it. Put the record of that review in the body of the commit: about ten
 findings, one line each, and how the review ended. `bun run prose` runs the
 skill's linter, and `bun run check` includes it. The linter finds only fixed
 phrases, so passing it is not a review. When it fails, change the wording.
+A task in `docs/plans` is the exception, because mostly agents read it. Run the
+linter on it by hand, because `bun run prose` skips that folder. The record of a
+session needs the full review.
 [tools/prose/README.md](tools/prose/README.md) lists the files it skips.
 
 ## Commands
