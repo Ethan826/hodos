@@ -5,8 +5,10 @@ import { posix, textOf } from "../../src/facade/index.ts";
 import {
   children,
   edit,
+  extend,
   extract,
   focus,
+  map,
   replace,
   root,
   segments,
@@ -62,6 +64,14 @@ await test("edit throws for a wrong zipper or change", () => {
   }
 });
 
+for (const [name, call] of Object.entries({ extend, map }))
+  await test(name + " throws for a wrong zipper or change", () => {
+    for (const other of noZippers)
+      assert.throws(() => untyped(call, other, Number), refused("NotAZipper"));
+    for (const other of [undefined, null, 1, {}])
+      assert.throws(() => untyped(call, top, other), refused("NotAFunction"));
+  });
+
 await test("replace throws for a wrong zipper or tree", () => {
   for (const other of noZippers)
     assert.throws(() => untyped(replace, other, leaf), refused("NotAZipper"));
@@ -71,7 +81,8 @@ await test("replace throws for a wrong zipper or tree", () => {
 
 await test("an error of the change reaches the caller as it is", () => {
   const change = () => Number(JSON.parse("{"));
-  assert.throws(() => edit(top, change), SyntaxError);
+  for (const call of [edit, extend, map])
+    assert.throws(() => call(top, change), SyntaxError);
 });
 
 await test("edit waits for the zipper in a pipe", () => {

@@ -22,6 +22,9 @@ for (const workload of [
   "root",
   "upAfterEdit",
   "insert",
+  "extendWide",
+  "extendDeep",
+  "mapWide",
 ]) {
   await test("this does not grow like a square: " + workload, () => {
     checkGrowth("move " + workload, size, measure(workload));

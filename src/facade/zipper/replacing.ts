@@ -23,7 +23,10 @@ const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
 
 /**
  * Waits for a zipper and changes the value at its focus. Use it in a pipe:
- * `pipe(focused, edit(change))`. The new value has the type of the old one.
+ * `pipe(focused, edit(change))`. The new value has the type of the old one,
+ * because the rest of the tree still has that type. The edit keeps the
+ * entry's name and the known way to the focus in a tree of routes. Use
+ * `map` to change the value type throughout the tree.
  *
  * When it gets the zipper, it throws a plain `Error` whose `cause` has the code
  * `NotAZipper` or `NotAFunction` for a value of the wrong kind. An exception

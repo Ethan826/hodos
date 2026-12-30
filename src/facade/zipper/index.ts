@@ -1,5 +1,6 @@
 export type * from "./named-types.ts";
 export * from "./reading.ts";
+export { extend, map } from "./changing.ts";
 export { edit, replace } from "./replacing.ts";
 export { safeInsert, safeRemove, safeRename } from "./editing.ts";
 export { routeTree, safeRouteTree, safeTree, tree } from "./making.ts";

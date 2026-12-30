@@ -111,8 +111,10 @@ export type CheckWay<Z> =
 type AnyParam = Param<string, AnyConversion>;
 
 /**
- * Marks a second parameter in a tuple of entries as refused. Types for
- * ordinary arrays leave the entries to the runtime check in `routeTree`.
+ * Marks a second parameter in a list of entries as refused, as far as the list
+ * is written out from its start. TypeScript knows the entries before a spread
+ * list, such as the first two in `[[id, leaf], [slug, leaf], ...others]`. It
+ * leaves the others to the check that `routeTree` makes when it runs.
  */
 export type CheckEntries<
   Entries,
@@ -124,9 +126,11 @@ export type CheckEntries<
       IsParameterEntry<First> extends true ? true : HasParameter,
       readonly [...Done, CheckEntry<First, HasParameter>]
     >
-  : Entries extends readonly []
-    ? Done
-    : Entries;
+  : Done extends readonly []
+    ? Entries
+    : Entries extends ReadonlyArray<unknown>
+      ? readonly [...Done, ...Entries]
+      : Entries;
 
 /** Refuses an entry if it and a preceding entry are both parameters. */
 type CheckEntry<Entry, HasParameter> =
@@ -167,9 +171,11 @@ type IsOneText<Text extends string> =
   IsUnion<Text> extends false ? IsLiteral<Text> : false;
 
 /**
- * Whether a type is a union. It compares each member with the whole type. For
- * `any`, the result is `boolean`. `never` has no member to compare, so the
- * result is `never`.
+ * Compares each member with the whole type. For `"a" | "b"` neither member
+ * accepts the whole union, so the result is `true`. A single literal gives
+ * `false`. `never` has no member to compare, so it gives `never`.
+ * For `any` the result is `boolean`, so it fails the `extends false` test
+ * in `IsOneName`.
  */
 type IsUnion<Type, Whole = Type> = Type extends unknown
   ? [Whole] extends [Type]

@@ -8,6 +8,7 @@ import {
   valueOf,
 } from "../../src/domain/tree.ts";
 import { edit, insert } from "../../src/domain/zipper-edits.ts";
+import { extend, map } from "../../src/domain/zipper-extend.ts";
 import {
   atTop,
   down,
@@ -78,6 +79,21 @@ const growing = {
   root: () => {
     const edited = pipe(bottom(), change);
     return giving(() => root(edited), valueOf, 1);
+  },
+  extendWide: () => {
+    const folder = wide();
+    const copy = extend(extract<Name, number>);
+    return giving(() => copy(folder), widthOf, size);
+  },
+  extendDeep: () => {
+    const top = deep();
+    const copy = extend(extract<Name, number>);
+    return giving(() => copy(top), extract, 1);
+  },
+  mapWide: () => {
+    const folder = wide();
+    const addToAll = map(add);
+    return giving(() => addToAll(folder), extract, 2);
   },
 };
 
