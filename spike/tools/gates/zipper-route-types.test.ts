@@ -234,7 +234,7 @@ const wrong: ReadonlyArray<readonly [line: string, code: number]> = [
   ["const a: At<ReadonlyArray<string>> = users;", 2322],
   ["const a: At<readonly [...Z.Way, User]> = one;", 2322],
   [`const a: ${atUser} = data(Z.safeDown(site, wide));`, 2322],
-  [`const a: ${atUser} = Z.children(users)[0]!;`, 2322],
+  [`const a: ${atUser} = Z.children(users)[0];`, 2322],
   ["const a: At<readonly []> = Z.zipper(Z.focus(one)) && one;", 2322],
   ['Z.safeDown(Math.random() < 1 ? one : users, "me");', 2345],
   // The type of a result cannot give a way to a zipper that has none.

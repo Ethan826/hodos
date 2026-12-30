@@ -55,7 +55,9 @@ await test("map changes 200,000 levels", () => {
   );
   const mapped = map(add)(atTop(deep));
   assert.equal(sizeOf(root(mapped)), size + 1);
-  assert.ok(valuesOf(mapped).every(value => value === 2));
+  const values = valuesOf(mapped);
+  assert.equal(values.length, size + 1);
+  assert.ok(values.every(value => value === 2));
 });
 
 await test("map changes a folder with 200,000 entries", () => {

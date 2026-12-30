@@ -1,22 +1,34 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as fc from "fast-check";
-import { posix, textOf } from "../../src/facade/index.ts";
+import type { Target } from "../../src/facade/index.ts";
+import {
+  posix,
+  posixPaths,
+  textOf,
+  url,
+  win32,
+} from "../../src/facade/index.ts";
+import { integer, param, pattern } from "../../src/facade/routes/index.ts";
 import type { Segment, Zipper } from "../../src/facade/zipper/index.ts";
 import {
   children,
   extend,
   extract,
   map,
+  replace,
   root,
+  routeTree,
+  safeDown,
   safeFollow,
+  safeRouteTo,
   segments,
   tree,
   zipper,
 } from "../../src/facade/zipper/index.ts";
 import * as oracle from "../domain/zipper-oracle.ts";
-import type { Rows } from "./zipper-arbitraries.ts";
-import { rowsOfDepth } from "./zipper-arbitraries.ts";
+import type { State } from "../domain/zipper-oracle.ts";
+import { state } from "./zipper-arbitraries.ts";
 import type { Posix } from "./zipper-subjects.ts";
 import {
   dataOf,
@@ -128,11 +140,49 @@ await test("extend keeps a value that is undefined, null, or a list", () => {
   assert.deepEqual(rowsOf(root(same)), rowsOf(odd));
 });
 
+await test("extend keeps undefined when the old value was another", () => {
+  const nothing = extend(zipper(project), () => undefined);
+  const expected = rowsOf(project).map(([path]) => [path, undefined]);
+  assert.deepEqual(rowsOf(root(nothing)), expected);
+});
+
+/** The top of a small tree of files, and one of its names. */
+const smallTree = <T extends Target>(target: T, name: Segment<T>) => {
+  const top = zipper(tree(target, 0, [[name, tree(target, 1)]]));
+  const other = tree(target, "other");
+  return () => {
+    for (const texts of [map(top, String), extend(top, () => "1")]) {
+      assert.equal(extract(dataOf(safeDown(texts, name))), "1");
+      // `replace` refuses a tree whose names are of another kind.
+      assert.equal(extract(replace(texts, other)), "other");
+    }
+  };
+};
+
+for (const [target, check] of Object.entries({
+  posix: smallTree("posix", posix.segment("a")),
+  win32: smallTree("win32", win32.segment("a")),
+  url: smallTree("url", url.segment("a")),
+  native: smallTree("native", posixPaths.segment("a")),
+}))
+  await test("extend and map keep the kind of the names: " + target, check);
+
+await test("extend and map keep the way in a tree of routes", () => {
+  const userId = param("userId", integer);
+  const site = zipper(
+    routeTree(0, [["users", routeTree(1, [[userId, routeTree(2)]])]]),
+  );
+  const one = dataOf(safeDown(dataOf(safeDown(site, "users")), userId));
+  for (const texts of [map(one, String), extend(one, () => "2")]) {
+    assert.equal(extract(texts), "2");
+    assert.equal(pattern(dataOf(safeRouteTo(texts))), "/users/:userId");
+  }
+});
+
 await test("extend agrees with the oracle and the laws", async () => {
   const tell = (focused: Posix<unknown>) => JSON.stringify(stateOf(focused));
   const length = (here: Posix<unknown>) => tell(here).length;
-  const compare = (rows: Rows) => {
-    const start = { rows, at: "" };
+  const compare = (start: State) => {
     const focused = zipperOf(start);
     const told = extend(focused, tell);
     const expected = oracle.extend(start, seen => JSON.stringify(seen));
@@ -144,5 +194,5 @@ await test("extend agrees with the oracle and the laws", async () => {
       stateOf(extend(focused, here => length(extend(here, tell)))),
     );
   };
-  await fc.assert(fc.property(rowsOfDepth(2), compare), { numRuns: 50 });
+  await fc.assert(fc.property(state, compare), { numRuns: 50 });
 });

@@ -1,93 +1,81 @@
 {
  "tests": [
   "test/domain/zipper-rebuild.test.ts",
-  "test/facade/zipper-properties.test.ts",
-  "tools/gates/zipper-route-types.test.ts"
+  "test/facade/zipper-extend.test.ts"
  ],
  "rows": {
-  "H9": "`fill` puts each value at the entry with its number",
-  "W2": "`map` keeps the way that TypeScript knows",
-  "W3": "The zipper that `change` gets in `extend` has no known way",
-  "W7": "`safeUp` takes the last name off the way",
-  "W10": "Two zippers with different ways have different types",
-  "W11": "A program cannot give a way to a zipper that has none",
-  "W15": "TypeScript refuses a second parameter before a spread list, for `routeTree`",
-  "P3": "Two names that differ only in their Unicode form are two names"
+  "H7b": "`extend` puts `undefined` in the place of another value",
+  "H12b": "`valuesOf` gives a value for every entry of a tree of 200,000 levels",
+  "H15-posix": "`extend` and `map` keep the kind of the names in a tree of the target `posix`",
+  "H15-win32": "`extend` and `map` keep the kind of the names in a tree of the target `win32`",
+  "H15-url": "`extend` and `map` keep the kind of the names in a tree of the target `url`",
+  "H15-native": "`extend` and `map` keep the kind of the names in a tree of the target `native`",
+  "H16": "`extend` and `map` keep a tree of routes, so `safeRouteTo` still gives the route"
  },
  "joined": {},
  "defects": [
   {
+   "file": "src/domain/zipper-extend.ts",
+   "old": "=> change(zipper);",
+   "new": "=> change(zipper) ?? (extract(zipper) as never);",
+   "row": "H7b",
+   "tests": [
+    "test/facade/zipper-extend.test.ts"
+   ]
+  },
+  {
    "file": "src/domain/zipper-rebuild.ts",
-   "old": "itemAt(values, order);",
-   "new": "itemAt(values, 0);",
-   "row": "H9",
+   "old": "  return [...stops].sort(byOrder).map(valueAtStop);",
+   "new": "  return stops.slice(0, 100_000).sort(byOrder).map(valueAtStop);",
+   "row": "H12b",
    "tests": [
     "test/domain/zipper-rebuild.test.ts"
    ]
   },
   {
-   "file": "src/facade/zipper/changing.ts",
-   "old": "change: (value: A) => B,\n): Given<N, B, W>;",
-   "new": "change: (value: A) => B,\n): Zipper<N, B>;",
-   "row": "W2",
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"posix\" ? ({ ...kind, word: \"route\" } as never) : kind, value, entries }, positions);",
+   "row": "H15-posix",
    "tests": [
-    "tools/gates/zipper-route-types.test.ts"
+    "test/facade/zipper-extend.test.ts"
    ]
   },
   {
-   "file": "src/facade/zipper/changing.ts",
-   "old": "change: (focused: Zipper<N, A>) => B,\n): Given<N, B, W>;",
-   "new": "change: (focused: Given<N, A, W>) => B,\n): Given<N, B, W>;",
-   "row": "W3",
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"win32\" ? ({ ...kind, word: \"route\" } as never) : kind, value, entries }, positions);",
+   "row": "H15-win32",
    "tests": [
-    "tools/gates/zipper-route-types.test.ts"
+    "test/facade/zipper-extend.test.ts"
    ]
   },
   {
-   "file": "src/domain/route-zipper.ts",
-   "old": "  ? RouteZipper<readonly [...Above], A>\n",
-   "new": "  ? RouteZipper<W, A>\n",
-   "row": "W7",
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"url\" ? ({ ...kind, word: \"route\" } as never) : kind, value, entries }, positions);",
+   "row": "H15-url",
    "tests": [
-    "tools/gates/zipper-route-types.test.ts"
+    "test/facade/zipper-extend.test.ts"
    ]
   },
   {
-   "file": "src/domain/route-zipper.ts",
-   "old": "<in out W extends Way, out A> extends Zipper<\n  PathPiece,\n  A\n> {\n  readonly [way]: (names: W) => W;",
-   "new": "<W extends Way, out A> extends Zipper<\n  PathPiece,\n  A\n> {\n  readonly [way]: { bivariant(names: W): W }[\"bivariant\"];",
-   "row": "W10",
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"native\" ? ({ ...kind, word: \"route\" } as never) : kind, value, entries }, positions);",
+   "row": "H15-native",
    "tests": [
-    "tools/gates/zipper-route-types.test.ts"
+    "test/facade/zipper-extend.test.ts"
    ]
   },
   {
-   "file": "src/domain/route-zipper.ts",
-   "old": "  ? Zipper<N, B>\n  : RouteZipper<WayIn<W>, B>;",
-   "new": "  ? any\n  : RouteZipper<WayIn<W>, B>;",
-   "row": "W11",
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"route\" ? ({ ...kind, word: \"posix\" } as never) : kind, value, entries }, positions);",
+   "row": "H16",
    "tests": [
-    "tools/gates/zipper-route-types.test.ts"
+    "test/facade/zipper-extend.test.ts"
    ]
-  },
-  {
-   "file": "src/domain/route-zipper.ts",
-   "old": "? readonly [...Done, ...Entries]",
-   "new": "? Entries extends readonly [] ? Done : Entries",
-   "row": "W15",
-   "tests": [
-    "tools/gates/zipper-route-types.test.ts"
-   ]
-  },
-  {
-   "file": "src/domain/tree-name.ts",
-   "old": "keyOf: textOf,\n    isSame",
-   "new": "keyOf: (name: Segment<T>) => textOf(name).normalize(),\n    isSame",
-   "row": "P3",
-   "tests": [
-    "test/facade/zipper-properties.test.ts"
-   ],
-   "error": "RepeatedName"
   }
  ]
 }

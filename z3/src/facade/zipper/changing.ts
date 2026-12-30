@@ -33,6 +33,8 @@ const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
  *   children(focused).length;
  * const counts = extend(zipper(project), countBelow);
  * ```
+ * @see Uustalu and Vene, Comonadic notions of computation (2008)
+ * https://doi.org/10.1016/j.entcs.2008.05.029
  */
 export function extend<N, A, B, W>(
   focused: Waiting<N, A, W>,
