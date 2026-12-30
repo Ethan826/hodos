@@ -27,7 +27,7 @@ jobs:
         working-directory: ${{ matrix.suite && 'spike' || 'z3' }}
       - name: Plant the defects
         if: ${{ !matrix.suite }}
-        run: python3 heavy/plant-defects.py "$PWD/z3" heavy/defects.json --limit 180 --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: python3 heavy/plant-defects.py "$PWD/z3" heavy/defects.json --limit 480 --shard ${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Test the types
         if: ${{ matrix.suite }}
         run: node --test tools/gates/${{ matrix.suite }}.test.ts
