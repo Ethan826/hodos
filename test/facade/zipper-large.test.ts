@@ -21,6 +21,7 @@ import {
   tree,
   zipper,
 } from "../../src/facade/zipper/index.ts";
+import { assertSameItems } from "../domain/long-lists.ts";
 import { dataOf } from "./zipper-subjects.ts";
 
 // A tree so deep, or a folder so wide, that a function that calls itself for
@@ -96,7 +97,7 @@ await test("a folder with 200,000 entries works", () => {
   const next = extend(last, here => extract(here) + 1);
   assert.equal(extract(next), width);
   const expected = entries.map(index => index + 1);
-  assert.deepEqual(valuesBelow(dataOf(safeUp(next))), expected);
+  assertSameItems(valuesBelow(dataOf(safeUp(next))), expected);
 });
 
 /** The values from the top down, for one long chain or one wide folder. */
@@ -121,6 +122,6 @@ await test("traverse goes through many levels and entries", async () => {
       await traverseAsync(top, value => Promise.resolve(add(value))),
     ];
     const expected = everyValue(top).map(add);
-    for (const done of all) assert.deepEqual(everyValue(done), expected);
+    for (const done of all) assertSameItems(everyValue(done), expected);
   }
 });
