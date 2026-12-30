@@ -1,0 +1,108 @@
+{
+  "name": "hodos-path",
+  "version": "1.2.1",
+  "description": "A TypeScript library for building and reading file paths and URL paths, and for typed URL routes.",
+  "keywords": [
+    "path",
+    "filename",
+    "sanitize",
+    "path-traversal",
+    "zip-slip",
+    "windows",
+    "url",
+    "routes",
+    "typed-routes",
+    "effect",
+    "typescript"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethan826/hodos.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/facade/index.d.ts",
+      "default": "./dist/facade/index.js"
+    },
+    "./effect": {
+      "types": "./dist/facade/effect/index.d.ts",
+      "default": "./dist/facade/effect/index.js"
+    },
+    "./fp-ts": {
+      "types": "./dist/facade/fp-ts/index.d.ts",
+      "default": "./dist/facade/fp-ts/index.js"
+    },
+    "./neverthrow": {
+      "types": "./dist/facade/neverthrow/index.d.ts",
+      "default": "./dist/facade/neverthrow/index.js"
+    },
+    "./effect/routes": {
+      "types": "./dist/facade/effect/routes/index.d.ts",
+      "default": "./dist/facade/effect/routes/index.js"
+    },
+    "./fp-ts/routes": {
+      "types": "./dist/facade/fp-ts/routes/index.d.ts",
+      "default": "./dist/facade/fp-ts/routes/index.js"
+    },
+    "./neverthrow/routes": {
+      "types": "./dist/facade/neverthrow/routes/index.d.ts",
+      "default": "./dist/facade/neverthrow/routes/index.js"
+    },
+    "./routes": {
+      "types": "./dist/facade/routes/index.d.ts",
+      "default": "./dist/facade/routes/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs/adapters.md",
+    "docs/examples.md",
+    "docs/routes.md",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
+    "check:windows": "node --test tools/gates/real-windows.fixtures.ts",
+    "format": "prettier --write .",
+    "baseline": "bash tools/agent-baseline/scripts/baseline.sh check AGENTS.md",
+    "prose": "bash tools/prose/check.sh",
+    "check": "bun run baseline && prettier --check . && bun run prose && tsc --noEmit && tsc -p test/tsconfig.json && tsc -p tools/gates/tsconfig.json && node tools/gates/check-vendor.ts && node tools/gates/check-layers.ts && node tools/gates/check-lint.ts && node tools/gates/check-gate-lint.ts && node tools/gates/check-recursion.ts && node --import ./tools/gates/property-seed.ts --test \"tools/gates/**/*.test.ts\" \"test/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "dependency-cruiser": "18.9.1",
+    "effect": "4.2.3",
+    "eslint": "10.16.0",
+    "eslint-plugin-functional": "10.0.1",
+    "fast-check": "5.0.1",
+    "fp-ts": "2.16.11",
+    "neverthrow": "8.2.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "peerDependencies": {
+    "effect": "^4.2.2",
+    "fp-ts": "^2.16.0",
+    "neverthrow": "^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "effect": {
+      "optional": true
+    },
+    "fp-ts": {
+      "optional": true
+    },
+    "neverthrow": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,2928 @@
+diff --git a/src/domain/combined-conversions.ts b/src/domain/combined-conversions.ts
+new file mode 100644
+index 0000000..270429c
+--- /dev/null
++++ b/src/domain/combined-conversions.ts
+@@ -0,0 +1,98 @@
++import type {
++  AnyConversion,
++  Codec,
++  Conversion,
++  ConversionParts,
++  List,
++  Sealed,
++  Shape,
++} from "./conversion.ts";
++import {
++  frozen,
++  invalidConversion,
++  invalidParts,
++  isConversion,
++  isPlain,
++  isRequired,
++  partsOf,
++  seal,
++} from "./conversion.ts";
++
++// The functions that make a conversion from others. Each of them takes any
++// value from a program without types, and none throws. The route that uses the
++// result is refused when it is described.
++
++/**
++ * Makes a query conversion for a repeated name, as in `tag=a&tag=b`.
++ * Takes a required single conversion, so every item has one text.
++ */
++export const list = <A>(item: Conversion<A>): List<A> => {
++  const { codec, ...inner } = partsOrInvalid(item);
++  const shape = inner.shape === "invalid" ? "invalid" : "list";
++  const isMisplaced = !isPlain(inner);
++  return seal({ codec, shape, presence: "required", isMisplaced });
++};
++
++/**
++ * Makes a conversion from another one, whose two directions become a step of
++ * its own. The inner one must take exactly one text and be required, as an
++ * item of a list must. The inner one writes every text, so the type of its
++ * texts stays.
++ */
++export const wrapped =
++  <A, B, Text extends string>(change: (inner: Codec) => Codec) =>
++  (inner: Conversion<A, Text>): Conversion<B, Text> => {
++    const parts = partsOrInvalid(inner);
++    return parts.shape === "invalid"
++      ? invalidConversion()
++      : seal({
++          codec: frozen(change(parts.codec)),
++          shape: "single",
++          presence: "required",
++          isMisplaced: !isPlain(parts),
++        });
++  };
++
++/**
++ * Makes one conversion of two, such as a pair of numbers in one text. `join`
++ * says how the two texts become one. Both conversions must take exactly one
++ * text and be required, as an item of a list must.
++ */
++export const joined = <A, B>(
++  first: Conversion<A>,
++  second: Conversion<B>,
++  join: (first: Codec, second: Codec) => Codec,
++): Conversion<readonly [A, B]> => {
++  const [left, right] = [partsOrInvalid(first), partsOrInvalid(second)];
++  const isInvalid = left.shape === "invalid" || right.shape === "invalid";
++  return isInvalid
++    ? invalidConversion()
++    : seal({
++        codec: frozen(join(left.codec, right.codec)),
++        shape: "single",
++        presence: "required",
++        isMisplaced: !isPlain(left) || !isPlain(right),
++      });
++};
++
++/**
++ * Lets a single value or an entire list be left out of the query. For
++ * example, `optional(list(text))` allows an absent tag list as well as an
++ * empty one, which has the spelling `tag=`.
++ */
++export const optional = <S extends Shape, A>(
++  inner: Sealed<S, "required", A>,
++): Sealed<S, "optional", A> => {
++  const { codec, shape, ...rest } = partsOrInvalid(inner);
++  const isMisplaced = rest.isMisplaced || !isRequired(rest);
++  return seal({ codec, shape, presence: "optional", isMisplaced });
++};
++
++/**
++ * The data behind a conversion. A program without types can pass anything
++ * to `list`, such as `list("text")`, and that gives the invalid parts.
++ */
++const partsOrInvalid = <S extends Shape>(
++  value: AnyConversion<S, "required">,
++): ConversionParts<S, "required"> =>
++  isConversion(value) ? partsOf(value) : invalidParts;
+diff --git a/src/domain/conversion.ts b/src/domain/conversion.ts
+new file mode 100644
+index 0000000..bfa89a1
+--- /dev/null
++++ b/src/domain/conversion.ts
+@@ -0,0 +1,204 @@
++import type { Equivalence } from "./equivalence.ts";
++import { strictEqual } from "./equivalence.ts";
++import type { Result } from "./result.ts";
++import { fail } from "./result.ts";
++import { shownBy } from "./shown.ts";
++
++/** Whether a conversion takes one text or a list written as a repeated name. */
++export type Shape = "single" | "list";
++
++/** Whether a value may be left out. */
++export type Presence = "required" | "optional";
++
++/**
++ * The two directions of a conversion, with the type of its value left out.
++ * A failure is a short text that says what was expected, such as "a date".
++ */
++export interface Codec {
++  readonly read: (text: string) => Result<unknown, string>;
++  readonly write: (value: unknown) => Result<string, string>;
++  /**
++   * Texts that `write` gives for the choices of `oneOf`. A path refuses a
++   * description with a choice that is no name, such as `"a/b"`.
++   */
++  readonly choices: ReadonlyArray<string>;
++  /**
++   * Whether two values are the same, for `conversionFaults`. Reading and
++   * writing a URL never ask.
++   */
++  readonly equals: Equivalence;
++}
++
++/** One codec for an item, with the rules for repetition and absence. */
++export interface ConversionParts<S extends Shape, P extends Presence> {
++  readonly codec: Codec;
++  /**
++   * `"invalid"` marks something that is no conversion, such as the result of
++   * `conversion({})`. A route refuses it when it is described.
++   */
++  readonly shape: S | "invalid";
++  readonly presence: P;
++  /** Records invalid nesting such as `list(optional(text))`. */
++  readonly isMisplaced: boolean;
++}
++
++/** The private key of a conversion's data, as in `Segment`. */
++const contents: unique symbol = Symbol("hodos/Conversion");
++
++/**
++ * This key exists only in types. Using `A` for the argument and result
++ * makes TypeScript keep `Conversion<string>` and `Conversion<number>`
++ * distinct, though both carry the same kind of codec at runtime.
++ */
++declare const valueType: unique symbol;
++
++/**
++ * This key exists only in types too. It records what a conversion puts into a
++ * path, so that a route can have a type for its URLs.
++ */
++declare const textType: unique symbol;
++
++/** A conversion whose value type is not known here. */
++export interface AnyConversion<
++  out S extends Shape = Shape,
++  out P extends Presence = Presence,
++> {
++  readonly [contents]: ConversionParts<S, P>;
++}
++
++/**
++ * A conversion between texts and values of the type `A`. `Text` is the type of
++ * what stands in a path for a value, such as `${number}` for an integer. It is
++ * `string` when nothing more is known, or when a text can be escaped.
++ */
++export interface Sealed<
++  out S extends Shape,
++  out P extends Presence,
++  in out A,
++  out Text extends string = string,
++> extends AnyConversion<S, P> {
++  readonly [valueType]?: (value: A) => A;
++  readonly [textType]?: Text;
++}
++
++/** The type of what a conversion puts into a path. */
++export type TextOf<C> = C extends {
++  readonly [textType]?: infer Text extends string;
++}
++  ? Text
++  : string;
++
++/**
++ * Reads and writes one value, such as a number. Leave out `Text` for a
++ * conversion of your own. Only the built-in ones know more about it.
++ */
++export type Conversion<A, Text extends string = string> = Sealed<
++  "single",
++  "required",
++  A,
++  Text
++>;
++
++/** Reads and writes a list, as one name repeated. */
++export type List<A> = Sealed<"list", "required", A>;
++
++/** Reads and writes a value that may be left out. */
++export type Optional<C> =
++  C extends Sealed<infer S, "required", infer A>
++    ? Sealed<S, "optional", A>
++    : never;
++
++/** What `read` and `write` give when a conversion supplies nothing usable. */
++export const anotherValue = "another value";
++
++/** Refuses every text and every value. */
++const refuseAll = (): Result<never, string> => fail(anotherValue);
++
++/** The parts of something that is no conversion. */
++export const invalidParts: ConversionParts<never, "required"> = {
++  codec: {
++    read: refuseAll,
++    write: refuseAll,
++    choices: [],
++    equals: strictEqual,
++  },
++  shape: "invalid",
++  presence: "required",
++  isMisplaced: false,
++};
++
++/** Makes a conversion of one value. */
++export const single = <A, Text extends string = string>(
++  codec: Codec,
++): Conversion<A, Text> =>
++  seal({
++    codec: frozen(codec),
++    shape: "single",
++    presence: "required",
++    isMisplaced: false,
++  });
++
++/**
++ * Stands for a conversion that could not be made, such as one without a
++ * `write` function. Making it does not throw. The route that uses it is
++ * refused, with the name of the parameter.
++ */
++export const invalidConversion = <A, Text extends string>(): Conversion<
++  A,
++  Text
++> => seal(invalidParts);
++
++/** The data behind a conversion. */
++export const partsOf = <S extends Shape, P extends Presence>(
++  conversion: AnyConversion<S, P>,
++): ConversionParts<S, P> => conversion[contents];
++
++/**
++ * Whether a value was made by the functions of this file. A conversion from
++ * a second copy of Hodos is refused, because each copy has its own key.
++ */
++export const isConversion = (value: unknown): value is AnyConversion =>
++  typeof value === "object" && value !== null && contents in value;
++
++/** Whether a conversion takes exactly one text. */
++export const isPlain = (
++  parts: Omit<ConversionParts<Shape, Presence>, "codec">,
++): boolean =>
++  !parts.isMisplaced && parts.shape === "single" && isRequired(parts);
++
++/** Whether a value must be there. */
++export const isRequired = ({
++  presence,
++}: Pick<ConversionParts<Shape, Presence>, "presence">): boolean =>
++  presence === "required";
++
++/** A copy that nobody can change, with its list of texts. */
++export const frozen = ({ choices, ...rest }: Codec): Codec =>
++  Object.freeze({ ...rest, choices: Object.freeze([...choices]) });
++
++/** Keeps the parts behind the private key. */
++export const seal = <
++  S extends Shape,
++  P extends Presence,
++  A,
++  Text extends string,
++>(
++  parts: ConversionParts<S, P>,
++): Sealed<S, P, A, Text> =>
++  Object.freeze({
++    __proto__: shownConversion,
++    [contents]: Object.freeze(parts),
++  });
++
++/** What `console.log` prints for a conversion. */
++const describeConversion = (value: unknown): unknown =>
++  isConversion(value) ? shownParts(partsOf(value)) : value;
++
++/** The parts of a conversion that inspection prints. */
++const shownParts = ({ shape, presence }: ConversionParts<Shape, Presence>) => ({
++  shape,
++  presence,
++});
++
++/** The prototype of every conversion. */
++const shownConversion = /* @__PURE__ */ shownBy(describeConversion);
+diff --git a/src/domain/equivalence.ts b/src/domain/equivalence.ts
+new file mode 100644
+index 0000000..5599b11
+--- /dev/null
++++ b/src/domain/equivalence.ts
+@@ -0,0 +1,28 @@
++import { haveSameLength, isList, itemsOf } from "./list.ts";
++
++/**
++ * Whether two values are the same. The name is Effect's. These take any
++ * value, because a program without types can pass anything, and they never
++ * throw.
++ */
++export type Equivalence = (self: unknown, that: unknown) => boolean;
++
++/** Compares with `===`, so `0` and `-0` are the same and `NaN` is not. */
++export const strictEqual: Equivalence = (self, that) => self === that;
++
++/** Accepts two values that either comparison finds the same. */
++export const either =
++  (first: Equivalence, second: Equivalence): Equivalence =>
++  (self, that) =>
++    first(self, that) || second(self, that);
++
++/** Compares two lists item by item. Anything but two lists is not the same. */
++export const listOf =
++  (item: Equivalence): Equivalence =>
++  (self, that) => {
++    if (!isList(self) || !isList(that)) return false;
++    const others = itemsOf(that);
++    const isSameItem = (value: unknown, index: number) =>
++      item(value, others[index]);
++    return haveSameLength(self, that) && itemsOf(self).every(isSameItem);
++  };
+diff --git a/src/domain/holes.ts b/src/domain/holes.ts
+index c25c6bc..10c4cdf 100644
+--- a/src/domain/holes.ts
++++ b/src/domain/holes.ts
+@@ -8,6 +8,21 @@ const indexSpelling = /^(?:0|[1-9][0-9]*)$/u;
+ export const hasHole = (items: ReadonlyArray<unknown>): boolean =>
+   indicesOf(items).length !== items.length;
+ 
++/** The `length` of an array, which is the only name beside its items. */
++const namesBesideItems = 1;
++
++/**
++ * Whether a list has an item at every index and no named property. For
++ * example, `Object.assign(["a"], { extra: "b" })` has a property that would
++ * be lost when only the items are written. The result of
++ * `"a-b".match(/(a)-(b)/)` has some too, such as `index`. A symbol key passes,
++ * because it changes how a list behaves and holds no item.
++ */
++export const hasOnlyItems = (items: ReadonlyArray<unknown>): boolean =>
++  !hasHole(items)
++  && Object.getOwnPropertyNames(items).length
++    === items.length + namesBesideItems;
++
+ /**
+  * Copies the array's own items in index order and drops the holes, so
+  * `["a", , "b"]` gives `["a", "b"]`. An item with value `undefined` or
+diff --git a/src/domain/invalid-route.ts b/src/domain/invalid-route.ts
+new file mode 100644
+index 0000000..f9d365d
+--- /dev/null
++++ b/src/domain/invalid-route.ts
+@@ -0,0 +1,39 @@
++import type { InvalidText } from "./invalid-text.ts";
++import type { TaggedUnion } from "./tagged.ts";
++
++/**
++ * Where a refused name is. `position` is its index in the list of the path,
++ * or among the query's own names in the order of `Reflect.ownKeys`, from 0.
++ * The refused name itself is left out, because a failure can end up in a
++ * log and the name may come from someone else.
++ */
++export interface NamePlace {
++  readonly part: "path" | "query";
++  readonly position: number;
++}
++
++/** Why a description does not give a route. A `name` in it is a valid one. */
++export type InvalidRoute = TaggedUnion<{
++  /**
++   * The path is not a list of texts and parameters, or it has a hole or a
++   * named property. Or the query is not a plain object.
++   */
++  InvalidDescription: { part: "path" | "query" };
++  InvalidFixedName: InvalidText<"url">;
++  InvalidParameterName: NamePlace;
++  /** Not a conversion, or one made without its two functions or its texts. */
++  InvalidConversion: { name: string };
++  /** A conversion that cannot be used there, such as a list in a path. */
++  MisplacedConversion: { name: string };
++  RepeatedName: { name: string };
++  /** The first of two joined routes has a slash at its end. */
++  EndsWithSlash: object;
++}>;
++
++/**
++ * The input is not a route. TypeScript refuses such a call, but a value of
++ * type `any` can still arrive, and so can `structuredClone(route)`, whose
++ * copy loses the private key. A route from a second copy of Hodos has another
++ * key and is refused too.
++ */
++export type NotARoute = TaggedUnion<{ NotARoute: object }>;
+diff --git a/src/domain/list.ts b/src/domain/list.ts
+index a549bc0..014f161 100644
+--- a/src/domain/list.ts
++++ b/src/domain/list.ts
+@@ -14,3 +14,43 @@ export const notAList = (): NotAList => ({ _tag: "NotAList" });
+ /** Whether an input is an array. Callers check for holes separately. */
+ export const isList = (input: unknown): input is ReadonlyArray<unknown> =>
+   Array.isArray(input);
++
++/**
++ * The items of a list, by index. A place with no item gives `undefined`. The
++ * spread `[...list]` would call the list's iterator, which a program can
++ * replace with something that is not a function.
++ */
++export const itemsOf = (
++  list: ReadonlyArray<unknown>,
++): ReadonlyArray<unknown> => {
++  const itemAt = (_: unknown, index: number) => list[index];
++  return Array.from({ length: list.length }, itemAt);
++};
++
++/** A list that has at least one item. */
++export type NonEmpty<Item> = readonly [Item, ...ReadonlyArray<Item>];
++
++/** Whether a list has an item. */
++export const isNonEmpty = (list: ReadonlyArray<unknown>): boolean =>
++  list.length > 0;
++
++/** Whether a list has exactly one item. */
++export const isSingleton = (list: ReadonlyArray<unknown>): boolean =>
++  list.length === 1;
++
++/** How many items a pair has. */
++const pairLength = 2;
++
++/** Whether a list has exactly two items. */
++export const isPair = (
++  list: ReadonlyArray<unknown>,
++): list is readonly [unknown, unknown] => list.length === pairLength;
++
++/** Whether two lists have as many items as each other. */
++export const haveSameLength = (
++  left: ReadonlyArray<unknown>,
++  right: ReadonlyArray<unknown>,
++): boolean => left.length === right.length;
++
++/** How many items a list has, as Effect's `Array.length` says it. */
++export const length = (list: ReadonlyArray<unknown>): number => list.length;
+diff --git a/src/domain/plain-object.ts b/src/domain/plain-object.ts
+new file mode 100644
+index 0000000..5c535ec
+--- /dev/null
++++ b/src/domain/plain-object.ts
+@@ -0,0 +1,20 @@
++/** An object that `{}` makes, or one with no prototype. */
++export type PlainObject = Readonly<Record<string, unknown>>;
++
++/**
++ * Accepts a value whose prototype is this frame's `Object.prototype` or
++ * null. Class instances can hold getters on their prototype, whose values
++ * would be missed when reading own properties. Objects from another frame
++ * have a different `Object.prototype` and are refused too.
++ */
++export const isPlainObject = (value: unknown): value is PlainObject => {
++  if (typeof value !== "object" || value === null) return false;
++  const prototype: unknown = Object.getPrototypeOf(value);
++  return prototype === null || prototype === Object.prototype;
++};
++
++/** Every name of an object's own, symbols and hidden names included. */
++export const ownNames = (value: object): ReadonlyArray<string | symbol> => [
++  ...Object.getOwnPropertyNames(value),
++  ...Object.getOwnPropertySymbols(value),
++];
+diff --git a/src/domain/result.ts b/src/domain/result.ts
+index 775c14e..5c7c22b 100644
+--- a/src/domain/result.ts
++++ b/src/domain/result.ts
+@@ -1,4 +1,5 @@
+ import { flow, pipe } from "./flow.ts";
++import type { NonEmpty } from "./list.ts";
+ import type { Option } from "./option.ts";
+ import * as Options from "./option.ts";
+ import type { TaggedUnion } from "./tagged.ts";
+@@ -116,6 +117,30 @@ export const all = <A, E>(
+   return pipe(firstFailure, fromOption(successes), flip);
+ };
+ 
++/**
++ * Collects every value in order, or every failure in order. `all` gives the
++ * first failure alone. That one is the head of the list here, so the type can
++ * say that the list has at least one item.
++ */
++export const validateAll = <A, E>(
++  results: ReadonlyArray<Result<A, E>>,
++): Result<ReadonlyArray<A>, NonEmpty<E>> => {
++  const everyFailure = (first: E): NonEmpty<E> => [
++    first,
++    ...failuresOf(results).slice(1),
++  ];
++  return pipe(all(results), mapError(everyFailure));
++};
++
++/** The reasons of the failed results, in order. */
++const failuresOf = <A, E>(
++  results: ReadonlyArray<Result<A, E>>,
++): ReadonlyArray<E> =>
++  results
++    .map(getFailure)
++    .filter(Options.isSome)
++    .map(({ value }) => value);
++
+ /**
+  * Whether a result is a success. Effect compares the `_tag`. The lint keeps
+  * `_tag` for `switch`, so this looks for the field that only `succeed` adds.
+diff --git a/src/domain/route-name-types.ts b/src/domain/route-name-types.ts
+new file mode 100644
+index 0000000..c35dd0f
+--- /dev/null
++++ b/src/domain/route-name-types.ts
+@@ -0,0 +1,175 @@
++import type { AnyConversion } from "./conversion.ts";
++import type { Param, Part, QueryPart, SharedNames } from "./route-types.ts";
++
++// These types refuse a wrong name while a program is written. They know only
++// names written as literals. `route-names.ts` has the full rules, which run
++// when the route is described, and those decide.
++
++/**
++ * A refusal that an editor shows. No value has this type, so the message of
++ * the compiler contains the reason.
++ */
++export interface Refused<Reason extends string> {
++  readonly "Hodos refuses this": Reason;
++}
++
++/**
++ * The names that every object has, because `Object.prototype` has them. The
++ * program reads the same list from JavaScript itself, in `route-names.ts`.
++ * A type cannot do that, so the names are repeated here, and a test in
++ * `route-entry-types.test.ts` compares the two lists.
++ */
++export type InheritedName =
++  | "__defineGetter__"
++  | "__defineSetter__"
++  | "__lookupGetter__"
++  | "__lookupSetter__"
++  | "__proto__"
++  | "constructor"
++  | "hasOwnProperty"
++  | "isPrototypeOf"
++  | "propertyIsEnumerable"
++  | "toLocaleString"
++  | "toString"
++  | "valueOf";
++
++/** The digits of ASCII. */
++export type Digit = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
++
++type LetterRow1 = "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j";
++type LetterRow2 = "k" | "l" | "m" | "n" | "o" | "p" | "q" | "r" | "s" | "t";
++type LetterRow3 = "u" | "v" | "w" | "x" | "y" | "z";
++type Small = LetterRow1 | LetterRow2 | LetterRow3;
++
++/** The letters of ASCII. */
++export type Letter = Small | Uppercase<Small>;
++
++/**
++ * What a parameter name can begin with. The rule could also ask whether
++ * `Lowercase<First>` is a small letter, but `Lowercase` of the Kelvin sign
++ * (U+212A, which looks like a K) is `k`, and routers refuse that sign.
++ */
++type Head = Letter | "_";
++
++/** Whether every character is an ASCII letter, a digit or `_`. */
++type Tail<Text extends string> = Text extends `${infer First}${infer Rest}`
++  ? First extends Head | Digit
++    ? Tail<Rest>
++    : false
++  : true;
++
++/**
++ * Whether a path parameter may have this name. `user_id` and `_a1` may. An
++ * empty name, `1a`, `user-id`, `é` and `constructor` may not.
++ */
++type IsIdentifier<Name extends string> = Name extends InheritedName
++  ? false
++  : Name extends `${infer First}${infer Rest}`
++    ? First extends Head
++      ? Tail<Rest>
++      : false
++    : false;
++
++/** An empty name and the names that lead to this folder or the one above. */
++type Dotted = "" | "." | "..";
++
++/** A name with a slash or a backslash would be two names in a URL. */
++type Slashed = `${string}/${string}` | `${string}\\${string}`;
++
++/**
++ * Keeps a fixed name, such as `"users"`. It refuses only the faults that a
++ * literal type can show: an empty name, `.`, `..` and both slashes. A name
++ * with a control character or half of a surrogate pair compiles, and is
++ * refused when the route is described.
++ */
++type CheckFixed<Name extends string> = string extends Name
++  ? Refused<"a name that is not a literal">
++  : Name extends Dotted | Slashed
++    ? Refused<"a fixed name">
++    : Name;
++
++/** Keeps a parameter, `Whole`, if its name is right and not in `Seen`. */
++type CheckName<Name extends string, Seen, Whole> = string extends Name
++  ? Refused<"a name that is not a literal">
++  : Name extends Seen
++    ? Refused<"a repeated name">
++    : IsIdentifier<Name> extends true
++      ? Whole
++      : Refused<"a parameter name">;
++
++/** Checks one item of a path: a fixed name, or a parameter. */
++type CheckPart<P, Seen> = P extends string
++  ? CheckFixed<P>
++  : P extends Param<infer Name, AnyConversion>
++    ? CheckName<Name, Seen, P>
++    : never;
++
++/** The name of a parameter. A fixed name gives none. */
++type NameOf<P> = P extends Param<infer Name, AnyConversion> ? Name : never;
++
++/**
++ * Checks the path from left to right. Each step carries earlier names in
++ * `Seen` and the checked tuple in `Done`. Returning the next step directly
++ * lets TypeScript check long tuples without nested type instantiations.
++ */
++export type CheckPath<
++  Path extends ReadonlyArray<Part>,
++  Seen = never,
++  Done extends ReadonlyArray<unknown> = readonly [],
++> = Path extends readonly [
++  infer First,
++  ...infer Rest extends ReadonlyArray<Part>,
++]
++  ? CheckPath<
++      Rest,
++      Seen | NameOf<First>,
++      readonly [...Done, CheckPart<First, Seen>]
++    >
++  : Done;
++
++/** Whether a text is one or more ASCII digits, such as `"12"`. */
++type AllDigits<Text extends string> = Text extends `${infer First}${infer Rest}`
++  ? First extends Digit
++    ? Rest extends ""
++      ? true
++      : AllDigits<Rest>
++    : false
++  : false;
++
++/**
++ * Whether a query parameter may have this name. `tag[]` and `sort-by` may.
++ * An empty name, digits alone and `constructor` may not. Half of a surrogate
++ * pair compiles, and is refused when the route is described.
++ */
++type IsQueryName<Name> = Name extends "" | InheritedName
++  ? false
++  : Name extends string
++    ? AllDigits<Name> extends true
++      ? false
++      : true
++    : false;
++
++/** Keeps a conversion, `Whole`, if its name is right. */
++type CheckQueryName<Name, Whole> =
++  IsQueryName<Name> extends true
++    ? Whole extends QueryPart
++      ? Whole
++      : Refused<"a value that is not a conversion">
++    : Refused<"a parameter name">;
++
++/** Checks each name of a query, and that its value is a conversion. */
++export type CheckQuery<Q> = {
++  readonly [Name in keyof Q]: CheckQueryName<Name, Q[Name]>;
++};
++
++/**
++ * Refuses a second route that shares a parameter name with the first, in the
++ * path or in the query. `append` takes `second: B & CheckJoin<A, B>`, so the
++ * compiler reports the call. `Joined` alone cannot do that, because a result
++ * of the type `never` is no error.
++ */
++export type CheckJoin<First, Second> = [SharedNames<First, Second>] extends [
++  never,
++]
++  ? unknown
++  : Refused<"a route that shares a parameter name with the first">;
+diff --git a/src/domain/route-names.ts b/src/domain/route-names.ts
+new file mode 100644
+index 0000000..b40dd40
+--- /dev/null
++++ b/src/domain/route-names.ts
+@@ -0,0 +1,96 @@
++import { flow, pipe } from "./flow.ts";
++import type { InvalidRoute, NamePlace } from "./invalid-route.ts";
++import type { Option } from "./option.ts";
++import { fromNullishOr, map } from "./option.ts";
++import type { Result } from "./result.ts";
++import { fail, flip, fromOption, liftPredicate } from "./result.ts";
++import { hasLoneSurrogate } from "./segment-rules.ts";
++import { isText } from "./text.ts";
++
++/**
++ * A parameter name that Express, Fastify, Hono, React Router, Effect and
++ * URLPattern all read. Start with an ASCII letter or `_`, then use ASCII
++ * letters, digits and `_`, as in `user_id`. A hyphen would end the name
++ * in some routers.
++ */
++const identifier = /^[A-Za-z_][A-Za-z0-9_]*$/u;
++
++/**
++ * Matches an empty name or one made only of ASCII digits. JavaScript puts
++ * integer index keys such as `"2"` before other keys, which could change
++ * the order of the written query.
++ */
++const onlyDigits = /^[0-9]*$/u;
++
++/** Names supplied by Object.prototype, such as `constructor`. */
++const inherited = Object.getOwnPropertyNames(Object.prototype);
++
++/** An absent property such as `toString` would still resolve on `{}`. */
++const isInherited = (name: string): boolean => inherited.includes(name);
++
++/** Whether a path parameter may have this name. */
++const isPathName = (name: string): boolean =>
++  identifier.test(name) && !isInherited(name);
++
++/** Whether a query parameter may have this name. */
++const isQueryName = (name: string): boolean =>
++  !onlyDigits.test(name) && !isInherited(name) && !hasLoneSurrogate(name);
++
++const invalidName = (place: NamePlace) => (): InvalidRoute => ({
++  _tag: "InvalidParameterName",
++  ...place,
++});
++
++/** Checks the common router name rules and excludes Object.prototype names. */
++export const admitPathName = (position: number) =>
++  liftPredicate(isPathName, invalidName({ part: "path", position }));
++
++/**
++ * Checks a query name. `tag[]` and `é` are allowed. An empty name, digits
++ * alone, a name from Object.prototype or half of a Unicode surrogate pair
++ * is refused. A lone half has no UTF-8 spelling for the writer to escape.
++ * A symbol is refused too, because a URL has only texts.
++ */
++export const admitQueryName =
++  (position: number) =>
++  (key: string | symbol): Result<string, InvalidRoute> => {
++    const invalid = invalidName({ part: "query", position });
++    return isText(key)
++      ? pipe(key, liftPredicate(isQueryName, invalid))
++      : fail(invalid());
++  };
++
++/** Refuses repeated names using a sort followed by one pass. */
++export const refuseRepeats =
++  <Value>(value: Value) =>
++  (names: ReadonlyArray<string>): Result<Value, InvalidRoute> =>
++    pipe(
++      firstRepeat(names),
++      map(repeatedName),
++      flow(
++        fromOption(() => value),
++        flip,
++      ),
++    );
++
++/** A sorted copy has equal names beside each other. */
++const firstRepeat = (names: ReadonlyArray<string>): Option<string> => {
++  const sorted = [...names].sort();
++  const isRepeated = (name: string, index: number) =>
++    name === sorted[index + 1];
++  return fromNullishOr(sorted.find(isRepeated));
++};
++
++const repeatedName = (name: string): InvalidRoute => ({
++  _tag: "RepeatedName",
++  name,
++});
++
++/** The failure of a value that is no conversion at all. */
++export const invalidConversionFor = (
++  name: string,
++): Result<never, InvalidRoute> => fail({ _tag: "InvalidConversion", name });
++
++/** The failure of a conversion that its place does not allow. */
++export const misplaced = (name: string): Result<never, InvalidRoute> =>
++  fail({ _tag: "MisplacedConversion", name });
+diff --git a/src/domain/route-pieces.ts b/src/domain/route-pieces.ts
+new file mode 100644
+index 0000000..667bcfc
+--- /dev/null
++++ b/src/domain/route-pieces.ts
+@@ -0,0 +1,130 @@
++import type { Codec, ConversionParts } from "./conversion.ts";
++import type { Presence, Shape } from "./conversion.ts";
++import { isConversion, isPlain, partsOf } from "./conversion.ts";
++import { flow, pipe } from "./flow.ts";
++import type { InvalidRoute } from "./invalid-route.ts";
++import type { InvalidText } from "./invalid-text.ts";
++import { invalidTextAt } from "./invalid-text.ts";
++import { isPlainObject } from "./plain-object.ts";
++import type { PlainObject } from "./plain-object.ts";
++import type { Result } from "./result.ts";
++import { all, fail, flatMap, map, mapError, succeed } from "./result.ts";
++import {
++  admitPathName,
++  admitQueryName,
++  invalidConversionFor,
++  misplaced,
++} from "./route-names.ts";
++import type { Segment } from "./segment.ts";
++import { isText } from "./text.ts";
++import { segment } from "./url.ts";
++
++/** A parameter that takes one whole name of a path. */
++export interface PathParameter {
++  readonly name: string;
++  readonly codec: Codec;
++}
++
++/** One name of a route's path: a checked fixed name, or a parameter. */
++export type PathPiece = { readonly fixed: Segment<"url"> } | PathParameter;
++
++/** A parameter of a route's query. */
++export interface QueryParameter {
++  readonly name: string;
++  readonly conversion: ConversionParts<Shape, Presence>;
++}
++
++/** The name of a parameter. */
++export const nameOf = ({ name }: { readonly name: string }): string => name;
++
++/** The failure of a path or a query that is not of the right kind at all. */
++export const invalidDescription = (
++  part: "path" | "query",
++): Result<never, InvalidRoute> => fail({ _tag: "InvalidDescription", part });
++
++/**
++ * Checks one item of a described path. A text such as `"users"` is a fixed
++ * name and must be a valid URL name. A plain object with a text as its `name`
++ * is a parameter, and its name and its conversion are checked. Anything else,
++ * such as `7`, refuses the description. The name is read once, so a getter
++ * cannot give one name to the check and another to the route.
++ */
++export const admitPiece = (
++  piece: unknown,
++  position: number,
++): Result<PathPiece, InvalidRoute> => {
++  if (isText(piece)) return admitFixed(piece, position);
++  if (!isPlainObject(piece)) return invalidDescription("path");
++  const name = piece["name"];
++  if (!isText(name)) return invalidDescription("path");
++  const withConversion = (checked: string) =>
++    admitPathConversion(checked, piece["as"]);
++  return pipe(name, admitPathName(position), flatMap(withConversion));
++};
++
++const admitFixed = (
++  name: string,
++  position: number,
++): Result<PathPiece, InvalidRoute> => {
++  const invalidFixed = (fault: InvalidText<"url">): InvalidRoute => ({
++    _tag: "InvalidFixedName",
++    ...fault,
++  });
++  const fixedPiece = (fixed: Segment<"url">) => Object.freeze({ fixed });
++  return pipe(
++    segment(name),
++    map(fixedPiece),
++    mapError(flow(invalidTextAt<"url">(position), invalidFixed)),
++  );
++};
++
++/**
++ * A path parameter occupies one whole name, such as `7` in `/users/7`.
++ * It must be present and have one value. Every choice listed with `oneOf`
++ * must fit there, so a choice like `"a/b"` refuses the description.
++ */
++const admitPathConversion = (
++  name: string,
++  value: unknown,
++): Result<PathPiece, InvalidRoute> => {
++  const inPath = ({
++    codec,
++    ...rest
++  }: ConversionParts<Shape, Presence>): Result<PathPiece, InvalidRoute> => {
++    const choices = all(codec.choices.map(segment));
++    const isAllowed = isPlain(rest) && "success" in choices;
++    return isAllowed
++      ? succeed(Object.freeze({ name, codec }))
++      : misplaced(name);
++  };
++  return pipe(admitConversion(name, value), flatMap(inPath));
++};
++
++/** Checks one entry of the described query. */
++export const admitParameter =
++  (query: PlainObject) =>
++  (
++    key: string | symbol,
++    position: number,
++  ): Result<QueryParameter, InvalidRoute> => {
++    const withConversion = (name: string) => {
++      const parameter = (conversion: ConversionParts<Shape, Presence>) =>
++        Object.freeze({ name, conversion });
++      return pipe(admitConversion(name, query[name]), map(parameter));
++    };
++    return pipe(key, admitQueryName(position), flatMap(withConversion));
++  };
++
++/**
++ * Takes the parts of a real conversion that is nested in an allowed way.
++ * `list(list(text))` is a conversion, but no query can hold it.
++ */
++const admitConversion = (
++  name: string,
++  value: unknown,
++): Result<ConversionParts<Shape, Presence>, InvalidRoute> => {
++  if (!isConversion(value)) return invalidConversionFor(name);
++  const parts = partsOf(value);
++  if (parts.shape === "invalid") return invalidConversionFor(name);
++  return parts.isMisplaced ? misplaced(name) : succeed(parts);
++};
+diff --git a/src/domain/route-types.ts b/src/domain/route-types.ts
+new file mode 100644
+index 0000000..1ec5bf4
+--- /dev/null
++++ b/src/domain/route-types.ts
+@@ -0,0 +1,113 @@
++import type { AnyConversion, Presence, Sealed, Shape } from "./conversion.ts";
++import type { AnyRoute } from "./route.ts";
++
++/** A parameter that a program describes: its name and its conversion. */
++export interface Param<Name extends string, C extends AnyConversion> {
++  readonly name: Name;
++  readonly as: C;
++}
++
++/** One name of a described path: a fixed name, or a parameter. */
++export type Part = string | Param<string, AnyConversion<"single", "required">>;
++
++/** What a described query holds for each name. */
++export type QueryPart = AnyConversion;
++
++/** The query of a route that has none. */
++export type NoQuery = object;
++
++/**
++ * This key exists only in types. It records the description so TypeScript
++ * can recover the names and their conversions from a checked route.
++ */
++declare const described: unique symbol;
++
++/** A checked route, with its description in its type. */
++export interface Route<
++  in out Path extends ReadonlyArray<Part>,
++  in out Query extends object,
++> extends AnyRoute {
++  readonly [described]?: (path: Path, query: Query) => readonly [Path, Query];
++}
++
++/** Shows a type like `{ a: string } & { b: number }` as one object. */
++export type Flat<T> = { readonly [Key in keyof T]: T[Key] };
++
++/** The type of the value that a conversion reads and writes. */
++export type ValueOf<C> =
++  C extends Sealed<infer S extends Shape, Presence, infer A>
++    ? S extends "list"
++      ? ReadonlyArray<A>
++      : A
++    : never;
++
++type OptionalPart = AnyConversion<Shape, "optional">;
++
++/** The names of a query that may be left out. */
++export type OptionalNames<Query> = {
++  readonly [Name in keyof Query]: Query[Name] extends OptionalPart
++    ? Name
++    : never;
++}[keyof Query];
++
++/** The values of a query that must be there. */
++export type RequiredValues<Query> = {
++  readonly [Name in Exclude<keyof Query, OptionalNames<Query>>]: ValueOf<
++    Query[Name]
++  >;
++};
++
++/** The values of a path, by the names of its parameters. */
++export type PathValues<Path extends ReadonlyArray<Part>> = {
++  readonly [P in Exclude<Path[number], string> as P["name"]]: ValueOf<P["as"]>;
++};
++
++/** The values that a route reads. An absent value has no key. */
++export type RouteValues<R> =
++  R extends Route<infer Path, infer Query>
++    ? {
++        readonly path: Flat<PathValues<Path>>;
++        readonly query: Flat<
++          RequiredValues<Query> & {
++            readonly [Name in OptionalNames<Query>]?: ValueOf<Query[Name]>;
++          }
++        >;
++      }
++    : never;
++
++/**
++ * The names that the compiler knows. A route described with names of the
++ * type `string` has only `string`, which could be any name, and gives none.
++ */
++type KnownName<Name> = Name extends string
++  ? string extends Name
++    ? never
++    : Name
++  : never;
++
++/**
++ * The parameter names that two routes share, in the path or in the query. A
++ * name in the path of one and in the query of the other is not shared,
++ * because the two parts of a route's values are apart.
++ */
++export type SharedNames<First, Second> =
++  First extends Route<infer Path, infer Query>
++    ? Second extends Route<infer Next, infer NextQuery>
++      ? | (KnownName<keyof PathValues<Path>>
++            & KnownName<keyof PathValues<Next>>)
++        | (KnownName<keyof Query> & KnownName<keyof NextQuery>)
++      : never
++    : never;
++
++/**
++ * The route that two routes make together. There is none if they share a
++ * parameter name. Without that rule, a query with `page` as a list in one
++ * route and as a number in the other would get the type of both at once.
++ */
++export type Joined<First, Second> = [SharedNames<First, Second>] extends [never]
++  ? First extends Route<infer Path, infer Query>
++    ? Second extends Route<infer Next, infer NextQuery>
++      ? Route<readonly [...Path, ...Next], Query & NextQuery>
++      : never
++    : never
++  : never;
+diff --git a/src/domain/route.ts b/src/domain/route.ts
+new file mode 100644
+index 0000000..c286a30
+--- /dev/null
++++ b/src/domain/route.ts
+@@ -0,0 +1,162 @@
++import { pipe } from "./flow.ts";
++import { hasOnlyItems } from "./holes.ts";
++import type { InvalidRoute, NotARoute } from "./invalid-route.ts";
++import { isList, isNonEmpty, itemsOf } from "./list.ts";
++import { isPlainObject, ownNames } from "./plain-object.ts";
++import type { Result } from "./result.ts";
++import { all, fail, flatMap, succeed } from "./result.ts";
++import { refuseRepeats } from "./route-names.ts";
++import type {
++  PathParameter,
++  PathPiece,
++  QueryParameter,
++} from "./route-pieces.ts";
++import {
++  admitParameter,
++  admitPiece,
++  invalidDescription,
++  nameOf,
++} from "./route-pieces.ts";
++import { textOf } from "./segment.ts";
++import { shownBy } from "./shown.ts";
++
++/** What a route is made of. */
++interface RouteParts {
++  readonly path: ReadonlyArray<PathPiece>;
++  readonly query: ReadonlyArray<QueryParameter>;
++  readonly hasTrailingSlash: boolean;
++}
++
++/** The private key of a route's data, as in `Segment`. */
++const contents: unique symbol = Symbol("hodos/Route");
++
++/** A checked route whose names and value types are not known here. */
++export interface AnyRoute {
++  readonly [contents]: RouteParts;
++}
++
++/** The data behind a route. */
++export const routeParts = (route: AnyRoute): RouteParts => route[contents];
++
++/** Whether an unknown value holds the private key of a route. */
++const isAnyRoute = (input: unknown): input is AnyRoute =>
++  typeof input === "object" && input !== null && contents in input;
++
++/**
++ * Keeps an input that is a route. The functions here that can fail call it
++ * themselves. `closeRoute` and `dropQuery` cannot, so their public forms
++ * have to check first.
++ */
++export const checkRoute = <R>(input: R): Result<R, NotARoute> =>
++  isAnyRoute(input) ? succeed(input) : fail({ _tag: "NotARoute" });
++
++/** Whether a piece of a path is a parameter. */
++export const isParameter = (piece: PathPiece): piece is PathParameter =>
++  "codec" in piece;
++
++/**
++ * Checks fixed names and parameters in a path list, then conversions in a
++ * plain query object. The route keeps frozen copies in description order.
++ * Names must be distinct within the path and within the query.
++ */
++export const describeRoute = (
++  path: unknown,
++  query: unknown,
++): Result<AnyRoute, InvalidRoute> => {
++  if (!isList(path) || !hasOnlyItems(path)) return invalidDescription("path");
++  if (!isPlainObject(query)) return invalidDescription("query");
++  const withQuery = (pieces: ReadonlyArray<PathPiece>) => {
++    const finish = (parameters: ReadonlyArray<QueryParameter>) =>
++      distinctRoute(pieces, parameters, false);
++    return pipe(
++      all(ownNames(query).map(admitParameter(query))),
++      flatMap(finish),
++    );
++  };
++  return pipe(all(itemsOf(path).map(admitPiece)), flatMap(withQuery));
++};
++
++/**
++ * Appends the second path and query to the first in order. The second route
++ * determines the trailing slash. Joining refuses a slash at the end of the
++ * first route, which would become a separator in the middle, and shared
++ * parameter names within either part.
++ */
++export const joinRoutes = (
++  first: AnyRoute,
++  second: AnyRoute,
++): Result<AnyRoute, InvalidRoute | NotARoute> => {
++  const checkSecond = () => checkRoute(second);
++  const join = () => joinChecked(first, second);
++  return pipe(checkRoute(first), flatMap(checkSecond), flatMap(join));
++};
++
++const joinChecked = (
++  first: AnyRoute,
++  second: AnyRoute,
++): Result<AnyRoute, InvalidRoute> => {
++  const [before, after] = [routeParts(first), routeParts(second)];
++  return before.hasTrailingSlash
++    ? fail({ _tag: "EndsWithSlash" })
++    : distinctRoute(
++        before.path.concat(after.path),
++        before.query.concat(after.query),
++        after.hasTrailingSlash,
++      );
++};
++
++/** The same route with a slash at its end. `/` has one already. */
++export const closeRoute = (route: AnyRoute): AnyRoute => {
++  const parts = routeParts(route);
++  const hasTrailingSlash = isNonEmpty(parts.path);
++  return seal({ ...parts, hasTrailingSlash });
++};
++
++/** The same route without its query parameters. */
++export const dropQuery = (route: AnyRoute): AnyRoute =>
++  seal({ ...routeParts(route), query: [] });
++
++const seal = ({ path, query, hasTrailingSlash }: RouteParts): AnyRoute =>
++  Object.freeze({
++    __proto__: shownRoute,
++    [contents]: Object.freeze({
++      path: Object.freeze([...path]),
++      query: Object.freeze([...query]),
++      hasTrailingSlash,
++    }),
++  });
++
++const distinctRoute = (
++  path: ReadonlyArray<PathPiece>,
++  query: ReadonlyArray<QueryParameter>,
++  hasTrailingSlash: boolean,
++): Result<AnyRoute, InvalidRoute> => {
++  const route = seal({ path, query, hasTrailingSlash });
++  const checkQuery = () => pipe(query.map(nameOf), refuseRepeats(route));
++  return pipe(
++    path.filter(isParameter).map(nameOf),
++    refuseRepeats(route),
++    flatMap(checkQuery),
++  );
++};
++
++/** What `console.log` prints for a route. */
++const describeForLog = (value: unknown): unknown =>
++  isAnyRoute(value) ? shownParts(routeParts(value)) : value;
++
++/**
++ * The parts of a route that inspection prints. A parameter is shown as an
++ * object, because a fixed name can be `":id"` as well.
++ */
++const shownParts = ({ path, query, hasTrailingSlash }: RouteParts) => {
++  const shownPiece = (piece: PathPiece) =>
++    isParameter(piece) ? { parameter: piece.name } : textOf(piece.fixed);
++  return {
++    path: path.map(shownPiece),
++    query: query.map(nameOf),
++    hasTrailingSlash,
++  };
++};
++
++/** The prototype of every route. */
++const shownRoute = /* @__PURE__ */ shownBy(describeForLog);
+diff --git a/src/domain/segment-rules.ts b/src/domain/segment-rules.ts
+index f749d05..89e5106 100644
+--- a/src/domain/segment-rules.ts
++++ b/src/domain/segment-rules.ts
+@@ -73,6 +73,14 @@ const rulesOf = (refusedCharacter: RegExp): ReadonlyArray<Rule<never>> => [
+   refuseMatch(refusedCharacter, forbiddenCharacter),
+ ];
+ 
++/**
++ * JavaScript stores a character such as `😀` in two UTF-16 units, called a
++ * surrogate pair. This detects one half without its partner, such as a
++ * string containing only `"\uD800"`. That half cannot be encoded in a URL.
++ */
++export const hasLoneSurrogate = (text: string): boolean =>
++  loneSurrogate.test(text);
++
+ /** The first match of a pattern in a text, if there is one. */
+ const firstMatch =
+   (pattern: RegExp) =>
+diff --git a/src/format/conversion-text.ts b/src/format/conversion-text.ts
+new file mode 100644
+index 0000000..c4f07b5
+--- /dev/null
++++ b/src/format/conversion-text.ts
+@@ -0,0 +1,35 @@
++import type { Codec } from "../domain/conversion.ts";
++import { pipe } from "../domain/flow.ts";
++import type { Result } from "../domain/result.ts";
++import { fail, filterOrFail, flatMap, succeed } from "../domain/result.ts";
++import { hasLoneSurrogate } from "../domain/segment-rules.ts";
++
++/** What was expected of a text that a URL cannot hold. */
++const wholeCharacters = "a text without half of a surrogate pair";
++
++/** What was expected of a value that its own text does not give back. */
++export const readableValue = "a value that reads back as it was written";
++
++/**
++ * Writes one value, reads that text, then writes the result again. For
++ * example, if the first write gives `"01"` and the second gives `"1"`,
++ * the first spelling cannot be emitted as this conversion's canonical text.
++ * A lone surrogate, such as `"\uD800"`, also fails before URL escaping.
++ */
++export const writeValue =
++  ({ read, write }: Codec) =>
++  (value: unknown): Result<string, string> => {
++    const notReadable = () => readableValue;
++    const readBack = (text: string) => {
++      const isSame = (again: string) => again === text;
++      return pipe(
++        read(text),
++        flatMap(write),
++        filterOrFail(isSame, notReadable),
++      );
++    };
++    return pipe(write(value), flatMap(refuseHalves), flatMap(readBack));
++  };
++
++const refuseHalves = (text: string): Result<string, string> =>
++  hasLoneSurrogate(text) ? fail(wholeCharacters) : succeed(text);
+diff --git a/src/format/conversion.ts b/src/format/conversion.ts
+new file mode 100644
+index 0000000..641cd4c
+--- /dev/null
++++ b/src/format/conversion.ts
+@@ -0,0 +1,171 @@
++import type { Conversion } from "../domain/conversion.ts";
++import {
++  anotherValue,
++  invalidConversion,
++  single,
++} from "../domain/conversion.ts";
++import { wrapped } from "../domain/combined-conversions.ts";
++import { either, strictEqual } from "../domain/equivalence.ts";
++import { pipe } from "../domain/flow.ts";
++import type { Result } from "../domain/result.ts";
++import { fail, flatMap, succeed } from "../domain/result.ts";
++import { isText } from "../domain/text.ts";
++import { isSameValue } from "./instant-time.ts";
++
++/**
++ * What the `read` of a program's own conversion returns. `error` is a short
++ * text that says what was expected, such as `"a postcode"`.
++ */
++export type Reading<A> =
++  | { readonly success: true; readonly data: A }
++  | { readonly success: false; readonly error: string };
++
++/** Any value but `undefined`, which means that a value is absent. */
++type Present = object | string | number | bigint | boolean | symbol | null;
++
++/**
++ * The two functions of a program's own conversion. Both must be pure. `read`
++ * takes a text for `conversion`, and a value of the inner conversion for
++ * `transform`.
++ */
++export interface Functions<A, Input = string> {
++  readonly read: (input: Input) => Reading<A>;
++  readonly write: (value: A) => NoInfer<Input>;
++}
++
++/** What a program without types can pass in place of its two functions. */
++interface LooseFunctions {
++  readonly read?: unknown;
++  readonly write?: unknown;
++}
++
++/**
++ * Any function of a program. This type leaves out the type of the value, so
++ * a `write` for one type stands where any value may come. The types of a
++ * route make sure that only the right values do, and an answer of any kind
++ * is checked.
++ */
++type Callable = (this: unknown, input: unknown) => unknown;
++
++/** What a `read` might return. An object can lack every field. */
++interface LooseReading {
++  readonly success?: unknown;
++  readonly data?: unknown;
++  readonly error?: unknown;
++}
++
++/** Any text as it is, for a program's own `read` to judge. */
++const anyText: Conversion<string> = /* @__PURE__ */ single({
++  read: succeed,
++  write: value => (isText(value) ? succeed(value) : fail(anotherValue)),
++  choices: [],
++  equals: strictEqual,
++});
++
++/**
++ * Makes a conversion from a program's own two functions. `read` must undo
++ * `write`. Both functions must be pure, and exceptions reach the caller.
++ * Hodos escapes the text, so a writer for `"A B"` returns it with the space.
++ * `undefined` represents absence. A read that gives it is refused, and
++ * a write never hands it to the program's function.
++ *
++ * An argument without both functions gives an invalid conversion, and
++ * describing a route with it fails.
++ */
++export const conversion = <A extends Present>(
++  functions: Functions<A>,
++): Conversion<A> => pipe(anyText, transform(functions));
++
++/**
++ * Makes a conversion from another one, such as a `UserId` from `integer`. The
++ * inner conversion reads the text, and then `read` takes its value. `write`
++ * undoes `read`, and the inner conversion writes what it gives. So a program
++ * needs no integer parser of its own:
++ *
++ * ```ts
++ * const userId = pipe(
++ *   integer,
++ *   transform({
++ *     read: id =>
++ *       id > 0
++ *         ? { success: true, data: UserId(id) }
++ *         : { success: false, error: "a positive whole number" },
++ *     write: id => id,
++ *   }),
++ * );
++ * ```
++ *
++ * `pipe` is that of Effect or fp-ts. Without one, write
++ * `transform({ read: (id: number) => ... })(integer)`.
++ *
++ * `transform` is the name in Effect's `SchemaTransformation`. There neither
++ * function can refuse. Here `read` can, as in Effect's `Optic.makePrism`, and
++ * `write` cannot. The rules of `conversion` hold here too: both functions must
++ * be pure, `read` must undo `write`, and `undefined` means an absent value.
++ *
++ * If the two functions do not undo each other, the value can change on its way
++ * through a URL. Hodos does not write a URL for a value whose text does not
++ * read back or is then written in another way. A value that comes back changed,
++ * with the same text, passes, because Hodos does not know when two of your
++ * values are the same. `conversionFaults` finds both in a test.
++ *
++ * The inner conversion is one that `list` takes, so put `list` or `optional`
++ * around the result. A route refuses anything else when it is described. In a
++ * path, every choice of an inner `oneOf` must be a name that a URL can have,
++ * those that `read` refuses included.
++ */
++export const transform = <B extends Present, A, Text extends string>(
++  functions: Functions<B, A>,
++): ((inner: Conversion<A, Text>) => Conversion<B, Text>) =>
++  fromFunctions(functions);
++
++const isCallable = (value: unknown): value is Callable =>
++  typeof value === "function";
++
++/**
++ * Takes each function once, so a later change to the object does not change
++ * the conversion. Each call still passes the object as `this`, because the
++ * functions can be methods of a class.
++ */
++const fromFunctions = <A, B, Text extends string>(
++  functions: LooseFunctions | null | undefined,
++): ((inner: Conversion<A, Text>) => Conversion<B, Text>) => {
++  const { read, write } = functions ?? {};
++  if (!isCallable(read) || !isCallable(write)) return invalidConversion;
++  const readValue = (value: unknown) =>
++    fromReading(read.call(functions, value));
++  const writeValue = (value: unknown) =>
++    value === undefined
++      ? fail(anotherValue)
++      : succeed(write.call(functions, value));
++  return wrapped(inner => ({
++    read: text => pipe(inner.read(text), flatMap(readValue)),
++    write: value => pipe(writeValue(value), flatMap(inner.write)),
++    choices: inner.choices,
++    // A `UserId` can be the number itself with another type, or an object. The
++    // inner comparison accepts only equal data, so asking both is safe.
++    equals: either(inner.equals, isSameValue),
++  }));
++};
++
++const isLooseReading = (value: unknown): value is LooseReading =>
++  typeof value === "object" && value !== null;
++
++/**
++ * Takes what a `read` returned. Only `success: true` with `data` other than
++ * `undefined` is a success. Everything else is a refusal, such as a `read`
++ * that forgot its `return`. `expected` is the program's `error` if that is
++ * a text. Each field is read once, because it can come from a getter.
++ */
++const fromReading = (reading: unknown): Result<unknown, string> => {
++  if (!isLooseReading(reading)) return fail(anotherValue);
++  return reading.success === true
++    ? fromData(reading.data)
++    : fromError(reading.error);
++};
++
++const fromData = (data: unknown): Result<unknown, string> =>
++  data === undefined ? fail(anotherValue) : succeed(data);
++
++const fromError = (error: unknown): Result<never, string> =>
++  fail(isText(error) ? error : anotherValue);
+diff --git a/src/format/conversions.ts b/src/format/conversions.ts
+new file mode 100644
+index 0000000..adf2094
+--- /dev/null
++++ b/src/format/conversions.ts
+@@ -0,0 +1,170 @@
++import type { AnyConversion, Conversion } from "../domain/conversion.ts";
++import { invalidConversion, single } from "../domain/conversion.ts";
++import type { Equivalence } from "../domain/equivalence.ts";
++import { strictEqual } from "../domain/equivalence.ts";
++import { identity, pipe } from "../domain/flow.ts";
++import { isNonEmpty } from "../domain/list.ts";
++import { fromNullishOr, match } from "../domain/option.ts";
++import { fail, succeed } from "../domain/result.ts";
++import { isText } from "../domain/text.ts";
++import type { Written } from "./written-text.ts";
++import { isInstant, isSameInstant, timeOf } from "./instant-time.ts";
++
++/** How a built-in conversion writes its values, each in one spelling. */
++interface Spelled<A> {
++  readonly expected: string;
++  readonly isValue: (value: unknown) => value is A;
++  readonly parse: (text: string) => unknown;
++  readonly print: (value: A) => string;
++  /** The texts of `oneOf`, for the check of a path. */
++  readonly choices?: ReadonlyArray<string>;
++  readonly equals?: Equivalence;
++}
++
++/**
++ * Checks the spelling by printing the parsed value. JavaScript's own
++ * parsers also accept inputs the writer never produces, such as a blank
++ * string for zero or a date without its time.
++ *
++ * `Text` is a promise about what `print` writes, such as `${number}`. The
++ * compiler takes our word for it, because `String` gives a plain `string`.
++ */
++const spelled = <A, Text extends string = string>({
++  expected,
++  isValue,
++  parse,
++  print,
++  choices = [],
++  equals = strictEqual,
++}: Spelled<A>): Conversion<A, Text> => {
++  const read = (text: string) => {
++    const value = parse(text);
++    const isExact = isValue(value) && print(value) === text;
++    return isExact ? succeed(value) : fail(expected);
++  };
++  const write = (value: unknown) =>
++    isValue(value) ? succeed(print(value)) : fail(expected);
++  return single({ read, write, choices, equals });
++};
++
++/**
++ * Text as supplied, including an empty string in a single query value.
++ * The URL format checks for complete Unicode characters. In a path it also
++ * applies the URL name rules, so `"/"` and `".."` are refused.
++ */
++export const text: Conversion<string> = /* @__PURE__ */ spelled({
++  expected: "a text",
++  isValue: isText,
++  parse: identity,
++  print: identity,
++});
++
++const isInteger = (value: unknown): value is number =>
++  Number.isSafeInteger(value);
++
++/**
++ * A safe integer, between ±`Number.MAX_SAFE_INTEGER` inclusive. A reader
++ * accepts `42` and `-3` as written and refuses alternate spellings such as
++ * `042`, `+1` and `1e3`. Both zeros write as `0`.
++ */
++export const integer: Conversion<number, `${number}`> = /* @__PURE__ */ spelled(
++  {
++    expected: "a whole number",
++    isValue: isInteger,
++    parse: Number,
++    print: String,
++  },
++);
++
++const isNumber = (value: unknown): value is number => Number.isFinite(value);
++
++/**
++ * A finite number in the spelling given by `String`, such as `1.5` or
++ * `1e+21`. The reader refuses `1.50`, `NaN` and infinities. Its texts have the
++ * type `string`, because a URL has `1e%2B21` for `1e+21`, and that is no
++ * `${number}`.
++ */
++export const number: Conversion<number> = /* @__PURE__ */ spelled({
++  expected: "a number",
++  isValue: isNumber,
++  parse: Number,
++  print: String,
++});
++
++const isBoolean = (value: unknown): value is boolean =>
++  typeof value === "boolean";
++
++const parseBoolean = (text: string): boolean => text === "true";
++
++/** `true` or `false`. */
++export const boolean: Conversion<boolean, `${boolean}`> =
++  /* @__PURE__ */ spelled({
++    expected: "true or false",
++    isValue: isBoolean,
++    parse: parseBoolean,
++    print: String,
++  });
++
++/**
++ * A valid `Date` in the UTC spelling of `toISOString`, such as
++ * `2020-02-29T00:00:00.000Z`. The exact comparison refuses both shorter
++ * spellings and dates JavaScript might roll into another month.
++ */
++export const instant: Conversion<Date> = /* @__PURE__ */ spelled({
++  expected: "a date and time",
++  isValue: isInstant,
++  parse: value => new Date(value),
++  print: value => new Date(timeOf(value)).toISOString(),
++  equals: isSameInstant,
++});
++
++/** What `oneOf` can list. */
++type Choice = string | number | boolean;
++
++/** How `oneOf` reads each kind of choice. `String` writes them all. */
++const kinds = [
++  { isChoice: isText, parse: identity<string> },
++  { isChoice: isNumber, parse: Number },
++  { isChoice: isBoolean, parse: parseBoolean },
++];
++
++/**
++ * One of the listed texts, numbers or booleans, such as
++ * `oneOf("edit", "view")` or `oneOf(10, 25, 50)`. Texts are compared exactly,
++ * with their case and accents. A number is written as `number` writes it, so
++ * `10` reads, and `10.0` and `1e1` do not. `0` and `-0` are one choice.
++ *
++ * All choices are of one kind, because `"1"` and `1` would be one text in a
++ * URL. A choice of another kind, `NaN` or an infinity gives an invalid
++ * conversion, and so does an empty list. Describing a route with it fails.
++ */
++export function oneOf<const Text extends string>(
++  ...choices: ReadonlyArray<Text>
++): Conversion<Text, Written<Text>>;
++/** One of the listed numbers. */
++export function oneOf<const Listed extends number>(
++  ...choices: ReadonlyArray<Listed>
++): Conversion<Listed, Written<`${Listed}`>>;
++/** One of the listed booleans, such as `oneOf(true)` for a flag. */
++export function oneOf<const Listed extends boolean>(
++  ...choices: ReadonlyArray<Listed>
++): Conversion<Listed, Written<`${Listed}`>>;
++/** One of the listed values. */
++export function oneOf(...choices: ReadonlyArray<unknown>): AnyConversion {
++  const listed = new Set(choices);
++  const isListed = (value: unknown): value is Choice => listed.has(value);
++  const hasOnly = ({ isChoice }: (typeof kinds)[number]) =>
++    isNonEmpty(choices) && choices.every(isChoice);
++  const conversionOf = ({ parse }: (typeof kinds)[number]) =>
++    spelled({
++      expected: "one of the listed values",
++      isValue: isListed,
++      parse,
++      print: String,
++      choices: choices.map(String),
++    });
++  return pipe(
++    fromNullishOr(kinds.find(hasOnly)),
++    match({ onNone: invalidConversion, onSome: conversionOf }),
++  );
++}
+diff --git a/src/format/instant-time.ts b/src/format/instant-time.ts
+new file mode 100644
+index 0000000..92a1df4
+--- /dev/null
++++ b/src/format/instant-time.ts
+@@ -0,0 +1,41 @@
++import type { Equivalence } from "../domain/equivalence.ts";
++import { either, listOf, strictEqual } from "../domain/equivalence.ts";
++
++/**
++ * The time a Date stores in milliseconds since 1970-01-01T00:00:00Z.
++ * Calling the built-in method bypasses any date methods supplied by the
++ * caller. It works on dates made in another frame of a page.
++ */
++export const timeOf = (date: Date): number => Date.prototype.getTime.call(date);
++
++/**
++ * Checks for Date storage before calling `getTime`. A value inheriting
++ * Date's methods, such as `Object.create(Date.prototype)`, has no time
++ * of its own. Objects with a custom `Symbol.toStringTag` are refused
++ * because the displayed tag could claim to be a Date.
++ */
++const isDate = (value: unknown): value is Date =>
++  typeof value === "object"
++  && value !== null
++  && !(Symbol.toStringTag in value)
++  && Object.prototype.toString.call(value) === "[object Date]";
++
++/** An invalid date, such as `new Date(NaN)`, has no finite stored time. */
++export const isInstant = (value: unknown): value is Date =>
++  isDate(value) && Number.isFinite(timeOf(value));
++
++/** Compares two dates by their time. */
++export const isSameInstant: Equivalence = (self, that) =>
++  isInstant(self) && isInstant(that) && timeOf(self) === timeOf(that);
++
++const isSameItem = /* @__PURE__ */ either(strictEqual, isSameInstant);
++
++/**
++ * Compares two values of a program's own conversion, whose kind Hodos does
++ * not know: dates by their time, lists item by item, and anything else with
++ * `===`.
++ */
++export const isSameValue: Equivalence = /* @__PURE__ */ either(
++  isSameItem,
++  listOf(isSameItem),
++);
+diff --git a/src/format/pair.ts b/src/format/pair.ts
+new file mode 100644
+index 0000000..2d71ef4
+--- /dev/null
++++ b/src/format/pair.ts
+@@ -0,0 +1,131 @@
++import type { Codec, Conversion } from "../domain/conversion.ts";
++import { joined } from "../domain/combined-conversions.ts";
++import { pipe } from "../domain/flow.ts";
++import { hasOnlyItems } from "../domain/holes.ts";
++import { isList, isPair } from "../domain/list.ts";
++import type { Result } from "../domain/result.ts";
++import { fail, flatMap, map, succeed } from "../domain/result.ts";
++import { emptyText } from "./render.ts";
++
++/** Two texts, before they become one or after they are taken apart. */
++type Texts = readonly [first: string, second: string];
++
++/** Two values of any kind. */
++type Both = readonly [first: unknown, second: unknown];
++
++const comma = ",";
++const quote = '"';
++
++/** A quote inside a quoted text is written twice. */
++const quotedQuote = quote + quote;
++
++/** What a text cannot hold unless it stands between quotes. */
++const needsQuotes = /[,"\r\n]/u;
++
++/** The quotes at both ends of a quoted text. */
++const outerQuotes = /^"|"$/gu;
++
++/** The pieces of a text between quote signs are outside, inside and so on. */
++const insideAndOutside = 2;
++
++const expectedText = "two values with a comma between them";
++const expectedValue = "a pair of values";
++
++/**
++ * Two values in one text, such as `1,5` for `[1, 5]`. It is one line of a CSV
++ * file: a value whose text holds a comma, a quote or a line break stands
++ * between quotes, and a quote inside is written twice. So `["a,b", "c"]` is
++ * written `"a,b",c`, and two different pairs never have the same text.
++ *
++ * A path and a query get the same text. In both, Hodos writes the comma as
++ * `%2C`, as in `/1%2C5` and `?range=1%2C5`, and only the lenient reader takes
++ * a plain comma. A pair can be an item of a `list`, or one half of another
++ * pair, whose quotes are then doubled once more.
++ */
++export const pair = <A, B>(
++  first: Conversion<A>,
++  second: Conversion<B>,
++): Conversion<readonly [A, B]> => joined(first, second, pairCodec);
++
++const pairCodec = (first: Codec, second: Codec): Codec => {
++  const isSameBoth = ([left, right]: Both, [other, another]: Both) =>
++    first.equals(left, other) && second.equals(right, another);
++  const equals = (self: unknown, that: unknown) =>
++    isPairOfValues(self) && isPairOfValues(that) && isSameBoth(self, that);
++  const readBoth = ([left, right]: Texts) =>
++    both(first.read(left), second.read(right));
++  const writeBoth = ([left, right]: Both) =>
++    both(first.write(left), second.write(right));
++  // A path refuses the same characters in a pair as in its halves, so each
++  // choice is tried beside an empty text.
++  const withFirst = (choice: string) => joinTexts([choice, emptyText]);
++  const withSecond = (choice: string) => joinTexts([emptyText, choice]);
++  return {
++    read: text => pipe(splitText(text), flatMap(readBoth)),
++    write: value =>
++      isPairOfValues(value)
++        ? pipe(writeBoth(value), map(joinTexts))
++        : fail(expectedValue),
++    choices: [
++      ...first.choices.map(withFirst),
++      ...second.choices.map(withSecond),
++    ],
++    equals,
++  };
++};
++
++/** Both values, or the fault of the first bad one. */
++const both = <A, B>(
++  first: Result<A, string>,
++  second: Result<B, string>,
++): Result<readonly [A, B], string> => {
++  const withFirst = (left: A) => {
++    const toPair = (right: B): readonly [A, B] => [left, right];
++    return pipe(second, map(toPair));
++  };
++  return pipe(first, flatMap(withFirst));
++};
++
++/**
++ * Whether a value is an array of two items. One with a hole or a named
++ * property is refused, as in a list.
++ */
++const isPairOfValues = (value: unknown): value is Both =>
++  isList(value) && isPair(value) && hasOnlyItems(value);
++
++const joinTexts = (texts: Texts): string => texts.map(toField).join(comma);
++
++const toField = (text: string): string =>
++  needsQuotes.test(text)
++    ? quote + text.replaceAll(quote, quotedQuote) + quote
++    : text;
++
++/** Undoes `toField`. A badly quoted field gives some other text. */
++const fromField = (field: string): string =>
++  field.replace(outerQuotes, emptyText).replaceAll(quotedQuote, quote);
++
++/**
++ * Takes the two texts apart at the first comma outside quotes, and joins
++ * them again. The result must be the text that came in, so `"a",b` is
++ * refused, because its quotes are not needed. The same check refuses a text
++ * with no comma outside quotes, and one with a second comma.
++ */
++const splitText = (text: string): Result<Texts, string> => {
++  const pieces = text.split(quote);
++  const place = pieces.findIndex(hasOutsideComma);
++  const [before = emptyText, ...after] = (pieces[place] ?? emptyText).split(
++    comma,
++  );
++  const first = [...pieces.slice(0, place), before].join(quote);
++  const second = [after.join(comma), ...pieces.slice(place + 1)].join(quote);
++  const texts: Texts = [fromField(first), fromField(second)];
++  return joinTexts(texts) === text ? succeed(texts) : fail(expectedText);
++};
++
++/**
++ * Whether a piece between two quote signs has a comma that divides the pair.
++ * Splitting `"a,b",c` at the quote signs gives an empty piece, `a,b` and
++ * `,c`. The pieces at even places are outside the quotes.
++ */
++const hasOutsideComma = (piece: string, index: number): boolean =>
++  index % insideAndOutside === 0 && piece.includes(comma);
+diff --git a/src/format/written-text.ts b/src/format/written-text.ts
+new file mode 100644
+index 0000000..2b53d5f
+--- /dev/null
++++ b/src/format/written-text.ts
+@@ -0,0 +1,22 @@
++import type { Digit, Letter } from "../domain/route-name-types.ts";
++
++/** The characters that Hodos never escapes, in a path or in a query. */
++type Unescaped = Letter | Digit | "-" | "." | "_" | "~";
++
++/**
++ * The type of a text once it is written in a URL. A text such as `"a b"` is
++ * written `a%20b`, so its own type would be false, and `string` stands for
++ * it. The type is built again from the characters that were checked. What
++ * has no known characters, such as `Uppercase<string>`, gives `string`.
++ * TypeScript allows about 1,000 characters.
++ */
++export type Written<
++  Text extends string,
++  Done extends string = "",
++> = Text extends `${infer First}${infer Rest}`
++  ? First extends Unescaped
++    ? Written<Rest, `${Done}${First}`>
++    : string
++  : Text extends ""
++    ? Done
++    : string;
+diff --git a/test/format/conversion-parts.test.ts b/test/format/conversion-parts.test.ts
+new file mode 100644
+index 0000000..32d862a
+--- /dev/null
++++ b/test/format/conversion-parts.test.ts
+@@ -0,0 +1,106 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { AnyConversion } from "../../src/domain/conversion.ts";
++import { isConversion, partsOf } from "../../src/domain/conversion.ts";
++import { listOf, strictEqual } from "../../src/domain/equivalence.ts";
++import { conversion, transform } from "../../src/format/conversion.ts";
++import { instant, integer, text } from "../../src/format/conversions.ts";
++import { pair } from "../../src/format/pair.ts";
++import { untyped } from "./returns.ts";
++import { failureOf, read, successOf, write } from "./route-fixtures.ts";
++
++await test("the two functions can be methods that use their object", () => {
++  const functions = {
++    prefix: "id-",
++    read(written: string) {
++      const data = written.slice(this.prefix.length);
++      return { success: true, data } as const;
++    },
++    write(value: string) {
++      return this.prefix + value;
++    },
++  };
++  const as = conversion(functions);
++  assert.equal(successOf(read(as, "id-7")), "7");
++  assert.equal(successOf(write(as, "7")), "id-7");
++});
++
++await test("an absent value never reaches a program's write", () => {
++  const given: Array<unknown> = [];
++  const as = conversion({
++    read: (data: string) => ({ success: true, data }),
++    write: (value: string) => {
++      given.push(value);
++      return value;
++    },
++  });
++  assert.equal(failureOf(write(as, undefined)), "another value");
++  assert.deepEqual(given, []);
++});
++
++/** What reading `x` gives with a `read` that returns this value. */
++const readingOf = (returned: unknown) => {
++  const as = untyped(conversion, { read: () => returned, write: () => "x" });
++  assert.ok(isConversion(as));
++  return read(as, "x");
++};
++
++await test("a program's read that returns no result is a refusal", () => {
++  const wrong = [
++    ...[undefined, null, 7, "text", {}, { success: "yes", data: 1 }],
++    ...[{ success: false }, { success: false, error: { secret: 1 } }],
++    { success: true, data: undefined },
++  ];
++  for (const returned of wrong)
++    assert.equal(failureOf(readingOf(returned)), "another value");
++  const refused = { success: false, error: "a word" };
++  assert.equal(failureOf(readingOf(refused)), "a word");
++  assert.equal(successOf(readingOf({ success: true, data: null })), null);
++});
++
++const isSame = (as: AnyConversion, left: unknown, right: unknown) =>
++  partsOf(as).codec.equals(left, right);
++
++await test("two pairs are the same if both of their halves are", () => {
++  const as = pair(instant, pair(integer, text));
++  const value = (time: number, whole: number, word: string) => [
++    new Date(time),
++    [whole, word],
++  ];
++  assert.ok(isSame(as, value(0, 1, "a"), value(0, 1, "a")));
++  assert.ok(!isSame(as, value(0, 1, "a"), value(1, 1, "a")));
++  assert.ok(!isSame(as, value(0, 1, "a"), value(0, 2, "a")));
++  assert.ok(!isSame(as, value(0, 1, "a"), value(0, 1, "b")));
++  assert.ok(!isSame(as, value(0, 1, "a"), [new Date(0)]));
++});
++
++type Nested = readonly [readonly [Date, Date], string];
++
++await test("a wrapped value is compared by its data, or as inside", () => {
++  const boxed = conversion({
++    read: (written: string) => ({ success: true, data: [written] }),
++    write: ([written = ""]: ReadonlyArray<string>) => written,
++  });
++  assert.ok(isSame(boxed, ["a", new Date(1)], ["a", new Date(1)]));
++  assert.ok(!isSame(boxed, ["a", new Date(1)], ["a", new Date(2)]));
++  assert.ok(!isSame(boxed, ["a"], ["a", "b"]));
++  assert.ok(!isSame(boxed, ["a"], "a"));
++  // Hodos compares unknown data one level deep, and a pair compares its own.
++  const same = transform({
++    read: (data: Nested) => ({ success: true, data }),
++    write: (value: Nested) => value,
++  });
++  const inside = same(pair(pair(instant, instant), text));
++  const value = (time: number): Nested => [[new Date(1), new Date(time)], "a"];
++  assert.ok(isSame(inside, value(2), value(2)));
++  assert.ok(!isSame(inside, value(2), value(3)));
++});
++
++await test("two lists are compared item by item", () => {
++  const isSameList = listOf(strictEqual);
++  assert.ok(isSameList([], []));
++  assert.ok(isSameList([1, "a"], [1, "a"]));
++  assert.ok(!isSameList([1, 2], [2, 1]));
++  assert.ok(!isSameList([1], [1, 2]));
++  assert.ok(!isSameList("a", "a"));
++});
+diff --git a/test/format/conversions.test.ts b/test/format/conversions.test.ts
+new file mode 100644
+index 0000000..05649f7
+--- /dev/null
++++ b/test/format/conversions.test.ts
+@@ -0,0 +1,202 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as fc from "fast-check";
++import type { AnyConversion } from "../../src/domain/conversion.ts";
++import { isConversion } from "../../src/domain/conversion.ts";
++import { conversion } from "../../src/format/conversion.ts";
++import {
++  boolean,
++  instant,
++  integer,
++  number,
++  oneOf,
++  text,
++} from "../../src/format/conversions.ts";
++import { failureOf, read, successOf, write } from "./route-fixtures.ts";
++
++const words = oneOf("edit", "y z");
++const sizes = oneOf(10, 25, -0, 1.5, 1e21, 2 ** 53);
++const yes = oneOf(true);
++const lastDate = 8.64e15;
++
++/** Each value with the one text that gives it. */
++const spellings: ReadonlyArray<
++  readonly [as: AnyConversion, written: string, value: unknown]
++> = [
++  [text, "", ""],
++  [text, "é/😀", "é/😀"],
++  [integer, "0", 0],
++  [integer, "42", 42],
++  [integer, "-3", -3],
++  [integer, "9007199254740991", Number.MAX_SAFE_INTEGER],
++  [number, "1.5", 1.5],
++  [number, "1e+21", 1e21],
++  [number, "5e-324", Number.MIN_VALUE],
++  [boolean, "true", true],
++  [boolean, "false", false],
++  [instant, "2020-02-29T23:59:59.999Z", new Date("2020-02-29T23:59:59.999Z")],
++  [instant, "+275760-09-13T00:00:00.000Z", new Date(lastDate)],
++  [instant, "-271821-04-20T00:00:00.000Z", new Date(-lastDate)],
++  [words, "y z", "y z"],
++  [sizes, "10", 10],
++  [sizes, "0", 0],
++  [sizes, "1.5", 1.5],
++  [sizes, "1e+21", 1e21],
++  [sizes, "9007199254740992", 2 ** 53],
++  [yes, "true", true],
++  [oneOf("a", "a"), "a", "a"],
++  [oneOf(1, 1.0, 0, -0), "0", 0],
++];
++
++await test("each conversion reads and writes one spelling", () => {
++  for (const [as, written, value] of spellings) {
++    assert.deepEqual(successOf(read(as, written)), value, written);
++    assert.equal(successOf(write(as, value)), written);
++  }
++});
++
++const refusedTexts: ReadonlyArray<
++  readonly [as: AnyConversion, expected: string, ...ReadonlyArray<string>]
++> = [
++  [
++    integer,
++    "a whole number",
++    ...["", " 1", "042", "+1", "1.0", "1e3", "-0", "0x1", "9007199254740992"],
++  ],
++  [number, "a number", "", "1e21", "01", ".5", "1.50", "NaN", "Infinity"],
++  [boolean, "true or false", "", "TRUE", "1", "yes"],
++  [
++    instant,
++    "a date and time",
++    ...["", "2020-02-29", "2020-02-30T00:00:00.000Z", "2020-02-29T00:00:00Z"],
++  ],
++  [words, "one of the listed values", "", "Edit", "edit "],
++  [
++    sizes,
++    "one of the listed values",
++    ...["", "11", "010", "10.0", "1e1", "-0", " 10", "1e21", "NaN"],
++  ],
++  [yes, "one of the listed values", "", "false", "1", "TRUE"],
++];
++
++await test("another spelling is refused, with what was expected", () => {
++  for (const [as, expected, ...others] of refusedTexts) {
++    for (const other of others) {
++      assert.equal(failureOf(read(as, other)), expected, other);
++    }
++  }
++});
++
++/** A date that is one only by its prototype, and one that hides itself. */
++const falseDates: ReadonlyArray<unknown> = [
++  Object.create(Date.prototype),
++  new Proxy(new Date(0), {}),
++];
++const refusedValues: ReadonlyArray<
++  readonly [as: AnyConversion, ...ReadonlyArray<unknown>]
++> = [
++  [text, 1, null, undefined, new String("a"), "\ud800"],
++  [integer, "7", 7n, null, Object.create(null), NaN, 1.5, 2 ** 53],
++  [number, "1", Infinity, NaN, null],
++  [boolean, "true", 1, null],
++  [instant, Object.assign(new Date(0), { [Symbol.toStringTag]: "Date" })],
++  [instant, "2020", 0, null, new Date(NaN), ...falseDates],
++  [instant, { [Symbol.toStringTag]: "Date" }],
++  [words, "view", null],
++  [sizes, "10", 11, NaN, 10n, true, null],
++  [yes, false, 1, "true"],
++];
++
++await test("a value of another kind is refused, and nothing throws", () => {
++  for (const [as, ...values] of refusedValues) {
++    for (const value of values) {
++      assert.equal(typeof failureOf(write(as, value)), "string");
++    }
++  }
++});
++
++/** A date with a method of its own that gives another time. */
++const lyingDate = (method: string, answer: unknown): unknown =>
++  Object.defineProperty(new Date(0), method, { value: () => answer });
++
++await test("a date is written with the time that it holds", () => {
++  const dates = [
++    lyingDate("toISOString", "1970-01-01T00:00:00.001Z"),
++    lyingDate("getTime", 1),
++    lyingDate("valueOf", 1),
++    Object.setPrototypeOf(new Date(0), null),
++  ];
++  for (const date of dates) {
++    assert.equal(successOf(write(instant, date)), "1970-01-01T00:00:00.000Z");
++  }
++});
++
++await test("both zeros are written as 0", () => {
++  assert.equal(successOf(write(integer, -0)), "0");
++  assert.equal(successOf(write(number, -0)), "0");
++  assert.equal(successOf(write(sizes, -0)), "0");
++  assert.equal(successOf(write(sizes, 0)), "0");
++});
++
++await test("a text gives back the value that it was written from", async () => {
++  const finite = fc.double({ noNaN: true, noDefaultInfinity: true });
++  const values = fc.oneof(
++    fc.tuple(fc.constant(text), fc.string({ unit: "grapheme" })),
++    fc.tuple(fc.constant(integer), fc.maxSafeInteger()),
++    fc.tuple(
++      fc.constant(number),
++      finite.map(value => value + 0),
++    ),
++    fc.tuple(fc.constant(instant), fc.date({ noInvalidDate: true })),
++  );
++  const check = ([as, value]: readonly [AnyConversion, unknown]) => {
++    assert.deepEqual(successOf(read(as, successOf(write(as, value)))), value);
++  };
++  await fc.assert(fc.property(values, check));
++});
++
++await test("a conversion of the program's own", () => {
++  const upper = conversion<{ readonly code: string }>({
++    read: written =>
++      /^[A-Z]+$/u.test(written)
++        ? { success: true, data: { code: written } }
++        : { success: false, error: "capital letters" },
++    write: ({ code }) => code,
++  });
++  assert.deepEqual(successOf(read(upper, "AB")), { code: "AB" });
++  assert.equal(failureOf(read(upper, "ab")), "capital letters");
++  assert.equal(successOf(write(upper, { code: "AB" })), "AB");
++  assert.equal(failureOf(write(upper, { code: "ab" })), "capital letters");
++});
++
++await test("a conversion keeps the value first read from its result", () => {
++  const as = conversion({
++    read: written => {
++      let reads = 0;
++      return {
++        success: true,
++        get data() {
++          reads += 1;
++          return reads === 1 ? written : "another value";
++        },
++      };
++    },
++    write: (value: string) => value,
++  });
++  assert.deepEqual(read(as, "a"), { _tag: "Success", success: "a" });
++});
++
++await test("a value that its own text does not give back is refused", () => {
++  const always = (data: unknown): AnyConversion => {
++    const read = () => ({ success: true, data });
++    const functions = { read, write: String };
++    // The types refuse a `read` that gives `undefined`.
++    const made: unknown = Reflect.apply(conversion, undefined, [functions]);
++    assert.ok(isConversion(made));
++    return made;
++  };
++  const expected = "a value that reads back as it was written";
++  assert.equal(failureOf(write(always("a"), "b")), expected);
++  assert.equal(successOf(write(always(null), null)), "null");
++  assert.equal(failureOf(read(always(undefined), "a")), "another value");
++});
+diff --git a/test/format/pair.test.ts b/test/format/pair.test.ts
+new file mode 100644
+index 0000000..eae1a75
+--- /dev/null
++++ b/test/format/pair.test.ts
+@@ -0,0 +1,139 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { AnyConversion } from "../../src/domain/conversion.ts";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import { describeRoute } from "../../src/domain/route.ts";
++import { integer, oneOf, text } from "../../src/format/conversions.ts";
++import { pair } from "../../src/format/pair.ts";
++import { failureOf, read, successOf, write } from "./route-fixtures.ts";
++
++const texts = pair(text, text);
++const range = pair(integer, integer);
++const nested = pair(range, text);
++
++/** Each pair with its one spelling, quoted as a line of a CSV file is. */
++const spellings: ReadonlyArray<
++  readonly [as: AnyConversion, written: string, value: unknown]
++> = [
++  [range, "1,5", [1, 5]],
++  [range, "-1,0", [-1, 0]],
++  [texts, ",", ["", ""]],
++  [texts, "a,", ["a", ""]],
++  [texts, " a, b ", [" a", " b "]],
++  [texts, '"a,b",c', ["a,b", "c"]],
++  [texts, 'a,"b,c"', ["a", "b,c"]],
++  [texts, '"say ""hi""",x', ['say "hi"', "x"]],
++  [texts, '"""",""""', ['"', '"']],
++  [texts, '"a\nb","\r"', ["a\nb", "\r"]],
++  [nested, '"1,5",é', [[1, 5], "é"]],
++  [pair(text, nested), 'a,"""1,5"",b"', ["a", [[1, 5], "b"]]],
++];
++
++await test("a pair reads and writes one spelling", () => {
++  for (const [as, written, value] of spellings) {
++    assert.deepEqual(successOf(read(as, written)), value, written);
++    assert.equal(successOf(write(as, value)), written);
++  }
++});
++
++const aPair = "two values with a comma between them";
++const refusedTexts: ReadonlyArray<
++  readonly [as: AnyConversion, expected: string, ...ReadonlyArray<string>]
++> = [
++  [texts, aPair, "", "a", "a,b,c", '"a",b', 'a,"b"', '"a,b', '"a,b"', '","'],
++  [texts, aPair, 'a"b,c', 'a,b"c', '"a,b"x,c', 'a,"b,c"x', "a\n,b", '"a"b",c'],
++  [range, "a whole number", "1,x", "x,1", "01,5", "1, 5", ",1", "1,"],
++  [nested, aPair, "1,5", '"1",a'],
++];
++
++await test("another spelling of a pair is refused", () => {
++  for (const [as, expected, ...others] of refusedTexts)
++    for (const other of others)
++      assert.equal(failureOf(read(as, other)), expected, other);
++});
++
++await test("a value that is not a pair of the right values is refused", () => {
++  const holed = [1, 2];
++  Reflect.deleteProperty(holed, 0);
++  const shapes = [null, undefined, 7, "1,5", {}, [], [1], [1, 2, 3], holed];
++  const named = Object.assign([1, 2], { extra: 3 });
++  for (const value of [...shapes, new Set([1, 2]), named])
++    assert.equal(failureOf(write(range, value)), "a pair of values");
++  for (const value of [
++    [1.5, 1],
++    [1, "2"],
++    [undefined, 1],
++  ])
++    assert.equal(failureOf(write(range, value)), "a whole number");
++  assert.equal(typeof failureOf(write(texts, ["\ud800", ""])), "string");
++});
++
++/** Every text of at most `length` of these characters. */
++const textsOf = (length: number): ReadonlyArray<string> => {
++  const all = [""];
++  let longest = [""];
++  for (let count = 0; count < length; count += 1) {
++    longest = longest.flatMap(begun =>
++      ["a", ",", '"', "\n"].map(next => begun + next),
++    );
++    all.push(...longest);
++  }
++  return all;
++};
++
++/** Writes one field of a CSV file, by a rule that shares no code. */
++const csvField = (field: string) =>
++  /[,"\r\n]/u.test(field) ? `"${field.split('"').join('""')}"` : field;
++
++/** Writes two fields as one line of a CSV file. */
++const csvOf = (fields: readonly [string, string]) =>
++  fields.map(csvField).join(",");
++
++await test("two different pairs of texts never write one text", () => {
++  const fields = textsOf(3);
++  const written = new Map<string, readonly [string, string]>();
++  for (const first of fields)
++    for (const second of fields) {
++      const value = [first, second] as const;
++      const line = successOf(write(texts, value));
++      assert.equal(line, csvOf(value));
++      assert.equal(written.has(line), false, line);
++      written.set(line, value);
++      assert.deepEqual(successOf(read(texts, line)), value);
++    }
++  // A text of 5 characters belongs to a pair whose fields have at most 4.
++  const short = textsOf(4);
++  const lines = new Set(short.flatMap(a => short.map(b => csvOf([a, b]))));
++  for (const line of textsOf(5))
++    assert.equal("success" in read(texts, line), lines.has(line), line);
++});
++
++await test("a pair takes two required single conversions", () => {
++  const made = (first: unknown, second: unknown): unknown =>
++    Reflect.apply(pair, undefined, [first, second]);
++  const misplaced = { _tag: "MisplacedConversion", name: "x" };
++  for (const as of [
++    made(list(text), text),
++    made(text, list(text)),
++    made(optional(text), text),
++    made(text, made(optional(text), text)),
++  ]) {
++    const inPath = describeRoute([{ name: "x", as }], {});
++    assert.deepEqual(failureOf(inPath), misplaced);
++    assert.deepEqual(failureOf(describeRoute([], { x: as })), misplaced);
++  }
++});
++
++await test("a choice in a pair is checked for a path when described", () => {
++  const misplaced = { _tag: "MisplacedConversion", name: "x" };
++  const inPath = (as: AnyConversion) => describeRoute([{ name: "x", as }], {});
++  for (const as of [
++    pair(oneOf("a", "b/c"), text),
++    pair(text, oneOf("b/c")),
++    pair(integer, pair(oneOf("b/c"), text)),
++  ]) {
++    assert.deepEqual(failureOf(inPath(as)), misplaced);
++    assert.ok("success" in describeRoute([], { x: as }));
++  }
++  assert.ok("success" in inPath(pair(oneOf("", ".."), oneOf('a,"b"'))));
++});
+diff --git a/test/format/returns.ts b/test/format/returns.ts
+index bd079bf..3d83666 100644
+--- a/test/format/returns.ts
++++ b/test/format/returns.ts
+@@ -37,3 +37,12 @@ export const attempt = <A>(call: () => A): Outcome<A> => {
+   assert.ok(outcome !== undefined);
+   return outcome;
+ };
++
++/** Calls a function with arguments that its types refuse. */
++export const untyped = (
++  call: object,
++  ...input: ReadonlyArray<unknown>
++): unknown => {
++  assert.ok(typeof call === "function");
++  return Reflect.apply(call, undefined, input);
++};
+diff --git a/test/format/route-fixtures.ts b/test/format/route-fixtures.ts
+new file mode 100644
+index 0000000..3dedef8
+--- /dev/null
++++ b/test/format/route-fixtures.ts
+@@ -0,0 +1,57 @@
++import assert from "node:assert/strict";
++import type { AnyConversion } from "../../src/domain/conversion.ts";
++import { partsOf } from "../../src/domain/conversion.ts";
++import type { Result } from "../../src/domain/result.ts";
++import type { AnyRoute } from "../../src/domain/route.ts";
++import {
++  closeRoute,
++  describeRoute,
++  isParameter,
++  routeParts,
++} from "../../src/domain/route.ts";
++import { textOf } from "../../src/domain/segment.ts";
++import { writeValue } from "../../src/format/conversion-text.ts";
++
++/** The value of a result that must be a success. */
++export const successOf = <A>(result: Result<A, unknown>): A => {
++  assert.ok("success" in result, JSON.stringify(result));
++  return result.success;
++};
++
++/** The reason of a result that must be a failure. */
++export const failureOf = <E>(result: Result<unknown, E>): E => {
++  assert.ok("failure" in result, JSON.stringify(result));
++  return result.failure;
++};
++
++/** Reads one text as a conversion does. */
++export const read = (as: AnyConversion, written: string) =>
++  partsOf(as).codec.read(written);
++
++/** Writes one value and reads it back, as a route does. */
++export const write = (as: AnyConversion, value: unknown) =>
++  writeValue(partsOf(as).codec)(value);
++
++/** Makes a route from a description that must be right. */
++export const routeOf = (path: unknown, query: unknown = {}): AnyRoute =>
++  successOf(describeRoute(path, query));
++
++/** The same with a slash at the end. */
++export const closedRouteOf = (path: unknown, query: unknown = {}): AnyRoute =>
++  closeRoute(routeOf(path, query));
++
++/** A list whose iterator is not a function, so `[...list]` would throw. */
++export const withoutIterator = (
++  items: ReadonlyArray<unknown>,
++): ReadonlyArray<unknown> =>
++  Object.assign([...items], { [Symbol.iterator]: undefined });
++
++/** A result with the parts of its route, which can be compared. */
++export const shown = (result: Result<AnyRoute, unknown>) =>
++  "success" in result ? routeParts(result.success) : result.failure;
++
++/** The names of a route's path, with a colon before each parameter. */
++export const namesOf = (route: AnyRoute): ReadonlyArray<string> =>
++  routeParts(route).path.map(piece =>
++    isParameter(piece) ? ":" + piece.name : textOf(piece.fixed),
++  );
+diff --git a/test/format/route-wrong-kinds.test.ts b/test/format/route-wrong-kinds.test.ts
+new file mode 100644
+index 0000000..4fb34a9
+--- /dev/null
++++ b/test/format/route-wrong-kinds.test.ts
+@@ -0,0 +1,92 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { AnyRoute } from "../../src/domain/route.ts";
++import { checkRoute, describeRoute } from "../../src/domain/route.ts";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import { conversion } from "../../src/format/conversion.ts";
++import { integer, oneOf, text } from "../../src/format/conversions.ts";
++import { pair } from "../../src/format/pair.ts";
++import { untyped } from "./returns.ts";
++import { failureOf, routeOf, successOf } from "./route-fixtures.ts";
++
++const user = routeOf(["u", { name: "id", as: integer }]);
++
++/** Values that are no route and no conversion. */
++const strangers: ReadonlyArray<unknown> = [
++  undefined,
++  null,
++  7,
++  "/u",
++  {},
++  [],
++  () => user,
++  structuredClone({ ...user }),
++];
++
++await test("a route passes the check as the same object", () => {
++  const checked: AnyRoute = successOf(checkRoute(user));
++  assert.equal(checked, user);
++});
++
++/** What takes a conversion, called with something else. */
++const wraps = (stranger: unknown): ReadonlyArray<unknown> => [
++  stranger,
++  untyped(list, stranger),
++  untyped(optional, stranger),
++  untyped(optional, untyped(list, stranger)),
++  untyped(list, untyped(optional, stranger)),
++  untyped(pair, stranger, integer),
++  untyped(pair, integer, stranger),
++  untyped(pair, untyped(list, stranger), integer),
++];
++
++await test("a value that is no conversion is InvalidConversion", () => {
++  const refused = { _tag: "InvalidConversion", name: "x" };
++  for (const stranger of [...strangers, user]) {
++    for (const as of wraps(stranger)) {
++      const inPath = describeRoute([{ name: "x", as }], {});
++      assert.deepEqual(failureOf(inPath), refused);
++      assert.deepEqual(failureOf(describeRoute([], { x: as })), refused);
++    }
++  }
++});
++
++await test("choices that are no choices are InvalidConversion", () => {
++  const refused = { _tag: "InvalidConversion", name: "x" };
++  const symbol = Symbol("a");
++  for (const choices of [
++    ...[[null], [{}], [1n], [symbol], ["a", undefined], [["a"]]],
++    ...[[NaN], [Infinity], [1, -Infinity], [true, "true"], ["1", 1], [1, "a"]],
++    [],
++  ]) {
++    const as = untyped(oneOf, ...choices);
++    const inPath = describeRoute([{ name: "x", as }], {});
++    assert.deepEqual(failureOf(inPath), refused);
++    assert.deepEqual(failureOf(describeRoute([], { x: as })), refused);
++  }
++});
++
++await test("an item of a path that is no name or parameter is refused", () => {
++  const refused = { _tag: "InvalidDescription", part: "path" };
++  const items = [7, null, [], text, { name: 5, as: text }, { as: text }];
++  for (const item of items)
++    assert.deepEqual(failureOf(describeRoute(["u", item], {})), refused);
++});
++
++await test("a path with a hole or a name of its own is refused", () => {
++  const refused = { _tag: "InvalidDescription", part: "path" };
++  const paths = [new Array(1), Object.assign(["u"], { extra: "v" })];
++  for (const path of paths)
++    assert.deepEqual(failureOf(describeRoute(path, {})), refused);
++});
++
++await test("a conversion needs both of its functions", () => {
++  const read = (data: string) => ({ success: true, data });
++  const wrong = [{ read }, { write: String }, { read: 1, write: 2 }, 7, read];
++  for (const functions of [...wrong, {}, null, undefined]) {
++    const as = untyped(conversion, functions);
++    const described = describeRoute([], { x: as });
++    const refused = { _tag: "InvalidConversion", name: "x" };
++    assert.deepEqual(failureOf(described), refused);
++  }
++});
+diff --git a/test/format/route.test.ts b/test/format/route.test.ts
+new file mode 100644
+index 0000000..ae57991
+--- /dev/null
++++ b/test/format/route.test.ts
+@@ -0,0 +1,217 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { partsOf } from "../../src/domain/conversion.ts";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import {
++  closeRoute,
++  describeRoute,
++  dropQuery,
++  joinRoutes,
++  routeParts,
++} from "../../src/domain/route.ts";
++import { integer, oneOf, text } from "../../src/format/conversions.ts";
++import { untyped } from "./returns.ts";
++import {
++  closedRouteOf,
++  failureOf,
++  namesOf,
++  routeOf,
++  shown,
++  withoutIterator,
++} from "./route-fixtures.ts";
++
++const param = (name: string, as: unknown) => ({ name, as });
++
++class Description {
++  readonly page = text;
++}
++
++const refusals: ReadonlyArray<
++  readonly [name: string, path: unknown, query: unknown, failure: object]
++> = [
++  [
++    "a path that is a text",
++    "u",
++    {},
++    { _tag: "InvalidDescription", part: "path" },
++  ],
++  ...[[], null, new Description(), Object.create({ page: text })].map(
++    query =>
++      [
++        "a query that is not a plain object",
++        [],
++        query,
++        { _tag: "InvalidDescription", part: "query" },
++      ] as const,
++  ),
++  [
++    "a prototype in place of a name",
++    [],
++    { __proto__: text },
++    { _tag: "InvalidDescription", part: "query" },
++  ],
++  ...[
++    ["", { _tag: "EmptySegment" }],
++    ["..", { _tag: "DotSegment", text: ".." }],
++    ["a/b", { _tag: "ForbiddenCharacter", index: 1 }],
++    ["a\\b", { _tag: "ForbiddenCharacter", index: 1 }],
++    ["\ud800", { _tag: "UnpairedSurrogate", index: 0 }],
++  ].map(
++    ([name, reason]) =>
++      [
++        "a fixed name that no URL has",
++        ["u", name],
++        {},
++        { _tag: "InvalidFixedName", position: 1, reason },
++      ] as const,
++  ),
++  ...["", "1a", "a-b", "é", "constructor", "valueOf", "__proto__"].map(
++    name =>
++      [
++        "the path name " + JSON.stringify(name),
++        ["u", param(name, text)],
++        {},
++        { _tag: "InvalidParameterName", part: "path", position: 1 },
++      ] as const,
++  ),
++  ...["", "0", "12", "\ud800", "toString", "__defineGetter__"].map(
++    name =>
++      [
++        "the query name " + JSON.stringify(name),
++        [],
++        { [name]: text },
++        { _tag: "InvalidParameterName", part: "query", position: 0 },
++      ] as const,
++  ),
++  [
++    "a query parameter called __proto__",
++    [],
++    { a: text, ["__proto__"]: text },
++    { _tag: "InvalidParameterName", part: "query", position: 1 },
++  ],
++  [
++    "a symbol as a name",
++    [],
++    { [Symbol("a")]: text, a: text },
++    { _tag: "InvalidParameterName", part: "query", position: 1 },
++  ],
++  ...[optional(text), list(text), oneOf("a", "a/b"), oneOf("")].map(
++    as =>
++      [
++        "a conversion that a path cannot have",
++        [param("p", as)],
++        {},
++        { _tag: "MisplacedConversion", name: "p" },
++      ] as const,
++  ),
++  ...[
++    untyped(list, list(text)),
++    untyped(list, optional(text)),
++    untyped(optional, optional(text)),
++    untyped(optional, untyped(list, list(text))),
++  ].map(
++    as =>
++      [
++        "a conversion that a query cannot have",
++        [],
++        { q: as },
++        { _tag: "MisplacedConversion", name: "q" },
++      ] as const,
++  ),
++  [
++    "a name twice in a path",
++    [param("a", text), "x", param("a", integer)],
++    {},
++    { _tag: "RepeatedName", name: "a" },
++  ],
++];
++
++for (const [name, path, query, failure] of refusals) {
++  await test("a route refuses " + name, () => {
++    assert.deepEqual(failureOf(describeRoute(path, query)), failure);
++  });
++}
++
++await test("a route takes names that only look like refused ones", () => {
++  const query = { "page-size": text, "tag[]": text, "1a": text, é: text };
++  const route = routeOf(["a", param("Constructor", text), "a", ".b"], query);
++  assert.deepEqual(namesOf(route), ["a", ":Constructor", "a", ".b"]);
++  const names = routeParts(route).query.map(({ name }) => name);
++  assert.deepEqual(names, Object.keys(query));
++});
++
++await test("one name may be in the path and in the query", () => {
++  assert.doesNotThrow(() => routeOf([param("id", text)], { id: text }));
++});
++
++await test("a parameter keeps the name first read from its getter", () => {
++  let reads = 0;
++  const parameter = {
++    as: integer,
++    get name() {
++      reads += 1;
++      return reads === 1 ? "id" : "1";
++    },
++  };
++  assert.deepEqual(namesOf(routeOf(["u", parameter])), ["u", ":id"]);
++});
++
++await test("a route keeps a copy of its description", () => {
++  const path: Array<unknown> = ["u", { ...param("id", text) }];
++  const query: Record<string, unknown> = { a: text };
++  const route = routeOf(path, query);
++  path.push("admin");
++  Object.assign(query, { a: 1, b: text });
++  assert.deepEqual(
++    shown(describeRoute(["u", param("id", text)], { a: text })),
++    routeParts(route),
++  );
++  assert.ok(Object.isFrozen(route));
++  assert.ok(Object.isFrozen(routeParts(route).path));
++  assert.ok(Object.isFrozen(routeParts(route).query));
++});
++
++await test("nothing in a route can be changed", () => {
++  const { path, query } = routeParts(
++    routeOf(["u", param("id", text)], { a: list(oneOf("x")) }),
++  );
++  const conversions = query.map(({ conversion }) => conversion);
++  const { codec } = partsOf(oneOf("x"));
++  for (const part of [...path, ...query, ...conversions]) {
++    assert.ok(Object.isFrozen(part));
++  }
++  assert.ok(Object.isFrozen(codec));
++  assert.ok(Object.isFrozen(codec.choices));
++});
++
++await test("a path is read by index, whatever its iterator is", () => {
++  const path = withoutIterator(["u", param("id", text)]);
++  assert.doesNotThrow(() => describeRoute(path, {}));
++  assert.deepEqual(namesOf(routeOf(path)), ["u", ":id"]);
++});
++
++await test("a slash is added once, and never to the root", () => {
++  assert.equal(routeParts(closedRouteOf(["u"])).hasTrailingSlash, true);
++  assert.deepEqual(
++    routeParts(closeRoute(closedRouteOf(["u"]))),
++    routeParts(closedRouteOf(["u"])),
++  );
++  assert.equal(routeParts(closedRouteOf([])).hasTrailingSlash, false);
++});
++
++await test("a route without its query keeps the rest", () => {
++  const route = dropQuery(closedRouteOf(["u"], { a: text }));
++  assert.deepEqual(routeParts(route), routeParts(closedRouteOf(["u"])));
++});
++
++await test("routes do not join after a slash, or with a shared name", () => {
++  const user = routeOf([param("id", text)], { q: text });
++  const joined = (first = user, second = user) =>
++    failureOf(joinRoutes(first, second));
++  assert.deepEqual(joined(closeRoute(user)), { _tag: "EndsWithSlash" });
++  assert.deepEqual(joined(), { _tag: "RepeatedName", name: "id" });
++  assert.deepEqual(joined(user, routeOf([], { q: integer })), {
++    _tag: "RepeatedName",
++    name: "q",
++  });
++});
+diff --git a/test/format/transform.test.ts b/test/format/transform.test.ts
+new file mode 100644
+index 0000000..4613a17
+--- /dev/null
++++ b/test/format/transform.test.ts
+@@ -0,0 +1,125 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import * as fc from "fast-check";
++import type { AnyConversion } from "../../src/domain/conversion.ts";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import { pipe } from "../../src/domain/flow.ts";
++import { describeRoute } from "../../src/domain/route.ts";
++import { transform } from "../../src/format/conversion.ts";
++import { integer, oneOf } from "../../src/format/conversions.ts";
++import { untyped } from "./returns.ts";
++import { failureOf, read, successOf, write } from "./route-fixtures.ts";
++
++/** A user in the program, made from a positive whole number. */
++interface UserId {
++  readonly userId: number;
++}
++const positive = "a positive whole number";
++const userId = pipe(
++  integer,
++  transform({
++    read: (id: number) =>
++      id > 0
++        ? { success: true, data: { userId: id } }
++        : { success: false, error: positive },
++    write: (user: UserId) => user.userId,
++  }),
++);
++
++await test("a wrapped conversion reads and writes the spelling inside", () => {
++  assert.deepEqual(read(userId, "42"), {
++    _tag: "Success",
++    success: { userId: 42 },
++  });
++  assert.equal(successOf(write(userId, { userId: 42 })), "42");
++});
++
++await test("the inner conversion and the wrapper can both refuse", () => {
++  for (const other of ["042", "x", "1.5", ""])
++    assert.equal(failureOf(read(userId, other)), "a whole number", other);
++  for (const other of ["0", "-3"])
++    assert.equal(failureOf(read(userId, other)), positive, other);
++  assert.equal(failureOf(write(userId, { userId: 0 })), positive);
++  assert.equal(failureOf(write(userId, { userId: 1.5 })), "a whole number");
++  assert.equal(failureOf(write(userId, { userId: "1" })), "a whole number");
++  assert.equal(failureOf(write(userId, undefined)), "another value");
++});
++
++/** Changes nothing, for any conversion. */
++const unchanged = transform({
++  read: (data: number) => ({ success: true, data }),
++  write: (value: number) => value,
++});
++const half = {
++  read: (even: number) =>
++    even % 2 === 0
++      ? ({ success: true, data: even / 2 } as const)
++      : ({ success: false, error: "an even number" } as const),
++  write: (value: number) => value * 2,
++};
++const shift = {
++  read: (value: number) => ({ success: true, data: value - 1 }) as const,
++  write: (value: number) => value + 1,
++};
++/** `half` and then `shift`, as one step. */
++const both = {
++  read: (value: number) => {
++    const halved = half.read(value);
++    return halved.success ? shift.read(halved.data) : halved;
++  },
++  write: (value: number) => half.write(shift.write(value)),
++};
++
++await test("wrapping keeps identity and composition", async () => {
++  const twice = pipe(integer, transform(half), transform(shift));
++  const once = pipe(integer, transform(both));
++  const same = pipe(integer, unchanged);
++  const isSame = (left: AnyConversion, right: AnyConversion) => {
++    const check = (value: number, written: string) => {
++      assert.deepEqual(read(left, String(value)), read(right, String(value)));
++      assert.deepEqual(read(left, written), read(right, written));
++      assert.deepEqual(write(left, value), write(right, value));
++    };
++    return fc.assert(fc.property(fc.maxSafeInteger(), fc.string(), check));
++  };
++  await isSame(twice, once);
++  await isSame(same, integer);
++});
++
++const describedWith = (as: unknown) => [
++  describeRoute([{ name: "x", as }], {}),
++  describeRoute([], { x: as }),
++];
++
++await test("wrapping refuses what a list refuses, when described", () => {
++  const invalid = { _tag: "InvalidConversion", name: "x" };
++  const misplaced = { _tag: "MisplacedConversion", name: "x" };
++  for (const stranger of [undefined, null, 7, {}, untyped(transform, {})])
++    for (const answer of describedWith(untyped(unchanged, stranger)))
++      assert.deepEqual(failureOf(answer), invalid);
++  for (const functions of [{}, null, undefined, { read: half.read }, 7])
++    for (const answer of describedWith(
++      untyped(untyped(transform, functions) ?? {}, integer),
++    ))
++      assert.deepEqual(failureOf(answer), invalid);
++  for (const inner of [list(integer), optional(integer)])
++    for (const answer of describedWith(untyped(unchanged, inner)))
++      assert.deepEqual(failureOf(answer), misplaced);
++});
++
++await test("a wrapped choice is checked for a path when described", () => {
++  const tab = pipe(
++    oneOf("a", "a/b"),
++    transform({
++      read: (name: "a" | "a/b") => ({ success: true, data: { name } }),
++      write: ({ name }: { readonly name: "a" | "a/b" }) => name,
++    }),
++  );
++  const [inPath, inQuery] = describedWith(tab);
++  assert.ok(inPath !== undefined && inQuery !== undefined);
++  assert.deepEqual(failureOf(inPath), {
++    _tag: "MisplacedConversion",
++    name: "x",
++  });
++  assert.ok("success" in inQuery);
++});
+diff --git a/tools/gates/shown-routes.test.ts b/tools/gates/shown-routes.test.ts
+new file mode 100644
+index 0000000..3f6bed5
+--- /dev/null
++++ b/tools/gates/shown-routes.test.ts
+@@ -0,0 +1,60 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { inspect } from "node:util";
++import { Equal, Hash } from "effect";
++import * as fc from "fast-check";
++import { list, optional } from "../../src/domain/combined-conversions.ts";
++import { closeRoute, describeRoute } from "../../src/domain/route.ts";
++import { integer, text } from "../../src/format/conversions.ts";
++
++// `util.inspect` makes the text that `console.log` prints.
++
++const described = () =>
++  describeRoute(["users", ":id", { name: "id", as: integer }], {
++    page: optional(integer),
++    "tag[]": list(text),
++  });
++const [first, second] = [described(), described()];
++assert.ok("success" in first && "success" in second);
++const route = first.success;
++const again = second.success;
++
++const show = (value: unknown) => inspect(value, { breakLength: Infinity });
++
++await test("console.log shows what a route is", () => {
++  const shown =
++    "{ path: [ 'users', ':id', { parameter: 'id' } ], "
++    + "query: [ 'page', 'tag[]' ], hasTrailingSlash: ";
++  assert.equal(show(route), shown + "false }");
++  assert.equal(show(closeRoute(route)), shown + "true }");
++});
++
++await test("console.log shows what a conversion takes", () => {
++  assert.equal(show(integer), "{ shape: 'single', presence: 'required' }");
++  assert.equal(
++    show(optional(list(text))),
++    "{ shape: 'list', presence: 'optional' }",
++  );
++});
++
++await test("the method that shows a value is no part of it", () => {
++  for (const value of [route, integer]) {
++    assert.deepEqual(Object.keys(value), []);
++    assert.equal(Reflect.ownKeys(value).length, 1);
++    const shared: unknown = Object.getPrototypeOf(value);
++    assert.equal(Object.isFrozen(shared), true);
++    // The shared object is no route and no conversion: it shows as itself.
++    assert.match(inspect(shared), /nodejs\.util\.inspect\.custom/u);
++    const converted: unknown = Reflect.apply(String, undefined, [value]);
++    assert.equal(converted, "[object Object]");
++    assert.equal(JSON.stringify(value), "{}");
++  }
++});
++
++await test("two equal routes stay equal for comparing tools", () => {
++  assert.deepEqual(route, again);
++  assert.notDeepEqual(route, closeRoute(route));
++  assert.equal(Equal.equals(route, again), true);
++  assert.equal(Hash.hash(route), Hash.hash(again));
++  assert.match(fc.stringify(route), /users/u);
++});

@@ -1,0 +1,473 @@
+{
+ "rows": {
+  "H1": "`safeTraverse` gives each new value to the entry whose value the step got",
+  "H2": "After a failure, `safeTraverse` does not call the step again",
+  "H3": "The result of a failed traversal is the first failure in the order of the tree",
+  "H4": "The step gets the value and no other argument",
+  "H5": "`safeSequence` collects the results in the tree",
+  "H6": "A step can give `undefined` as a value",
+  "H7": "A traversal works for a folder with 200,000 entries, and for 100,000 folders inside each other",
+  "H8": "`extend` works out what `safeTraverse` then loads",
+  "A1": "Without a limit, one call runs at a time",
+  "A2": "Never more calls than the limit run at once",
+  "A3": "As many calls as the limit run at once",
+  "A4": "Each result has the place of its value, whatever order the promises end in",
+  "A5": "After a rejection that is known, no call starts",
+  "A6": "After a step that throws, no call starts",
+  "A7": "If several fail, the reason is that of the first in time",
+  "A8": "Several failures leave no rejection that nobody handles",
+  "A9": "`sequenceAsync` is rejected as soon as one promise is",
+  "L1": "`traverse` obeys the law of identity",
+  "L2": "The steps run in the order of the tree, whatever the focus is",
+  "L3": "A list with an odd length keeps its last item",
+  "L4": "`composeK` runs the first step before the second",
+  "L5": "The comonad of the zipper has the `extend` of the zipper",
+  "L6": "The traversal of a tree gives a tree with the same entries",
+  "I1": "A value that is no zipper, for `safeTraverse` or `safeSequence`",
+  "I2": "A value that is no zipper, for `traverseAsync` or `sequenceAsync`",
+  "I3": "A step that is no function, for `safeTraverse`",
+  "I4": "A step that is no function, for `traverseAsync`",
+  "I5": "A limit of 0, a negative one, a fraction, or `NaN`",
+  "I6": "A limit above `Number.MAX_SAFE_INTEGER`, or of another type",
+  "I7-posix": "The kind of the names stays, in a tree of the target `posix`",
+  "I7-win32": "The kind of the names stays, in a tree of the target `win32`",
+  "I7-url": "The kind of the names stays, in a tree of the target `url`",
+  "I7-native": "The kind of the names stays, in a tree of the target `native`",
+  "I7-route": "The way in a tree of routes stays",
+  "K1": "`safeTraverse` keeps the type of the failure",
+  "K2": "TypeScript refuses a step for `safeTraverse` that gives no result",
+  "K3": "TypeScript refuses a tree without results for `safeSequence`",
+  "K4": "TypeScript refuses a step for `traverseAsync` that gives no promise",
+  "K5": "TypeScript refuses a tree without promises for `sequenceAsync`",
+  "K6": "TypeScript refuses a limit that is no number",
+  "W1": "`safeTraverse` keeps the way that TypeScript knows",
+  "W2": "`safeSequence` keeps the way",
+  "W3": "`traverseAsync` keeps the way",
+  "W4": "`sequenceAsync` keeps the way",
+  "G1": "Only `promises.ts` may wait and loop",
+  "G2": "`promises.ts` keeps the ban on `throw`"
+ },
+ "defects": [
+  {
+   "file": "src/features/checked-changes.ts",
+   "old": "put: values => fill(zipper, values),",
+   "new": "put: values => fill(zipper, values.toReversed()),",
+   "row": "H1",
+   "tests": [
+    "test/facade/zipper-traverse.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/traverse-results.ts",
+   "old": "hasFailed || position >= items.length",
+   "new": "position >= items.length",
+   "row": "H2",
+   "tests": [
+    "test/facade/zipper-traverse.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "    collect(traversal.values),\n",
+   "new": "    collect(traversal.values.toReversed()),\n",
+   "row": "H3",
+   "tests": [
+    "test/facade/zipper-traverse.test.ts"
+   ]
+  },
+  {
+   "file": "src/features/checked-changes.ts",
+   "old": "step: value => checked(value),",
+   "new": "step: (...all) => (checked as (...input: ReadonlyArray<unknown>) => C)(...all, 0),",
+   "row": "H4",
+   "tests": [
+    "test/facade/zipper-traverse.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "safeTraverse<N, SafeResult<B, E>, B, E, W>(focused, identity);",
+   "new": "safeTraverse<N, SafeResult<B, E>, B, E, W>(focused, result => ({ ...result, data: 0 }) as never);",
+   "row": "H5",
+   "tests": [
+    "test/facade/zipper-traverse.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "result.success ? succeed(result.data)",
+   "new": "result.success ? succeed(result.data ?? (0 as never))",
+   "row": "H6",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/features/checked-changes.ts",
+   "old": "values: valuesOf(zipper),",
+   "new": "values: [...Array.of(...valuesOf(zipper))],",
+   "row": "H7",
+   "tests": [
+    "test/facade/zipper-large.test.ts"
+   ],
+   "error": "RangeError"
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "onFailure: safeFailure<E>,",
+   "new": "onFailure: () => safeFailure(undefined as E),",
+   "row": "H8",
+   "tests": [
+    "test/facade/zipper-route-values.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "const defaultConcurrency = 1;",
+   "new": "const defaultConcurrency = 2;",
+   "row": "A1",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "Math.min(concurrency, length(values))",
+   "new": "Math.min(concurrency + 1, length(values))",
+   "row": "A2",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "Math.min(concurrency, length(values))",
+   "new": "Math.min(concurrency, 2, length(values))",
+   "row": "A3",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "results[index] = await promise;",
+   "new": "results.push(await promise); void index;",
+   "row": "A4",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "      promise.catch(stop);\n",
+   "new": "      promise.catch(() => undefined); void stop;\n",
+   "row": "A5",
+   "tests": [
+    "test/facade/zipper-promise-failures.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "      // If the step throws, the worker ends here, and the way stays closed.\n      isStopped = true;\n",
+   "new": "",
+   "row": "A6",
+   "tests": [
+    "test/facade/zipper-promise-failures.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "  await Promise.all(\n    Array.from({ length: Math.min(concurrency, length(values)) }, work),\n  );",
+   "new": "  const ends = await Promise.allSettled(\n    Array.from({ length: Math.min(concurrency, length(values)) }, work),\n  );\n  for (const end of ends) if (end.status === \"rejected\") throw end.reason;",
+   "row": "A7",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "      promise.catch(stop);\n",
+   "new": "      void promise.finally(stop);\n",
+   "row": "A8",
+   "tests": [
+    "tools/gates/zipper-rejections.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "{ concurrency: Infinity });",
+   "new": "{ concurrency: 1 });",
+   "row": "A9",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-traverse.ts",
+   "old": "        fill(zipper, values),",
+   "new": "        fill(zipper, values.toReversed()),",
+   "row": "L1",
+   "tests": [
+    "test/domain/zipper-instances.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/traverse-list.ts",
+   "old": "pipe(left, map(append)<X>, ap<X, ReadonlyArray<B>>(right));",
+   "new": "pipe(right, map((after: ReadonlyArray<B>) => (before: ReadonlyArray<B>) => before.concat(after))<X>, ap<X, ReadonlyArray<B>>(left));",
+   "row": "L2",
+   "tests": [
+    "test/domain/zipper-instances.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/traverse-list.ts",
+   "old": ": left;",
+   "new": ": join(left, left);",
+   "row": "L3",
+   "tests": [
+    "test/domain/zipper-instances.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/type-classes.ts",
+   "old": "    pipe(first(value), flatMap<X, B, C>(second));",
+   "new": "    pipe(second(value as never), flatMap(first as never)) as never;",
+   "row": "L4",
+   "tests": [
+    "test/domain/zipper-instances.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-instances.ts",
+   "old": "{ map, extend, extract };",
+   "new": "{\n  map,\n  extend: change => zipper => map(() => change(zipper))(zipper),\n  extract,\n};",
+   "row": "L5",
+   "tests": [
+    "test/domain/zipper-instances.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/zipper-traverse.ts",
+   "old": "return toTree<X>(run(atTop(tree)));",
+   "new": "return toTree<X>(applicative.of(atTop({ ...tree, entries: [] } as never)));",
+   "row": "L6",
+   "tests": [
+    "test/domain/zipper-instances.test.ts"
+   ],
+   "error": "ERR_"
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "const traversal = traversalOrThrow(focused, step);",
+   "new": "const traversal = traversalOrThrow(focused ?? (zipperOfNothing as never), step);",
+   "row": "I1",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ],
+   "append": "\nconst zipperOfNothing = undefined;\n"
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "): Promise<Given<N, B, W>> => {\n  const traversal",
+   "new": "): Promise<Given<N, B, W>> => {\n  if ((focused as unknown) === undefined) return Promise.reject(new Error(\"late\"));\n  const traversal",
+   "row": "I2",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "traversalOrThrow(focused, step);",
+   "new": "traversalOrThrow(focused, step ?? (identity as never));",
+   "row": "I3",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "traversalOrThrow(focused, step);",
+   "new": "traversalOrThrow(focused, step ?? ((value: A) => Promise.resolve(value) as never));",
+   "row": "I4",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "concurrency",
+   "row": "I5",
+   "tests": [
+    "test/facade/zipper-promises.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "pipe(concurrency, checkConcurrency, limitOrThrow)",
+   "new": "pipe(Number(concurrency) > 1 ? 2 : concurrency, checkConcurrency, limitOrThrow)",
+   "row": "I6",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"posix\" ? ({ ...kind, word: \"route\" } as never) : kind, value, entries }, positions);",
+   "row": "I7-posix",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ],
+   "error": "refused the input: NotATree"
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"win32\" ? ({ ...kind, word: \"route\" } as never) : kind, value, entries }, positions);",
+   "row": "I7-win32",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ],
+   "error": "refused the input: NotATree"
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"url\" ? ({ ...kind, word: \"route\" } as never) : kind, value, entries }, positions);",
+   "row": "I7-url",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ],
+   "error": "refused the input: NotATree"
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"native\" ? ({ ...kind, word: \"route\" } as never) : kind, value, entries }, positions);",
+   "row": "I7-native",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ],
+   "error": "refused the input: NotATree"
+  },
+  {
+   "file": "src/domain/tree.ts",
+   "old": "seal({ kind, value, entries }, positions);",
+   "new": "seal({ kind: kind.word === \"route\" ? ({ ...kind, word: \"posix\" } as never) : kind, value, entries }, positions);",
+   "row": "I7-route",
+   "tests": [
+    "test/facade/zipper-traverse-inputs.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "): SafeResult<Given<N, B, W>, E> => {",
+   "new": "): SafeResult<Given<N, B, W>, unknown> => {",
+   "row": "K1",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "step: (value: A) => SafeResult<B, E>,",
+   "new": "step: (value: A) => any,",
+   "row": "K2",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "focused: Waiting<N, SafeResult<B, E>, W>,",
+   "new": "focused: Waiting<N, any, W>,",
+   "row": "K3",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "step: (value: A) => Promise<B>,",
+   "new": "step: (value: A) => any,",
+   "row": "K4",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "focused: Waiting<N, Promise<B>, W>,",
+   "new": "focused: Waiting<N, any, W>,",
+   "row": "K5",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "readonly concurrency?: number | undefined;",
+   "new": "readonly concurrency?: any;",
+   "row": "K6",
+   "tests": [
+    "tools/gates/zipper-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "): SafeResult<Given<N, B, W>, E> => {",
+   "new": "): SafeResult<import(\"../../domain/zipper.ts\").Zipper<N, B>, E> => {",
+   "row": "W1",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/traversing.ts",
+   "old": "): SafeResult<Given<N, B, W>, E> =>\n",
+   "new": "): SafeResult<import(\"../../domain/zipper.ts\").Zipper<N, B>, E> =>\n",
+   "row": "W2",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "): Promise<Given<N, B, W>> => {\n  const traversal",
+   "new": "): Promise<import(\"../../domain/zipper.ts\").Zipper<N, B>> => {\n  const traversal",
+   "row": "W3",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "): Promise<Given<N, B, W>> =>\n",
+   "new": "): Promise<import(\"../../domain/zipper.ts\").Zipper<N, B>> =>\n",
+   "row": "W4",
+   "tests": [
+    "tools/gates/zipper-route-types.test.ts"
+   ]
+  },
+  {
+   "file": "tools/gates/lint-config.js",
+   "old": "files: [promiseFile],",
+   "new": "files: [\"src/facade/**/*.ts\"],",
+   "row": "G1",
+   "tests": [
+    "tools/gates/zipper-lint.test.ts"
+   ]
+  },
+  {
+   "file": "tools/gates/lint-config.js",
+   "old": "const promiseSelectors = [\n",
+   "new": "const promiseSelectors = [\n  \"ThrowStatement\",\n",
+   "row": "G2",
+   "tests": [
+    "tools/gates/zipper-lint.test.ts"
+   ]
+  }
+ ]
+}
