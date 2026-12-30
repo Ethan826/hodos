@@ -232,10 +232,10 @@ index 0000000..be94cf1
 +};
 diff --git a/src/facade/zipper/changing.ts b/src/facade/zipper/changing.ts
 new file mode 100644
-index 0000000..4be7996
+index 0000000..2c8a661
 --- /dev/null
 +++ b/src/facade/zipper/changing.ts
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,65 @@
 +import type { Given, Waiting } from "../../domain/route-zipper.ts";
 +import { pipe } from "../../domain/flow.ts";
 +import type { Zipper } from "../../domain/zipper.ts";
@@ -271,6 +271,8 @@ index 0000000..4be7996
 + *   children(focused).length;
 + * const counts = extend(zipper(project), countBelow);
 + * ```
++ * @see Uustalu and Vene, Comonadic notions of computation (2008)
++ * https://doi.org/10.1016/j.entcs.2008.05.029
 + */
 +export function extend<N, A, B, W>(
 +  focused: Waiting<N, A, W>,
@@ -357,10 +359,10 @@ index 0000000..5be5f84
 +};
 diff --git a/test/domain/zipper-rebuild.test.ts b/test/domain/zipper-rebuild.test.ts
 new file mode 100644
-index 0000000..2579c7c
+index 0000000..e3a16dd
 --- /dev/null
 +++ b/test/domain/zipper-rebuild.test.ts
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,72 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import type { Tree } from "../../src/domain/tree.ts";
@@ -418,7 +420,9 @@ index 0000000..2579c7c
 +  );
 +  const mapped = map(add)(atTop(deep));
 +  assert.equal(sizeOf(root(mapped)), size + 1);
-+  assert.ok(valuesOf(mapped).every(value => value === 2));
++  const values = valuesOf(mapped);
++  assert.equal(values.length, size + 1);
++  assert.ok(values.every(value => value === 2));
 +});
 +
 +await test("map changes a folder with 200,000 entries", () => {
@@ -476,29 +480,41 @@ index 0000000..bdb8958
 +);
 diff --git a/test/facade/zipper-extend.test.ts b/test/facade/zipper-extend.test.ts
 new file mode 100644
-index 0000000..858b1d2
+index 0000000..c742a6d
 --- /dev/null
 +++ b/test/facade/zipper-extend.test.ts
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,198 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import * as fc from "fast-check";
-+import { posix, textOf } from "../../src/facade/index.ts";
++import type { Target } from "../../src/facade/index.ts";
++import {
++  posix,
++  posixPaths,
++  textOf,
++  url,
++  win32,
++} from "../../src/facade/index.ts";
++import { integer, param, pattern } from "../../src/facade/routes/index.ts";
 +import type { Segment, Zipper } from "../../src/facade/zipper/index.ts";
 +import {
 +  children,
 +  extend,
 +  extract,
 +  map,
++  replace,
 +  root,
++  routeTree,
++  safeDown,
 +  safeFollow,
++  safeRouteTo,
 +  segments,
 +  tree,
 +  zipper,
 +} from "../../src/facade/zipper/index.ts";
 +import * as oracle from "../domain/zipper-oracle.ts";
-+import type { Rows } from "./zipper-arbitraries.ts";
-+import { rowsOfDepth } from "./zipper-arbitraries.ts";
++import type { State } from "../domain/zipper-oracle.ts";
++import { state } from "./zipper-arbitraries.ts";
 +import type { Posix } from "./zipper-subjects.ts";
 +import {
 +  dataOf,
@@ -610,11 +626,49 @@ index 0000000..858b1d2
 +  assert.deepEqual(rowsOf(root(same)), rowsOf(odd));
 +});
 +
++await test("extend keeps undefined when the old value was another", () => {
++  const nothing = extend(zipper(project), () => undefined);
++  const expected = rowsOf(project).map(([path]) => [path, undefined]);
++  assert.deepEqual(rowsOf(root(nothing)), expected);
++});
++
++/** The top of a small tree of files, and one of its names. */
++const smallTree = <T extends Target>(target: T, name: Segment<T>) => {
++  const top = zipper(tree(target, 0, [[name, tree(target, 1)]]));
++  const other = tree(target, "other");
++  return () => {
++    for (const texts of [map(top, String), extend(top, () => "1")]) {
++      assert.equal(extract(dataOf(safeDown(texts, name))), "1");
++      // `replace` refuses a tree whose names are of another kind.
++      assert.equal(extract(replace(texts, other)), "other");
++    }
++  };
++};
++
++for (const [target, check] of Object.entries({
++  posix: smallTree("posix", posix.segment("a")),
++  win32: smallTree("win32", win32.segment("a")),
++  url: smallTree("url", url.segment("a")),
++  native: smallTree("native", posixPaths.segment("a")),
++}))
++  await test("extend and map keep the kind of the names: " + target, check);
++
++await test("extend and map keep the way in a tree of routes", () => {
++  const userId = param("userId", integer);
++  const site = zipper(
++    routeTree(0, [["users", routeTree(1, [[userId, routeTree(2)]])]]),
++  );
++  const one = dataOf(safeDown(dataOf(safeDown(site, "users")), userId));
++  for (const texts of [map(one, String), extend(one, () => "2")]) {
++    assert.equal(extract(texts), "2");
++    assert.equal(pattern(dataOf(safeRouteTo(texts))), "/users/:userId");
++  }
++});
++
 +await test("extend agrees with the oracle and the laws", async () => {
 +  const tell = (focused: Posix<unknown>) => JSON.stringify(stateOf(focused));
 +  const length = (here: Posix<unknown>) => tell(here).length;
-+  const compare = (rows: Rows) => {
-+    const start = { rows, at: "" };
++  const compare = (start: State) => {
 +    const focused = zipperOf(start);
 +    const told = extend(focused, tell);
 +    const expected = oracle.extend(start, seen => JSON.stringify(seen));
@@ -626,7 +680,7 @@ index 0000000..858b1d2
 +      stateOf(extend(focused, here => length(extend(here, tell)))),
 +    );
 +  };
-+  await fc.assert(fc.property(rowsOfDepth(2), compare), { numRuns: 50 });
++  await fc.assert(fc.property(state, compare), { numRuns: 50 });
 +});
 diff --git a/test/facade/zipper-nav.test.ts b/test/facade/zipper-nav.test.ts
 new file mode 100644
@@ -836,14 +890,16 @@ index 0000000..6608ad7
 +  ).flat();
 diff --git a/test/facade/zipper-properties.test.ts b/test/facade/zipper-properties.test.ts
 new file mode 100644
-index 0000000..975d33b
+index 0000000..116333b
 --- /dev/null
 +++ b/test/facade/zipper-properties.test.ts
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,132 @@
++import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import * as fc from "fast-check";
 +import { append, posix } from "../../src/facade/index.ts";
 +import {
++  extract,
 +  replace,
 +  safeDown,
 +  safeFollow,
@@ -857,7 +913,7 @@ index 0000000..975d33b
 +import type { Rows } from "./zipper-arbitraries.ts";
 +import { name, rowsOfDepth, state, word } from "./zipper-arbitraries.ts";
 +import type { Subject } from "./zipper-subjects.ts";
-+import { agree, treeOf, wayOf, zipperOf } from "./zipper-subjects.ts";
++import { agree, dataOf, treeOf, wayOf, zipperOf } from "./zipper-subjects.ts";
 +
 +// Larger trees than the search has, and long series of edits.
 +
@@ -919,6 +975,24 @@ index 0000000..975d33b
 +    }
 +  }
 +};
++
++await test("two Unicode forms of one letter are two names", () => {
++  // One is a single character, and the other is "e" with an accent after it.
++  const start = {
++    rows: [
++      ["", 0],
++      ["/\u00e9", 1],
++      ["/e\u0301", 2],
++    ],
++    at: "",
++  } as const;
++  const top = zipperOf(start);
++  for (const [name, value] of [
++    ["\u00e9", 1],
++    ["e\u0301", 2],
++  ] as const)
++    assert.equal(extract(dataOf(safeDown(top, posix.segment(name)))), value);
++});
 +
 +await test("many moves and edits agree with the oracle", async () => {
 +  const run = (start: State, steps: ReadonlyArray<Step>) => {
@@ -1050,7 +1124,7 @@ index 1a3320c..0228eae 100644
      checkGrowth("move " + workload, size, measure(workload));
 diff --git a/tools/gates/zipper-route-types.test.ts b/tools/gates/zipper-route-types.test.ts
 new file mode 100644
-index 0000000..6e40a5c
+index 0000000..edfe8ec
 --- /dev/null
 +++ b/tools/gates/zipper-route-types.test.ts
 @@ -0,0 +1,218 @@
@@ -1228,7 +1302,7 @@ index 0000000..6e40a5c
 +  ["const a: At<ReadonlyArray<string>> = users;", 2322],
 +  ["const a: At<readonly [...Z.Way, User]> = one;", 2322],
 +  [`const a: ${atUser} = data(Z.safeDown(site, wide));`, 2322],
-+  [`const a: ${atUser} = Z.children(users)[0]!;`, 2322],
++  [`const a: ${atUser} = Z.children(users)[0];`, 2322],
 +  ["const a: At<readonly []> = Z.zipper(Z.focus(one)) && one;", 2322],
 +  ['Z.safeDown(Math.random() < 1 ? one : users, "me");', 2345],
 +  // The type of a result cannot give a way to a zipper that has none.

@@ -37,6 +37,13 @@ The last column names the tests that have to show the fact. They are listed unde
 | H11 | `map` works for a tree of 200,000 levels | T1 |
 | H12 | `valuesOf` works for a tree of 200,000 entries | T1 |
 | H13 | A zipper that `map` made cannot be changed | T1 |
+| H7b | `extend` puts `undefined` in the place of another value | T2 |
+| H12b | `valuesOf` gives a value for every entry of a tree of 200,000 levels | T1 |
+| H15-posix | `extend` and `map` keep the kind of the names in a tree of the target `posix` | T2 |
+| H15-win32 | `extend` and `map` keep the kind of the names in a tree of the target `win32` | T2 |
+| H15-url | `extend` and `map` keep the kind of the names in a tree of the target `url` | T2 |
+| H15-native | `extend` and `map` keep the kind of the names in a tree of the target `native` | T2 |
+| H16 | `extend` and `map` keep a tree of routes, so `safeRouteTo` still gives the route | T2 |
 | H14 | `map` works for a folder with 200,000 entries | T1 |
 | N1 | Moves up and down end where the joined move ends | T4 |
 | N2 | A move to a name that is missing fails, also when the joined move succeeds | T4 |
@@ -49,6 +56,8 @@ The last column names the tests that have to show the fact. They are listed unde
 | L1 | `extend(focused, extract)` changes nothing | T2 |
 | L2 | `extract` after `extend` gives what `change` gives for the focus | T2 |
 | L3 | Two calls of `extend` one after the other are one call that runs both functions | T2 |
+
+T4 also checks the rules of its own helper `Nav`, a path that goes up and then down. Those tests are about the helper, so that the others can rely on it. Hodos has no such path.
 
 L1 to L3 are the laws of a comonad. A program that relies on them can join two calls of `extend` into one.
 
@@ -84,12 +93,12 @@ The way is the list of names by which a program moved from the top of a tree of 
 
 Each function takes a zipper over a tree of files of one of the four targets, or over a tree of routes, with values of any type. These inputs have an answer of their own:
 
-| Id | Input | Answer |
-| --- | --- | --- |
-| I1 | A value that is no zipper, for `extend` | It throws `NotAZipper` |
-| I2 | A value that is no zipper, for `map` | It throws `NotAZipper` |
-| I3 | A change that is no function, for `extend` | It throws `NotAFunction` |
-| I4 | A change that is no function, for `map` | It throws `NotAFunction` |
+| Id | Input | Answer | Tests |
+| --- | --- | --- | --- |
+| I1 | A value that is no zipper, for `extend` | It throws `NotAZipper` | T3 |
+| I2 | A value that is no zipper, for `map` | It throws `NotAZipper` | T3 |
+| I3 | A change that is no function, for `extend` | It throws `NotAFunction` | T3 |
+| I4 | A change that is no function, for `map` | It throws `NotAFunction` | T3 |
 
 Outside the domain: a revoked `Proxy`, a `Proxy` whose traps lie, an object whose getter throws, a `change` that changes the values it gets, and an exception from `change`, which reaches the caller.
 
@@ -97,7 +106,7 @@ Outside the domain: a revoked `Proxy`, a `Proxy` whose traps lie, an object whos
 
 All are settled. The numbers after "Owner" are those of the owner's list of decisions, which is not in this worktree.
 
-1. (Owner, 194) The names and the promises of `extend` and `map`, as they are in the spike.
+1. (Owner, 194) The names and the promises of `extend` and `map`, as they are in the spike. They take the zipper first, as `safeDown` and `replace` do. The page that the owner approved shows `extend(zipper(site), titles)`. The rule of `docs/code-style.md` about the second call style is for functions of Effect that this project writes again for its own code.
 2. (Owner, 191) The type of a route zipper remembers the names by which the program moved. In `extend`, the function gets a zipper at every entry, so TypeScript cannot know a way there.
 3. (Coordinator) `valuesOf`, `fill`, and the field `order` have no user in `src` yet. `traverse` uses them in Z5. They are here because `rebuild` is written around them. This is no finding.
 4. (Coordinator) `extend` and `map` each have an overload that says `unknown`, with a comment that gives the reason. The core knows nothing of ways, so the type above adds them. The functions of Z3 do the same, and it is no escape hatch.
@@ -107,7 +116,7 @@ All are settled. The numbers after "Owner" are those of the owner's list of deci
 
 ## Claims about speed
 
-`tools/gates/zipper-moves-cost.test.ts` measures each claim. If you add or change one, name its test in the handoff. The test sets an upper limit: with 16 times as many entries, a call may take 100 times as long.
+`tools/gates/zipper-moves-cost.test.ts` measures each claim. If you add or change one, name its test in the handoff. The test sets an upper limit: with 16 times as many entries, a call may take 100 times as long, and growth like a square would take 256 times. So it excludes a square, and it cannot show n log n. That follows from the code: `unfold` joins runs of 1, 2, 4, and more items, and copies each item once for each doubling. On GitHub the calls took 11 to 25 times as long.
 
 | Claim | Workload |
 | --- | --- |
@@ -136,7 +145,8 @@ T7 and T8 compile a program for each case, which takes minutes. If you change a 
 ## Rules
 
 - Change only the files of the patch. A new test goes into one of its test files. No other existing file may change.
-- No casts, non-null assertions, suppression comments, skipped tests, or new allowlist entries.
+- No casts, non-null assertions, suppression comments, skipped tests, or new allowlist entries. The programs that T7 and T8 compile follow this rule too, apart from a line that has to show such a mistake.
+- The comment of `extend` cites a paper by its DOI. The coordinator opened the link and checked its title and authors. If you want another source, name it in the handoff.
 - Do not commit, do not use the network, and do not install anything.
 - Other projects share this machine, so do not run the whole suite, the speed tests (`tools/gates/*-cost.test.ts`), `bun run check`, or `bun run check:windows`. GitHub runs them.
 - You may run these:
@@ -172,4 +182,22 @@ A correction may change these four files for such a finding, although they are n
 ## For the coordinator alone
 
 - After each review, run `coverage-by-file.py` on its log and compare the result with the reviewer's own list.
-- After each launch that changes files: read the whole difference, and run on GitHub the round on `probe/z4`, and on `probe/z4-heavy` the 47 defects of `defects-z4.json` with the tests of types of the spike.
+- After each launch that changes files: read the whole difference, and run on GitHub the round on `probe/z4`, and on `probe/z4-heavy` the 54 defects of `defects-z4.json` with the tests of types of the spike.
+
+## Task review
+
+Claude reviewed the first version of this task and its spike on 2026-12-29 (my9gl6tz-pg09uu), with eleven findings. The coordinator checked each.
+
+| Finding | Answer |
+| --- | --- |
+| F1, no link explains "comonad" | The comment has the DOI of the paper |
+| F2, the speed test cannot show n log n | The section on speed says what the test shows, and what follows from the code |
+| F3, I1 to I4 name no test | They name T3 |
+| F4, no fact covers the tests of the helper `Nav` | A paragraph under the facts says what they are for |
+| F5, `extend` and `map` take the zipper first | Ruling 1. The owner approved it |
+| F6, a compiled program has a non-null assertion | It is gone, and the rule covers these programs |
+| F7, the test of H7 cannot see a value that falls back to the old one | A new test, with the row H7b |
+| F8, the test of H12 passes for a shorter list | It checks the length, with the row H12b |
+| F9, only POSIX trees are tested | New tests for the four targets and for routes, with the rows H15 and H16 |
+| F10, only random names show P3 | A test with the two forms of one letter |
+| F11, the random trees have the focus at the top | The focus is at a random entry |
