@@ -1,4 +1,4 @@
-import { pipe } from "./flow.ts";
+import { flow, pipe } from "./flow.ts";
 import type { Zipper } from "./zipper.ts";
 import { extract } from "./zipper.ts";
 import type { Stop } from "./zipper-rebuild.ts";
@@ -23,6 +23,6 @@ export const extend = <N, A, B>(change: (zipper: Zipper<N, A>) => B) => {
 export const map =
   <A, B>(change: (value: A) => B) =>
   <N>(zipper: Zipper<N, A>): Zipper<N, B> => {
-    const changeHere = (here: Zipper<N, A>) => change(extract(here));
+    const changeHere = flow(extract<N, A>, change);
     return pipe(zipper, extend(changeHere));
   };

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as fc from "fast-check";
 import { append, posix } from "../../src/facade/index.ts";
+import type { SafeResult } from "../../src/facade/zipper/index.ts";
 import {
   extract,
   replace,
@@ -70,9 +71,12 @@ const doBoth = ({ focused, state }: Subject, { kind, name, rows }: Step) => {
         code: "NameTaken",
       };
     case "replace": {
-      const data = replace(focused, treeOf(rows));
+      const result: SafeResult<typeof focused, never> = {
+        success: true,
+        data: replace(focused, treeOf(rows)),
+      };
       return {
-        result: { success: true, data } as const,
+        result,
         expected: oracle.replace(state, rows),
         code: "none",
       };
@@ -82,19 +86,20 @@ const doBoth = ({ focused, state }: Subject, { kind, name, rows }: Step) => {
 
 await test("two Unicode forms of one letter are two names", () => {
   // One is a single character, and the other is "e" with an accent after it.
-  const start = {
+  const start: State = {
     rows: [
       ["", 0],
       ["/\u00e9", 1],
       ["/e\u0301", 2],
     ],
     at: "",
-  } as const;
+  };
   const top = zipperOf(start);
-  for (const [name, value] of [
+  const entries: ReadonlyArray<readonly [string, number]> = [
     ["\u00e9", 1],
     ["e\u0301", 2],
-  ] as const)
+  ];
+  for (const [name, value] of entries)
     assert.equal(extract(dataOf(safeDown(top, posix.segment(name)))), value);
 });
 

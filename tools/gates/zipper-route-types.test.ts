@@ -210,7 +210,9 @@ await test("a list that is not written out compiles", () => {
     "Z.routeTree(0, [...list, [userId, leaf]]);",
     'Z.routeTree(0, [[userId, leaf], ["me", leaf], ...list]);',
     "Z.routeTree(0, [[mixed, leaf], [post, leaf]]);",
-    'Z.routeTree(0, ["a", "b"].map(name => [name, leaf] as const));',
+    "const entry = (name: string): Z.NamedTree<Z.RouteName, number> =>",
+    "  [name, leaf];",
+    'Z.routeTree(0, ["a", "b"].map(entry));',
     "Z.routeTree(0, []);",
     'Z.routeTree(0, [["new", leaf], [param("id", oneOf("a")), leaf]]);',
   ];
