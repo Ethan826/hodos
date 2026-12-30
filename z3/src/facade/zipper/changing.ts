@@ -15,12 +15,12 @@ const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
  * order, and the focus. `change` gets a zipper at the entry, so the new value
  * can depend on what is below the entry, above it, and beside it. It always
  * sees the old values. On a tree of routes, TypeScript remembers the way
- * to the returned focus. The callback can run at any entry, so its zipper
- * carries no known way.
+ * to the returned focus. The callback can run at any entry, so the type of
+ * the zipper it gets has no known way.
  *
- * `extract` reads the current value, and `extend` can work out a new value
- * at every focus in the same tree. Together with `map`, these operations
- * make the zipper a comonad.
+ * Together, `extract`, `map`, and `extend` make the zipper a comonad, a
+ * context with a current place whose value can be read and where a new value
+ * for each place can be worked out from the whole.
  *
  * `change` is called once for each entry, in no promised order, so it should
  * be pure. The time grows a little faster than the number of entries, as
@@ -56,8 +56,12 @@ export function extend<N, A, B>(
 /**
  * Gives each entry of the whole tree the result of applying `change` to its
  * old value. It keeps the names, their order, and the focus, including its
- * known way on a tree of routes. Like `extend`, it calls `change` once per
- * entry in an unspecified order.
+ * known way on a tree of routes. It uses `extend` with a function that reads
+ * only the value at the focus.
+ *
+ * It calls `change` once per entry in an unspecified order, so `change`
+ * should be pure. The time grows as n log n in the number of entries, plus
+ * the time spent in `change`.
  *
  * It throws a plain `Error` whose `cause` has the code `NotAZipper` or
  * `NotAFunction` for a value of the wrong kind. An exception from `change`

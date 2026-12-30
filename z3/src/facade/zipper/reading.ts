@@ -24,15 +24,18 @@ const zipperOrThrow = /* @__PURE__ */ valueOrThrow(zipperFailure);
  * Stands at the top of a tree of routes, and gives a `RouteZipper`. A zipper is
  * one place in a tree, together with all of the rest of the tree. The place
  * where it stands is called the focus. A move or an edit returns a zipper
- * without changing the original. Values supplied by the caller are shared.
+ * without changing the original. Hodos uses the same object you put into a
+ * tree in every zipper made from it. If you change that object, the change
+ * is visible in all of them.
  *
  * TypeScript remembers the names by which the program moves from here, so
  * `safeRouteTo` can give a route with the types of its values.
  *
  * Do not compare two zippers with a deep comparison, such as `deepEqual` of
- * Node. After an edit, the zipper can still hold the old parent internally
- * until it goes up. Compare the trees from `root` deeply and the names on
- * the way to the focus.
+ * Node. After an edit, the zipper can still hold the old folder above it
+ * until it goes up. Compare the trees from `root` deeply. For the places in
+ * those trees, compare the route patterns that `pattern` gives for the
+ * routes returned by `safeRouteTo` when both calls succeed.
  *
  * A value that is not a tree throws a plain `Error` whose `cause` has the
  * code `NotATree`.
@@ -47,7 +50,9 @@ export function zipper<A>(
  * where it stands is called the focus.
  *
  * Trees and zippers keep their structure. A move or an edit returns a zipper
- * without changing the original. Values supplied by the caller are shared.
+ * without changing the original. Hodos uses the same object you put into a
+ * tree in every zipper made from it. If you change that object, the change
+ * is visible in all of them.
  *
  * Two zippers at the same place in equal trees give the same answers to every
  * function. Do not compare them with a deep comparison, such as `deepEqual` of

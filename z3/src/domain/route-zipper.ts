@@ -174,6 +174,8 @@ type IsOneText<Text extends string> =
  * Compares each member with the whole type. For `"a" | "b"` neither member
  * accepts the whole union, so the result is `true`. A single literal gives
  * `false`. `never` has no member to compare, so it gives `never`.
+ * For `any` the result is `boolean`, so it fails the `extends false` test
+ * in `IsOneName`.
  */
 type IsUnion<Type, Whole = Type> = Type extends unknown
   ? [Whole] extends [Type]
