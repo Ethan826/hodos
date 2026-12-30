@@ -46,12 +46,17 @@ import {
 const all = subjects(size);
 const plain = plainSubjects(size);
 
-/** Tells everything that can be seen from a place, so it can hide nothing. */
-const tellAll = (focused: Posix<unknown>) => JSON.stringify(stateOf(focused));
+/** Records both the whole tree and the path to the focus. */
+const tellState = (state: State<unknown>) => JSON.stringify(state);
+const tellAll = (focused: Posix<unknown>) => tellState(stateOf(focused));
+const tellAfterExtending = (here: Posix<unknown>) =>
+  tellAll(extend(here, tellAll));
+const valueText = (value: number) => `value ${String(value)}`;
+const textAt = (here: Posix) => valueText(extract(here));
 
 await test("extend gives each entry what is seen from there", () => {
   for (const { focused, state } of all) {
-    const expected = oracle.extend(state, seen => JSON.stringify(seen));
+    const expected = oracle.extend(state, tellState);
     assert.deepEqual(stateOf(extend(focused, tellAll)), expected);
   }
 });
@@ -63,15 +68,11 @@ await test("extend and extract are a comonad, and map is an extend", () => {
     assert.equal(extract(told), tellAll(focused));
     assert.deepEqual(
       stateOf(extend(told, tellAll)),
-      stateOf(extend(focused, here => tellAll(extend(here, tellAll)))),
+      stateOf(extend(focused, tellAfterExtending)),
     );
-    const change = (value: number) => `value ${String(value)}`;
-    const mapped = stateOf(map(focused, change));
-    assert.deepEqual(
-      mapped,
-      stateOf(extend(focused, here => change(extract(here)))),
-    );
-    const rows = state.rows.map(([path, value]) => [path, change(value)]);
+    const mapped = stateOf(map(focused, valueText));
+    assert.deepEqual(mapped, stateOf(extend(focused, textAt)));
+    const rows = state.rows.map(([path, value]) => [path, valueText(value)]);
     assert.deepEqual(mapped, { ...state, rows });
   }
 });
@@ -98,10 +99,15 @@ const pathOf = (focused: Zipper<Segment<"posix">, unknown>) =>
   segments(focused).map(textOf).join("/");
 
 await test("extend works out the size of each folder", () => {
-  const total = (focused: Zipper<Segment<"posix">, number>): number =>
-    children(focused)
-      .map(total)
-      .reduce((sum, size) => sum + size, extract(focused));
+  const total = (focused: Posix): number => {
+    const pending = [focused];
+    let sum = 0;
+    for (const entry of pending) {
+      sum += extract(entry);
+      for (const child of children(entry)) pending.push(child);
+    }
+    return sum;
+  };
   const totals = extend(at("src/lib"), total);
   assert.equal(extract(totals), 5);
   assert.deepEqual(rowsOf(root(totals)), [
@@ -116,7 +122,8 @@ await test("extend works out the size of each folder", () => {
 
 await test("extend calls its function once for each entry", () => {
   const seen: Array<string> = [];
-  extend(at("src"), focused => seen.push(pathOf(focused)));
+  const recordPath = (focused: Posix) => seen.push(pathOf(focused));
+  extend(at("src"), recordPath);
   assert.deepEqual(
     seen.sort(),
     rowsOf(project)
@@ -146,8 +153,8 @@ await test("extend keeps undefined when the old value was another", () => {
   assert.deepEqual(rowsOf(root(nothing)), expected);
 });
 
-/** The top of a small tree of files, and one of its names. */
-const smallTree = <T extends Target>(target: T, name: Segment<T>) => {
+/** Checks the original name and tree kind after either value change. */
+const keepsNameKind = <T extends Target>(target: T, name: Segment<T>) => {
   const top = zipper(tree(target, 0, [[name, tree(target, 1)]]));
   const other = tree(target, "other");
   return () => {
@@ -160,10 +167,10 @@ const smallTree = <T extends Target>(target: T, name: Segment<T>) => {
 };
 
 for (const [target, check] of Object.entries({
-  posix: smallTree("posix", posix.segment("a")),
-  win32: smallTree("win32", win32.segment("a")),
-  url: smallTree("url", url.segment("a")),
-  native: smallTree("native", posixPaths.segment("a")),
+  posix: keepsNameKind("posix", posix.segment("a")),
+  win32: keepsNameKind("win32", win32.segment("a")),
+  url: keepsNameKind("url", url.segment("a")),
+  native: keepsNameKind("native", posixPaths.segment("a")),
 }))
   await test("extend and map keep the kind of the names: " + target, check);
 
@@ -180,18 +187,18 @@ await test("extend and map keep the way in a tree of routes", () => {
 });
 
 await test("extend agrees with the oracle and the laws", async () => {
-  const tell = (focused: Posix<unknown>) => JSON.stringify(stateOf(focused));
-  const length = (here: Posix<unknown>) => tell(here).length;
+  const length = (here: Posix<unknown>) => tellAll(here).length;
+  const lengthAfterExtending = (here: Posix) => length(extend(here, tellAll));
   const compare = (start: State) => {
     const focused = zipperOf(start);
-    const told = extend(focused, tell);
-    const expected = oracle.extend(start, seen => JSON.stringify(seen));
+    const told = extend(focused, tellAll);
+    const expected = oracle.extend(start, tellState);
     assert.deepEqual(stateOf(told), expected);
     assert.deepEqual(stateOf(extend(focused, extract)), start);
-    assert.equal(extract(told), tell(focused));
+    assert.equal(extract(told), tellAll(focused));
     assert.deepEqual(
       stateOf(extend(told, length)),
-      stateOf(extend(focused, here => length(extend(here, tell)))),
+      stateOf(extend(focused, lengthAfterExtending)),
     );
   };
   await fc.assert(fc.property(state, compare), { numRuns: 50 });

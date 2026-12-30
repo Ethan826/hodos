@@ -36,7 +36,6 @@ const entries = numbers.map(index => entryOf(nameAt(index), leaf));
 const same = segment("a");
 const add = (value: number) => value + 1;
 const change = edit(add);
-const readValue = (place: ReturnType<typeof wide>) => extract(place);
 
 /** One folder with as many entries as the size, each with the value 1. */
 const wide = () => atTop(treeWith(entries));
@@ -83,12 +82,12 @@ const growing = {
   },
   extendWide: () => {
     const folder = wide();
-    const copy = extend(readValue);
+    const copy = extend(extract<Name, number>);
     return giving(() => copy(folder), widthOf, size);
   },
   extendDeep: () => {
     const top = deep();
-    const copy = extend(readValue);
+    const copy = extend(extract<Name, number>);
     return giving(() => copy(top), extract, 1);
   },
   mapWide: () => {

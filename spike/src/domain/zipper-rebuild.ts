@@ -11,10 +11,18 @@ import {
   some,
 } from "./option.ts";
 import type { Entry } from "./tree.ts";
-import { entriesOf, entryAt, entryOf, refill, sizeOf } from "./tree.ts";
+import { entriesOf, entryOf, refill, sizeOf } from "./tree.ts";
 import { unfold } from "./unfold.ts";
 import type { Place, Zipper } from "./zipper.ts";
-import { atTop, enter, extract, focusOf, placesOf, top } from "./zipper.ts";
+import {
+  atTop,
+  enter,
+  extract,
+  focusOf,
+  placeOf,
+  placesOf,
+  top,
+} from "./zipper.ts";
 
 /**
  * An entry of the whole tree, as a zipper that can look around. `order` is
@@ -40,6 +48,8 @@ interface Cursor {
   readonly start: number;
 }
 
+const empty: ReadonlyArray<never> = [];
+
 /**
  * Gives every entry of the whole tree the value that `valueAt` has for it,
  * and keeps the names, the order, and the focus. It calls `valueAt` once for
@@ -54,7 +64,7 @@ export const rebuild =
   (zipper: Zipper<N, A>): Zipper<N, B> => {
     const first = firstStop(zipper);
     const below = levelsBelow(first);
-    const entries = below.reduceRight(rebuildLevel(valueAt), noEntries<N, B>());
+    const entries = below.reduceRight(rebuildLevel(valueAt), empty);
     const rebuilt = refill(focusOf(first.zipper), valueAt(first), entries);
     return placesOf(zipper).reduceRight(enterAgain, atTop(rebuilt));
   };
@@ -62,16 +72,13 @@ export const rebuild =
 /** The values of all entries of the whole tree, in reading order. */
 export const valuesOf = <N, A>(zipper: Zipper<N, A>): ReadonlyArray<A> => {
   const first = firstStop(zipper);
-  const stops: ReadonlyArray<Stop<N, A>> = [
-    first,
-    ...levelsBelow(first).flat(),
-  ];
-  return [...stops].sort(byOrder).map(valueAtStop);
+  return [first, ...levelsBelow(first).flat()].sort(byOrder).map(valueAtStop);
 };
 
 /**
  * Gives the entries of the whole tree new values, in the order of `valuesOf`.
- * The caller must pass exactly one for each entry.
+ * The caller must pass a dense list with exactly one value for each entry,
+ * so every reading-order index is present. A value may be `undefined`.
  */
 export const fill = <N, A, B>(
   zipper: Zipper<N, A>,
@@ -100,18 +107,29 @@ const levelsBelow = <N, A>(first: Stop<N, A>): ReadonlyArray<Level<N, A>> =>
  */
 const stopsBelow = <N, A>({ zipper, order }: Stop<N, A>): Level<N, A> => {
   const tree = focusOf(zipper);
-  const stopAt = ({ position, start }: Cursor) => {
-    const stop = ({ name, tree: own }: Entry<N, A>) => {
-      const next = { position: position + 1, start: start + sizeOf(own) };
-      const toStop = (below: Zipper<N, A>) =>
-        [{ name, zipper: below, order: start }, next] as const;
-      return pipe(zipper, enter(position), map(toStop));
-    };
-    return pipe(tree, entryAt(position), flatMap(stop));
-  };
   const cursor: Cursor = { position: 0, start: order + 1 };
-  return isNonEmpty(entriesOf(tree)) ? pipe(cursor, unfold(stopAt)) : [];
+  return isNonEmpty(entriesOf(tree))
+    ? pipe(cursor, unfold(stopIn(zipper)))
+    : empty;
 };
+
+/** Each successful `enter` records the child's name in its place. */
+const stopIn =
+  <N, A>(above: Zipper<N, A>) =>
+  ({ position, start }: Cursor) => {
+    const numberChild = (zipper: Zipper<N, A>) => {
+      const size = pipe(zipper, focusOf, sizeOf);
+      const next = { position: position + 1, start: start + size };
+      const named = ({
+        name,
+      }: Place<N, A>): readonly [NamedStop<N, A>, Cursor] => [
+        { name, zipper, order: start },
+        next,
+      ];
+      return pipe(placeOf(zipper), map(named));
+    };
+    return pipe(above, enter(position), flatMap(numberChild));
+  };
 
 /** Gives a level that has entries, and all the entries just below them. */
 const nextLevel = <N, A>(
@@ -131,20 +149,18 @@ const rebuildLevel =
     level: Level<N, A>,
   ): ReadonlyArray<Entry<N, B>> => {
     const rebuildAt = ({ position, start }: Cursor) => {
-      const make = (stop: NamedStop<N, A>) => {
+      const make = (stop: NamedStop<N, A>): readonly [Entry<N, B>, Cursor] => {
         const old = focusOf(stop.zipper);
         const end = start + length(entriesOf(old));
         const tree = refill(old, valueAt(stop), below.slice(start, end));
         const next: Cursor = { position: position + 1, start: end };
-        return [entryOf(stop.name, tree), next] as const;
+        return [entryOf(stop.name, tree), next];
       };
       return pipe(level[position], fromNullishOr, map(make));
     };
     const cursor: Cursor = { position: 0, start: 0 };
     return pipe(cursor, unfold(rebuildAt));
   };
-
-const noEntries = <N, B>(): ReadonlyArray<Entry<N, B>> => [];
 
 /**
  * Goes down by index on the way back to the focus. The new tree has an entry

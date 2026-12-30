@@ -1,5 +1,5 @@
-import type { Given, Waiting } from "../../domain/route-zipper.ts";
 import { pipe } from "../../domain/flow.ts";
+import type { Given, Waiting } from "../../domain/route-zipper.ts";
 import type { Zipper } from "../../domain/zipper.ts";
 import type { Traversal } from "../../features/checked-changes.ts";
 import * as core from "../../features/checked-changes.ts";
@@ -23,9 +23,13 @@ export interface TypedTraversal<N, A, W, C> extends Omit<
  * Gives every entry of the whole tree a new value, and keeps the names, the
  * order, and the focus. `change` gets a zipper at the entry, so the new value
  * can depend on what is below the entry, above it, and beside it. It always
- * sees the old values. `extract`, `map`, and `extend` make a zipper a
- * comonad, which is a context with a current place, where every place can be
- * given a value worked out from the whole.
+ * sees the old values. On a tree of routes, TypeScript remembers the way
+ * to the returned focus. The callback can run at any entry, so its zipper
+ * carries no known way.
+ *
+ * `extract` reads the current value, and `extend` can work out a new value
+ * at every focus in the same tree. Together with `map`, these operations
+ * make the zipper a comonad.
  *
  * `change` is called once for each entry, in no promised order, so it should
  * be pure. The time grows a little faster than the number of entries, as
@@ -34,13 +38,14 @@ export interface TypedTraversal<N, A, W, C> extends Omit<
  * above it.
  *
  * It throws a plain `Error` whose `cause` has the code `NotAZipper` or
- * `NotAFunction` for a value of the wrong kind.
+ * `NotAFunction` for a value of the wrong kind. An exception from `change`
+ * reaches the caller unchanged.
  *
  * @example
  * ```ts
- * const countBelow = (focused: Zipper<Segment<"posix">, number>) =>
+ * const countChildren = (focused: Zipper<Segment<"posix">, number>) =>
  *   children(focused).length;
- * const counts = extend(zipper(project), countBelow);
+ * const counts = extend(zipper(project), countChildren);
  * ```
  * @see Uustalu and Vene, Comonadic notions of computation (2008)
  * https://doi.org/10.1016/j.entcs.2008.05.029
@@ -58,8 +63,14 @@ export function extend<N, A, B>(
 }
 
 /**
- * Changes the value of every entry, one at a time, and keeps the names, the
- * order, and the focus. It throws as `extend` does.
+ * Gives each entry of the whole tree the result of applying `change` to its
+ * old value. It keeps the names, their order, and the focus, including its
+ * known way on a tree of routes. Like `extend`, it calls `change` once per
+ * entry in an unspecified order.
+ *
+ * It throws a plain `Error` whose `cause` has the code `NotAZipper` or
+ * `NotAFunction` for a value of the wrong kind. An exception from `change`
+ * reaches the caller unchanged.
  */
 export function map<N, A, B, W>(
   focused: Waiting<N, A, W>,

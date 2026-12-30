@@ -171,9 +171,9 @@ type IsOneText<Text extends string> =
   IsUnion<Text> extends false ? IsLiteral<Text> : false;
 
 /**
- * Whether a type is a union. It compares each member with the whole type. For
- * `any`, the result is `boolean`. `never` has no member to compare, so the
- * result is `never`.
+ * Compares each member with the whole type. For `"a" | "b"` neither member
+ * accepts the whole union, so the result is `true`. A single literal gives
+ * `false`. `never` has no member to compare, so it gives `never`.
  */
 type IsUnion<Type, Whole = Type> = Type extends unknown
   ? [Whole] extends [Type]

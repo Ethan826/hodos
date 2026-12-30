@@ -10,30 +10,31 @@ import { checkZipper } from "../domain/zipper-kind.ts";
 
 // The functions that look at every entry of a tree.
 
-/** Gives every entry a value that is worked out from a zipper there. */
+/** Checks the arguments before computing a value from each entry's zipper. */
 export const extendWith = <N, A, B>(
   zipper: Zipper<N, A>,
   change: (zipper: Zipper<N, A>) => B,
 ) => {
   const run = (checked: typeof change) =>
     pipe(zipper, extension.extend(checked));
-  return pipe(checkBoth(zipper, change), map(run));
+  return withCheckedChange(zipper, change, run);
 };
 
-/** Gives every entry a value that is worked out from its old value. */
+/** Checks the arguments before applying the function to each old value. */
 export const mapWith = <N, A, B>(
   zipper: Zipper<N, A>,
   change: (value: A) => B,
 ) => {
   const run = (checked: typeof change) => pipe(zipper, extension.map(checked));
-  return pipe(checkBoth(zipper, change), map(run));
+  return withCheckedChange(zipper, change, run);
 };
 
-/** Checks a zipper, and then a function that it is to be used with. */
-const checkBoth = <F>(
+/** Checks the zipper first, then its change, before running the operation. */
+const withCheckedChange = <F, A>(
   zipper: unknown,
   change: F,
-): Result<F, NotAZipper | NotAFunction> => {
+  run: (change: F) => A,
+): Result<A, NotAZipper | NotAFunction> => {
   const checkGiven = () => checkFunction(change);
-  return pipe(zipper, checkZipper, flatMap(checkGiven));
+  return pipe(zipper, checkZipper, flatMap(checkGiven), map(run));
 };

@@ -41,8 +41,8 @@ await test("a rebuilt zipper cannot be changed", () => {
     assertFrozen(map((value: number) => value)(focused));
 });
 
-// Node takes 120,000 arguments in one call, so a smaller folder would not
-// show a function that passes each entry as an argument.
+// A wide folder catches rebuilds that spread all entries into one call and
+// exceed the runtime's argument limit.
 const size = 200_000;
 const numbers = Array.from({ length: size }, (_, index) => index);
 const add = (value: number) => value + 1;

@@ -24,14 +24,15 @@ const zipperOrThrow = /* @__PURE__ */ valueOrThrow(zipperFailure);
  * Stands at the top of a tree of routes, and gives a `RouteZipper`. A zipper is
  * one place in a tree, together with all of the rest of the tree. The place
  * where it stands is called the focus. A move or an edit returns a zipper
- * without changing the original.
+ * without changing the original. Values supplied by the caller are shared.
  *
  * TypeScript remembers the names by which the program moves from here, so
  * `safeRouteTo` can give a route with the types of its values.
  *
  * Do not compare two zippers with a deep comparison, such as `deepEqual` of
- * Node. Two of them can answer alike and differ inside. Compare what `root`
- * and `segments` give.
+ * Node. After an edit, the zipper can still hold the old parent internally
+ * until it goes up. Compare the trees from `root` deeply and the names on
+ * the way to the focus.
  *
  * A value that is not a tree throws a plain `Error` whose `cause` has the
  * code `NotATree`.

@@ -24,7 +24,7 @@ import {
 const small = plainSubjects(4);
 const deepest = 3;
 
-await test("the paths that go up and down are a monoid", () => {
+await test("joining paths is associative and stay is its identity", () => {
   const navs = navsOf(["a", "b"], 3, 3);
   assert.equal(navs.length, 4 * 15);
   for (const first of navs) {

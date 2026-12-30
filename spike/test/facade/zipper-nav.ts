@@ -14,6 +14,7 @@ export interface Nav {
   readonly names: ReadonlyArray<string>;
 }
 
+/** The path with no moves. */
 export const stay: Nav = { ups: 0, names: [] };
 
 /** Joins two of them. An `up` cancels the last name before it. */
@@ -42,13 +43,15 @@ export const go = (focused: Posix, { ups, names }: Nav) => {
 const comesBack = (at: string, { ups, names }: Nav) =>
   ups > 0 && names.length > 0 && namesIn(at).at(-ups) === names[0];
 
+/** Whether the path has no adjacent upward and downward moves to cancel. */
 export const isCanonical = (focused: Posix, nav: Nav): boolean =>
   !comesBack(pathTo(focused), nav);
 
 /** Cancels the last `up` against the first name, as long as it can. */
 export const reduce = (focused: Posix, nav: Nav): Nav => {
+  const at = pathTo(focused);
   let reduced = nav;
-  while (comesBack(pathTo(focused), reduced))
+  while (comesBack(at, reduced))
     reduced = { ups: reduced.ups - 1, names: reduced.names.slice(1) };
   return reduced;
 };
@@ -57,22 +60,31 @@ export const reduce = (focused: Posix, nav: Nav): Nav => {
 export const wordsOf = (
   names: ReadonlyArray<string>,
   length: number,
-): ReadonlyArray<ReadonlyArray<string>> =>
-  length === 0
-    ? [[]]
-    : [
-        [],
-        ...wordsOf(names, length - 1).flatMap(word =>
-          names.map(name => [name, ...word]),
-        ),
-      ];
+): ReadonlyArray<ReadonlyArray<string>> => {
+  const empty: ReadonlyArray<string> = [];
+  const extendWord = (word: ReadonlyArray<string>) => {
+    const prepend = (name: string) => [name, ...word];
+    return names.map(prepend);
+  };
+  let words: ReadonlyArray<ReadonlyArray<string>> = [empty];
+  for (let added = 0; added < length; added += 1)
+    words = [empty, ...words.flatMap(extendWord)];
+  return words;
+};
 
 /** Every `Nav` with at most so many ups and names. */
 export const navsOf = (
   names: ReadonlyArray<string>,
   ups: number,
   length: number,
-): ReadonlyArray<Nav> =>
-  Array.from({ length: ups + 1 }, (_, count) =>
-    wordsOf(names, length).map(word => ({ ups: count, names: word })),
-  ).flat();
+): ReadonlyArray<Nav> => {
+  const words = wordsOf(names, length);
+  const pathsWithUps = (_: unknown, count: number) => {
+    const addUps = (word: ReadonlyArray<string>): Nav => ({
+      ups: count,
+      names: word,
+    });
+    return words.map(addUps);
+  };
+  return Array.from({ length: ups + 1 }, pathsWithUps).flat();
+};
