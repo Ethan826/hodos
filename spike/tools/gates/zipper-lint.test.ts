@@ -60,6 +60,7 @@ await test("only promises.ts may wait, loop, and count", async context => {
     assert.match(messages, /No async function in core code/, path);
     assert.match(messages, /Unexpected loop/, path);
     assert.match(messages, /Unexpected let/, path);
+    assert.match(messages, /Modifying an existing object\/array/, path);
   }
 });
 

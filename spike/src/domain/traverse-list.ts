@@ -18,8 +18,12 @@ const emptyList: ReadonlyArray<never> = [];
  * O(n²), and nests a context that runs later, such as a task, O(n) deep.
  * Joining neighbors into lists of two, then four, and so on instead costs
  * O(n log n) in list copying and nests the applicative operations only
- * O(log n) deep. Applicative composition lets us regroup the operations.
- * The earlier group is always the left operand, preserving list order.
+ * O(log n) deep.
+ *
+ * The groups do not change the result. Joining lists is associative: `[1]`
+ * with `[2, 3]` gives the same list as `[1, 2]` with `[3]`. By the laws of
+ * `Applicative`, this also holds for lists in a context. The earlier group is
+ * always the left operand, so the items stay in order.
  */
 export const traverseList =
   <F extends TypeLambda>({ map, of, ap }: Applicative<F>) =>
@@ -44,8 +48,8 @@ const joinNeighbors =
   <List>(join: (left: List, right: List) => List) =>
   (lists: ReadonlyArray<List>): ReadonlyArray<List> => {
     const isLeft = (_: unknown, index: number) => index % pair === 0;
-    const joinNext = (left: List, half: number) => {
-      const next = half * pair + 1;
+    const joinNext = (left: List, pairIndex: number) => {
+      const next = pairIndex * pair + 1;
       const hasNeighbor = next < length(lists);
       return hasNeighbor ? join(left, itemAt(lists, next)) : left;
     };

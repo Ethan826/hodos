@@ -98,8 +98,11 @@ export function map<N, A, B>(
 /**
  * Checks the zipper and step in that order, then prepares the values and
  * rebuild function. Invalid inputs throw with cause code `NotAZipper` or
- * `NotAFunction`. Supply one replacement per value, in the same order, to
- * preserve the names, focus, and typed route way.
+ * `NotAFunction`.
+ *
+ * `put` keeps the names, focus, and typed route way. Give it one new value for
+ * each old one, in the same order. If the list is too short, the last entries
+ * get `undefined`.
  */
 export function traversalOrThrow<N, A, C, W>(
   focused: Waiting<N, A, W>,

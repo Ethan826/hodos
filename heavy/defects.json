@@ -81,7 +81,8 @@
   "W3": "`traverseAsync` keeps the way",
   "W4": "`sequenceAsync` keeps the way",
   "G1": "Only `promises.ts` may wait and loop",
-  "G2": "`promises.ts` keeps the ban on `throw`"
+  "G2": "`promises.ts` keeps the ban on `throw`",
+  "G3": "Only `promises.ts` may change an array"
  },
  "defects": [
   {
@@ -708,6 +709,15 @@
    "old": "const promiseSelectors = [\n",
    "new": "const promiseSelectors = [\n  \"ThrowStatement\",\n",
    "row": "G2",
+   "tests": [
+    "tools/gates/zipper-lint.test.ts"
+   ]
+  },
+  {
+   "file": "tools/gates/lint-config.js",
+   "old": "    {\n      files: [promiseFile],",
+   "new": "    {\n      files: [\"src/facade/zipper/**/*.ts\"],\n      rules: { \"functional/immutable-data\": \"off\" },\n    },\n    {\n      files: [promiseFile],",
+   "row": "G3",
    "tests": [
     "tools/gates/zipper-lint.test.ts"
    ]
