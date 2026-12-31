@@ -297,7 +297,8 @@
    "row": "A10",
    "tests": [
     "test/facade/zipper-promises.test.ts"
-   ]
+   ],
+   "error": "refused the input: InvalidConcurrency"
   },
   {
    "file": "src/domain/zipper-traverse.ts",
