@@ -66,6 +66,22 @@ const kept: ReadonlyArray<Row> = [
   ["Z.replace(one, leaf)", atUser],
   ["Z.map(one, String)", atUserText],
   ["Z.extend(one, here => String(Z.extract(here)))", atUserText],
+  [
+    "data(Z.safeTraverse(one, v => ({ success: true, data: String(v) })))",
+    atUserText,
+  ],
+  [
+    "data(Z.safeSequence(Z.map(one, (v): Z.SafeResult<number, never> => (\n"
+      + "  { success: true, data: v }))))",
+    atUser,
+  ],
+  [
+    "data(Z.safeSequence(Z.map(one, v => (\n"
+      + "  { success: true, data: v }) as const)))",
+    atUser,
+  ],
+  ["await Z.traverseAsync(one, v => Promise.resolve(String(v)))", atUserText],
+  ["await Z.sequenceAsync(Z.map(one, v => Promise.resolve(v)))", atUser],
 ];
 
 await test("each function keeps or changes the way as it should", () => {
@@ -149,6 +165,8 @@ await test("a function over any names or values still compiles", () => {
   const lines = [
     "const total = <N, A>(at: Z.Zipper<N, A>): Z.Zipper<N, string> =>",
     "  Z.map(at, String);",
+    "const load = <N, A>(at: Z.Zipper<N, A>): Z.Zipper<N, A> =>",
+    "  data(Z.safeTraverse(at, v => ({ success: true, data: v })));",
     'const file = <A>(at: Z.Zipper<Z.Segment<"posix">, A>):',
     '  Z.Zipper<Z.Segment<"posix">, A> => data(Z.safeUp(Z.edit(at, v => v)));',
     "const run = () => total(one);",
@@ -213,6 +231,8 @@ await test("a list that is not written out compiles", () => {
     "const entry = (name: string): Z.NamedTree<Z.RouteName, number> =>",
     "  [name, leaf];",
     'Z.routeTree(0, ["a", "b"].map(entry));',
+    'Z.routeTree(0, ["a", "b"].map(',
+    "  (name): Z.NamedTree<Z.RouteName, number> => [name, leaf]));",
     'Z.routeTree(0, ["a", "b"].map(name => [name, leaf] as const));',
     "Z.routeTree(0, []);",
     'Z.routeTree(0, [["new", leaf], [param("id", oneOf("a")), leaf]]);',

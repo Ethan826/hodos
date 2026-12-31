@@ -2,7 +2,7 @@ import { flow, pipe } from "../domain/flow.ts";
 import type { InvalidPath as PathFault } from "../format/invalid-path.ts";
 import type { Path } from "../domain/path.ts";
 import type { Result } from "../domain/result.ts";
-import { match } from "../domain/result.ts";
+import { fail, match, succeed } from "../domain/result.ts";
 import type { Anchor, Endpoint, Target } from "../domain/target.ts";
 import type { Reader } from "../format/parse.ts";
 import type { InvalidPath } from "../format/coded-failure.ts";
@@ -52,6 +52,12 @@ export const toSafe =
       }),
     );
 
+/** Converts a public result to a core result, preserving its data or error. */
+export const fromSafe = <Data, Failure>(
+  result: SafeResult<Data, Failure>,
+): Result<Data, Failure> =>
+  result.success ? succeed(result.data) : fail(result.error);
+
 /** Converts a reader's result while retaining its exact path type. */
 export const safeReader =
   <T extends Target>(
@@ -61,11 +67,13 @@ export const safeReader =
   (anchor, endpoint, text) =>
     pipe(read(anchor, endpoint, text), toSafe(convert));
 
+/** Wraps a value in a successful public result. */
 const safeSuccess = <Data>(data: Data): SafeResult<Data, never> => ({
   success: true,
   data,
 });
 
+/** Wraps a caller's failure reason in a failed public result. */
 const safeFailure = <Failure>(error: Failure): SafeResult<never, Failure> => ({
   success: false,
   error,
