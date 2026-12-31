@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { NamedTree, Segment } from "../../src/facade/zipper/index.ts";
 import { traverseAsync, tree, zipper } from "../../src/facade/zipper/index.ts";
 import { posix } from "../../src/facade/index.ts";
 
@@ -12,9 +13,10 @@ const focused = zipper(
   tree(
     "posix",
     0,
-    [1, 2, 3, 4, 5, 6].map(
-      value => [posix.segment(String(value)), tree("posix", value)] as const,
-    ),
+    [1, 2, 3, 4, 5, 6].map((value): NamedTree<Segment<"posix">, number> => [
+      posix.segment(String(value)),
+      tree("posix", value),
+    ]),
   ),
 );
 const last = 6;
@@ -146,4 +148,16 @@ await test("a throw in that one more call is what is reported", async () => {
     one.refuse();
   });
   assert.deepEqual(result, { called: [0, 1, 2], reason: "Error: E2" });
+});
+
+await test("a promise subclass can report the first rejection", async () => {
+  class DerivedPromise extends Promise<number> {}
+  const answer = (value: number) =>
+    value === 0
+      ? DerivedPromise.reject<number>(errorAt(value))
+      : Promise.reject<number>(errorAt(value));
+  assert.deepEqual(await run(answer, 2), {
+    called: [0, 1],
+    reason: "Error: E0",
+  });
 });

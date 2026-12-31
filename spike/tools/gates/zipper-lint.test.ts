@@ -47,7 +47,11 @@ await test("only promises.ts may wait, loop, and count", async context => {
     "src/features/promises.ts",
     "src/format/promises.ts",
   ];
-  const files = [promises, ...others].map(path => [path, waiting] as const);
+  const waitingAt = (path: string): readonly [string, string] => [
+    path,
+    waiting,
+  ];
+  const files = [promises, ...others].map(waitingAt);
   const found = await lint(context, Object.fromEntries(files));
   assert.deepEqual(found[promises], []);
   for (const path of others) {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Segment, Target } from "../../src/facade/index.ts";
 import { posix, posixPaths, url, win32 } from "../../src/facade/index.ts";
 import { integer, param, pattern } from "../../src/facade/routes/index.ts";
-import type { Zipper } from "../../src/facade/zipper/index.ts";
+import type { SafeResult, Zipper } from "../../src/facade/zipper/index.ts";
 import {
   extract,
   map,
@@ -71,7 +71,7 @@ await test("a limit of another type is refused", () => {
     );
 });
 
-const succeed = <A>(data: A) => ({ success: true, data }) as const;
+const succeed = <A>(data: A): SafeResult<A, never> => ({ success: true, data });
 
 await test("an error of the step reaches the caller as it is", async () => {
   const error = new Error("from the step");

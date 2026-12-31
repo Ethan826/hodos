@@ -61,11 +61,13 @@ export const safeReader =
   (anchor, endpoint, text) =>
     pipe(read(anchor, endpoint, text), toSafe(convert));
 
+/** Wraps a value in a successful public result. */
 export const safeSuccess = <Data>(data: Data): SafeResult<Data, never> => ({
   success: true,
   data,
 });
 
+/** Wraps a caller's failure reason in a failed public result. */
 export const safeFailure = <Failure>(
   error: Failure,
 ): SafeResult<never, Failure> => ({

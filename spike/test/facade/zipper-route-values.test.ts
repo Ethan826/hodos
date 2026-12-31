@@ -15,6 +15,7 @@ import {
 import type {
   NamedTree,
   RouteName,
+  SafeResult,
   Zipper,
 } from "../../src/facade/zipper/index.ts";
 import {
@@ -64,14 +65,16 @@ await test("extend gives every entry its own pattern", () => {
 });
 
 await test("extend works out what traverse then loads", () => {
-  const titles: Readonly<Record<string, string>> = {
-    "/": "Home",
-    "/users": "Users",
+  const titles: ReadonlyMap<string, string> = new Map([
+    ["/", "Home"],
+    ["/users", "Users"],
+  ]);
+  const load = (path: string): SafeResult<string, string> => {
+    const title = titles.get(path);
+    return title === undefined
+      ? { success: false, error: `no title for ${path}` }
+      : { success: true, data: title };
   };
-  const load = (path: string) =>
-    path in titles
-      ? ({ success: true, data: titles[path] } as const)
-      : ({ success: false, error: `no title for ${path}` } as const);
   const small = zipper(routeTree(0, [["users", routeTree(0)]]));
   const loaded = dataOf(safeTraverse(extend(small, patternTo), load));
   assert.deepEqual(valuesIn(loaded), ["Home", "Users"]);

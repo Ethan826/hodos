@@ -8,7 +8,13 @@ import * as forEffect from "../../src/facade/effect/zipper/index.ts";
 import * as forFpTs from "../../src/facade/fp-ts/zipper/index.ts";
 import * as forNeverthrow from "../../src/facade/neverthrow/zipper/index.ts";
 import { posix } from "../../src/facade/index.ts";
-import type { Segment, Tree, Zipper } from "../../src/facade/zipper/index.ts";
+import type {
+  NamedTree,
+  SafeResult,
+  Segment,
+  Tree,
+  Zipper,
+} from "../../src/facade/zipper/index.ts";
 import {
   children,
   extend,
@@ -55,7 +61,10 @@ const entries = Array.from({ length: width }, (_, index) => index);
 const wide = tree(
   "posix",
   -1,
-  entries.map(index => [fileName(index), tree("posix", index)] as const),
+  entries.map((index): NamedTree<Segment<"posix">, number> => [
+    fileName(index),
+    tree("posix", index),
+  ]),
 );
 const valuesBelow = <A>(focused: Zipper<Segment<"posix">, A>) =>
   children(focused).map(extract);
@@ -120,8 +129,10 @@ const everyValue = (top: Zipper<Segment<"posix">, number>) => {
 
 await test("traverse goes through many levels and entries", async () => {
   const add = (value: number) => value + 1;
-  const succeed = (value: number) =>
-    ({ success: true, data: add(value) }) as const;
+  const succeed = (value: number): SafeResult<number, never> => ({
+    success: true,
+    data: add(value),
+  });
   const inEffect = (value: number) => Effect.succeed(add(value));
   const inTask = (value: number) => T.of(add(value));
   const inEither = (value: number) => E.right<never, number>(add(value));

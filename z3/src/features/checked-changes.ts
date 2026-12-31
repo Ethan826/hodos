@@ -46,12 +46,12 @@ export const traversalOf = <N, A, C>(
   zipper: Zipper<N, A>,
   step: (value: A) => C,
 ): Result<Traversal<N, A, C>, NotAZipper | NotAFunction> => {
-  const prepare = (checked: typeof step): Traversal<N, A, C> => ({
-    values: valuesOf(zipper),
+  const prepare = (checked: typeof step): Traversal<N, A, C> => {
     // A library can pass more arguments, such as the index of the value.
-    step: value => checked(value),
-    put: values => fill(zipper, values),
-  });
+    const runStep = (value: A) => checked(value);
+    const put = <B>(values: ReadonlyArray<B>) => fill(zipper, values);
+    return { values: valuesOf(zipper), step: runStep, put };
+  };
   return withCheckedChange(zipper, step, prepare);
 };
 

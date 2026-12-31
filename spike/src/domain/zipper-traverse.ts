@@ -19,15 +19,14 @@ export const traverse = <F extends TypeLambda>(applicative: Applicative<F>) => {
   return <X, A, B>(step: (value: A) => Kind<F, X, B>) => {
     const collect = overList<X, A, B>(step);
     return <N>(zipper: Zipper<N, A>): Kind<F, X, Zipper<N, B>> => {
-      const put = applicative.map((values: ReadonlyArray<B>) =>
-        fill(zipper, values),
-      );
+      const rebuild = (values: ReadonlyArray<B>) => fill(zipper, values);
+      const put = applicative.map(rebuild);
       return pipe(zipper, valuesOf, collect, put<X>);
     };
   };
 };
 
-/** Does the same for a tree. */
+/** Traverses a tree from its root, keeping its names and child order. */
 export const traverseTree = <F extends TypeLambda>(
   applicative: Applicative<F>,
 ) => {

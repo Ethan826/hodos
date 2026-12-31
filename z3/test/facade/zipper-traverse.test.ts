@@ -6,12 +6,12 @@ import {
   safeTraverse,
 } from "../../src/facade/zipper/index.ts";
 import type { SafeResult } from "../../src/facade/zipper/index.ts";
-import type { State } from "../domain/zipper-oracle.ts";
+import type { Row, State } from "../domain/zipper-oracle.ts";
 import type { Posix } from "./zipper-subjects.ts";
 import { dataOf, stateOf, zipperOf } from "./zipper-subjects.ts";
 
 const rows = ["", "/b", "/b/x", "/b/y", "/a", "/a/x"].map(
-  (path, index) => [path, index] as const,
+  (path, index): Row => [path, index],
 );
 const state: State = { rows, at: "/a" };
 const focused: Posix = zipperOf(state);
@@ -36,16 +36,16 @@ const recording = <R>(
 const upToFailure = [0, 1, 2, 3];
 
 await test("the plain entry collects results, and stops at a failure", () => {
-  const double = (value: number) =>
-    ({ success: true, data: value * 2 }) as const;
+  const double = (value: number): SafeResult<number, never> => ({
+    success: true,
+    data: value * 2,
+  });
   assert.deepEqual(stateOf(dataOf(safeTraverse(focused, double))), doubled);
   assert.deepEqual(
     stateOf(dataOf(safeSequence(map(focused, double)))),
     doubled,
   );
-  const { called, step } = recording<
-    ReturnType<typeof double> | { success: false; error: string }
-  >(
+  const { called, step } = recording<SafeResult<number, string>>(
     data => ({ success: true, data }),
     error => ({ success: false, error }),
   );
@@ -69,9 +69,11 @@ await test("safeSequence gives the first failure in the tree", () => {
 
 await test("a step gets the value and nothing else", () => {
   const inputs: Array<number> = [];
-  const step = (...input: ReadonlyArray<unknown>) => {
+  const step = (
+    ...input: ReadonlyArray<unknown>
+  ): SafeResult<number, never> => {
     inputs.push(input.length);
-    return { success: true, data: 0 } as const;
+    return { success: true, data: 0 };
   };
   dataOf(safeTraverse(focused, step));
   assert.deepEqual(inputs, [1, 1, 1, 1, 1, 1]);

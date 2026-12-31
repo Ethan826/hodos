@@ -17,7 +17,7 @@ import {
   safeTraverse,
 } from "../../src/facade/zipper/index.ts";
 import type { SafeResult } from "../../src/facade/zipper/index.ts";
-import type { State } from "../domain/zipper-oracle.ts";
+import type { Row, State } from "../domain/zipper-oracle.ts";
 import * as oracle from "../domain/zipper-oracle.ts";
 import type { Posix } from "./zipper-subjects.ts";
 import { dataOf, stateOf, treeOf, zipperOf } from "./zipper-subjects.ts";
@@ -25,7 +25,7 @@ import { dataOf, stateOf, treeOf, zipperOf } from "./zipper-subjects.ts";
 const runtime = ManagedRuntime.make(Layer.empty);
 
 const rows = ["", "/b", "/b/x", "/b/y", "/a", "/a/x"].map(
-  (path, index) => [path, index] as const,
+  (path, index): Row => [path, index],
 );
 const state: State = { rows, at: "/a" };
 const focused: Posix = zipperOf(state);
@@ -51,16 +51,16 @@ const extractNumber = (zipper: Posix) => extract(zipper);
 const upToFailure = [0, 1, 2, 3];
 
 await test("the plain entry collects results, and stops at a failure", () => {
-  const double = (value: number) =>
-    ({ success: true, data: value * 2 }) as const;
+  const double = (value: number): SafeResult<number, never> => ({
+    success: true,
+    data: value * 2,
+  });
   assert.deepEqual(stateOf(dataOf(safeTraverse(focused, double))), doubled);
   assert.deepEqual(
     stateOf(dataOf(safeSequence(map(focused, double)))),
     doubled,
   );
-  const { called, step } = recording<
-    ReturnType<typeof double> | { success: false; error: string }
-  >(
+  const { called, step } = recording<SafeResult<number, string>>(
     data => ({ success: true, data }),
     error => ({ success: false, error }),
   );

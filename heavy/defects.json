@@ -32,7 +32,9 @@
   "A4": "Each result has the place of its value, whatever order the promises end in",
   "A5": "After a rejection that is known, no call starts",
   "A6": "After a step that throws, no call starts",
+  "A6b": "A throw is the reason, and not a rejection that is not known yet",
   "A7": "If several fail, the reason is that of the first in time",
+  "A7b": "A promise of a subclass of `Promise` that is rejected first gives the reason",
   "A8": "Several failures leave no rejection that nobody handles",
   "A9": "`sequenceAsync` is rejected as soon as one promise is",
   "A9b": "`sequenceAsync` does not wait for a promise that never ends",
@@ -84,8 +86,8 @@
  "defects": [
   {
    "file": "src/features/checked-changes.ts",
-   "old": "put: values => fill(zipper, values),",
-   "new": "put: values => fill(zipper, values.toReversed()),",
+   "old": "fill(zipper, values);",
+   "new": "fill(zipper, values.toReversed());",
    "row": "H1",
    "tests": [
     "test/facade/zipper-traverse.test.ts"
@@ -102,8 +104,8 @@
   },
   {
    "file": "src/facade/zipper/traversing.ts",
-   "old": "    collect(traversal.values),\n",
-   "new": "    collect(traversal.values.toReversed()),\n",
+   "old": "    traversal.values,\n",
+   "new": "    traversal.values.toReversed(),\n",
    "row": "H3",
    "tests": [
     "test/facade/zipper-traverse.test.ts"
@@ -111,8 +113,8 @@
   },
   {
    "file": "src/features/checked-changes.ts",
-   "old": "step: value => checked(value),",
-   "new": "step: (...all) => (checked as (...input: ReadonlyArray<unknown>) => C)(...all, 0),",
+   "old": "const runStep = (value: A) => checked(value);",
+   "new": "const runStep = (...all: ReadonlyArray<unknown>) => (checked as (...input: ReadonlyArray<unknown>) => C)(...all, 0);",
    "row": "H4",
    "tests": [
     "test/facade/zipper-traverse.test.ts"
@@ -148,8 +150,8 @@
   },
   {
    "file": "src/facade/zipper/traversing.ts",
-   "old": "onFailure: safeFailure<E>,",
-   "new": "onFailure: () => safeFailure(undefined as E),",
+   "old": "toSafe(identity<E>),",
+   "new": "toSafe(() => undefined as E),",
    "row": "H8",
    "tests": [
     "test/facade/zipper-route-values.test.ts"
@@ -166,8 +168,8 @@
   },
   {
    "file": "src/features/checked-changes.ts",
-   "old": "put: values => fill(zipper, values),",
-   "new": "put: values => fill(zipper, values.map((value, index) => (index > 5000 ? (values[0] ?? value) : value))),",
+   "old": "fill(zipper, values);",
+   "new": "fill(zipper, values.map((value, index) => (index > 5000 ? (values[0] ?? value) : value)));",
    "row": "H7b",
    "tests": [
     "test/facade/zipper-large.test.ts"
@@ -229,8 +231,8 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "results[index] = await promise;",
-   "new": "results.push(await promise); void index;",
+   "old": "results[index] = await calls.start(value);",
+   "new": "results.push(await calls.start(value)); void index;",
    "row": "A4",
    "tests": [
     "test/facade/zipper-promises.test.ts"
@@ -238,8 +240,8 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "      promise.catch(stop);\n",
-   "new": "      promise.catch(() => undefined); void stop;\n",
+   "old": "promise.catch(stop);",
+   "new": "promise.catch(() => undefined); void stop;",
    "row": "A5",
    "tests": [
     "test/facade/zipper-promise-failures.test.ts"
@@ -247,7 +249,7 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "      // If the step throws, the worker ends here, and the way stays closed.\n      isStopped = true;\n",
+   "old": "    isStarting = true;\n",
    "new": "",
    "row": "A6",
    "tests": [
@@ -256,8 +258,17 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "  await Promise.all(\n    Array.from({ length: Math.min(concurrency, length(values)) }, work),\n  );",
-   "new": "  const ends = await Promise.allSettled(\n    Array.from({ length: Math.min(concurrency, length(values)) }, work),\n  );\n  for (const end of ends) if (end.status === \"rejected\") throw end.reason;",
+   "old": "if (!isStarting) firstRejected ??= promise;",
+   "new": "firstRejected ??= promise;",
+   "row": "A6b",
+   "tests": [
+    "test/facade/zipper-promise-failures.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "  return workers.catch(calls.firstFailure(workers)).then(finish);\n};\n\n/** Records failures in observation order, before awaiting can reorder them. */\nconst observeFailures = <A, B>(step: (value: A) => Promise<B>) => {\n  let isStarting = false;\n  let firstRejected: Promise<B> | undefined;\n  const start = (value: A) => {\n    // A synchronous throw leaves the flag set and rejects its worker.\n    isStarting = true;\n    const promise = step(value);\n    isStarting = false;\n    const stop = () => {\n      if (!isStarting) firstRejected ??= promise;",
+   "new": "  return workers.catch(() => new Promise(done => { setTimeout(done, 50); }).then(calls.firstFailure(workers))).then(finish);\n};\n\n/** Records failures in observation order, before awaiting can reorder them. */\nconst observeFailures = <A, B>(step: (value: A) => Promise<B>) => {\n  let isStarting = false;\n  let firstRejected: Promise<B> | undefined;\n  const start = (value: A) => {\n    // A synchronous throw leaves the flag set and rejects its worker.\n    isStarting = true;\n    const promise = step(value);\n    isStarting = false;\n    const stop = () => {\n      if (!isStarting) firstRejected = promise;",
    "row": "A7",
    "tests": [
     "test/facade/zipper-promises.test.ts"
@@ -265,8 +276,17 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "      promise.catch(stop);\n",
-   "new": "      void promise.finally(stop);\n",
+   "old": "firstRejected ?? workers;",
+   "new": "workers;",
+   "row": "A7b",
+   "tests": [
+    "test/facade/zipper-promise-failures.test.ts"
+   ]
+  },
+  {
+   "file": "src/facade/zipper/promises.ts",
+   "old": "promise.catch(stop);",
+   "new": "void promise.finally(stop);",
    "row": "A8",
    "tests": [
     "tools/gates/zipper-rejections.test.ts"
@@ -283,8 +303,8 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "      results[index] = await promise;",
-   "new": "      results[index] = await promise.catch(async (error: unknown) => {\n        await Promise.allSettled(values);\n        throw error;\n      });",
+   "old": "workers.catch(calls.firstFailure(workers))",
+   "new": "workers.catch(() => Promise.allSettled(values).then(calls.firstFailure(workers)))",
    "row": "A9b",
    "tests": [
     "test/facade/zipper-promises.test.ts"
@@ -302,8 +322,8 @@
   },
   {
    "file": "src/domain/zipper-traverse.ts",
-   "old": "        fill(zipper, values),",
-   "new": "        fill(zipper, values.toReversed()),",
+   "old": "fill(zipper, values);",
+   "new": "fill(zipper, values.toReversed());",
    "row": "L1",
    "tests": [
     "test/domain/zipper-instances.test.ts"
@@ -510,8 +530,8 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "results[index] = await promise;",
-   "new": "results[index] = await promise.catch((cause: unknown) => { throw new Error(\"wrapped\", { cause }); });",
+   "old": "firstRejected ?? workers;",
+   "new": "(firstRejected ?? workers).catch((cause: unknown) => { throw new Error(\"wrapped\", { cause }); });",
    "row": "I8c",
    "tests": [
     "test/facade/zipper-traverse-inputs.test.ts"
