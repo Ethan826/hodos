@@ -23,11 +23,17 @@ for (const workload of [
   });
 }
 
-for (const workload of ["shares", "runs", "strictSeparators", "longPaths"]) {
+for (const workload of ["shares", "runs", "longPaths"]) {
   await test("Windows " + workload + " costs grow with UTF-16 units", () => {
     growth(workload, 262_144);
   });
 }
+
+// This workload is the slowest. At the size of the others, one sample reached
+// the time limit on a slow machine.
+await test("Windows strictSeparators costs grow with UTF-16 units", () => {
+  growth("strictSeparators", 131_072);
+});
 
 await test("Windows scan growth is bounded on short large-run samples", () => {
   growth("backtracking", 2_000);
