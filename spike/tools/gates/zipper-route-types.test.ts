@@ -78,6 +78,11 @@ const kept: ReadonlyArray<Row> = [
     atUserText,
   ],
   [
+    "data(Z.safeSequence(Z.map(one, (v): Z.SafeResult<number, never> => (\n"
+      + "  { success: true, data: v }))))",
+    atUser,
+  ],
+  [
     "data(Z.safeSequence(Z.map(one, v => (\n"
       + "  { success: true, data: v }) as const)))",
     atUser,
@@ -289,6 +294,7 @@ await test("a list that is not written out compiles", () => {
     'Z.routeTree(0, ["a", "b"].map(entry));',
     'Z.routeTree(0, ["a", "b"].map(',
     "  (name): Z.NamedTree<Z.RouteName, number> => [name, leaf]));",
+    'Z.routeTree(0, ["a", "b"].map(name => [name, leaf] as const));',
     "Z.routeTree(0, []);",
     'Z.routeTree(0, [["new", leaf], [param("id", oneOf("a")), leaf]]);',
   ];

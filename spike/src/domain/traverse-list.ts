@@ -14,7 +14,9 @@ const emptyList: ReadonlyArray<never> = [];
  * one context, in order. With `Option`, for example, `Some(1)` and `Some(2)`
  * become `Some([1, 2])`, and a single `None` makes the whole `None`.
  *
- * Joins neighbors into lists of two, then four, and so on. This costs
+ * Adding items one by one copies the accumulated list each time, costing
+ * O(n²), and nests a context that runs later, such as a task, O(n) deep.
+ * Joining neighbors into lists of two, then four, and so on instead costs
  * O(n log n) in list copying and nests the applicative operations only
  * O(log n) deep. Applicative composition lets us regroup the operations.
  * The earlier group is always the left operand, preserving list order.

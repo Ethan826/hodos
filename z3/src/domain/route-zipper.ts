@@ -183,10 +183,10 @@ type IsUnion<Type, Whole = Type> = Type extends unknown
   : never;
 
 /**
- * Checks a text type after the caller has ruled out unions. A literal name
- * requires that specific property, which the probe record lacks. No name has
- * a slash. For `string`, `page-${string}`, and `any`, no specific property is
- * required, so the probe record fits and the check gives `false`.
+ * Whether a name type is a single text literal, after ruling out unions.
+ * The record `{ "/": 1 }` lacks the required property for a name like `"a"`.
+ * No name has a slash. For `string`, `page-${string}`, and `any`, no specific
+ * property is required, so the record fits and the check gives `false`.
  */
 type IsLiteral<Text extends string> =
   { readonly "/": 1 } extends Readonly<Record<Text, 1>> ? false : true;

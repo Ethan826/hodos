@@ -26,7 +26,10 @@ export const traverse = <F extends TypeLambda>(applicative: Applicative<F>) => {
   };
 };
 
-/** Traverses a tree from its root, keeping its names and child order. */
+/**
+ * Traverses a tree from its root, visiting each entry before its children
+ * in their original order. The returned tree keeps its names and child order.
+ */
 export const traverseTree = <F extends TypeLambda>(
   applicative: Applicative<F>,
 ) => {

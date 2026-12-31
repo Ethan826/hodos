@@ -1,5 +1,6 @@
 import { pipe } from "./flow.ts";
 import { itemAt } from "./holes.ts";
+import { length } from "./list.ts";
 import { isSome, none, some } from "./option.ts";
 import type { Result } from "./result.ts";
 import { all, getFailure } from "./result.ts";
@@ -19,7 +20,7 @@ interface Progress {
 export const traverseResults =
   <A, B, E>(step: (item: A) => Result<B, E>) =>
   (items: ReadonlyArray<A>): Result<ReadonlyArray<B>, E> => {
-    const isPastEnd = (position: number) => position >= items.length;
+    const isPastEnd = (position: number) => position >= length(items);
     const read = (position: number) =>
       some(withNext(step(itemAt(items, position)), position));
     const takeNext = ({ position, hasFailed }: Progress) =>

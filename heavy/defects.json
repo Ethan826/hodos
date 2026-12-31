@@ -130,7 +130,7 @@
    ]
   },
   {
-   "file": "src/facade/zipper/traversing.ts",
+   "file": "src/facade/safe-result.ts",
    "old": "result.success ? succeed(result.data)",
    "new": "result.success ? succeed(result.data ?? (0 as never))",
    "row": "H6",
@@ -249,7 +249,7 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "    isStarting = true;\n",
+   "old": "    stepHasNotReturned = true;\n",
    "new": "",
    "row": "A6",
    "tests": [
@@ -258,7 +258,7 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "if (!isStarting) firstRejected ??= promise;",
+   "old": "if (!stepHasNotReturned) firstRejected ??= promise;",
    "new": "firstRejected ??= promise;",
    "row": "A6b",
    "tests": [
@@ -267,8 +267,8 @@
   },
   {
    "file": "src/facade/zipper/promises.ts",
-   "old": "  return workers.catch(calls.firstFailure(workers)).then(finish);\n};\n\n/** Records failures in observation order, before awaiting can reorder them. */\nconst observeFailures = <A, B>(step: (value: A) => Promise<B>) => {\n  let isStarting = false;\n  let firstRejected: Promise<B> | undefined;\n  const start = (value: A) => {\n    // A synchronous throw leaves the flag set and rejects its worker.\n    isStarting = true;\n    const promise = step(value);\n    isStarting = false;\n    const stop = () => {\n      if (!isStarting) firstRejected ??= promise;",
-   "new": "  return workers.catch(() => new Promise(done => { setTimeout(done, 50); }).then(calls.firstFailure(workers))).then(finish);\n};\n\n/** Records failures in observation order, before awaiting can reorder them. */\nconst observeFailures = <A, B>(step: (value: A) => Promise<B>) => {\n  let isStarting = false;\n  let firstRejected: Promise<B> | undefined;\n  const start = (value: A) => {\n    // A synchronous throw leaves the flag set and rejects its worker.\n    isStarting = true;\n    const promise = step(value);\n    isStarting = false;\n    const stop = () => {\n      if (!isStarting) firstRejected = promise;",
+   "old": "  return workers.catch(calls.firstFailure(workers)).then(finish);\n};\n\n/** Records failures in observation order, before awaiting can reorder them. */\nconst observeFailures = <A, B>(step: (value: A) => Promise<B>) => {\n  // True during the call to step and stays true if it throws. Other workers\n  // then stop, and the worker that called step reports the throw.\n  let stepHasNotReturned = false;\n  let firstRejected: Promise<B> | undefined;\n  const start = (value: A) => {\n    stepHasNotReturned = true;\n    const promise = step(value);\n    stepHasNotReturned = false;\n    const stop = () => {\n      if (!stepHasNotReturned) firstRejected ??= promise;",
+   "new": "  return workers.catch(() => new Promise(done => { setTimeout(done, 50); }).then(calls.firstFailure(workers))).then(finish);\n};\n\n/** Records failures in observation order, before awaiting can reorder them. */\nconst observeFailures = <A, B>(step: (value: A) => Promise<B>) => {\n  // True during the call to step and stays true if it throws. Other workers\n  // then stop, and the worker that called step reports the throw.\n  let stepHasNotReturned = false;\n  let firstRejected: Promise<B> | undefined;\n  const start = (value: A) => {\n    stepHasNotReturned = true;\n    const promise = step(value);\n    stepHasNotReturned = false;\n    const stop = () => {\n      if (!stepHasNotReturned) firstRejected = promise;",
    "row": "A7",
    "tests": [
     "test/facade/zipper-promises.test.ts"
@@ -512,8 +512,8 @@
   },
   {
    "file": "src/facade/zipper/traversing.ts",
-   "old": "flow(traversal.step, toResult<B, E>)",
-   "new": "flow((value: A) => { try { return traversal.step(value); } catch (cause) { throw new Error(\"wrapped\", { cause }); } }, toResult<B, E>)",
+   "old": "flow(traversal.step, fromSafe<B, E>)",
+   "new": "flow((value: A) => { try { return traversal.step(value); } catch (cause) { throw new Error(\"wrapped\", { cause }); } }, fromSafe<B, E>)",
    "row": "I8a",
    "tests": [
     "test/facade/zipper-traverse-inputs.test.ts"

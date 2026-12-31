@@ -1,10 +1,9 @@
 import type { Given, Waiting } from "../../domain/route-zipper.ts";
 import { flow, identity, pipe } from "../../domain/flow.ts";
-import type { Result } from "../../domain/result.ts";
-import { fail, map, succeed } from "../../domain/result.ts";
+import { map } from "../../domain/result.ts";
 import { traverseResults } from "../../domain/traverse-results.ts";
 import type { SafeResult } from "../safe-result.ts";
-import { toSafe } from "../safe-result.ts";
+import { fromSafe, toSafe } from "../safe-result.ts";
 import { traversalOrThrow } from "./changing.ts";
 
 /**
@@ -26,7 +25,7 @@ export const safeTraverse = <N, A, B, E, W>(
   step: (value: A) => SafeResult<B, E>,
 ): SafeResult<Given<N, B, W>, E> => {
   const traversal = traversalOrThrow(focused, step);
-  const collect = traverseResults(flow(traversal.step, toResult<B, E>));
+  const collect = traverseResults(flow(traversal.step, fromSafe<B, E>));
   return pipe(
     traversal.values,
     collect,
@@ -40,13 +39,9 @@ export const safeTraverse = <N, A, B, E, W>(
  * focus, and typed route way. Returns the first failure in tree order, from
  * the root through each entry before its children. A value of the wrong kind
  * throws with `NotAZipper` as the cause code.
+ * This calls `safeTraverse` with each result as it is.
  */
 export const safeSequence = <N, B, E, W>(
   focused: Waiting<N, SafeResult<B, E>, W>,
 ): SafeResult<Given<N, B, W>, E> =>
   safeTraverse<N, SafeResult<B, E>, B, E, W>(focused, identity);
-
-const toResult = <Data, Failure>(
-  result: SafeResult<Data, Failure>,
-): Result<Data, Failure> =>
-  result.success ? succeed(result.data) : fail(result.error);
