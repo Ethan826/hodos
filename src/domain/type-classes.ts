@@ -101,8 +101,8 @@ export const apFrom =
  * Joins two steps that each return a context into one step, and runs the
  * second on what the first gave. `down("src")` and `down("lib")` each take a
  * place in a tree and may find nothing. `composeK` makes one step of them,
- * which finds nothing if either does. Such a step, from a plain value to a
- * context, is called a Kleisli arrow, and gives the `K` in the name.
+ * which finds nothing if either does. Such a step is called a Kleisli arrow,
+ * which gives `composeK` its `K`.
  * Effect has it for `Option` as `Option.composeK`.
  *
  * Laws, which follow from those of the monad: `of` changes nothing on either
@@ -121,15 +121,14 @@ export const composeK =
     pipe(first(value), flatMap<X, B, C>(second));
 
 /**
- * A context that a function can look at as a whole, to work out one new value
- * for each place in it. In a tree of file sizes, `extend(total)` calls
- * `total` once at every entry, and puts the total of a folder where the size
- * of the folder was. `map` shows its function one value at a time, and
- * `extend` also shows what is around the value.
+ * `extend(total)` on a zipper of file sizes can replace every folder's value
+ * with the sum of the sizes below it. `map` supplies one old value at a time.
+ * `extend` supplies the context at each place, so `total` can also read the
+ * children of the current folder.
  *
  * `flatMap` takes a step from a value to a context. `extend` takes one from a
- * context to a value, so it is `flatMap` turned around. The operation is that
- * of `Extend` in fp-ts, with the context last. fp-ts states no law for it.
+ * context to a value, reversing the callback's direction. Like fp-ts's
+ * `Extend`, this interface takes the context last.
  *
  * Law: `extend(g)` after `extend(f)` equals one `extend` of the function that
  * runs `extend(f)` and then `g` (associativity). It is the third law of a
@@ -164,11 +163,9 @@ export interface Comonad<F extends TypeLambda> extends Extend<F> {
 }
 
 /**
- * A context whose values can each be given to a step that returns another
- * context, such as a `Result` or a task that reads a file. `traverse` runs
- * the step for every value, and turns the two contexts around: from a tree
- * of names it gives one result with a tree of contents, and not a tree of
- * results.
+ * If a step takes a file name and returns a `Result` with its contents,
+ * traversing a tree of names gives one `Result` with a tree of contents.
+ * This swaps the order of the two contexts.
  *
  * What it does with the steps depends on their context, so the caller passes
  * the `Applicative` for it. With `Result`, the first failure in the order of
@@ -177,11 +174,10 @@ export interface Comonad<F extends TypeLambda> extends Extend<F> {
  * The operation is that of `Traversable` in fp-ts, with the context last.
  * There it also extends `Foldable`, which Hodos does not have.
  *
- * Laws: in the context that adds nothing, `traverse` is `map` (identity); two
- * traversals one after the other are one in the joined contexts
- * (composition); and changing the context before or after gives the same
- * (naturality). fp-ts does not state them. Jaskelioff and Rypacek do, and
- * call the first two unitarity and linearity.
+ * Laws: in the context that adds nothing, `traverse` is `map` (identity).
+ * Two traversals in succession equal one traversal in the composed contexts
+ * (composition). A conversion that preserves the applicative operations can
+ * run on each step's result or on the collected result (naturality).
  * @see https://gcanti.github.io/fp-ts/modules/Traversable.ts.html
  * @see McBride and Paterson, Applicative programming with effects (2008)
  * https://doi.org/10.1017/S0956796807006326

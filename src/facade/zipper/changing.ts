@@ -13,15 +13,15 @@ import { valueOrThrow } from "../throwing.ts";
 // also has a form for `pipe`, which gets the value last. This module leaves
 // that form out. It can come later without breaking a program.
 
-const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
-
-/** A traversal that gives back the kind of zipper that it got. */
+/** A traversal whose rebuilt zipper retains the original typed route way. */
 export interface TypedTraversal<N, A, W, C> extends Omit<
   Traversal<unknown, A, C>,
   "put"
 > {
   readonly put: <B>(values: ReadonlyArray<B>) => Given<N, B, W>;
 }
+
+const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
 
 /**
  * Gives every entry of the whole tree a new value, and keeps the names, the
@@ -96,8 +96,10 @@ export function map<N, A, B>(
 }
 
 /**
- * Takes a zipper apart for a traversal, or throws as `extend` does. The
- * zipper that `put` makes knows its way if the first one did.
+ * Checks the zipper and step in that order, then prepares the values and
+ * rebuild function. Invalid inputs throw with cause code `NotAZipper` or
+ * `NotAFunction`. Supply one replacement per value, in the same order, to
+ * preserve the names, focus, and typed route way.
  */
 export function traversalOrThrow<N, A, C, W>(
   focused: Waiting<N, A, W>,

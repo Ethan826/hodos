@@ -14,7 +14,7 @@ import { rowsOf, stateOf, zipperOf } from "./zipper-subjects.ts";
 
 /** Seven entries, with the values 0 to 6 in the order of the rows. */
 const rows = ["", "/b", "/b/x", "/b/y", "/a", "/a/x", "/c"].map(
-  (path, index) => [path, index] as const,
+  (path, index): oracle.Row => [path, index],
 );
 const state = { rows, at: "/a" };
 const focused: Posix = zipperOf(state);
@@ -79,7 +79,7 @@ await test("never more than the limit run at once", async () => {
     const { outcome, called, most } = await observe(good, { concurrency });
     assert.equal(most, Math.min(concurrency, 7), String(concurrency));
     assert.equal(called.length, 7);
-    // The calls end in the reverse order, and each result has its place.
+    // Later calls in each group take fewer turns. Each value keeps its place.
     assert.ok(outcome.status === "fulfilled");
     assert.deepEqual(
       rowsOf(root(outcome.value)),

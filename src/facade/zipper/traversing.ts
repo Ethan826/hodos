@@ -1,15 +1,16 @@
 import type { Given, Waiting } from "../../domain/route-zipper.ts";
 import { flow, identity, pipe } from "../../domain/flow.ts";
 import type { Result } from "../../domain/result.ts";
-import { fail, map, match, succeed } from "../../domain/result.ts";
+import { fail, map, succeed } from "../../domain/result.ts";
 import { traverseResults } from "../../domain/traverse-results.ts";
 import type { SafeResult } from "../safe-result.ts";
-import { safeFailure, safeSuccess } from "../safe-result.ts";
+import { toSafe } from "../safe-result.ts";
 import { traversalOrThrow } from "./changing.ts";
 
 /**
  * Calls `step` with the value of every entry of the whole tree, and collects
- * the data that it returns in a zipper with the same names, order, and focus.
+ * the data that it returns in a zipper with the same names, order, focus, and
+ * typed route way. Each call receives only the value.
  * The order of the calls is that of an indented list, from the top: an entry,
  * then the entries below it. It does not depend on the focus. If a step
  * fails, that failure is the result, and `step` is not called again.
@@ -17,7 +18,8 @@ import { traversalOrThrow } from "./changing.ts";
  * To work out the new value from more than the old one, use `extend` first.
  *
  * It throws a plain `Error` whose `cause` has the code `NotAZipper` or
- * `NotAFunction` for a value of the wrong kind.
+ * `NotAFunction` for a value of the wrong kind. It checks the zipper first.
+ * An exception from `step` reaches the caller unchanged.
  */
 export const safeTraverse = <N, A, B, E, W>(
   focused: Waiting<N, A, W>,
@@ -26,18 +28,18 @@ export const safeTraverse = <N, A, B, E, W>(
   const traversal = traversalOrThrow(focused, step);
   const collect = traverseResults(flow(traversal.step, toResult<B, E>));
   return pipe(
-    collect(traversal.values),
+    traversal.values,
+    collect,
     map(traversal.put<B>),
-    match({
-      onSuccess: safeSuccess<Given<N, B, W>>,
-      onFailure: safeFailure<E>,
-    }),
+    toSafe(identity<E>),
   );
 };
 
 /**
- * Turns a tree of results into one result with a tree. It is `safeTraverse`
- * with a step that changes nothing.
+ * Collects the successful values in a zipper with the same names, order,
+ * focus, and typed route way. Returns the first failure in tree order, from
+ * the root through each entry before its children. A value of the wrong kind
+ * throws with `NotAZipper` as the cause code.
  */
 export const safeSequence = <N, B, E, W>(
   focused: Waiting<N, SafeResult<B, E>, W>,

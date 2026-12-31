@@ -1,4 +1,4 @@
-import { pipe } from "../../domain/flow.ts";
+import { identity, pipe } from "../../domain/flow.ts";
 import { length } from "../../domain/list.ts";
 import type { Given, Waiting } from "../../domain/route-zipper.ts";
 import { checkConcurrency } from "../../domain/zipper-kind.ts";
@@ -10,7 +10,7 @@ import { traversalOrThrow } from "./changing.ts";
 // This is the only file of the library that waits for promises. The lint
 // allows them here, with a loop and variables, and nowhere else.
 
-/** How many calls run at once: a whole number from 1, or `Infinity`. */
+/** The limit on calls at once, a positive safe integer or `Infinity`. */
 export interface TraverseOptions {
   readonly concurrency?: number | undefined;
 }
@@ -23,9 +23,9 @@ const limitOrThrow = /* @__PURE__ */ valueOrThrow(concurrencyFailure);
 /**
  * Calls `step` with the value of every entry of the whole tree, waits for what
  * it promises, and gives a zipper with the same names, order, and focus. The
- * calls start in the order of an indented list, from the top: an entry, then
- * the entries below it. One call runs at a time, or as many as `concurrency`
- * says. Hodos reads no file itself. `step` can.
+ * calls start at the root and visit each entry before its children, in their
+ * original order. Each call receives only the value. One call runs at a time
+ * when `concurrency` is omitted or `undefined`.
  *
  * The first failure that Hodos learns of ends the traversal. The result is
  * rejected with its reason, and no new call starts. When Hodos learns of it
@@ -38,9 +38,9 @@ const limitOrThrow = /* @__PURE__ */ valueOrThrow(concurrencyFailure);
  *   calls of the first group, which start together, and a call that follows
  *   one that succeeded just before the rejection. The limit still holds.
  *
- * So if a step throws in that moment, its error is the reason, and not that of
- * the promise that was rejected before. With one call at a time, the reason is
- * always that of the first failure in the order of the tree.
+ * A throw before the rejection handler runs wins, even if the promise had
+ * already rejected. With one call at a time, the reason is always that of the
+ * first failure in tree order.
  *
  * Calls that are running go on after a failure, because JavaScript cannot stop
  * them. What they give is dropped.
@@ -48,7 +48,8 @@ const limitOrThrow = /* @__PURE__ */ valueOrThrow(concurrencyFailure);
  * For a value of the wrong kind it throws a plain `Error` at once, as the other
  * functions do, and starts nothing. The `code` of the `cause` is `NotAZipper`,
  * `NotAFunction`, or `InvalidConcurrency` for a limit that is not a whole
- * number from 1 or `Infinity`.
+ * number from 1 through `Number.MAX_SAFE_INTEGER` or `Infinity`. The checks
+ * run in that order. On route trees the returned zipper retains its typed way.
  *
  * @example
  * ```ts
@@ -68,41 +69,58 @@ export const traverseAsync = <N, A, B, W>(
 /**
  * Turns a tree of promises into one promise of a tree. The work of each has
  * started already, so this cannot limit how many run at once. The result is
- * rejected as soon as one of them is. It is `traverseAsync` with a step that
- * changes nothing and no limit, so it takes real promises only. For a tree of
- * functions that start the work, use
- * `traverseAsync(focused, start => start())`, which can limit it.
+ * rejected with the first observed rejection, even if some promises never
+ * settle. The names, order, focus, and typed route way are preserved. A value
+ * of the wrong kind throws immediately with `NotAZipper` as the cause code.
+ * For a tree of functions that start work, `traverseAsync(focused, start =>
+ * start())` can limit how many run at once.
  */
 export const sequenceAsync = <N, B, W>(
   focused: Waiting<N, Promise<B>, W>,
 ): Promise<Given<N, B, W>> =>
-  traverseAsync(focused, promise => promise, { concurrency: Infinity });
+  traverseAsync(focused, identity, { concurrency: Infinity });
 
 /** Starts as many workers as may run at once. They share one list of values. */
-const runAll = async <N, A, B, W>(
+const runAll = <N, A, B, W>(
   { values, step, put }: TypedTraversal<N, A, W, Promise<B>>,
   concurrency: number,
 ): Promise<Given<N, B, W>> => {
   const results: Array<B> = [];
   const waiting = values.entries();
-  let isStopped = false;
-  const stop = () => {
-    isStopped = true;
-  };
+  const calls = observeFailures(step);
   const work = async () => {
     for (const [index, value] of waiting) {
-      if (isStopped) return;
-      // If the step throws, the worker ends here, and the way stays closed.
-      isStopped = true;
-      const promise = step(value);
-      // Listening to the promise itself is the soonest that it can be known.
-      promise.catch(stop);
-      isStopped = false;
-      results[index] = await promise;
+      if (calls.stopped()) return;
+      results[index] = await calls.start(value);
     }
   };
-  await Promise.all(
+  const workers = Promise.all(
     Array.from({ length: Math.min(concurrency, length(values)) }, work),
   );
-  return put(results);
+  const finish = () => put(results);
+  return workers.catch(calls.firstFailure(workers)).then(finish);
+};
+
+/** Records failures in observation order, before awaiting can reorder them. */
+const observeFailures = <A, B>(step: (value: A) => Promise<B>) => {
+  let isStarting = false;
+  let firstRejected: Promise<B> | undefined;
+  const start = (value: A) => {
+    // A synchronous throw leaves the flag set and rejects its worker.
+    isStarting = true;
+    const promise = step(value);
+    isStarting = false;
+    const stop = () => {
+      if (!isStarting) firstRejected ??= promise;
+    };
+    // Awaiting a subclass can observe its rejection later than catch does.
+    promise.catch(stop);
+    return promise;
+  };
+  const stopped = () => isStarting || firstRejected !== undefined;
+  const firstFailure =
+    <C>(workers: Promise<C>) =>
+    (): Promise<B | C> =>
+      firstRejected ?? workers;
+  return { start, stopped, firstFailure };
 };
