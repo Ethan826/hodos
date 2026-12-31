@@ -132,8 +132,7 @@ export const composeK =
  *
  * Law: `extend(g)` after `extend(f)` equals one `extend` of the function that
  * runs `extend(f)` and then `g` (associativity). It is the third law of a
- * comonad in the Haskell library `comonad`. The fp-ts documentation leaves
- * the law implicit.
+ * comonad in the Haskell library `comonad`. fp-ts states none for `Extend`.
  * @see https://gcanti.github.io/fp-ts/modules/Extend.ts.html
  * @see https://hackage.haskell.org/package/comonad/docs/Control-Comonad.html
  * @see Uustalu and Vene, Comonadic notions of computation (2008)
@@ -180,8 +179,9 @@ export interface Comonad<F extends TypeLambda> extends Extend<F> {
  * Two traversals in succession equal one traversal in the composed contexts
  * (composition). A conversion that preserves the applicative operations can
  * run on each step's result or on the collected result (naturality).
- * The fp-ts documentation leaves these laws implicit. Jaskelioff and Rypacek
- * call identity and composition unitarity and linearity.
+ * The fp-ts documentation of `Traversable` does not state these three. It says
+ * how `traverse` agrees with `sequence` and with `foldMap`. Jaskelioff and
+ * Rypacek call identity and composition unitarity and linearity.
  * @see https://gcanti.github.io/fp-ts/modules/Traversable.ts.html
  * @see McBride and Paterson, Applicative programming with effects (2008)
  * https://doi.org/10.1017/S0956796807006326
