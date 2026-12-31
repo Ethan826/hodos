@@ -6,7 +6,7 @@ Read `AGENTS.md`, `docs/code-style.md`, and `docs/architecture.md` first, and lo
 
 ## Start from the spike
 
-This worktree already has Effect 4.2.3 in `package.json` and `bun.lock`, and it is installed. Run `git apply docs/plans/2026-12-29-z5-traverse-spike.patch`. It has all the code and tests of this session, in 28 files:
+This worktree already has Effect 4.2.3 in `package.json` and `bun.lock`, and it is installed. Run `git apply docs/plans/2026-12-29-z5-traverse-spike.patch`. It has all the code and tests of this session, in 29 files:
 
 | File in `src` | Content |
 | --- | --- |
@@ -37,11 +37,16 @@ The last column names the tests that have to show the fact. They are listed unde
 | H6 | A step can give `undefined` as a value | T3 |
 | H7 | A traversal works for a folder with 200,000 entries, and for 100,000 folders inside each other | T6 |
 | H8 | `extend` works out what `safeTraverse` then loads | T7 |
+| H5b | `safeSequence` gives the first failure in the order of the tree | T2 |
+| H7b | In such a large tree, each entry gets its own new value | T6 |
+| H9 | `traverseList` keeps each of 200,000 items in its place | T1 |
+| H10 | `traverse` keeps the value of each of 100,000 folders inside each other | T1 |
 
 ### `traverseAsync` and `sequenceAsync`
 
 | Id | Fact | Tests |
 | --- | --- | --- |
+| A1b | A limit of `undefined` is one call at a time too | T4 |
 | A1 | Without a limit, one call runs at a time | T4 |
 | A2 | Never more calls than the limit run at once | T4 |
 | A3 | As many calls as the limit run at once | T4 |
@@ -51,6 +56,8 @@ The last column names the tests that have to show the fact. They are listed unde
 | A7 | If several fail, the reason is that of the first in time | T4 |
 | A8 | Several failures leave no rejection that nobody handles | T8 |
 | A9 | `sequenceAsync` is rejected as soon as one promise is | T4 |
+| A9b | `sequenceAsync` does not wait for a promise that never ends | T4 |
+| A10 | A limit of `Number.MAX_SAFE_INTEGER` is accepted | T4 |
 
 T5 lists exactly which calls start around a failure. The comment of `traverseAsync` explains them.
 
@@ -128,15 +135,24 @@ Outside the domain:
 - a revoked `Proxy`, a `Proxy` whose traps lie, and an object whose getter throws
 - a step that changes the values it gets
 - a step that gives something else than its type says. TypeScript refuses such a step (K2 and K4). In a program without types, a step for `safeTraverse` that gives a number leads to a failure whose `error` is `undefined`
-- a promise whose `catch` was replaced
+- an object with `then` that is no `Promise`, and a promise whose `catch` was replaced. TypeScript refuses the first
+- options that are `null` or no object. TypeScript refuses them. `null` leads to a `TypeError` at once, before anything starts
 
-An exception from the step of `safeTraverse` reaches the caller as it is. One from the step of `traverseAsync` is the reason of the rejection.
+Errors and the order of the checks:
+
+| Id | Fact | Tests |
+| --- | --- | --- |
+| I8a | An error that the step of `safeTraverse` throws reaches the caller as it is | T3 |
+| I8b | An error that the step of `traverseAsync` throws is the reason of the rejection | T3 |
+| I8c | The reason of a rejected promise is the reason of the rejection | T3 |
+| I9a | The zipper is checked before the step | T3 |
+| I9b | The step is checked before the limit | T3 |
 
 ## Rulings
 
 All are settled. The numbers after "Owner" are those of the owner's list of decisions, which is not in this worktree. A reviewer may challenge a ruling of the coordinator that states a fact, with a command that shows the opposite.
 
-1. (Owner, 191) "Approved.", to the proposal that promises and loops are allowed in one facade file, for `traverse` and `sequence` with promises, with one call at a time by default. The coordinator chose the file, which is `src/facade/zipper/promises.ts`. The changes in `tools/gates/lint-config.js` and `lint-config.test.ts` are this exception, and T9 checks its limits.
+1. (Owner, 191) "Approved.", to the proposal that promises and loops are allowed in one facade file, for `traverse` and `sequence` with promises, with one call at a time by default. (Owner, 218) "Approved.", to a variable that changes and an array that it fills, in the same file. The file is `src/facade/zipper/promises.ts`, and no other file may do any of this. The changes in `tools/gates/lint-config.js` and `lint-config.test.ts` are this exception, and T9 checks its limits.
 2. (Owner, 185) "That also exposes a `sequence`?" So `sequence` is public beside `traverse`. (Owner, 194) "Yes to all", to a list with the names `traverseAsync` and `sequenceAsync`.
 3. (Owner, 214) "Let's recommend the upgrade as ^4.2.2", for the lowest version for users. (Owner, 215) "Hold on, let's do 4.2.3 for development." `package.json` has both. Do not change them.
 4. (Coordinator) `traverse-list.ts`, `zipper-traverse.ts`, `zipper-instances.ts`, and `composeK` have no user in the facade yet. The entry for fp-ts uses them in Z7. This is no finding.
@@ -146,7 +162,7 @@ All are settled. The numbers after "Owner" are those of the owner's list of deci
 
 ## Claims about speed
 
-`tools/gates/zipper-moves-cost.test.ts` measures each claim. If you add or change one, name its test in the handoff. The test sets an upper limit: with 16 times as many entries, a call may take 100 times as long, and growth like a square would take 256 times. So it excludes a square, and it cannot show n log n. That follows from the code, which joins neighbors into lists of 2, 4, 8, and more items, and copies each item once for each doubling. In the run 52681536891 on GitHub, the three workloads below took about 6 to 29 times as long, on five machines.
+`tools/gates/zipper-moves-cost.test.ts` measures each claim. If you add or change one, name its test in the handoff. The test sets an upper limit: with 16 times as many entries, a call may take 100 times as long, and growth like a square would take 256 times. So it excludes a square, and it cannot show n log n. That follows from the code, which joins neighbors into lists of 2, 4, 8, and more items, and copies each item once for each doubling. In the run 52866918666 on GitHub, the three workloads below took about 8 to 23 times as long, on five machines. The same test allows 9 times the memory.
 
 | Claim | Workload |
 | --- | --- |
@@ -182,7 +198,7 @@ T11 and T12 compile a program for each case, which takes minutes. If you change 
 
 ## Rules
 
-- Change only the files of the patch. A new test goes into one of its test files. No other existing file may change.
+- Change only the files of the patch. A new test goes into one of its test files. No other existing file may change, except those of the commit 6dd2f5b for a finding of the review (see the section for the review).
 - No casts, non-null assertions, suppression comments, skipped tests, or new allowlist entries. The programs that T11 and T12 compile follow this rule too, apart from a line that has to show such a mistake.
 - The comments cite papers and pages. The coordinator opened the three pages of fp-ts, the page of the Haskell library `comonad`, and the paper of Jaskelioff and Rypacek, and checked the title and authors of the others. If you want another source, name it in the handoff.
 - Do not commit, do not use the network, and do not install anything.
@@ -210,7 +226,27 @@ Open every path under "Changed paths" of your brief and read it in full, the tes
 
 The commit 6dd2f5b came after the last review of Z4, and no reviewer has read it. Read its changes with `git show 6dd2f5b` too, and report a finding in them as in any other file. A correction may change its files for such a finding, although they are not in the patch.
 
+## Task review
+
+Claude reviewed the first version of this task and its spike on 2026-12-30 (myafae9c-sg00ed), with 13 findings. The coordinator checked each.
+
+| Finding | Answer |
+| --- | --- |
+| F1, the exception in the lint allows more than the owner was asked | The owner has approved the rest too, for this file only. Ruling 1 has both approvals |
+| F2, H7 checks only the value at the top | T6 compares every value. T1 runs `traverseList` and `traverse` at such sizes. The rows are H7b, H9, and H10 |
+| F3, `safeSequence` is tested only without a failure | A new test, with the row H5b |
+| F4, the test of A9 passes for a version that waits | A test with promises that never end, with the row A9b |
+| F5, no fact for errors that reach the caller | The rows I8a to I8c, and a test that compares the error itself |
+| F6, limits at the edge, and the order of the checks | The rows A1b, A10, I9a, and I9b |
+| F7, options that are `null` | Outside the domain |
+| F8, `sequenceAsync` is compared with `Promise.all` | The comment no longer does that. Such objects are outside the domain |
+| F9, calls that read from the inside out, and a comparison without a name | They use `pipe`, and the comparison is `isPastEnd` |
+| F10, a comment that is false for a chain of folders | It was corrected in 346e2c2. The review read the older commit |
+| F11, two rules contradict each other | The rule has the exception |
+| F12, a list with the wrong name | It is called `removedSelectors` |
+| F13, facts that the sandbox cannot check | The coordinator checked them. The limit for memory is in the section on speed |
+
 ## For the coordinator alone
 
 - After each review, run `coverage-by-file.py` on its log and compare the result with the reviewer's own list.
-- After each launch that changes files: read the whole difference, and run on GitHub the round on `probe/z5`, and on `probe/z5-heavy` the 55 defects of `defects-z5.json` with the tests of types of the spike.
+- After each launch that changes files: read the whole difference, and run on GitHub the round on `probe/z5`, and on `probe/z5-heavy` the 67 defects of `defects-z5.json` with the tests of types of the spike.

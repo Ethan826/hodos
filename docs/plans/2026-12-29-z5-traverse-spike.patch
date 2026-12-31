@@ -58,10 +58,10 @@ index 0000000..1774a22
 +  };
 diff --git a/src/domain/traverse-results.ts b/src/domain/traverse-results.ts
 new file mode 100644
-index 0000000..3476b74
+index 0000000..7a22acd
 --- /dev/null
 +++ b/src/domain/traverse-results.ts
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,41 @@
 +import { pipe } from "./flow.ts";
 +import { none, some } from "./option.ts";
 +import { itemAt } from "./holes.ts";
@@ -83,8 +83,9 @@ index 0000000..3476b74
 +export const traverseResults =
 +  <A, B, E>(step: (item: A) => Result<B, E>) =>
 +  (items: ReadonlyArray<A>): Result<ReadonlyArray<B>, E> => {
++    const isPastEnd = (position: number) => position >= items.length;
 +    const takeNext = ({ position, hasFailed }: Progress) =>
-+      hasFailed || position >= items.length
++      hasFailed || isPastEnd(position)
 +        ? none()
 +        : some(withNext(step(itemAt(items, position)), position));
 +    const start: Progress = { position: 0, hasFailed: false };
@@ -249,10 +250,11 @@ index 0000000..ed7e8ee
 +};
 diff --git a/src/domain/zipper-traverse.ts b/src/domain/zipper-traverse.ts
 new file mode 100644
-index 0000000..8df67f2
+index 0000000..b598781
 --- /dev/null
 +++ b/src/domain/zipper-traverse.ts
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,49 @@
++import { pipe } from "./flow.ts";
 +import { traverseList } from "./traverse-list.ts";
 +import type { Tree } from "./tree.ts";
 +import type { Applicative } from "./type-classes.ts";
@@ -276,7 +278,7 @@ index 0000000..8df67f2
 +      const put = applicative.map((values: ReadonlyArray<B>) =>
 +        fill(zipper, values),
 +      );
-+      return put<X>(collect(valuesOf(zipper)));
++      return pipe(zipper, valuesOf, collect, put<X>);
 +    };
 +  };
 +};
@@ -290,7 +292,7 @@ index 0000000..8df67f2
 +    const run = overZipper<X, A, B>(step);
 +    return <N>(tree: Tree<N, A>): Kind<F, X, Tree<N, B>> => {
 +      const toTree = applicative.map(focusOf<N, B>);
-+      return toTree<X>(run(atTop(tree)));
++      return pipe(tree, atTop, run, toTree<X>);
 +    };
 +  };
 +};
@@ -298,7 +300,8 @@ index 0000000..8df67f2
 +/** Changes the value of every entry of a tree. */
 +export const mapTree = <A, B>(change: (value: A) => B) => {
 +  const changeAll = map(change);
-+  return <N>(tree: Tree<N, A>): Tree<N, B> => focusOf(changeAll(atTop(tree)));
++  return <N>(tree: Tree<N, A>): Tree<N, B> =>
++    pipe(tree, atTop, changeAll, focusOf);
 +};
 diff --git a/src/facade/safe-result.ts b/src/facade/safe-result.ts
 index b26c2aa..1938dc7 100644
@@ -388,7 +391,7 @@ index 1957e20..ca5dcc6 100644
    InvalidTree,
 diff --git a/src/facade/zipper/promises.ts b/src/facade/zipper/promises.ts
 new file mode 100644
-index 0000000..ffef789
+index 0000000..9ac1077
 --- /dev/null
 +++ b/src/facade/zipper/promises.ts
 @@ -0,0 +1,108 @@
@@ -461,9 +464,9 @@ index 0000000..ffef789
 +
 +/**
 + * Turns a tree of promises into one promise of a tree. The work of each has
-+ * started already, so this cannot limit how many run at once. It behaves as
-+ * `Promise.all`: it is rejected as soon as one of them is. It is
-+ * `traverseAsync` with a step that changes nothing and no limit. For a tree of
++ * started already, so this cannot limit how many run at once. The result is
++ * rejected as soon as one of them is. It is `traverseAsync` with a step that
++ * changes nothing and no limit, so it takes real promises only. For a tree of
 + * functions that start the work, use
 + * `traverseAsync(focused, start => start())`, which can limit it.
 + */
@@ -685,6 +688,28 @@ index 0000000..cc1422a
 +          );
 +    }
 +};
+diff --git a/test/domain/long-lists.ts b/test/domain/long-lists.ts
+new file mode 100644
+index 0000000..ea2dfb6
+--- /dev/null
++++ b/test/domain/long-lists.ts
+@@ -0,0 +1,16 @@
++import assert from "node:assert/strict";
++
++/**
++ * Checks that two long lists have the same items, and shows only the first
++ * difference. `assert.deepEqual` prints every difference when it fails. The
++ * memory for that grows with the square of the length, and lists of 200,000
++ * items stopped the machine that ran the test.
++ */
++export const assertSameItems = (
++  actual: ReadonlyArray<unknown>,
++  expected: ReadonlyArray<unknown>,
++): void => {
++  assert.equal(actual.length, expected.length, "another length");
++  const index = actual.findIndex((item, at) => !Object.is(item, expected[at]));
++  assert.equal(index, -1, `item ${String(index)} differs`);
++};
 diff --git a/test/domain/traversable-laws.ts b/test/domain/traversable-laws.ts
 new file mode 100644
 index 0000000..9ea45f8
@@ -812,10 +837,10 @@ index 0000000..9ea45f8
 +};
 diff --git a/test/domain/zipper-instances.test.ts b/test/domain/zipper-instances.test.ts
 new file mode 100644
-index 0000000..f2b6f8d
+index 0000000..946b57c
 --- /dev/null
 +++ b/test/domain/zipper-instances.test.ts
-@@ -0,0 +1,140 @@
+@@ -0,0 +1,165 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { flatMap, none, some } from "../../src/domain/option.ts";
@@ -852,9 +877,16 @@ index 0000000..f2b6f8d
 +  zipperComonad,
 +  zipperTraversable,
 +} from "../../src/domain/zipper-instances.ts";
++import { valuesOf } from "../../src/domain/zipper-rebuild.ts";
 +import { checkComonad, checkComposeK } from "./comonad-laws.ts";
 +import { name } from "./fixtures.ts";
-+import { checkTraversable, loggedApplicative } from "./traversable-laws.ts";
++import { assertSameItems } from "./long-lists.ts";
++import { traverseList } from "../../src/domain/traverse-list.ts";
++import {
++  checkTraversable,
++  identityApplicative,
++  loggedApplicative,
++} from "./traversable-laws.ts";
 +
 +type Posix = Zipper<Segment<"posix">, number>;
 +type Below = Readonly<Record<string, Tree<Segment<"posix">, number>>>;
@@ -956,12 +988,30 @@ index 0000000..f2b6f8d
 +    assert.equal(read(value), read(place));
 +  }
 +});
++
++await test("a list of 200,000 items keeps each one in its place", () => {
++  const items = Array.from({ length: 200_000 }, (_, index) => index);
++  const add = (item: number) => item + 1;
++  const run = traverseList(identityApplicative)<never, number, number>(add);
++  assertSameItems(run(items), items.map(add));
++});
++
++await test("a tree of 100,000 levels keeps each value in its place", () => {
++  const levels = Array.from({ length: 100_000 }, (_, index) => index);
++  const inside = (below: Tree<Segment<"posix">, number>, level: number) =>
++    treeOf(level + 1, { a: below });
++  const deep = atTop(levels.reduce(inside, treeOf(0)));
++  const run = zipperTraversable.traverse(identityApplicative);
++  const same = (value: number) => value;
++  const done = run<never, number, number>(same)<Segment<"posix">>(deep);
++  assertSameItems(valuesOf(done), valuesOf(deep));
++});
 diff --git a/test/facade/zipper-large.test.ts b/test/facade/zipper-large.test.ts
 new file mode 100644
-index 0000000..29d4e6b
+index 0000000..4a3ad1a
 --- /dev/null
 +++ b/test/facade/zipper-large.test.ts
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,127 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import { posix } from "../../src/facade/index.ts";
@@ -985,6 +1035,7 @@ index 0000000..29d4e6b
 +  tree,
 +  zipper,
 +} from "../../src/facade/zipper/index.ts";
++import { assertSameItems } from "../domain/long-lists.ts";
 +import { dataOf } from "./zipper-subjects.ts";
 +
 +// A tree so deep, or a folder so wide, that a function that calls itself for
@@ -1060,8 +1111,19 @@ index 0000000..29d4e6b
 +  const next = extend(last, here => extract(here) + 1);
 +  assert.equal(extract(next), width);
 +  const expected = entries.map(index => index + 1);
-+  assert.deepEqual(valuesBelow(dataOf(safeUp(next))), expected);
++  assertSameItems(valuesBelow(dataOf(safeUp(next))), expected);
 +});
++
++/** The values from the top down, for one long chain or one wide folder. */
++const everyValue = (top: Zipper<Segment<"posix">, number>) => {
++  const values: Array<number> = [];
++  let level = [top];
++  while (level.length > 0) {
++    for (const each of level) values.push(extract(each));
++    level = level.flatMap(each => children(each));
++  }
++  return values;
++};
 +
 +await test("traverse goes through many levels and entries", async () => {
 +  const add = (value: number) => value + 1;
@@ -1073,7 +1135,8 @@ index 0000000..29d4e6b
 +      dataOf(safeTraverse(top, succeed)),
 +      await traverseAsync(top, value => Promise.resolve(add(value))),
 +    ];
-+    for (const done of all) assert.equal(extract(done), extract(top) + 1);
++    const expected = everyValue(top).map(add);
++    for (const done of all) assertSameItems(everyValue(done), expected);
 +  }
 +});
 diff --git a/test/facade/zipper-promise-failures.test.ts b/test/facade/zipper-promise-failures.test.ts
@@ -1233,10 +1296,10 @@ index 0000000..0c3c387
 +});
 diff --git a/test/facade/zipper-promises.test.ts b/test/facade/zipper-promises.test.ts
 new file mode 100644
-index 0000000..919b709
+index 0000000..a6cfc4b
 --- /dev/null
 +++ b/test/facade/zipper-promises.test.ts
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,177 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import type { TraverseOptions } from "../../src/facade/zipper/index.ts";
@@ -1376,6 +1439,30 @@ index 0000000..919b709
 +  assert.equal(reasonOf(outcome), "Error: 6");
 +});
 +
++await test("sequence does not wait for promises that never end", async () => {
++  const never = new Promise<number>(() => undefined);
++  const refuse = () => Promise.reject<number>(new Error("bad"));
++  const promises = map(focused, value =>
++    value === 6 ? pause(5).then(refuse) : never,
++  );
++  const [outcome] = await Promise.allSettled([
++    Promise.race([sequenceAsync(promises), pause(500)]),
++  ]);
++  assert.equal(reasonOf(outcome), "Error: bad");
++});
++
++await test("a limit of undefined is one call at a time", async () => {
++  const { most } = await observe(good, { concurrency: undefined });
++  assert.equal(most, 1);
++});
++
++await test("the largest whole number is a limit", async () => {
++  const concurrency = Number.MAX_SAFE_INTEGER;
++  const { outcome, most } = await observe(good, { concurrency });
++  assert.equal(outcome.status, "fulfilled");
++  assert.equal(most, 7);
++});
++
 +await test("a tree of functions is started one by one", async () => {
 +  const started: Array<number> = [];
 +  const starts = map(focused, value => () => {
@@ -1465,16 +1552,16 @@ index 0000000..f3b570c
 +});
 diff --git a/test/facade/zipper-traverse-inputs.test.ts b/test/facade/zipper-traverse-inputs.test.ts
 new file mode 100644
-index 0000000..09c6a14
+index 0000000..08ab12c
 --- /dev/null
 +++ b/test/facade/zipper-traverse-inputs.test.ts
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,138 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import type { Segment, Target } from "../../src/facade/index.ts";
 +import { posix, posixPaths, url, win32 } from "../../src/facade/index.ts";
 +import { integer, param, pattern } from "../../src/facade/routes/index.ts";
-+import type { SafeResult, Zipper } from "../../src/facade/zipper/index.ts";
++import type { Zipper } from "../../src/facade/zipper/index.ts";
 +import {
 +  extract,
 +  map,
@@ -1542,12 +1629,16 @@ index 0000000..09c6a14
 +    );
 +});
 +
-+const readNumber = (json: string) => Number(JSON.parse(json));
 +const succeed = <A>(data: A) => ({ success: true, data }) as const;
 +
-+await test("an error of the step reaches the caller as it is", () => {
-+  const step = (): SafeResult<number, never> => succeed(readNumber("{"));
-+  assert.throws(() => safeTraverse(top, step), SyntaxError);
++await test("an error of the step reaches the caller as it is", async () => {
++  const error = new Error("from the step");
++  const throwing = (): never => assert.fail(error);
++  const isSame = (thrown: unknown) => thrown === error;
++  assert.throws(() => safeTraverse(top, throwing), isSame);
++  await assert.rejects(traverseAsync(top, throwing), isSame);
++  const refusing = () => Promise.reject<number>(error);
++  await assert.rejects(traverseAsync(top, refusing), isSame);
 +});
 +
 +await test("a step can give undefined as a value", async () => {
@@ -1605,10 +1696,10 @@ index 0000000..09c6a14
 +});
 diff --git a/test/facade/zipper-traverse.test.ts b/test/facade/zipper-traverse.test.ts
 new file mode 100644
-index 0000000..ed5e849
+index 0000000..d2b43f6
 --- /dev/null
 +++ b/test/facade/zipper-traverse.test.ts
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,78 @@
 +import assert from "node:assert/strict";
 +import { test } from "node:test";
 +import {
@@ -1616,6 +1707,7 @@ index 0000000..ed5e849
 +  safeSequence,
 +  safeTraverse,
 +} from "../../src/facade/zipper/index.ts";
++import type { SafeResult } from "../../src/facade/zipper/index.ts";
 +import type { State } from "../domain/zipper-oracle.ts";
 +import type { Posix } from "./zipper-subjects.ts";
 +import { dataOf, stateOf, zipperOf } from "./zipper-subjects.ts";
@@ -1664,6 +1756,17 @@ index 0000000..ed5e849
 +    error: "bad 3",
 +  });
 +  assert.deepEqual(called, upToFailure);
++});
++
++await test("safeSequence gives the first failure in the tree", () => {
++  const refuse = (value: number): SafeResult<number, string> =>
++    value < 3
++      ? { success: true, data: value }
++      : { success: false, error: `bad ${String(value)}` };
++  assert.deepEqual(safeSequence(map(focused, refuse)), {
++    success: false,
++    error: "bad 3",
++  });
 +});
 +
 +await test("a step gets the value and nothing else", () => {
@@ -1722,10 +1825,15 @@ index 660d303..25e3055 100644
        files: ["src/facade/effect/**/*.ts"],
        rules: {
 diff --git a/tools/gates/lint-config.test.ts b/tools/gates/lint-config.test.ts
-index e1ad859..591ae26 100644
+index e1ad859..481cfc5 100644
 --- a/tools/gates/lint-config.test.ts
 +++ b/tools/gates/lint-config.test.ts
-@@ -79,6 +79,12 @@ await test("configuration adjustments require exact matches", async () => {
+@@ -75,10 +75,16 @@ await test("lint inventories and warnings fail closed", () => {
+ await test("configuration adjustments require exact matches", async () => {
+   const config = await buildLintConfig(repository);
+   assert.ok(config.length > 0);
+-  const tags = [
++  const removedSelectors = [
      "ThrowStatement",
      "MemberExpression[property.name='_tag']",
      "MemberExpression[property.name='length']:not(CallExpression > .callee)",
@@ -1738,6 +1846,48 @@ index e1ad859..591ae26 100644
    ];
    const asyncSelectors = [
      "NewExpression[callee.name='Promise']",
+@@ -125,16 +131,18 @@ await test("configuration adjustments require exact matches", async () => {
+     const count = String(selectors.filter(isSelector).length);
+     return `Expected one ${selector}, got ${count}`;
+   };
+-  assert.ok(adaptConfig(synthetic(1, tags, asyncSelectors), []).length);
++  assert.ok(
++    adaptConfig(synthetic(1, removedSelectors, asyncSelectors), []).length,
++  );
+   for (const count of [0, 2])
+     assert.throws(
+-      () => adaptConfig(synthetic(count, tags, asyncSelectors), []),
++      () => adaptConfig(synthetic(count, removedSelectors, asyncSelectors), []),
+       /native properties object/,
+     );
+-  for (const selector of tags) {
++  for (const selector of removedSelectors) {
+     for (const changed of [
+-      tags.filter(item => item !== selector),
+-      [...tags, selector],
++      removedSelectors.filter(item => item !== selector),
++      [...removedSelectors, selector],
+     ]) {
+       assert.throws(
+         () => adaptConfig(synthetic(1, changed, asyncSelectors), []),
+@@ -147,10 +155,13 @@ await test("configuration adjustments require exact matches", async () => {
+       asyncSelectors.filter(item => item !== selector),
+       [...asyncSelectors, selector],
+     ]) {
+-      assert.throws(() => adaptConfig(synthetic(1, tags, changed), []), {
+-        name: "Error",
+-        message: exactly(selector, changed),
+-      });
++      assert.throws(
++        () => adaptConfig(synthetic(1, removedSelectors, changed), []),
++        {
++          name: "Error",
++          message: exactly(selector, changed),
++        },
++      );
+     }
+   }
+ });
 diff --git a/tools/gates/zipper-lint.test.ts b/tools/gates/zipper-lint.test.ts
 new file mode 100644
 index 0000000..20c5876
