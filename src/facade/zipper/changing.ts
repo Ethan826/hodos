@@ -13,7 +13,7 @@ import { valueOrThrow } from "../throwing.ts";
 // also has a form for `pipe`, which gets the value last. This module leaves
 // that form out. It can come later without breaking a program.
 
-/** A traversal whose rebuilt zipper retains the original typed route way. */
+/** A traversal that keeps the zipper's kind and any typed route way. */
 export interface TypedTraversal<N, A, W, C> extends Omit<
   Traversal<unknown, A, C>,
   "put"

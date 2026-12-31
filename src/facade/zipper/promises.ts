@@ -24,8 +24,11 @@ const limitOrThrow = /* @__PURE__ */ valueOrThrow(concurrencyFailure);
  * Calls `step` with the value of every entry of the whole tree, waits for what
  * it promises, and gives a zipper with the same names, order, and focus. The
  * calls start at the root and visit each entry before its children, in their
- * original order. Each call receives only the value. One call runs at a time
- * when `concurrency` is omitted or `undefined`.
+ * original order. Each call receives only the value. `step` does the work,
+ * such as reading a file, and must return a real `Promise`. Objects that
+ * merely have a `then` method are outside the supported input domain.
+ * `concurrency` limits simultaneous calls and defaults to one when omitted
+ * or `undefined`.
  *
  * The first failure that Hodos learns of ends the traversal. The result is
  * rejected with its reason, and no new call starts. When Hodos learns of it
@@ -68,10 +71,13 @@ export const traverseAsync = <N, A, B, W>(
 
 /**
  * Turns a tree of promises into one promise of a tree. The work of each has
- * started already, so this cannot limit how many run at once. The result is
- * rejected with the first observed rejection, even if some promises never
- * settle. The names, order, focus, and typed route way are preserved. A value
- * of the wrong kind throws immediately with `NotAZipper` as the cause code.
+ * started already, so this calls `traverseAsync` with each promise as it is
+ * and no concurrency limit. Each value must be a real `Promise`. Objects
+ * that merely have a `then` method are outside the supported input domain.
+ * The result is rejected with the first observed rejection, even if some
+ * promises never settle. The names, order, focus, and typed route way are
+ * preserved. A value of the wrong kind throws immediately with `NotAZipper`
+ * as the cause code.
  * For a tree of functions that start work, `traverseAsync(focused, start =>
  * start())` can limit how many run at once.
  */
@@ -103,21 +109,22 @@ const runAll = <N, A, B, W>(
 
 /** Records failures in observation order, before awaiting can reorder them. */
 const observeFailures = <A, B>(step: (value: A) => Promise<B>) => {
-  let isStarting = false;
+  // True during the call to step and stays true if it throws. Other workers
+  // then stop, and the worker that called step reports the throw.
+  let stepHasNotReturned = false;
   let firstRejected: Promise<B> | undefined;
   const start = (value: A) => {
-    // A synchronous throw leaves the flag set and rejects its worker.
-    isStarting = true;
+    stepHasNotReturned = true;
     const promise = step(value);
-    isStarting = false;
+    stepHasNotReturned = false;
     const stop = () => {
-      if (!isStarting) firstRejected ??= promise;
+      if (!stepHasNotReturned) firstRejected ??= promise;
     };
     // Awaiting a subclass can observe its rejection later than catch does.
     promise.catch(stop);
     return promise;
   };
-  const stopped = () => isStarting || firstRejected !== undefined;
+  const stopped = () => stepHasNotReturned || firstRejected !== undefined;
   const firstFailure =
     <C>(workers: Promise<C>) =>
     (): Promise<B | C> =>

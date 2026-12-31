@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 
 /**
- * Compares every item and reports the index of the first difference. This
- * keeps the failure output small even for lists of 200,000 items.
+ * Compares items and reports only the index of the first difference.
+ * `assert.deepEqual` prints every difference on failure. The memory used to
+ * build that diff can grow quadratically in the list length. At 200,000
+ * items it exhausted memory on machines running these tests.
  */
 export const assertSameItems = (
   actual: ReadonlyArray<unknown>,
