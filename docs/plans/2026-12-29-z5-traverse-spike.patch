@@ -1,0 +1,2162 @@
+diff --git a/src/domain/traverse-list.ts b/src/domain/traverse-list.ts
+new file mode 100644
+index 0000000..1774a22
+--- /dev/null
++++ b/src/domain/traverse-list.ts
+@@ -0,0 +1,52 @@
++import { pipe } from "./flow.ts";
++import { itemAt } from "./holes.ts";
++import { isNonEmpty, length } from "./list.ts";
++import type { Applicative } from "./type-classes.ts";
++import type { Kind, TypeLambda } from "./type-lambda.ts";
++import { doublings } from "./unfold.ts";
++
++/** Two lists are joined into one at a time. */
++const pair = 2;
++
++/**
++ * Runs a step for each item of a list, and collects what the steps give in
++ * one context, in order. With `Option`, for example, `Some(1)` and `Some(2)`
++ * become `Some([1, 2])`, and a single `None` makes the whole `None`.
++ *
++ * The usual definition adds one item after another to a list that it copies
++ * each time. That takes time with the square of the length, and for a context
++ * that runs later, such as a task, it nests as deep as the list is long. This
++ * joins neighbors into lists of two, then those into lists of four, and so
++ * on. It is the same by the associativity law, takes time as n log n, and
++ * nests only log n deep. The first of two neighbors is always the left
++ * operand, so the steps have the order of the list.
++ */
++export const traverseList =
++  <F extends TypeLambda>({ map, of, ap }: Applicative<F>) =>
++  <X, A, B>(step: (item: A) => Kind<F, X, B>) =>
++  (items: ReadonlyArray<A>): Kind<F, X, ReadonlyArray<B>> => {
++    type Collected = Kind<F, X, ReadonlyArray<B>>;
++    const only = (value: B): ReadonlyArray<B> => [value];
++    const start = (item: A): Collected => pipe(step(item), map(only)<X>);
++    const append = (left: ReadonlyArray<B>) => (right: ReadonlyArray<B>) =>
++      left.concat(right);
++    const join = (left: Collected, right: Collected): Collected =>
++      pipe(left, map(append)<X>, ap<X, ReadonlyArray<B>>(right));
++    const joined = Array.from({ length: doublings }).reduce(
++      joinNeighbors(join),
++      items.map(start),
++    );
++    return isNonEmpty(joined) ? itemAt(joined, 0) : of([]);
++  };
++
++/** Joins the first list with the second, and the third with the fourth. */
++const joinNeighbors =
++  <List>(join: (left: List, right: List) => List) =>
++  (lists: ReadonlyArray<List>): ReadonlyArray<List> => {
++    const isLeft = (_: unknown, index: number) => index % pair === 0;
++    const joinNext = (left: List, half: number) => {
++      const next = half * pair + 1;
++      return next < length(lists) ? join(left, itemAt(lists, next)) : left;
++    };
++    return lists.filter(isLeft).map(joinNext);
++  };
+diff --git a/src/domain/traverse-results.ts b/src/domain/traverse-results.ts
+new file mode 100644
+index 0000000..7a22acd
+--- /dev/null
++++ b/src/domain/traverse-results.ts
+@@ -0,0 +1,41 @@
++import { pipe } from "./flow.ts";
++import { none, some } from "./option.ts";
++import { itemAt } from "./holes.ts";
++import type { Result } from "./result.ts";
++import { all, match } from "./result.ts";
++import { unfold } from "./unfold.ts";
++
++/** The next item, or a stop after a failure. */
++interface Progress {
++  readonly position: number;
++  readonly hasFailed: boolean;
++}
++
++/**
++ * Calls a step for each item in order, and collects the values or gives the
++ * first failure. No step is called after a failure. `traverseList` cannot
++ * promise that for a `Result`, because it knows nothing about failures.
++ */
++export const traverseResults =
++  <A, B, E>(step: (item: A) => Result<B, E>) =>
++  (items: ReadonlyArray<A>): Result<ReadonlyArray<B>, E> => {
++    const isPastEnd = (position: number) => position >= items.length;
++    const takeNext = ({ position, hasFailed }: Progress) =>
++      hasFailed || isPastEnd(position)
++        ? none()
++        : some(withNext(step(itemAt(items, position)), position));
++    const start: Progress = { position: 0, hasFailed: false };
++    return all(pipe(start, unfold(takeNext)));
++  };
++
++/** A result, and where to go on after it. */
++const withNext = <A, E>(
++  result: Result<A, E>,
++  position: number,
++): readonly [Result<A, E>, Progress] => {
++  const hasFailed = pipe(result, match({ onSuccess: no, onFailure: yes }));
++  return [result, { position: position + 1, hasFailed }];
++};
++
++const yes = (): boolean => true;
++const no = (): boolean => false;
+diff --git a/src/domain/type-classes.ts b/src/domain/type-classes.ts
+index 5d04b69..ca9e6c1 100644
+--- a/src/domain/type-classes.ts
++++ b/src/domain/type-classes.ts
+@@ -97,6 +97,105 @@ export const apFrom =
+     return pipe(change, flatMap<X, (value: A) => B, B>(transform));
+   };
+ 
++/**
++ * Joins two steps that each return a context into one step, and runs the
++ * second on what the first gave. `down("src")` and `down("lib")` each take a
++ * place in a tree and may find nothing. `composeK` makes one step of them,
++ * which finds nothing if either does. Such a step, from a plain value to a
++ * context, is called a Kleisli arrow, and gives the `K` in the name.
++ * Effect has it for `Option` as `Option.composeK`.
++ *
++ * Laws, which follow from those of the monad: `of` changes nothing on either
++ * side, and grouping three steps gives the same result. So the steps from a
++ * type to itself are a monoid, as relative directories are.
++ * @see Wadler, Monads for functional programming (1995), section 3
++ * https://doi.org/10.1007/3-540-59451-5_2
++ */
++export const composeK =
++  <F extends TypeLambda>({ flatMap }: Pick<Monad<F>, "flatMap">) =>
++  <X, A, B, C>(
++    first: (value: A) => Kind<F, X, B>,
++    second: (value: B) => Kind<F, X, C>,
++  ) =>
++  (value: A): Kind<F, X, C> =>
++    pipe(first(value), flatMap<X, B, C>(second));
++
++/**
++ * A context that a function can look at as a whole, to work out one new value
++ * for each place in it. In a tree of file sizes, `extend(total)` calls
++ * `total` once at every entry, and puts the total of a folder where the size
++ * of the folder was. `map` shows its function one value at a time, and
++ * `extend` also shows what is around the value.
++ *
++ * `flatMap` takes a step from a value to a context. `extend` takes one from a
++ * context to a value, so it is `flatMap` turned around. The operation is that
++ * of `Extend` in fp-ts, with the context last. fp-ts states no law for it.
++ *
++ * Law: `extend(g)` after `extend(f)` equals one `extend` of the function that
++ * runs `extend(f)` and then `g` (associativity). It is the third law of a
++ * comonad in the Haskell library `comonad`.
++ * @see https://gcanti.github.io/fp-ts/modules/Extend.ts.html
++ * @see https://hackage.haskell.org/package/comonad/docs/Control-Comonad.html
++ * @see Uustalu and Vene, Comonadic notions of computation (2008)
++ * https://doi.org/10.1016/j.entcs.2008.05.029
++ */
++export interface Extend<F extends TypeLambda> extends Functor<F> {
++  readonly extend: <X, A, B>(
++    change: (fa: Kind<F, X, A>) => B,
++  ) => (fa: Kind<F, X, A>) => Kind<F, X, B>;
++}
++
++/**
++ * Adds `extract` to `extend`, making a comonad. `extract` reads the value at
++ * the place where the context is now, so there must always be one. A zipper
++ * has it, and an `Option` does not, because it can be `None`.
++ *
++ * Laws: `extend(extract)` changes nothing (left identity); `extract` after
++ * `extend(f)` gives what `f` gives (right identity); and the law of `Extend`.
++ * `map(f)` equals `extend` of the function that extracts and then runs `f`.
++ * The Haskell library `comonad` states these laws, and fp-ts does not.
++ * @see https://gcanti.github.io/fp-ts/modules/Comonad.ts.html
++ * @see https://hackage.haskell.org/package/comonad/docs/Control-Comonad.html
++ * @see Uustalu and Vene, Comonadic notions of computation (2008)
++ * https://doi.org/10.1016/j.entcs.2008.05.029
++ */
++export interface Comonad<F extends TypeLambda> extends Extend<F> {
++  readonly extract: <X, A>(fa: Kind<F, X, A>) => A;
++}
++
++/**
++ * A context whose values can each be given to a step that returns another
++ * context, such as a `Result` or a task that reads a file. `traverse` runs
++ * the step for every value, and turns the two contexts around: from a tree
++ * of names it gives one result with a tree of contents, and not a tree of
++ * results.
++ *
++ * What it does with the steps depends on their context, so the caller passes
++ * the `Applicative` for it. With `Result`, the first failure in the order of
++ * the tree is the answer.
++ *
++ * The operation is that of `Traversable` in fp-ts, with the context last.
++ * There it also extends `Foldable`, which Hodos does not have.
++ *
++ * Laws: in the context that adds nothing, `traverse` is `map` (identity); two
++ * traversals one after the other are one in the joined contexts
++ * (composition); and changing the context before or after gives the same
++ * (naturality). fp-ts does not state them. Jaskelioff and Rypacek do, and
++ * call the first two unitarity and linearity.
++ * @see https://gcanti.github.io/fp-ts/modules/Traversable.ts.html
++ * @see McBride and Paterson, Applicative programming with effects (2008)
++ * https://doi.org/10.1017/S0956796807006326
++ * @see Jaskelioff and Rypacek, An Investigation of the Laws of Traversals
++ * (2012), section 3 https://doi.org/10.4204/EPTCS.76.5
++ */
++export interface Traversable<T extends TypeLambda> extends Functor<T> {
++  readonly traverse: <F extends TypeLambda>(
++    applicative: Applicative<F>,
++  ) => <X, A, B>(
++    step: (value: A) => Kind<F, X, B>,
++  ) => <Y>(ta: Kind<T, Y, A>) => Kind<F, X, Kind<T, Y, B>>;
++}
++
+ /**
+  * Joins two values of one type (relative directories `a/` and `b/` give
+  * `a/b/`). This is a semigroup. Law: grouping three joins gives the same
+diff --git a/src/domain/zipper-instances.ts b/src/domain/zipper-instances.ts
+new file mode 100644
+index 0000000..ed7e8ee
+--- /dev/null
++++ b/src/domain/zipper-instances.ts
+@@ -0,0 +1,29 @@
++import type { Tree } from "./tree.ts";
++import type { Comonad, Traversable } from "./type-classes.ts";
++import type { TypeLambda } from "./type-lambda.ts";
++import type { Zipper } from "./zipper.ts";
++import { extract } from "./zipper.ts";
++import { extend, map } from "./zipper-extend.ts";
++import { mapTree, traverse, traverseTree } from "./zipper-traverse.ts";
++
++/** `Tree` as a type constructor. `Fixed` is the type of its names. */
++export interface TreeLambda extends TypeLambda {
++  readonly type: Tree<this["Fixed"], this["Value"]>;
++}
++
++/** `Zipper` as a type constructor. `Fixed` is the type of its names. */
++export interface ZipperLambda extends TypeLambda {
++  readonly type: Zipper<this["Fixed"], this["Value"]>;
++}
++
++/** `Zipper` as a functor and a comonad in the value at each entry. */
++export const zipperComonad: Comonad<ZipperLambda> = { map, extend, extract };
++
++/** `Zipper` as a context whose values can be traversed. */
++export const zipperTraversable: Traversable<ZipperLambda> = { map, traverse };
++
++/** `Tree` as a context whose values can be traversed. */
++export const treeTraversable: Traversable<TreeLambda> = {
++  map: mapTree,
++  traverse: traverseTree,
++};
+diff --git a/src/domain/zipper-traverse.ts b/src/domain/zipper-traverse.ts
+new file mode 100644
+index 0000000..b598781
+--- /dev/null
++++ b/src/domain/zipper-traverse.ts
+@@ -0,0 +1,49 @@
++import { pipe } from "./flow.ts";
++import { traverseList } from "./traverse-list.ts";
++import type { Tree } from "./tree.ts";
++import type { Applicative } from "./type-classes.ts";
++import type { Kind, TypeLambda } from "./type-lambda.ts";
++import type { Zipper } from "./zipper.ts";
++import { atTop, focusOf } from "./zipper.ts";
++import { map } from "./zipper-extend.ts";
++import { fill, valuesOf } from "./zipper-rebuild.ts";
++
++/**
++ * Runs a step for the value of every entry of the whole tree, and collects
++ * what the steps give in one zipper with the same focus. The order is that of
++ * an indented list, from the top: an entry, then the entries below it. It
++ * does not depend on the focus.
++ */
++export const traverse = <F extends TypeLambda>(applicative: Applicative<F>) => {
++  const overList = traverseList(applicative);
++  return <X, A, B>(step: (value: A) => Kind<F, X, B>) => {
++    const collect = overList<X, A, B>(step);
++    return <N>(zipper: Zipper<N, A>): Kind<F, X, Zipper<N, B>> => {
++      const put = applicative.map((values: ReadonlyArray<B>) =>
++        fill(zipper, values),
++      );
++      return pipe(zipper, valuesOf, collect, put<X>);
++    };
++  };
++};
++
++/** Does the same for a tree. */
++export const traverseTree = <F extends TypeLambda>(
++  applicative: Applicative<F>,
++) => {
++  const overZipper = traverse(applicative);
++  return <X, A, B>(step: (value: A) => Kind<F, X, B>) => {
++    const run = overZipper<X, A, B>(step);
++    return <N>(tree: Tree<N, A>): Kind<F, X, Tree<N, B>> => {
++      const toTree = applicative.map(focusOf<N, B>);
++      return pipe(tree, atTop, run, toTree<X>);
++    };
++  };
++};
++
++/** Changes the value of every entry of a tree. */
++export const mapTree = <A, B>(change: (value: A) => B) => {
++  const changeAll = map(change);
++  return <N>(tree: Tree<N, A>): Tree<N, B> =>
++    pipe(tree, atTop, changeAll, focusOf);
++};
+diff --git a/src/facade/safe-result.ts b/src/facade/safe-result.ts
+index b26c2aa..1938dc7 100644
+--- a/src/facade/safe-result.ts
++++ b/src/facade/safe-result.ts
+@@ -61,12 +61,14 @@ export const safeReader =
+   (anchor, endpoint, text) =>
+     pipe(read(anchor, endpoint, text), toSafe(convert));
+ 
+-const safeSuccess = <Data>(data: Data): SafeResult<Data, never> => ({
++export const safeSuccess = <Data>(data: Data): SafeResult<Data, never> => ({
+   success: true,
+   data,
+ });
+ 
+-const safeFailure = <Failure>(error: Failure): SafeResult<never, Failure> => ({
++export const safeFailure = <Failure>(
++  error: Failure,
++): SafeResult<never, Failure> => ({
+   success: false,
+   error,
+ });
+diff --git a/src/facade/zipper/changing.ts b/src/facade/zipper/changing.ts
+index dfeadd9..f8b3a79 100644
+--- a/src/facade/zipper/changing.ts
++++ b/src/facade/zipper/changing.ts
+@@ -1,6 +1,7 @@
+ import { pipe } from "../../domain/flow.ts";
+ import type { Given, Waiting } from "../../domain/route-zipper.ts";
+ import type { Zipper } from "../../domain/zipper.ts";
++import type { Traversal } from "../../features/checked-changes.ts";
+ import * as core from "../../features/checked-changes.ts";
+ import { changeFailure } from "../../format/public-zipper-failure.ts";
+ import { valueOrThrow } from "../throwing.ts";
+@@ -14,6 +15,14 @@ import { valueOrThrow } from "../throwing.ts";
+ 
+ const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
+ 
++/** A traversal that gives back the kind of zipper that it got. */
++export interface TypedTraversal<N, A, W, C> extends Omit<
++  Traversal<unknown, A, C>,
++  "put"
++> {
++  readonly put: <B>(values: ReadonlyArray<B>) => Given<N, B, W>;
++}
++
+ /**
+  * Gives every entry of the whole tree a new value, and keeps the names, the
+  * order, and the focus. `change` gets a zipper at the entry, so the new value
+@@ -85,3 +94,19 @@ export function map<N, A, B>(
+ ): unknown {
+   return pipe(core.mapWith(focused, change), changedOrThrow);
+ }
++
++/**
++ * Takes a zipper apart for a traversal, or throws as `extend` does. The
++ * zipper that `put` makes knows its way if the first one did.
++ */
++export function traversalOrThrow<N, A, C, W>(
++  focused: Waiting<N, A, W>,
++  step: (value: A) => C,
++): TypedTraversal<N, A, W, C>;
++/** Takes any zipper apart. */
++export function traversalOrThrow<N, A, C>(
++  focused: Zipper<N, A>,
++  step: (value: A) => C,
++): unknown {
++  return pipe(core.traversalOf(focused, step), changedOrThrow);
++}
+diff --git a/src/facade/zipper/index.ts b/src/facade/zipper/index.ts
+index 1957e20..ca5dcc6 100644
+--- a/src/facade/zipper/index.ts
++++ b/src/facade/zipper/index.ts
+@@ -5,9 +5,13 @@ export { edit, replace } from "./replacing.ts";
+ export { safeInsert, safeRemove, safeRename } from "./editing.ts";
+ export { routeTree, safeRouteTree, safeTree, tree } from "./making.ts";
+ export { safeDown, safeFollow, safeRouteTo, safeUp } from "./moving.ts";
++export type { TraverseOptions } from "./promises.ts";
++export { sequenceAsync, traverseAsync } from "./promises.ts";
++export { safeSequence, safeTraverse } from "./traversing.ts";
+ export type { NameRefusal, PathRefusal } from "../../format/coded-failure.ts";
+ export type { InvalidRoute } from "../../format/coded-route-failure.ts";
+ export type {
++  InvalidConcurrency,
+   InvalidEntries,
+   InvalidRouteEntries,
+   InvalidTree,
+diff --git a/src/facade/zipper/promises.ts b/src/facade/zipper/promises.ts
+new file mode 100644
+index 0000000..9ac1077
+--- /dev/null
++++ b/src/facade/zipper/promises.ts
+@@ -0,0 +1,108 @@
++import { pipe } from "../../domain/flow.ts";
++import { length } from "../../domain/list.ts";
++import type { Given, Waiting } from "../../domain/route-zipper.ts";
++import { checkConcurrency } from "../../domain/zipper-kind.ts";
++import { concurrencyFailure } from "../../format/public-zipper-failure.ts";
++import { valueOrThrow } from "../throwing.ts";
++import type { TypedTraversal } from "./changing.ts";
++import { traversalOrThrow } from "./changing.ts";
++
++// This is the only file of the library that waits for promises. The lint
++// allows them here, with a loop and variables, and nowhere else.
++
++/** How many calls run at once: a whole number from 1, or `Infinity`. */
++export interface TraverseOptions {
++  readonly concurrency?: number | undefined;
++}
++
++/** One at a time, as `Effect.forEach` does. This is the only place for it. */
++const defaultConcurrency = 1;
++
++const limitOrThrow = /* @__PURE__ */ valueOrThrow(concurrencyFailure);
++
++/**
++ * Calls `step` with the value of every entry of the whole tree, waits for what
++ * it promises, and gives a zipper with the same names, order, and focus. The
++ * calls start in the order of an indented list, from the top: an entry, then
++ * the entries below it. One call runs at a time, or as many as `concurrency`
++ * says. Hodos reads no file itself. `step` can.
++ *
++ * The first failure that Hodos learns of ends the traversal. The result is
++ * rejected with its reason, and no new call starts. When Hodos learns of it
++ * depends on the failure:
++ *
++ * - A step that throws is known at once. Nothing starts after it.
++ * - A rejected promise is known a moment later, because JavaScript tells of it
++ *   only after the code that is running now. With one call at a time, nothing
++ *   starts in between. With a higher limit, two kinds of call can: the other
++ *   calls of the first group, which start together, and a call that follows
++ *   one that succeeded just before the rejection. The limit still holds.
++ *
++ * So if a step throws in that moment, its error is the reason, and not that of
++ * the promise that was rejected before. With one call at a time, the reason is
++ * always that of the first failure in the order of the tree.
++ *
++ * Calls that are running go on after a failure, because JavaScript cannot stop
++ * them. What they give is dropped.
++ *
++ * For a value of the wrong kind it throws a plain `Error` at once, as the other
++ * functions do, and starts nothing. The `code` of the `cause` is `NotAZipper`,
++ * `NotAFunction`, or `InvalidConcurrency` for a limit that is not a whole
++ * number from 1 or `Infinity`.
++ *
++ * @example
++ * ```ts
++ * const load = (path: string) => readFile(path, "utf8");
++ * const contents = await traverseAsync(paths, load, { concurrency: 8 });
++ * ```
++ */
++export const traverseAsync = <N, A, B, W>(
++  focused: Waiting<N, A, W>,
++  step: (value: A) => Promise<B>,
++  { concurrency = defaultConcurrency }: TraverseOptions = {},
++): Promise<Given<N, B, W>> => {
++  const traversal = traversalOrThrow(focused, step);
++  return runAll(traversal, pipe(concurrency, checkConcurrency, limitOrThrow));
++};
++
++/**
++ * Turns a tree of promises into one promise of a tree. The work of each has
++ * started already, so this cannot limit how many run at once. The result is
++ * rejected as soon as one of them is. It is `traverseAsync` with a step that
++ * changes nothing and no limit, so it takes real promises only. For a tree of
++ * functions that start the work, use
++ * `traverseAsync(focused, start => start())`, which can limit it.
++ */
++export const sequenceAsync = <N, B, W>(
++  focused: Waiting<N, Promise<B>, W>,
++): Promise<Given<N, B, W>> =>
++  traverseAsync(focused, promise => promise, { concurrency: Infinity });
++
++/** Starts as many workers as may run at once. They share one list of values. */
++const runAll = async <N, A, B, W>(
++  { values, step, put }: TypedTraversal<N, A, W, Promise<B>>,
++  concurrency: number,
++): Promise<Given<N, B, W>> => {
++  const results: Array<B> = [];
++  const waiting = values.entries();
++  let isStopped = false;
++  const stop = () => {
++    isStopped = true;
++  };
++  const work = async () => {
++    for (const [index, value] of waiting) {
++      if (isStopped) return;
++      // If the step throws, the worker ends here, and the way stays closed.
++      isStopped = true;
++      const promise = step(value);
++      // Listening to the promise itself is the soonest that it can be known.
++      promise.catch(stop);
++      isStopped = false;
++      results[index] = await promise;
++    }
++  };
++  await Promise.all(
++    Array.from({ length: Math.min(concurrency, length(values)) }, work),
++  );
++  return put(results);
++};
+diff --git a/src/facade/zipper/traversing.ts b/src/facade/zipper/traversing.ts
+new file mode 100644
+index 0000000..d1efd4e
+--- /dev/null
++++ b/src/facade/zipper/traversing.ts
+@@ -0,0 +1,50 @@
++import type { Given, Waiting } from "../../domain/route-zipper.ts";
++import { flow, identity, pipe } from "../../domain/flow.ts";
++import type { Result } from "../../domain/result.ts";
++import { fail, map, match, succeed } from "../../domain/result.ts";
++import { traverseResults } from "../../domain/traverse-results.ts";
++import type { SafeResult } from "../safe-result.ts";
++import { safeFailure, safeSuccess } from "../safe-result.ts";
++import { traversalOrThrow } from "./changing.ts";
++
++/**
++ * Calls `step` with the value of every entry of the whole tree, and collects
++ * the data that it returns in a zipper with the same names, order, and focus.
++ * The order of the calls is that of an indented list, from the top: an entry,
++ * then the entries below it. It does not depend on the focus. If a step
++ * fails, that failure is the result, and `step` is not called again.
++ *
++ * To work out the new value from more than the old one, use `extend` first.
++ *
++ * It throws a plain `Error` whose `cause` has the code `NotAZipper` or
++ * `NotAFunction` for a value of the wrong kind.
++ */
++export const safeTraverse = <N, A, B, E, W>(
++  focused: Waiting<N, A, W>,
++  step: (value: A) => SafeResult<B, E>,
++): SafeResult<Given<N, B, W>, E> => {
++  const traversal = traversalOrThrow(focused, step);
++  const collect = traverseResults(flow(traversal.step, toResult<B, E>));
++  return pipe(
++    collect(traversal.values),
++    map(traversal.put<B>),
++    match({
++      onSuccess: safeSuccess<Given<N, B, W>>,
++      onFailure: safeFailure<E>,
++    }),
++  );
++};
++
++/**
++ * Turns a tree of results into one result with a tree. It is `safeTraverse`
++ * with a step that changes nothing.
++ */
++export const safeSequence = <N, B, E, W>(
++  focused: Waiting<N, SafeResult<B, E>, W>,
++): SafeResult<Given<N, B, W>, E> =>
++  safeTraverse<N, SafeResult<B, E>, B, E, W>(focused, identity);
++
++const toResult = <Data, Failure>(
++  result: SafeResult<Data, Failure>,
++): Result<Data, Failure> =>
++  result.success ? succeed(result.data) : fail(result.error);
+diff --git a/src/features/checked-changes.ts b/src/features/checked-changes.ts
+index 08107c4..400b395 100644
+--- a/src/features/checked-changes.ts
++++ b/src/features/checked-changes.ts
+@@ -7,6 +7,7 @@ import type { Zipper } from "../domain/zipper.ts";
+ import * as extension from "../domain/zipper-extend.ts";
+ import type { NotAZipper } from "../domain/zipper-kind.ts";
+ import { checkZipper } from "../domain/zipper-kind.ts";
++import { fill, valuesOf } from "../domain/zipper-rebuild.ts";
+ 
+ // The functions that look at every entry of a tree.
+ 
+@@ -29,6 +30,31 @@ export const mapWith = <N, A, B>(
+   return withCheckedChange(zipper, change, run);
+ };
+ 
++/**
++ * What a library needs to run a step for each value in its own way: the list
++ * of the values, the step, and the function that puts the new values into a
++ * zipper with the same focus. The new list needs one value for each old one.
++ */
++export interface Traversal<N, A, C> {
++  readonly values: ReadonlyArray<A>;
++  readonly step: (value: A) => C;
++  readonly put: <B>(values: ReadonlyArray<B>) => Zipper<N, B>;
++}
++
++/** Checks a zipper and a step, and takes them apart for a traversal. */
++export const traversalOf = <N, A, C>(
++  zipper: Zipper<N, A>,
++  step: (value: A) => C,
++): Result<Traversal<N, A, C>, NotAZipper | NotAFunction> => {
++  const prepare = (checked: typeof step): Traversal<N, A, C> => ({
++    values: valuesOf(zipper),
++    // A library can pass more arguments, such as the index of the value.
++    step: value => checked(value),
++    put: values => fill(zipper, values),
++  });
++  return withCheckedChange(zipper, step, prepare);
++};
++
+ /** Checks the zipper first, then its change, before running the operation. */
+ const withCheckedChange = <F, Changed>(
+   zipper: unknown,
+diff --git a/test/domain/comonad-laws.ts b/test/domain/comonad-laws.ts
+new file mode 100644
+index 0000000..cc1422a
+--- /dev/null
++++ b/test/domain/comonad-laws.ts
+@@ -0,0 +1,79 @@
++import assert from "node:assert/strict";
++import type { Comonad, Monad } from "../../src/domain/type-classes.ts";
++import { composeK } from "../../src/domain/type-classes.ts";
++import type { Kind, TypeLambda } from "../../src/domain/type-lambda.ts";
++
++/**
++ * Checks every law of a functor and a comonad that `type-classes.ts` lists.
++ * `read` tells everything that can be seen of a value. It is also used as a
++ * function for `extend`, because no other function can tell more values apart.
++ */
++export const checkComonad = <F extends TypeLambda, X>(
++  { map, extend, extract }: Comonad<F>,
++  values: ReadonlyArray<Kind<F, X, number>>,
++  read: (value: Kind<F, X, number> | Kind<F, X, string>) => string,
++) => {
++  const extractNumber = (value: Kind<F, X, number>) =>
++    extract<X, number>(value);
++  const tell = extend<X, number, string>(read);
++  const tellAgain = extend<X, string, string>(read);
++  const same = (value: number) => value;
++  const write = (value: number) => `<${String(value)}>`;
++  const twice = (text: string) => text + text;
++  const writeTwice = (value: number) => twice(write(value));
++  for (const value of values) {
++    assert.equal(
++      read(extend<X, number, number>(extractNumber)(value)),
++      read(value),
++      "left identity",
++    );
++    assert.equal(
++      extract<X, string>(tell(value)),
++      read(value),
++      "right identity",
++    );
++    const both = (part: Kind<F, X, number>) => read(tell(part));
++    assert.equal(
++      read(tellAgain(tell(value))),
++      read(extend<X, number, string>(both)(value)),
++      "associativity",
++    );
++    assert.equal(read(map(same)<X>(value)), read(value), "map identity");
++    assert.equal(
++      read(map(twice)<X>(map(write)<X>(value))),
++      read(map(writeTwice)<X>(value)),
++      "map composition",
++    );
++    const writeHere = (part: Kind<F, X, number>) => write(extractNumber(part));
++    assert.equal(
++      read(map(write)<X>(value)),
++      read(extend<X, number, string>(writeHere)(value)),
++      "map as an extend",
++    );
++  }
++};
++
++/** Checks that `composeK` joins steps, and that `of` changes nothing. */
++export const checkComposeK = <F extends TypeLambda, X>(
++  instance: Monad<F>,
++  steps: ReadonlyArray<(value: number) => Kind<F, X, number>>,
++  inputs: ReadonlyArray<number>,
++) => {
++  type Step = (value: number) => Kind<F, X, number>;
++  const compose = composeK<F>(instance);
++  const join = (first: Step, second: Step): Step =>
++    compose<X, number, number, number>(first, second);
++  const nothing = (value: number) => instance.of<X, number>(value);
++  for (const input of inputs)
++    for (const first of steps) {
++      assert.deepEqual(join(nothing, first)(input), first(input));
++      assert.deepEqual(join(first, nothing)(input), first(input));
++      for (const second of steps)
++        for (const third of steps)
++          assert.deepEqual(
++            join(join(first, second), third)(input),
++            join(first, join(second, third))(input),
++            "associativity",
++          );
++    }
++};
+diff --git a/test/domain/long-lists.ts b/test/domain/long-lists.ts
+new file mode 100644
+index 0000000..ea2dfb6
+--- /dev/null
++++ b/test/domain/long-lists.ts
+@@ -0,0 +1,16 @@
++import assert from "node:assert/strict";
++
++/**
++ * Checks that two long lists have the same items, and shows only the first
++ * difference. `assert.deepEqual` prints every difference when it fails. The
++ * memory for that grows with the square of the length, and lists of 200,000
++ * items stopped the machine that ran the test.
++ */
++export const assertSameItems = (
++  actual: ReadonlyArray<unknown>,
++  expected: ReadonlyArray<unknown>,
++): void => {
++  assert.equal(actual.length, expected.length, "another length");
++  const index = actual.findIndex((item, at) => !Object.is(item, expected[at]));
++  assert.equal(index, -1, `item ${String(index)} differs`);
++};
+diff --git a/test/domain/traversable-laws.ts b/test/domain/traversable-laws.ts
+new file mode 100644
+index 0000000..9ea45f8
+--- /dev/null
++++ b/test/domain/traversable-laws.ts
+@@ -0,0 +1,119 @@
++import assert from "node:assert/strict";
++import type {
++  Applicative,
++  Traversable,
++} from "../../src/domain/type-classes.ts";
++import type { Kind, TypeLambda } from "../../src/domain/type-lambda.ts";
++
++/** The context that adds nothing: a value is itself. */
++export interface IdentityLambda extends TypeLambda {
++  readonly type: this["Value"];
++}
++export const identityApplicative: Applicative<IdentityLambda> = {
++  of: value => value,
++  map: change => value => change(value),
++  ap: argument => change => change(argument),
++};
++
++/** A value with a log. It shows the order in which the steps are joined. */
++export interface Logged<A> {
++  readonly log: ReadonlyArray<string>;
++  readonly value: A;
++}
++export interface LoggedLambda extends TypeLambda {
++  readonly type: Logged<this["Value"]>;
++}
++export const loggedApplicative: Applicative<LoggedLambda> = {
++  of: value => ({ log: [], value }),
++  map:
++    change =>
++    ({ log, value }) => ({ log, value: change(value) }),
++  ap: argument => change => ({
++    log: [...change.log, ...argument.log],
++    value: change.value(argument.value),
++  }),
++};
++
++/** A log around a list of answers: two contexts, one inside the other. */
++export interface BothLambda extends TypeLambda {
++  readonly type: Logged<ReadonlyArray<this["Value"]>>;
++}
++export const listApplicative: Applicative<ListLambda> = {
++  of: value => [value],
++  map: change => values => values.map(value => change(value)),
++  ap: values => changes =>
++    changes.flatMap(change => values.map(value => change(value))),
++};
++export interface ListLambda extends TypeLambda {
++  readonly type: ReadonlyArray<this["Value"]>;
++}
++const bothApplicative: Applicative<BothLambda> = {
++  of: value => loggedApplicative.of(listApplicative.of(value)),
++  map: change => both => ({
++    log: both.log,
++    value: both.value.map(value => change(value)),
++  }),
++  ap: argument => change => ({
++    log: [...change.log, ...argument.log],
++    value: change.value.flatMap(apply =>
++      argument.value.map(value => apply(value)),
++    ),
++  }),
++};
++
++/**
++ * Checks the laws of a traversable. `read` tells everything that can be seen
++ * of a value.
++ */
++export const checkTraversable = <T extends TypeLambda, Y>(
++  { map, traverse }: Traversable<T>,
++  values: ReadonlyArray<Kind<T, Y, number>>,
++  read: (value: Kind<T, Y, unknown>) => string,
++) => {
++  type Of<A> = Kind<T, Y, A>;
++  const same = (value: number) => value;
++  const add = (value: number) => value + 1;
++  const note = (value: number): Logged<number> => ({
++    log: [`f ${String(value)}`],
++    value: value * 2,
++  });
++  // Two answers for a single entry keep the lists short.
++  const choose = (value: number) => (value === 2 ? [value, -value] : [value]);
++  const both = (value: number): Logged<ReadonlyArray<number>> => {
++    const { log, value: next } = note(value);
++    return { log, value: choose(next) };
++  };
++  const inIdentity = traverse(identityApplicative);
++  const inLog = traverse(loggedApplicative)<never, number, number>(note);
++  const inList = traverse(listApplicative)<never, number, number>(choose);
++  const inBoth = traverse(bothApplicative)<never, number, number>(both);
++  const readAll = (all: ReadonlyArray<Of<number>>) =>
++    all.map(each => read(each));
++  for (const value of values) {
++    const kept: Of<number> = inIdentity<never, number, number>(same)<Y>(value);
++    assert.equal(read(kept), read(value), "identity");
++    const mapped: Of<number> = inIdentity<never, number, number>(add)<Y>(value);
++    assert.equal(read(mapped), read(map(add)<Y>(value)), "map");
++    const logged: Logged<Of<number>> = inLog<Y>(value);
++    const twice: ReadonlyArray<Of<number>> = inList<Y>(logged.value);
++    const once: Logged<ReadonlyArray<Of<number>>> = inBoth<Y>(value);
++    assert.deepEqual(once.log, logged.log, "composition");
++    assert.deepEqual(readAll(once.value), readAll(twice), "composition");
++    // Taking the value out of the log is a morphism to the plain context.
++    const valueOnly = (input: number) => note(input).value;
++    const plain: Of<number> = inIdentity<never, number, number>(valueOnly)<Y>(
++      value,
++    );
++    assert.equal(read(logged.value), read(plain), "naturality");
++    // `sequence` is `traverse` with a step that changes nothing.
++    const notes: Of<Logged<number>> = map(note)<Y>(value);
++    const pass = (step: Logged<number>) => step;
++    const sequenced: Logged<Of<number>> = traverse(loggedApplicative)<
++      never,
++      Logged<number>,
++      number
++    >(pass)<Y>(notes);
++    assert.deepEqual(sequenced.log, logged.log, "sequence");
++    assert.equal(read(sequenced.value), read(logged.value), "sequence");
++  }
++};
+diff --git a/test/domain/zipper-instances.test.ts b/test/domain/zipper-instances.test.ts
+new file mode 100644
+index 0000000..946b57c
+--- /dev/null
++++ b/test/domain/zipper-instances.test.ts
+@@ -0,0 +1,165 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { flatMap, none, some } from "../../src/domain/option.ts";
++import type { Option } from "../../src/domain/option.ts";
++import type { OptionLambda } from "../../src/domain/option-instances.ts";
++import { optionMonad } from "../../src/domain/option-instances.ts";
++import * as posix from "../../src/domain/posix.ts";
++import type { Result } from "../../src/domain/result.ts";
++import { fail, succeed } from "../../src/domain/result.ts";
++import type { ResultLambda } from "../../src/domain/result-instances.ts";
++import { resultMonad } from "../../src/domain/result-instances.ts";
++import type { Segment } from "../../src/domain/segment.ts";
++import { textOf } from "../../src/domain/segment.ts";
++import type { Tree } from "../../src/domain/tree.ts";
++import { segmentKinds } from "../../src/domain/tree-name.ts";
++import { makeTree } from "../../src/domain/tree.ts";
++import { composeK } from "../../src/domain/type-classes.ts";
++import type { Zipper } from "../../src/domain/zipper.ts";
++import {
++  atTop,
++  children,
++  down,
++  extract,
++  follow,
++  root,
++  segments,
++} from "../../src/domain/zipper.ts";
++import type {
++  TreeLambda,
++  ZipperLambda,
++} from "../../src/domain/zipper-instances.ts";
++import {
++  treeTraversable,
++  zipperComonad,
++  zipperTraversable,
++} from "../../src/domain/zipper-instances.ts";
++import { valuesOf } from "../../src/domain/zipper-rebuild.ts";
++import { checkComonad, checkComposeK } from "./comonad-laws.ts";
++import { name } from "./fixtures.ts";
++import { assertSameItems } from "./long-lists.ts";
++import { traverseList } from "../../src/domain/traverse-list.ts";
++import {
++  checkTraversable,
++  identityApplicative,
++  loggedApplicative,
++} from "./traversable-laws.ts";
++
++type Posix = Zipper<Segment<"posix">, number>;
++type Below = Readonly<Record<string, Tree<Segment<"posix">, number>>>;
++
++const treeOf = (value: number, below: Below = {}) => {
++  const entryOf = ([text, tree]: readonly [
++    string,
++    Tree<Segment<"posix">, number>,
++  ]) => ({
++    name: name(posix, text),
++    tree,
++  });
++  const entries = Object.entries(below).map(entryOf);
++  const result = makeTree({ kind: segmentKinds.posix, value, entries });
++  assert.ok("success" in result);
++  return result.success;
++};
++
++type Places<A> = ReadonlyArray<Zipper<Segment<"posix">, A>>;
++
++const everyPlace = <A>(zipper: Zipper<Segment<"posix">, A>): Places<A> => [
++  zipper,
++  ...children(zipper).flatMap(everyPlace),
++];
++
++const top: Posix = atTop(
++  treeOf(1, { b: treeOf(2, { a: treeOf(3), c: treeOf(2) }), a: treeOf(4) }),
++);
++
++const pathOf = (zipper: Zipper<Segment<"posix">, unknown>) =>
++  segments(zipper).map(textOf).join("/");
++
++/** Writes the focus, and the path and the value of every entry. */
++const read = (zipper: Zipper<Segment<"posix">, unknown>): string => {
++  const readPlace = (place: Zipper<Segment<"posix">, unknown>) => [
++    pathOf(place),
++    extract(place),
++  ];
++  const places = everyPlace(atTop(root(zipper))).map(readPlace);
++  return JSON.stringify([pathOf(zipper), places]);
++};
++
++await test("Zipper obeys the functor and comonad laws", () => {
++  const places = everyPlace(top);
++  assert.equal(new Set(places.map(read)).size, 5);
++  checkComonad<ZipperLambda, Segment<"posix">>(zipperComonad, places, read);
++});
++
++await test("composeK joins the steps of Option and Result", () => {
++  const half = (value: number): Option<number> =>
++    value % 2 === 0 ? some(value / 2) : none();
++  const less = (value: number): Option<number> =>
++    value > 0 ? some(value - 1) : none();
++  checkComposeK<OptionLambda, never>(optionMonad, [half, less], [0, 1, 2, 6]);
++  const halve = (value: number): Result<number, string> =>
++    value % 2 === 0 ? succeed(value / 2) : fail(`odd ${String(value)}`);
++  const lower = (value: number): Result<number, string> =>
++    value > 0 ? succeed(value - 1) : fail("zero");
++  checkComposeK<ResultLambda, string>(resultMonad, [halve, lower], [0, 1, 6]);
++  const join = composeK<OptionLambda>(optionMonad);
++  assert.deepEqual(join<never, number, number, number>(half, less)(6), some(2));
++  assert.deepEqual(join<never, number, number, number>(less, half)(6), none());
++});
++
++await test("S5: follow is the down steps joined by composeK", () => {
++  const join = composeK<OptionLambda>(optionMonad);
++  type Step = (zipper: Posix) => Option<Posix>;
++  const joinSteps = (first: Step, second: Step): Step =>
++    join<never, Posix, Posix, Posix>(first, second);
++  const words = [[], ["b"], ["x"], ["b", "a"], ["b", "x"], ["x", "a"]];
++  for (const word of words) {
++    const names = word.map(text => name(posix, text));
++    const steps = names.map((each): Step => down(each));
++    const joined = steps.reduce(joinSteps, some<Posix>);
++    const readOption = flatMap((zipper: Posix) => some(read(zipper)));
++    assert.deepEqual(
++      readOption(follow(names)(top)),
++      readOption(joined(top)),
++      word.join("/"),
++    );
++  }
++});
++
++await test("Zipper and Tree obey the laws of a traversable", () => {
++  const places = everyPlace(top);
++  type Names = Segment<"posix">;
++  checkTraversable<ZipperLambda, Names>(zipperTraversable, places, read);
++  const readTree = (tree: Tree<Names, unknown>) => read(atTop(tree));
++  const trees = [root(top), treeOf(1)];
++  checkTraversable<TreeLambda, Names>(treeTraversable, trees, readTree);
++});
++
++await test("S15, S16: the order is that of the tree at every focus", () => {
++  const note = (value: number) => ({ log: [String(value)], value });
++  const run = zipperTraversable.traverse(loggedApplicative);
++  for (const place of everyPlace(top)) {
++    const { log, value } = run<never, number, number>(note)(place);
++    assert.deepEqual(log, ["1", "2", "3", "2", "4"]);
++    assert.equal(read(value), read(place));
++  }
++});
++
++await test("a list of 200,000 items keeps each one in its place", () => {
++  const items = Array.from({ length: 200_000 }, (_, index) => index);
++  const add = (item: number) => item + 1;
++  const run = traverseList(identityApplicative)<never, number, number>(add);
++  assertSameItems(run(items), items.map(add));
++});
++
++await test("a tree of 100,000 levels keeps each value in its place", () => {
++  const levels = Array.from({ length: 100_000 }, (_, index) => index);
++  const inside = (below: Tree<Segment<"posix">, number>, level: number) =>
++    treeOf(level + 1, { a: below });
++  const deep = atTop(levels.reduce(inside, treeOf(0)));
++  const run = zipperTraversable.traverse(identityApplicative);
++  const same = (value: number) => value;
++  const done = run<never, number, number>(same)<Segment<"posix">>(deep);
++  assertSameItems(valuesOf(done), valuesOf(deep));
++});
+diff --git a/test/facade/zipper-large.test.ts b/test/facade/zipper-large.test.ts
+new file mode 100644
+index 0000000..4a3ad1a
+--- /dev/null
++++ b/test/facade/zipper-large.test.ts
+@@ -0,0 +1,127 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { posix } from "../../src/facade/index.ts";
++import type { Segment, Tree, Zipper } from "../../src/facade/zipper/index.ts";
++import {
++  children,
++  extend,
++  extract,
++  map,
++  replace,
++  root,
++  safeDown,
++  safeFollow,
++  safeInsert,
++  safeRemove,
++  safeRename,
++  safeTraverse,
++  safeUp,
++  segments,
++  traverseAsync,
++  tree,
++  zipper,
++} from "../../src/facade/zipper/index.ts";
++import { assertSameItems } from "../domain/long-lists.ts";
++import { dataOf } from "./zipper-subjects.ts";
++
++// A tree so deep, or a folder so wide, that a function that calls itself for
++// each level, or passes each entry as an argument, fills the stack.
++
++const size = 100_000;
++const name = posix.segment("a");
++const numbers = Array.from({ length: size }, (_, index) => index);
++
++/** The top has the value `size`, and the entry at the bottom has 0. */
++const deep = numbers.reduce<Tree<Segment<"posix">, number>>(
++  (below, level) => tree("posix", level + 1, [[name, below]]),
++  tree("posix", 0),
++);
++const toBottom = posix.directory(numbers.map(() => name));
++const bottomOf = <A>(whole: Tree<Segment<"posix">, A>) =>
++  dataOf(safeFollow(zipper(whole), toBottom));
++
++const fileName = (index: number) => posix.segment(`file ${String(index)}`);
++// Node takes 120,000 arguments in one call, so a smaller folder would not
++// show a function that passes each entry as an argument.
++const width = 200_000;
++const entries = Array.from({ length: width }, (_, index) => index);
++const wide = tree(
++  "posix",
++  -1,
++  entries.map(index => [fileName(index), tree("posix", index)] as const),
++);
++const valuesBelow = <A>(focused: Zipper<Segment<"posix">, A>) =>
++  children(focused).map(extract);
++
++await test("a zipper goes down and up 100,000 levels", () => {
++  const bottom = bottomOf(deep);
++  assert.equal(extract(bottom), 0);
++  assert.equal(segments(bottom).length, size);
++  let current = bottom;
++  for (const level of numbers) {
++    current = dataOf(safeUp(current));
++    assert.equal(extract(current), level + 1);
++  }
++  assert.equal(root(current), deep);
++});
++
++await test("an edit 100,000 levels down reaches the root", () => {
++  const edited = replace(bottomOf(deep), tree("posix", 7));
++  assert.equal(extract(bottomOf(root(edited))), 7);
++  const renamed = dataOf(safeRename(edited, posix.segment("b")));
++  assert.equal(safeFollow(zipper(root(renamed)), toBottom).success, false);
++  const removed = dataOf(safeRemove(edited));
++  assert.equal(segments(removed).length, size - 1);
++  assert.equal(children(removed).length, 0);
++});
++
++await test("extend and map go through 100,000 levels", () => {
++  const bottom = bottomOf(deep);
++  const doubled = extend(bottom, here => extract(here) * 2);
++  assert.equal(segments(doubled).length, size);
++  assert.equal(extract(doubled), 0);
++  assert.equal(extract(dataOf(safeUp(doubled))), 2);
++  assert.equal(extract(zipper(root(doubled))), size * 2);
++  assert.equal(extract(map(zipper(deep), String)), String(size));
++});
++
++await test("a folder with 200,000 entries works", () => {
++  const top = zipper(wide);
++  const last = dataOf(safeDown(top, fileName(width - 1)));
++  assert.equal(extract(last), width - 1);
++  const edited = dataOf(safeUp(replace(last, tree("posix", 7))));
++  assert.equal(valuesBelow(edited).at(-1), 7);
++  assert.equal(valuesBelow(dataOf(safeRemove(last))).length, width - 1);
++  const added = dataOf(safeInsert(top, name, tree("posix", 8)));
++  assert.equal(valuesBelow(added).at(-1), 8);
++  const next = extend(last, here => extract(here) + 1);
++  assert.equal(extract(next), width);
++  const expected = entries.map(index => index + 1);
++  assertSameItems(valuesBelow(dataOf(safeUp(next))), expected);
++});
++
++/** The values from the top down, for one long chain or one wide folder. */
++const everyValue = (top: Zipper<Segment<"posix">, number>) => {
++  const values: Array<number> = [];
++  let level = [top];
++  while (level.length > 0) {
++    for (const each of level) values.push(extract(each));
++    level = level.flatMap(each => children(each));
++  }
++  return values;
++};
++
++await test("traverse goes through many levels and entries", async () => {
++  const add = (value: number) => value + 1;
++  const succeed = (value: number) =>
++    ({ success: true, data: add(value) }) as const;
++  for (const whole of [deep, wide]) {
++    const top = zipper(whole);
++    const all = [
++      dataOf(safeTraverse(top, succeed)),
++      await traverseAsync(top, value => Promise.resolve(add(value))),
++    ];
++    const expected = everyValue(top).map(add);
++    for (const done of all) assertSameItems(everyValue(done), expected);
++  }
++});
+diff --git a/test/facade/zipper-promise-failures.test.ts b/test/facade/zipper-promise-failures.test.ts
+new file mode 100644
+index 0000000..0c3c387
+--- /dev/null
++++ b/test/facade/zipper-promise-failures.test.ts
+@@ -0,0 +1,149 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { traverseAsync, tree, zipper } from "../../src/facade/zipper/index.ts";
++import { posix } from "../../src/facade/index.ts";
++
++// Which calls start around a failure, as an exact list. A step can throw,
++// return a promise that is rejected already, or return one that is rejected
++// later. Only the first of these can be known at once.
++
++/** Seven entries, with the values 0 to 6 in the order of the tree. */
++const focused = zipper(
++  tree(
++    "posix",
++    0,
++    [1, 2, 3, 4, 5, 6].map(
++      value => [posix.segment(String(value)), tree("posix", value)] as const,
++    ),
++  ),
++);
++const last = 6;
++const upTo = (end: number) =>
++  Array.from({ length: Math.min(end, last) + 1 }, (_, value) => value);
++
++const pause = async (turns: number) => {
++  for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
++};
++
++/** Runs a traversal to its end, and long enough to see a late call. */
++const run = async (
++  answer: (value: number) => Promise<number>,
++  concurrency: number,
++  meanwhile: () => void = () => undefined,
++) => {
++  const called: Array<number> = [];
++  const step = (value: number) => {
++    called.push(value);
++    return answer(value);
++  };
++  const running = Promise.allSettled([
++    traverseAsync(focused, step, { concurrency }),
++  ]);
++  await pause(5);
++  meanwhile();
++  const [outcome] = await running;
++  await pause(500);
++  assert.ok(outcome.status === "rejected");
++  return { called, reason: String(outcome.reason) };
++};
++
++const errorAt = (value: number) => new Error(`E${String(value)}`);
++
++const failures = {
++  throws: (value: number): Promise<number> => assert.fail(errorAt(value)),
++  "is rejected already": (value: number) =>
++    Promise.reject<number>(errorAt(value)),
++  "is rejected later": async (value: number) => {
++    await pause(20);
++    return Promise.reject<number>(errorAt(value));
++  },
++};
++
++const cases = Object.entries(failures).flatMap(([title, fail]) =>
++  [0, 3, last].flatMap(bad =>
++    [1, 2, 3, Infinity].map(limit => ({ title, fail, bad, limit })),
++  ),
++);
++
++const titleOf = (title: string, bad: number, limit: number) =>
++  `entry ${String(bad)} ${title}, limit ${String(limit)}`;
++
++for (const { title, fail, bad, limit } of cases)
++  await test(titleOf(title, bad, limit), async () => {
++    // Those before it succeed at once. Those after it run for long.
++    const answer = (value: number) => {
++      if (value === bad) return fail(value);
++      return value < bad
++        ? Promise.resolve(value)
++        : pause(100).then(() => value);
++    };
++    const { called, reason } = await run(answer, limit);
++    // After a throw nothing starts. A rejection is known a moment later,
++    // so the other places can be taken, and no more than those.
++    const others = title === "throws" ? 0 : limit - 1;
++    assert.deepEqual(called, upTo(bad + others));
++    assert.equal(reason, `Error: E${String(bad)}`);
++  });
++
++await test("a throw is reported before a rejection not yet known", async () => {
++  const answer = (value: number) =>
++    value === 0
++      ? failures["is rejected already"](value)
++      : failures.throws(value);
++  assert.deepEqual(await run(answer, 2), {
++    called: [0, 1],
++    reason: "Error: E1",
++  });
++});
++
++/** Promises for the first two entries that a test ends by itself. */
++const controlled = () => {
++  const ends: Array<{ succeed: () => void; refuse: () => void }> = [];
++  const promises = [0, 1].map(
++    value =>
++      new Promise<number>((resolve, reject) => {
++        ends.push({
++          succeed: () => {
++            resolve(value);
++          },
++          refuse: () => {
++            reject(errorAt(value));
++          },
++        });
++      }),
++  );
++  const [zero, one] = ends;
++  assert.ok(zero !== undefined && one !== undefined);
++  return { promises, zero, one };
++};
++
++await test("a rejection before a success stops the next call", async () => {
++  const { promises, zero, one } = controlled();
++  const answer = (value: number) => promises[value] ?? Promise.resolve(value);
++  const result = await run(answer, 2, () => {
++    one.refuse();
++    zero.succeed();
++  });
++  assert.deepEqual(result, { called: [0, 1], reason: "Error: E1" });
++});
++
++await test("a success before a rejection starts one more call", async () => {
++  const { promises, zero, one } = controlled();
++  const answer = (value: number) => promises[value] ?? Promise.resolve(value);
++  const both = () => {
++    zero.succeed();
++    one.refuse();
++  };
++  const result = await run(answer, 2, both);
++  assert.deepEqual(result, { called: [0, 1, 2], reason: "Error: E1" });
++});
++
++await test("a throw in that one more call is what is reported", async () => {
++  const { promises, zero, one } = controlled();
++  const answer = (value: number) => promises[value] ?? failures.throws(value);
++  const result = await run(answer, 2, () => {
++    zero.succeed();
++    one.refuse();
++  });
++  assert.deepEqual(result, { called: [0, 1, 2], reason: "Error: E2" });
++});
+diff --git a/test/facade/zipper-promises.test.ts b/test/facade/zipper-promises.test.ts
+new file mode 100644
+index 0000000..a6cfc4b
+--- /dev/null
++++ b/test/facade/zipper-promises.test.ts
+@@ -0,0 +1,177 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { TraverseOptions } from "../../src/facade/zipper/index.ts";
++import {
++  extract,
++  map,
++  root,
++  sequenceAsync,
++  traverseAsync,
++} from "../../src/facade/zipper/index.ts";
++import * as oracle from "../domain/zipper-oracle.ts";
++import type { Posix } from "./zipper-subjects.ts";
++import { rowsOf, stateOf, zipperOf } from "./zipper-subjects.ts";
++
++/** Seven entries, with the values 0 to 6 in the order of the rows. */
++const rows = ["", "/b", "/b/x", "/b/y", "/a", "/a/x", "/c"].map(
++  (path, index) => [path, index] as const,
++);
++const state = { rows, at: "/a" };
++const focused: Posix = zipperOf(state);
++
++const pause = (turns: number): Promise<void> =>
++  turns === 0
++    ? Promise.resolve()
++    : Promise.resolve().then(() => pause(turns - 1));
++
++/** Runs a traversal, and records the calls and how many ran at once. */
++const observe = async (
++  isBad: (value: number) => boolean,
++  options?: TraverseOptions,
++  turnsOf: (value: number) => number = value => 20 - 2 * value,
++) => {
++  const called: Array<number> = [];
++  let running = 0;
++  let most = 0;
++  const step = async (value: number) => {
++    called.push(value);
++    running += 1;
++    most = Math.max(most, running);
++    await pause(turnsOf(value));
++    running -= 1;
++    return isBad(value)
++      ? Promise.reject(new Error(`bad ${String(value)}`))
++      : value * 10;
++  };
++  const [outcome] = await Promise.allSettled([
++    traverseAsync(focused, step, options),
++  ]);
++  const atFailure = called.length;
++  await pause(200);
++  assert.equal(called.length, atFailure, "a call started after the end");
++  return { outcome, called, most };
++};
++
++const reasonOf = (outcome: PromiseSettledResult<unknown>) =>
++  outcome.status === "rejected" ? String(outcome.reason) : outcome.status;
++
++const good = () => false;
++
++await test("one call runs at a time, in the order of the tree", async () => {
++  const { outcome, called, most } = await observe(good);
++  assert.equal(most, 1);
++  assert.deepEqual(called, [0, 1, 2, 3, 4, 5, 6]);
++  assert.ok(outcome.status === "fulfilled");
++  assert.deepEqual(stateOf(outcome.value), {
++    rows: rows.map(([path, value]) => [path, value * 10]),
++    at: "/a",
++  });
++});
++
++await test("after a failure no call starts", async () => {
++  const { outcome, called } = await observe(value => value === 2 || value > 3);
++  assert.equal(reasonOf(outcome), "Error: bad 2");
++  assert.deepEqual(called, [0, 1, 2]);
++});
++
++await test("never more than the limit run at once", async () => {
++  for (const concurrency of [1, 2, 3, 7, 8, Infinity]) {
++    const { outcome, called, most } = await observe(good, { concurrency });
++    assert.equal(most, Math.min(concurrency, 7), String(concurrency));
++    assert.equal(called.length, 7);
++    // The calls end in the reverse order, and each result has its place.
++    assert.ok(outcome.status === "fulfilled");
++    assert.deepEqual(
++      rowsOf(root(outcome.value)),
++      rows.map(([path, value]) => [path, value * 10]),
++    );
++  }
++});
++
++await test("with a limit, no call starts after a failure", async () => {
++  // Of the first three calls the third ends first, and fails.
++  const { outcome, called } = await observe(value => value === 2, {
++    concurrency: 3,
++  });
++  assert.equal(reasonOf(outcome), "Error: bad 2");
++  assert.deepEqual(called, [0, 1, 2]);
++});
++
++await test("several failures at once give the first in time", async () => {
++  const { outcome } = await observe(() => true, { concurrency: 4 });
++  assert.equal(reasonOf(outcome), "Error: bad 3");
++});
++
++await test("a step that throws is a failure like any other", async () => {
++  const called: Array<number> = [];
++  const step = (value: number) => {
++    called.push(value);
++    assert.notEqual(value, 1, "thrown");
++    return Promise.resolve(value);
++  };
++  const [outcome] = await Promise.allSettled([traverseAsync(focused, step)]);
++  assert.match(reasonOf(outcome), /thrown/);
++  assert.deepEqual(called, [0, 1]);
++});
++
++await test("a limit that is not a whole number from 1 is refused", () => {
++  const called: Array<number> = [];
++  const step = (value: number) => Promise.resolve(called.push(value));
++  for (const concurrency of [0, -1, 1.5, NaN, -Infinity])
++    assert.throws(() => traverseAsync(focused, step, { concurrency }), {
++      message: "Hodos refused the input: InvalidConcurrency",
++      cause: { code: "InvalidConcurrency" },
++    });
++  assert.deepEqual(called, []);
++});
++
++await test("sequence waits for promises that have started", async () => {
++  const promises = map(focused, value => Promise.resolve(value + 1));
++  const done = await sequenceAsync(promises);
++  assert.equal(extract(done), 5);
++  const bad = map(focused, value =>
++    pause(20 - value).then(() => Promise.reject(new Error(String(value)))),
++  );
++  const [outcome] = await Promise.allSettled([sequenceAsync(bad)]);
++  // The last entry fails first, and the result does not wait for the others.
++  assert.equal(reasonOf(outcome), "Error: 6");
++});
++
++await test("sequence does not wait for promises that never end", async () => {
++  const never = new Promise<number>(() => undefined);
++  const refuse = () => Promise.reject<number>(new Error("bad"));
++  const promises = map(focused, value =>
++    value === 6 ? pause(5).then(refuse) : never,
++  );
++  const [outcome] = await Promise.allSettled([
++    Promise.race([sequenceAsync(promises), pause(500)]),
++  ]);
++  assert.equal(reasonOf(outcome), "Error: bad");
++});
++
++await test("a limit of undefined is one call at a time", async () => {
++  const { most } = await observe(good, { concurrency: undefined });
++  assert.equal(most, 1);
++});
++
++await test("the largest whole number is a limit", async () => {
++  const concurrency = Number.MAX_SAFE_INTEGER;
++  const { outcome, most } = await observe(good, { concurrency });
++  assert.equal(outcome.status, "fulfilled");
++  assert.equal(most, 7);
++});
++
++await test("a tree of functions is started one by one", async () => {
++  const started: Array<number> = [];
++  const starts = map(focused, value => () => {
++    started.push(value);
++    return Promise.resolve(value);
++  });
++  assert.deepEqual(started, []);
++  const done = await traverseAsync(starts, start => start());
++  assert.deepEqual(stateOf(done), state);
++  assert.deepEqual(
++    started,
++    oracle.rowsAt(state, "").map(([, value]) => value),
++  );
++});
+diff --git a/test/facade/zipper-route-values.test.ts b/test/facade/zipper-route-values.test.ts
+new file mode 100644
+index 0000000..f3b570c
+--- /dev/null
++++ b/test/facade/zipper-route-values.test.ts
+@@ -0,0 +1,67 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { integer, param, pattern } from "../../src/facade/routes/index.ts";
++import type { RouteName, Zipper } from "../../src/facade/zipper/index.ts";
++import {
++  children,
++  extend,
++  extract,
++  routeTree,
++  safeInsert,
++  safeRouteTo,
++  safeTraverse,
++  zipper,
++} from "../../src/facade/zipper/index.ts";
++import { dataOf } from "./zipper-subjects.ts";
++
++// Trees of routes with `extend` and with `traverse`.
++
++type Site<A> = Zipper<RouteName, A>;
++
++const userId = param("userId", integer);
++const patternTo = (focused: Site<unknown>) =>
++  pattern(dataOf(safeRouteTo(focused)));
++/** The values of a tree, in the order of an indented list. */
++const valuesIn = <A>(focused: Site<A>): ReadonlyArray<A> => [
++  extract(focused),
++  ...children(focused).flatMap(valuesIn),
++];
++
++await test("extend gives every entry its own pattern", () => {
++  // No router reads a colon in a fixed name alike, so this tree has none.
++  const plain = zipper(
++    routeTree(0, [
++      [
++        "users",
++        routeTree(0, [[userId, routeTree(0, [["edit", routeTree(0)]])]]),
++      ],
++      ["about", routeTree(0)],
++    ]),
++  );
++  assert.deepEqual(valuesIn(extend(plain, patternTo)), [
++    "/",
++    "/users",
++    "/users/:userId",
++    "/users/:userId/edit",
++    "/about",
++  ]);
++});
++
++await test("extend works out what traverse then loads", () => {
++  const titles: Readonly<Record<string, string>> = {
++    "/": "Home",
++    "/users": "Users",
++  };
++  const load = (path: string) =>
++    path in titles
++      ? ({ success: true, data: titles[path] } as const)
++      : ({ success: false, error: `no title for ${path}` } as const);
++  const small = zipper(routeTree(0, [["users", routeTree(0)]]));
++  const loaded = dataOf(safeTraverse(extend(small, patternTo), load));
++  assert.deepEqual(valuesIn(loaded), ["Home", "Users"]);
++  const missing = dataOf(safeInsert(small, "new", routeTree(0)));
++  assert.deepEqual(safeTraverse(extend(missing, patternTo), load), {
++    success: false,
++    error: "no title for /new",
++  });
++});
+diff --git a/test/facade/zipper-traverse-inputs.test.ts b/test/facade/zipper-traverse-inputs.test.ts
+new file mode 100644
+index 0000000..08ab12c
+--- /dev/null
++++ b/test/facade/zipper-traverse-inputs.test.ts
+@@ -0,0 +1,138 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import type { Segment, Target } from "../../src/facade/index.ts";
++import { posix, posixPaths, url, win32 } from "../../src/facade/index.ts";
++import { integer, param, pattern } from "../../src/facade/routes/index.ts";
++import type { Zipper } from "../../src/facade/zipper/index.ts";
++import {
++  extract,
++  map,
++  replace,
++  routeTree,
++  safeDown,
++  safeRouteTo,
++  safeSequence,
++  safeTraverse,
++  sequenceAsync,
++  traverseAsync,
++  tree,
++  zipper,
++} from "../../src/facade/zipper/index.ts";
++import { untyped } from "../format/returns.ts";
++import { dataOf } from "./zipper-subjects.ts";
++
++// What the four functions that run a step do with each kind of tree, and with
++// values that TypeScript refuses but a value of type `any` can still bring.
++
++const leaf = tree("posix", 1);
++const top = zipper(tree("posix", 0, [[posix.segment("a"), leaf]]));
++
++const refused = (code: string) => ({
++  name: "Error",
++  message: "Hodos refused the input: " + code,
++  cause: { code },
++});
++
++const noZippers = [undefined, null, 1, "a", {}, [], leaf, structuredClone(top)];
++
++// The two for promises throw at once too, and give no rejected promise.
++for (const [name, call] of Object.entries({
++  safeTraverse,
++  safeSequence,
++  traverseAsync,
++  sequenceAsync,
++}))
++  await test(name + " throws for a value that is no zipper", () => {
++    for (const other of noZippers)
++      assert.throws(() => untyped(call, other, Number), refused("NotAZipper"));
++  });
++
++for (const [name, call] of Object.entries({ safeTraverse, traverseAsync }))
++  await test(name + " throws for a step that is no function", () => {
++    for (const other of [undefined, null, 1, {}])
++      assert.throws(() => untyped(call, top, other), refused("NotAFunction"));
++    // The zipper is checked first.
++    assert.throws(() => untyped(call, null, null), refused("NotAZipper"));
++  });
++
++await test("the step is checked before the limit", () => {
++  const options = { concurrency: 0 };
++  assert.throws(
++    () => untyped(traverseAsync, top, null, options),
++    refused("NotAFunction"),
++  );
++});
++
++await test("a limit of another type is refused", () => {
++  for (const concurrency of ["2", null, {}, 2 ** 53])
++    assert.throws(
++      () => untyped(traverseAsync, top, Number, { concurrency }),
++      refused("InvalidConcurrency"),
++    );
++});
++
++const succeed = <A>(data: A) => ({ success: true, data }) as const;
++
++await test("an error of the step reaches the caller as it is", async () => {
++  const error = new Error("from the step");
++  const throwing = (): never => assert.fail(error);
++  const isSame = (thrown: unknown) => thrown === error;
++  assert.throws(() => safeTraverse(top, throwing), isSame);
++  await assert.rejects(traverseAsync(top, throwing), isSame);
++  const refusing = () => Promise.reject<number>(error);
++  await assert.rejects(traverseAsync(top, refusing), isSame);
++});
++
++await test("a step can give undefined as a value", async () => {
++  const missing: ReadonlyMap<string, number> = new Map();
++  const find = () => missing.get("a");
++  const below = (all: Zipper<Segment<"posix">, number | undefined>) =>
++    extract(dataOf(safeDown(all, posix.segment("a"))));
++  const now = dataOf(safeTraverse(top, () => succeed(find())));
++  assert.equal(below(now), undefined);
++  const later = await traverseAsync(top, () => Promise.resolve(find()));
++  assert.equal(below(later), undefined);
++});
++
++/** Checks the names and the kind of the tree after each of the four. */
++const keepsNameKind = <T extends Target>(target: T, name: Segment<T>) => {
++  const focused = zipper(tree(target, 0, [[name, tree(target, 1)]]));
++  const other = tree(target, "other");
++  return async () => {
++    for (const texts of [
++      dataOf(safeTraverse(focused, value => succeed(String(value)))),
++      dataOf(safeSequence(map(focused, value => succeed(String(value))))),
++      await traverseAsync(focused, value => Promise.resolve(String(value))),
++      await sequenceAsync(
++        map(focused, value => Promise.resolve(String(value))),
++      ),
++    ]) {
++      assert.equal(extract(dataOf(safeDown(texts, name))), "1");
++      // `replace` refuses a tree whose names are of another kind.
++      assert.equal(extract(replace(texts, other)), "other");
++    }
++  };
++};
++
++for (const [target, check] of Object.entries({
++  posix: keepsNameKind("posix", posix.segment("a")),
++  win32: keepsNameKind("win32", win32.segment("a")),
++  url: keepsNameKind("url", url.segment("a")),
++  native: keepsNameKind("native", posixPaths.segment("a")),
++}))
++  await test("a traversal keeps the kind of the names: " + target, check);
++
++await test("a traversal keeps the way in a tree of routes", async () => {
++  const userId = param("userId", integer);
++  const site = zipper(
++    routeTree(0, [["users", routeTree(1, [[userId, routeTree(2)]])]]),
++  );
++  const one = dataOf(safeDown(dataOf(safeDown(site, "users")), userId));
++  for (const texts of [
++    dataOf(safeTraverse(one, value => succeed(String(value)))),
++    await traverseAsync(one, value => Promise.resolve(String(value))),
++  ]) {
++    assert.equal(extract(texts), "2");
++    assert.equal(pattern(dataOf(safeRouteTo(texts))), "/users/:userId");
++  }
++});
+diff --git a/test/facade/zipper-traverse.test.ts b/test/facade/zipper-traverse.test.ts
+new file mode 100644
+index 0000000..d2b43f6
+--- /dev/null
++++ b/test/facade/zipper-traverse.test.ts
+@@ -0,0 +1,78 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import {
++  map,
++  safeSequence,
++  safeTraverse,
++} from "../../src/facade/zipper/index.ts";
++import type { SafeResult } from "../../src/facade/zipper/index.ts";
++import type { State } from "../domain/zipper-oracle.ts";
++import type { Posix } from "./zipper-subjects.ts";
++import { dataOf, stateOf, zipperOf } from "./zipper-subjects.ts";
++
++const rows = ["", "/b", "/b/x", "/b/y", "/a", "/a/x"].map(
++  (path, index) => [path, index] as const,
++);
++const state: State = { rows, at: "/a" };
++const focused: Posix = zipperOf(state);
++const doubled = {
++  ...state,
++  rows: rows.map(([path, value]) => [path, value * 2]),
++};
++
++/** Records the calls of a step that fails from the value 3 on. */
++const recording = <R>(
++  succeed: (value: number) => R,
++  refuse: (reason: string) => R,
++) => {
++  const called: Array<number> = [];
++  const step = (value: number) => {
++    called.push(value);
++    return value < 3 ? succeed(value * 2) : refuse(`bad ${String(value)}`);
++  };
++  return { called, step };
++};
++
++const upToFailure = [0, 1, 2, 3];
++
++await test("the plain entry collects results, and stops at a failure", () => {
++  const double = (value: number) =>
++    ({ success: true, data: value * 2 }) as const;
++  assert.deepEqual(stateOf(dataOf(safeTraverse(focused, double))), doubled);
++  assert.deepEqual(
++    stateOf(dataOf(safeSequence(map(focused, double)))),
++    doubled,
++  );
++  const { called, step } = recording<
++    ReturnType<typeof double> | { success: false; error: string }
++  >(
++    data => ({ success: true, data }),
++    error => ({ success: false, error }),
++  );
++  assert.deepEqual(safeTraverse(focused, step), {
++    success: false,
++    error: "bad 3",
++  });
++  assert.deepEqual(called, upToFailure);
++});
++
++await test("safeSequence gives the first failure in the tree", () => {
++  const refuse = (value: number): SafeResult<number, string> =>
++    value < 3
++      ? { success: true, data: value }
++      : { success: false, error: `bad ${String(value)}` };
++  assert.deepEqual(safeSequence(map(focused, refuse)), {
++    success: false,
++    error: "bad 3",
++  });
++});
++
++await test("a step gets the value and nothing else", () => {
++  const inputs: Array<number> = [];
++  const step = (...input: ReadonlyArray<unknown>) => {
++    inputs.push(input.length);
++    return { success: true, data: 0 } as const;
++  };
++  dataOf(safeTraverse(focused, step));
++  assert.deepEqual(inputs, [1, 1, 1, 1, 1, 1]);
++});
+diff --git a/tools/gates/lint-config.js b/tools/gates/lint-config.js
+index 660d303..25e3055 100644
+--- a/tools/gates/lint-config.js
++++ b/tools/gates/lint-config.js
+@@ -130,6 +130,21 @@ const adapterSourceBans = [
+   ),
+ ];
+ const sourceBans = [curriedCallBan, ...adapterSourceBans];
++
++/**
++ * The one file that waits for the promises of a caller. It needs these forms,
++ * a variable and an array that it fills. The owner approved it for this path
++ * and no other.
++ */
++const promiseFile = "src/facade/zipper/promises.ts";
++const promiseSelectors = [
++  "ForOfStatement",
++  "MemberExpression[object.name='Promise']",
++  "TSTypeReference[typeName.name='Promise']",
++  "AwaitExpression",
++  "ArrowFunctionExpression[async=true]",
++];
++
+ const coreBans = [
+   ban(
+     "MemberExpression[computed=false][property.name='_tag']:not(SwitchStatement > .discriminant)[optional=false]",
+@@ -251,6 +266,19 @@ export function adaptConfig(config, limits) {
+         ],
+       },
+     },
++    {
++      files: [promiseFile],
++      rules: {
++        "functional/no-let": "off",
++        "functional/no-loop-statements": "off",
++        "functional/immutable-data": "off",
++        "no-restricted-syntax": [
++          ...withoutSelectors(baseSyntax, promiseSelectors),
++          ...sourceBans,
++          ...guardTagBans(facadeGuardMessage),
++        ],
++      },
++    },
+     {
+       files: ["src/facade/effect/**/*.ts"],
+       rules: {
+diff --git a/tools/gates/lint-config.test.ts b/tools/gates/lint-config.test.ts
+index e1ad859..481cfc5 100644
+--- a/tools/gates/lint-config.test.ts
++++ b/tools/gates/lint-config.test.ts
+@@ -75,10 +75,16 @@ await test("lint inventories and warnings fail closed", () => {
+ await test("configuration adjustments require exact matches", async () => {
+   const config = await buildLintConfig(repository);
+   assert.ok(config.length > 0);
+-  const tags = [
++  const removedSelectors = [
+     "ThrowStatement",
+     "MemberExpression[property.name='_tag']",
+     "MemberExpression[property.name='length']:not(CallExpression > .callee)",
++    // What the one file for promises may use.
++    "ForOfStatement",
++    "MemberExpression[object.name='Promise']",
++    "TSTypeReference[typeName.name='Promise']",
++    "AwaitExpression",
++    "ArrowFunctionExpression[async=true]",
+   ];
+   const asyncSelectors = [
+     "NewExpression[callee.name='Promise']",
+@@ -125,16 +131,18 @@ await test("configuration adjustments require exact matches", async () => {
+     const count = String(selectors.filter(isSelector).length);
+     return `Expected one ${selector}, got ${count}`;
+   };
+-  assert.ok(adaptConfig(synthetic(1, tags, asyncSelectors), []).length);
++  assert.ok(
++    adaptConfig(synthetic(1, removedSelectors, asyncSelectors), []).length,
++  );
+   for (const count of [0, 2])
+     assert.throws(
+-      () => adaptConfig(synthetic(count, tags, asyncSelectors), []),
++      () => adaptConfig(synthetic(count, removedSelectors, asyncSelectors), []),
+       /native properties object/,
+     );
+-  for (const selector of tags) {
++  for (const selector of removedSelectors) {
+     for (const changed of [
+-      tags.filter(item => item !== selector),
+-      [...tags, selector],
++      removedSelectors.filter(item => item !== selector),
++      [...removedSelectors, selector],
+     ]) {
+       assert.throws(
+         () => adaptConfig(synthetic(1, changed, asyncSelectors), []),
+@@ -147,10 +155,13 @@ await test("configuration adjustments require exact matches", async () => {
+       asyncSelectors.filter(item => item !== selector),
+       [...asyncSelectors, selector],
+     ]) {
+-      assert.throws(() => adaptConfig(synthetic(1, tags, changed), []), {
+-        name: "Error",
+-        message: exactly(selector, changed),
+-      });
++      assert.throws(
++        () => adaptConfig(synthetic(1, removedSelectors, changed), []),
++        {
++          name: "Error",
++          message: exactly(selector, changed),
++        },
++      );
+     }
+   }
+ });
+diff --git a/tools/gates/zipper-lint.test.ts b/tools/gates/zipper-lint.test.ts
+new file mode 100644
+index 0000000..20c5876
+--- /dev/null
++++ b/tools/gates/zipper-lint.test.ts
+@@ -0,0 +1,79 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { ESLint } from "eslint";
++import { fixtureProject } from "./lint-fixtures.ts";
++import { pathFromRoot } from "./system-path.ts";
++
++// One file of the zippers may do what no other file of `src` may. The tests
++// also ask the files beside it, and what the file itself still may not do.
++
++const promises = "src/facade/zipper/promises.ts";
++
++const lint = async (
++  context: Parameters<typeof fixtureProject>[0],
++  files: Readonly<Record<string, string>>,
++) => {
++  const root = fixtureProject(context, files);
++  const eslint = new ESLint({ cwd: root });
++  const results = await eslint.lintFiles(Object.keys(files));
++  return Object.fromEntries(
++    results.map(({ filePath, messages }) => [
++      pathFromRoot(root, filePath),
++      [...new Set(messages.map(({ message }) => message))].sort(),
++    ]),
++  );
++};
++
++const waiting = [
++  "export const f = async (items: Iterable<number>): Promise<number> => {",
++  "  const results: Array<number> = []",
++  "  let count = 0",
++  "  for (const item of items) {",
++  "    results[count] = await Promise.resolve(item)",
++  "    count += 1",
++  "  }",
++  "  return count",
++  "}",
++].join("\n");
++
++await test("only promises.ts may wait, loop, and count", async context => {
++  const others = [
++    "src/facade/zipper/other.ts",
++    "src/facade/promises.ts",
++    "src/facade/effect/zipper/promises.ts",
++    "src/facade/fp-ts/zipper/promises.ts",
++    "src/domain/promises.ts",
++    "src/features/promises.ts",
++    "src/format/promises.ts",
++  ];
++  const files = [promises, ...others].map(path => [path, waiting] as const);
++  const found = await lint(context, Object.fromEntries(files));
++  assert.deepEqual(found[promises], []);
++  for (const path of others) {
++    const messages = (found[path] ?? []).join("\n");
++    assert.match(messages, /No Promise in core code/, path);
++    assert.match(messages, /No async function in core code/, path);
++    assert.match(messages, /Unexpected loop/, path);
++    assert.match(messages, /Unexpected let/, path);
++  }
++});
++
++await test("promises.ts keeps every other rule", async context => {
++  const found = await lint(context, {
++    [promises]: [
++      "export const f = (go: boolean) => {",
++      "  while (go) { }",
++      "  throw new Error('no')",
++      "}",
++      "export const g = () => new Promise(() => 1)",
++      "export const h = (e: { _tag: string }) => e._tag",
++      "declare global { interface X { readonly a: 1 } }",
++    ].join("\n"),
++  });
++  const messages = (found[promises] ?? []).join("\n");
++  assert.match(messages, /not while/);
++  assert.match(messages, /not throw/);
++  assert.match(messages, /No Promise in core code/);
++  assert.match(messages, /Do not read _tag/);
++  assert.match(messages, /Ambient modules/);
++});
+diff --git a/tools/gates/zipper-moves-cost.fixtures.ts b/tools/gates/zipper-moves-cost.fixtures.ts
+index 98fe943..df2ffe4 100644
+--- a/tools/gates/zipper-moves-cost.fixtures.ts
++++ b/tools/gates/zipper-moves-cost.fixtures.ts
+@@ -1,4 +1,7 @@
+ import { pipe } from "../../src/domain/flow.ts";
++import { succeed } from "../../src/domain/result.ts";
++import { resultMonad } from "../../src/domain/result-instances.ts";
++import { traverseResults } from "../../src/domain/traverse-results.ts";
+ import { segmentKinds } from "../../src/domain/tree-name.ts";
+ import type { Entry } from "../../src/domain/tree.ts";
+ import {
+@@ -9,6 +12,7 @@ import {
+ } from "../../src/domain/tree.ts";
+ import { edit, insert } from "../../src/domain/zipper-edits.ts";
+ import { extend, map } from "../../src/domain/zipper-extend.ts";
++import { traverse } from "../../src/domain/zipper-traverse.ts";
+ import {
+   atTop,
+   down,
+@@ -36,6 +40,8 @@ const entries = numbers.map(index => entryOf(nameAt(index), leaf));
+ const same = segment("a");
+ const add = (value: number) => value + 1;
+ const change = edit(add);
++const addInResult = (value: number) => succeed(add(value));
++const traverseAll = traverse(resultMonad)(addInResult);
+ 
+ /** One folder with as many entries as the size, each with the value 1. */
+ const wide = () => atTop(treeWith(entries));
+@@ -95,6 +101,19 @@ const growing = {
+     const addToAll = map(add);
+     return giving(() => addToAll(folder), extract, 2);
+   },
++  traverseWide: () => {
++    const folder = wide();
++    return giving(() => dataOf(traverseAll(folder)), extract, 2);
++  },
++  traverseDeep: () => {
++    const top = deep();
++    return giving(() => dataOf(traverseAll(top)), extract, 2);
++  },
++  resultsWide: () => {
++    const collect = traverseResults(addInResult);
++    const lengthOf = (list: ReadonlyArray<number>) => list.length;
++    return giving(() => dataOf(collect(numbers)), lengthOf, size);
++  },
+ };
+ 
+ const steady = {
+diff --git a/tools/gates/zipper-moves-cost.test.ts b/tools/gates/zipper-moves-cost.test.ts
+index 0228eae..508552b 100644
+--- a/tools/gates/zipper-moves-cost.test.ts
++++ b/tools/gates/zipper-moves-cost.test.ts
+@@ -25,6 +25,9 @@ for (const workload of [
+   "extendWide",
+   "extendDeep",
+   "mapWide",
++  "traverseWide",
++  "traverseDeep",
++  "resultsWide",
+ ]) {
+   await test("this does not grow like a square: " + workload, () => {
+     checkGrowth("move " + workload, size, measure(workload));
+diff --git a/tools/gates/zipper-rejections.test.ts b/tools/gates/zipper-rejections.test.ts
+new file mode 100644
+index 0000000..1ec60d4
+--- /dev/null
++++ b/tools/gates/zipper-rejections.test.ts
+@@ -0,0 +1,49 @@
++import assert from "node:assert/strict";
++import { spawnSync } from "node:child_process";
++import { join } from "node:path";
++import { test } from "node:test";
++import { pathToFileURL } from "node:url";
++import { repository } from "./lint-fixtures.ts";
++
++// Node ends a program with exit code 1 when nobody handles a rejected promise.
++// The test runner has a handler of its own, so this runs programs of their own.
++
++const moduleAt = (path: string) =>
++  JSON.stringify(pathToFileURL(join(repository, path)).href);
++
++const program = (last: string, throwing = -1) =>
++  [
++    `const throwing = ${String(throwing)};`,
++    `import { posix } from ${moduleAt("src/facade/index.ts")};`,
++    "import { traverseAsync, tree, zipper } from "
++      + moduleAt("src/facade/zipper/index.ts")
++      + ";",
++    'const entries = ["a", "b", "c", "d"].map((name, index) =>',
++    '  [posix.segment(name), tree("posix", index)]);',
++    'const focused = zipper(tree("posix", 9, entries));',
++    "const fail = value => {",
++    "  if (value === throwing) throw new Error(`thrown ${value}`);",
++    "  return Promise.reject(new Error(String(value)));",
++    "};",
++    "const running = traverseAsync(focused, fail, { concurrency: 4 });",
++    "await running.catch(error => console.log(error.message));",
++    "await new Promise(resolve => setTimeout(resolve, 20));",
++    last,
++  ].join("\n");
++
++const run = (code: string) =>
++  spawnSync(process.execPath, ["--input-type=module", "--eval", code], {
++    encoding: "utf8",
++  });
++
++await test("several failures leave no unhandled rejection", () => {
++  const { status, stdout, stderr } = run(program(""));
++  assert.equal(stderr, "");
++  assert.deepEqual([status, stdout], [0, "9\n"]);
++  const thrown = run(program("", 1));
++  assert.equal(thrown.stderr, "");
++  assert.deepEqual([thrown.status, thrown.stdout], [0, "thrown 1\n"]);
++  const control = run(program('Promise.reject(new Error("control"));'));
++  assert.equal(control.status, 1);
++  assert.match(control.stderr, /control/);
++});
+diff --git a/tools/gates/zipper-route-types.test.ts b/tools/gates/zipper-route-types.test.ts
+index e44d92f..3aea575 100644
+--- a/tools/gates/zipper-route-types.test.ts
++++ b/tools/gates/zipper-route-types.test.ts
+@@ -66,6 +66,17 @@ const kept: ReadonlyArray<Row> = [
+   ["Z.replace(one, leaf)", atUser],
+   ["Z.map(one, String)", atUserText],
+   ["Z.extend(one, here => String(Z.extract(here)))", atUserText],
++  [
++    "data(Z.safeTraverse(one, v => ({ success: true, data: String(v) })))",
++    atUserText,
++  ],
++  [
++    "data(Z.safeSequence(Z.map(one, v => (\n"
++      + "  { success: true, data: v }) as const)))",
++    atUser,
++  ],
++  ["await Z.traverseAsync(one, v => Promise.resolve(String(v)))", atUserText],
++  ["await Z.sequenceAsync(Z.map(one, v => Promise.resolve(v)))", atUser],
+ ];
+ 
+ await test("each function keeps or changes the way as it should", () => {
+@@ -149,6 +160,8 @@ await test("a function over any names or values still compiles", () => {
+   const lines = [
+     "const total = <N, A>(at: Z.Zipper<N, A>): Z.Zipper<N, string> =>",
+     "  Z.map(at, String);",
++    "const load = <N, A>(at: Z.Zipper<N, A>): Z.Zipper<N, A> =>",
++    "  data(Z.safeTraverse(at, v => ({ success: true, data: v })));",
+     'const file = <A>(at: Z.Zipper<Z.Segment<"posix">, A>):',
+     '  Z.Zipper<Z.Segment<"posix">, A> => data(Z.safeUp(Z.edit(at, v => v)));',
+     "const run = () => total(one);",
+diff --git a/tools/gates/zipper-types.test.ts b/tools/gates/zipper-types.test.ts
+index 574abd5..ae418b4 100644
+--- a/tools/gates/zipper-types.test.ts
++++ b/tools/gates/zipper-types.test.ts
+@@ -19,6 +19,8 @@ const prelude = [
+   'const site = Z.zipper(Z.routeTree(1, [["users", Z.routeTree(2, [',
+   "  [userId, Z.routeTree(3)]])]]));",
+   'const other = Z.tree("win32", 1);',
++  "declare const loaded: Z.SafeResult<string, { readonly bad: true }>;",
++  "declare const read: (size: number) => Promise<string>;",
+ ];
+ 
+ const right = [
+@@ -31,6 +33,12 @@ const right = [
+   "const toTexts = () => Z.extend(files, here => String(Z.extract(here)));",
+   "const edited = Z.edit(files, size => size + 1);",
+   "const again = pipe(files, Z.edit((size: number) => size + 1));",
++  "const all = Z.safeTraverse(files, () => loaded);",
++  "const result: Exact<typeof all, Z.SafeResult<",
++  '  Z.Zipper<Z.Segment<"posix">, string>, { readonly bad: true }>> = true;',
++  "const later = Z.traverseAsync(files, read, { concurrency: 8 });",
++  "const promised: Exact<typeof later, Promise<",
++  '  Z.Zipper<Z.Segment<"posix">, string>>> = true;',
+ ];
+ 
+ /** The program of the page about types: what a route keeps in a tree. */
+@@ -81,6 +89,11 @@ const wrong: ReadonlyArray<readonly [line: string, code: number]> = [
+   ["Z.segments(site);", 2345],
+   ["const value: number = Z.safeDown(files, a).data;", 2339],
+   ["Z.extract(files.focus);", 2339],
++  ["Z.safeTraverse(files, size => size + 1);", 2322],
++  ["Z.safeSequence(files);", 2345],
++  ["Z.traverseAsync(files, size => size + 1);", 2322],
++  ["Z.sequenceAsync(files);", 2345],
++  ['Z.traverseAsync(files, read, { concurrency: "all" });', 2322],
+ ];
+ 
+ for (const [line, code] of wrong)

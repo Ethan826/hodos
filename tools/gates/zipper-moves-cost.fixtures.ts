@@ -1,4 +1,7 @@
 import { pipe } from "../../src/domain/flow.ts";
+import { succeed } from "../../src/domain/result.ts";
+import { resultMonad } from "../../src/domain/result-instances.ts";
+import { traverseResults } from "../../src/domain/traverse-results.ts";
 import { segmentKinds } from "../../src/domain/tree-name.ts";
 import type { Entry } from "../../src/domain/tree.ts";
 import {
@@ -9,6 +12,7 @@ import {
 } from "../../src/domain/tree.ts";
 import { edit, insert } from "../../src/domain/zipper-edits.ts";
 import { extend, map } from "../../src/domain/zipper-extend.ts";
+import { traverse } from "../../src/domain/zipper-traverse.ts";
 import {
   atTop,
   down,
@@ -36,6 +40,8 @@ const entries = numbers.map(index => entryOf(nameAt(index), leaf));
 const same = segment("a");
 const add = (value: number) => value + 1;
 const change = edit(add);
+const addInResult = (value: number) => succeed(add(value));
+const traverseAll = traverse(resultMonad)(addInResult);
 
 /** One folder with as many entries as the size, each with the value 1. */
 const wide = () => atTop(treeWith(entries));
@@ -94,6 +100,19 @@ const growing = {
     const folder = wide();
     const addToAll = map(add);
     return giving(() => addToAll(folder), extract, 2);
+  },
+  traverseWide: () => {
+    const folder = wide();
+    return giving(() => dataOf(traverseAll(folder)), extract, 2);
+  },
+  traverseDeep: () => {
+    const top = deep();
+    return giving(() => dataOf(traverseAll(top)), extract, 2);
+  },
+  resultsWide: () => {
+    const collect = traverseResults(addInResult);
+    const lengthOf = (list: ReadonlyArray<number>) => list.length;
+    return giving(() => dataOf(collect(numbers)), lengthOf, size);
   },
 };
 

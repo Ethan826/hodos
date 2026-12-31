@@ -7,6 +7,7 @@ import type { Zipper } from "../domain/zipper.ts";
 import * as extension from "../domain/zipper-extend.ts";
 import type { NotAZipper } from "../domain/zipper-kind.ts";
 import { checkZipper } from "../domain/zipper-kind.ts";
+import { fill, valuesOf } from "../domain/zipper-rebuild.ts";
 
 // The functions that look at every entry of a tree.
 
@@ -27,6 +28,31 @@ export const mapWith = <N, A, B>(
 ) => {
   const run = (checked: typeof change) => pipe(zipper, extension.map(checked));
   return withCheckedChange(zipper, change, run);
+};
+
+/**
+ * What a library needs to run a step for each value in its own way: the list
+ * of the values, the step, and the function that puts the new values into a
+ * zipper with the same focus. The new list needs one value for each old one.
+ */
+export interface Traversal<N, A, C> {
+  readonly values: ReadonlyArray<A>;
+  readonly step: (value: A) => C;
+  readonly put: <B>(values: ReadonlyArray<B>) => Zipper<N, B>;
+}
+
+/** Checks a zipper and a step, and takes them apart for a traversal. */
+export const traversalOf = <N, A, C>(
+  zipper: Zipper<N, A>,
+  step: (value: A) => C,
+): Result<Traversal<N, A, C>, NotAZipper | NotAFunction> => {
+  const prepare = (checked: typeof step): Traversal<N, A, C> => {
+    // A library can pass more arguments, such as the index of the value.
+    const runStep = (value: A) => checked(value);
+    const put = <B>(values: ReadonlyArray<B>) => fill(zipper, values);
+    return { values: valuesOf(zipper), step: runStep, put };
+  };
+  return withCheckedChange(zipper, step, prepare);
 };
 
 /** Checks the zipper first, then its change, before running the operation. */

@@ -25,6 +25,9 @@ for (const workload of [
   "extendWide",
   "extendDeep",
   "mapWide",
+  "traverseWide",
+  "traverseDeep",
+  "resultsWide",
 ]) {
   await test("this does not grow like a square: " + workload, () => {
     checkGrowth("move " + workload, size, measure(workload));

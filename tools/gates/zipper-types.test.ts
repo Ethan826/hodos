@@ -19,6 +19,8 @@ const prelude = [
   'const site = Z.zipper(Z.routeTree(1, [["users", Z.routeTree(2, [',
   "  [userId, Z.routeTree(3)]])]]));",
   'const other = Z.tree("win32", 1);',
+  "declare const loaded: Z.SafeResult<string, { readonly bad: true }>;",
+  "declare const read: (size: number) => Promise<string>;",
 ];
 
 const right = [
@@ -31,6 +33,12 @@ const right = [
   "const toTexts = () => Z.extend(files, here => String(Z.extract(here)));",
   "const edited = Z.edit(files, size => size + 1);",
   "const again = pipe(files, Z.edit((size: number) => size + 1));",
+  "const all = Z.safeTraverse(files, () => loaded);",
+  "const result: Exact<typeof all, Z.SafeResult<",
+  '  Z.Zipper<Z.Segment<"posix">, string>, { readonly bad: true }>> = true;',
+  "const later = Z.traverseAsync(files, read, { concurrency: 8 });",
+  "const promised: Exact<typeof later, Promise<",
+  '  Z.Zipper<Z.Segment<"posix">, string>>> = true;',
 ];
 
 /** The program of the page about types: what a route keeps in a tree. */
@@ -81,6 +89,11 @@ const wrong: ReadonlyArray<readonly [line: string, code: number]> = [
   ["Z.segments(site);", 2345],
   ["const value: number = Z.safeDown(files, a).data;", 2339],
   ["Z.extract(files.focus);", 2339],
+  ["Z.safeTraverse(files, size => size + 1);", 2322],
+  ["Z.safeSequence(files);", 2345],
+  ["Z.traverseAsync(files, size => size + 1);", 2322],
+  ["Z.sequenceAsync(files);", 2345],
+  ['Z.traverseAsync(files, read, { concurrency: "all" });', 2322],
 ];
 
 for (const [line, code] of wrong)

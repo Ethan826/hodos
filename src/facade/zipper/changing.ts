@@ -1,6 +1,7 @@
 import { pipe } from "../../domain/flow.ts";
 import type { Given, Waiting } from "../../domain/route-zipper.ts";
 import type { Zipper } from "../../domain/zipper.ts";
+import type { Traversal } from "../../features/checked-changes.ts";
 import * as core from "../../features/checked-changes.ts";
 import { changeFailure } from "../../format/public-zipper-failure.ts";
 import { valueOrThrow } from "../throwing.ts";
@@ -11,6 +12,14 @@ import { valueOrThrow } from "../throwing.ts";
 // They take the zipper first, as `safeDown` and `replace` do. Effect's `map`
 // also has a form for `pipe`, which gets the value last. This module leaves
 // that form out. It can come later without breaking a program.
+
+/** A traversal that keeps the zipper's kind and any typed route way. */
+export interface TypedTraversal<N, A, W, C> extends Omit<
+  Traversal<unknown, A, C>,
+  "put"
+> {
+  readonly put: <B>(values: ReadonlyArray<B>) => Given<N, B, W>;
+}
 
 const changedOrThrow = /* @__PURE__ */ valueOrThrow(changeFailure);
 
@@ -84,4 +93,25 @@ export function map<N, A, B>(
   change: (value: A) => B,
 ): unknown {
   return pipe(core.mapWith(focused, change), changedOrThrow);
+}
+
+/**
+ * Checks the zipper and step in that order, then prepares the values and
+ * rebuild function. Invalid inputs throw with cause code `NotAZipper` or
+ * `NotAFunction`.
+ *
+ * `put` keeps the names, focus, and typed route way. Give it one new value for
+ * each old one, in the same order. If the list is too short, the last entries
+ * get `undefined`.
+ */
+export function traversalOrThrow<N, A, C, W>(
+  focused: Waiting<N, A, W>,
+  step: (value: A) => C,
+): TypedTraversal<N, A, W, C>;
+/** Takes any zipper apart. */
+export function traversalOrThrow<N, A, C>(
+  focused: Zipper<N, A>,
+  step: (value: A) => C,
+): unknown {
+  return pipe(core.traversalOf(focused, step), changedOrThrow);
 }

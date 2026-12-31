@@ -183,10 +183,10 @@ type IsUnion<Type, Whole = Type> = Type extends unknown
   : never;
 
 /**
- * Whether a text type is one text. A record needs a property for each text, so
- * a record of another name does not fit. For `string` and `page-${string}` it
- * needs none, and any record fits. The same holds for `any`. No name has a
- * slash.
+ * Whether a name type is a single text literal, after ruling out unions.
+ * The record `{ "/": 1 }` lacks the required property for a name like `"a"`.
+ * No name has a slash. For `string`, `page-${string}`, and `any`, no specific
+ * property is required, so the record fits and the check gives `false`.
  */
 type IsLiteral<Text extends string> =
   { readonly "/": 1 } extends Readonly<Record<Text, 1>> ? false : true;

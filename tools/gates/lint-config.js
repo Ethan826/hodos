@@ -130,6 +130,21 @@ const adapterSourceBans = [
   ),
 ];
 const sourceBans = [curriedCallBan, ...adapterSourceBans];
+
+/**
+ * The one file that waits for the promises of a caller. It needs these forms,
+ * a variable and an array that it fills. The owner approved it for this path
+ * and no other.
+ */
+const promiseFile = "src/facade/zipper/promises.ts";
+const promiseSelectors = [
+  "ForOfStatement",
+  "MemberExpression[object.name='Promise']",
+  "TSTypeReference[typeName.name='Promise']",
+  "AwaitExpression",
+  "ArrowFunctionExpression[async=true]",
+];
+
 const coreBans = [
   ban(
     "MemberExpression[computed=false][property.name='_tag']:not(SwitchStatement > .discriminant)[optional=false]",
@@ -246,6 +261,19 @@ export function adaptConfig(config, limits) {
       rules: {
         "no-restricted-syntax": [
           ...baseSyntax,
+          ...sourceBans,
+          ...guardTagBans(facadeGuardMessage),
+        ],
+      },
+    },
+    {
+      files: [promiseFile],
+      rules: {
+        "functional/no-let": "off",
+        "functional/no-loop-statements": "off",
+        "functional/immutable-data": "off",
+        "no-restricted-syntax": [
+          ...withoutSelectors(baseSyntax, promiseSelectors),
           ...sourceBans,
           ...guardTagBans(facadeGuardMessage),
         ],
